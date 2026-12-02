@@ -118,3 +118,5 @@ CHECK constraints. The expansion of a jurisdiction, the monopolistic-state list,
 and licensing vocabulary are all unloaded (NULL or empty), so no answer can yet be wrong because
 of them. That changes when `jurisdiction_line_rules` or a lines-of-authority seed is loaded:
 each such load needs a sourced row here first.
+| A tiny source (below `halt_min_live_chunks`) whose every chunk vanishes in one crawl is treated as a swapped document and halted for review, even though the 30% rule does not apply to it | `core/hashing/delta.py` `_check_halt` | Real crawls of small sources; the crawler's content-shape check for login walls and error pages (Phase C or later) is still unbuilt | A legitimate full restructure of a small source or SOP halts once for review |
+

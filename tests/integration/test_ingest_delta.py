@@ -293,3 +293,22 @@ async def test_a_tenant_write_bumps_only_that_tenants_epoch(
         0
     ] == 1
     assert await b.rows("SELECT epoch FROM corpus_epochs WHERE scope_key = :t", t=b.tenant) == []
+
+
+async def test_a_stable_login_wall_cannot_retire_a_small_source(
+    engines: Any, settings: Settings
+) -> None:
+    """3 live chunks is below the halt floor. The login page replaces everything, and a second
+    identical crawl a day later must not be able to confirm it."""
+    c = await crawler(engines, settings)
+    base = [chunk(i) for i in range(3)]
+    await c.run(base)
+    wall = [chunk(99, "Please sign in", slot_key="login")]
+    first, run = await c.run(wall, T0 + timedelta(days=1))
+    assert first.outcome == "halted" and "every one of 3" in (first.halt_reason or "")
+    second, _ = await c.run(wall, T0 + timedelta(days=3))  # still the wall, well past the spacing
+    assert second.outcome == "halted"
+    assert await c.count("state = 'live'") == 3 and await c.count("state = 'retired'") == 0
+    assert await c.count("pending_retire_count > 0") == 0  # not even a first absence was recorded
+    (r,) = await c.rows("SELECT proposed_diff FROM ingestion_runs WHERE run_id = :r", r=run)
+    assert r.proposed_diff["absent"] == 3
