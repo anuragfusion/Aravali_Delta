@@ -202,9 +202,9 @@ async def test_a_vector_has_one_row_per_embedding_version(engines: Engines, tena
             """
             INSERT INTO vector_store (chunk_id, embedding_version, embedding_model, embedding, tenant_id,
               jurisdictions, jurisdiction_mode, authority_type, authority_rank, corpus_epoch,
-              is_expandable_scope)
+              is_expandable_scope, chunk_state, source_confirmed)
             VALUES (:c, :v, 'model-x', '[0.1,0.2,0.3]'::halfvec, :t, ARRAY['US-TX'], 'explicit_inclusion',
-              'carrier_to_agency', 50, 1, false)
+              'carrier_to_agency', 50, 1, false, 'live', true)
             """
         )
         await s.execute(sql, {"c": chunk, "v": "v1", "t": tenant})

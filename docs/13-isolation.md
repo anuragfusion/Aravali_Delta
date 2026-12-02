@@ -88,6 +88,8 @@ A test lands in the phase that first makes it meaningful (ADR 0010 C9).
 | B | `test_a_live_level2_fact_cannot_rest_on_an_unconfirmed_chunk` (invariant 19, ADR 0012) |
 | B | `test_a_chunk_cannot_be_unconfirmed_while_a_live_fact_relies_on_it` (ADR 0012) |
 | B | `test_ingest_roles_cannot_confirm_anything` (ADR 0012) |
+| B | `test_a_quarantined_chunk_cannot_be_indexed_however_the_row_is_labelled` (migration 0016) |
+| B | `test_a_chunk_cannot_leave_live_while_it_is_indexed` (migration 0016) |
 | D | `test_unknown_jurisdiction_returns_empty_not_all` |
 | D | `test_quarantine_on_missing_required_metadata` |
 | D | `test_null_reference_value_is_not_false` |
