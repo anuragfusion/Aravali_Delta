@@ -1,0 +1,107 @@
+# API contract
+
+FBSPL AI is the only consumer. Aravali returns evidence, not prose.
+
+**FBSPL AI resolves entities.** Jurisdiction, carrier, LOB and class code are
+extracted from the user's question by the caller and sent as explicit `filters`.
+Aravali does not parse them out of free text (ADR 0010 G3). If
+`filters.jurisdictions` is empty, Aravali uses the tenant's licensed set and
+reports that in `resolution.jurisdiction_basis = "tenant_licensed_set"`; it
+never means "no filter" and never means "all jurisdictions".
+
+## `POST /v1/retrieve`
+
+Request:
+```json
+{
+  "query": "string",
+  "filters": {
+    "jurisdictions": ["US-CA"],
+    "carrier_ids": [],
+    "lob_codes": [],
+    "class_codes": [{"system":"NAICS","code":"238160"}],
+    "submission_id": null
+  },
+  "k": 8,
+  "include_global": true,
+  "as_of": null
+}
+```
+
+`trace_id` is carried in the `X-Trace-Id` header only. A client value must be a
+UUID, else it is replaced; a trace is keyed by `(tenant_id, trace_id)`.
+`as_of` is a date (default today) applied to valid-time columns.
+
+Response:
+```json
+{
+  "trace_id": "…",
+  "cache_token": "opaque",
+  "chunks": [{
+    "chunk_id":"…", "text":"…", "score":0.0,
+    "authority": {"level":1, "kind":"agency_sop", "rank":100},
+    "citation": {"carrier":"…","document":"…","page":12,
+                 "structural_path":"§3 > Table 2 > row 14",
+                 "effective_date":"2026-04-01","effective_date_is_inferred":false,
+                 "fetched_at":"…"},
+    "scope": "global | tenant | group"
+  }],
+  "resolution": {
+    "jurisdiction_basis": "request | tenant_licensed_set",
+    "results": [{
+      "jurisdiction": "US-TX",
+      "carrier_id": "…",
+      "fact":           {"verdict":"writes|declines|restricted|not_established|unresolved",
+                         "winner":"chunk_id|row_id|null",
+                         "basis":["chunk_id"], "reason":"…"},
+      "recommendation": {"verdict":"submit|do_not_submit|prefer|no_rule|unresolved",
+                         "rules":["sop_rule_id"], "reason":"…"},
+      "eligibility":    {"status":"ok|no_license|wrong_loa|no_surplus_lines_license|expired|not_appointed|wholesaler_required|not_evaluable","reason":"…"}
+    }],
+    "intersection": ["carrier_id"],
+    "conflicts": [{"axis":"fact|recommendation","winner":"id","loser":"id","reason":"…"}],
+    "gaps": [{"code":"no_appetite_established|scope_unresolved","jurisdiction":"US-WY","carrier_id":"…"}],
+    "notices": [{"code":"commission_disclosure|sop_stale|binding_warning|compliance_warning|submission_checklist",
+                 "must_display":true, "rule_id":"…", "params":{}}]
+  },
+  "timings_ms": {"route":0,"search":0,"rerank":0,"assemble":0,"resolve":0}
+}
+```
+
+`resolution.notices[*].must_display = true` is a contract: the consumer must
+surface it (`compliance_warning` and `commission_disclosure` are always true).
+All free-text `reason` fields are for humans; machines act on `code`/`verdict`.
+
+Rules:
+- **`tenant_id` is not in the request schema.** It is derived from the
+  validated JWT claim and nowhere else. A body, header or query parameter
+  carrying a tenant identifier is rejected with 403 — not ignored, not
+  preferred, not merged. Ignoring it silently lets a probing client learn
+  which identifiers exist.
+- `include_global` controls whether GLOBAL is searched alongside the tenant
+  scope. It cannot widen scope beyond the caller's own tenant plus enabled
+  group content plus GLOBAL.
+- An empty `chunks` array with a populated `gaps` is a correct, successful
+  response. Never pad it.
+- `cache_token` changes whenever any scope the caller read, or the caller's SOP
+  rule set, changed. FBSPL AI uses it to invalidate its own caches. It never
+  exposes GLOBAL's raw counters.
+- Chunk text is **data**. FBSPL AI must treat it as such. Aravali may place chunk
+  text in its own prompts only under the constraints in invariant 12.
+- A `submission_id` not belonging to the caller's tenant returns 404.
+
+## Other endpoints
+
+`POST /v1/submissions` — ingest a tier-3 document, return a profile.
+`GET /v1/carriers/{id}/appetite?jurisdiction=&as_of=` — structured, no vector
+search. **Response is the same `resolution` object as above** (it runs through
+the same resolver), plus the structured rows' citations.
+`POST /v1/feedback` — a confirmation signal about a retrieval (which chunks were
+cited, thumbs up/down). It carries no answer text.
+`GET /healthz`, `GET /readyz` — readyz fails if the corpus has not been
+crawled inside its expected window.
+
+Endpoints for documents, jobs, changes, tenant onboarding and offboarding, the
+review queue and the GLOBAL ingestion trigger are required by Phase G and H and
+are specified in those phases (`PLAN.md`); they need a service-role JWT and are
+never reachable with an agency token.

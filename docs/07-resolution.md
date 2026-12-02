@@ -1,0 +1,157 @@
+# Resolution
+
+Resolution is pure: no IO, no model call. That is what makes it testable, and
+it must stay that way. Pure does not mean vague about its inputs.
+
+## Input contract
+
+Resolution takes a typed bundle, assembled by the caller before it runs:
+
+| Input | Source | Never from |
+|---|---|---|
+| `evidence` | Retrieval — the top k chunks | — |
+| `sop_rules` | **Exact SQL** on `sop_rules` for this tenant and scope | retrieval |
+| `appetite_rows` | **Exact SQL** on the structured grid | retrieval |
+| `status_rows` | **Exact SQL** on `carrier_jurisdiction_status` | retrieval |
+| `appointments` | **Exact SQL** on the tenant's appointments | retrieval |
+| `tenant_context` | The validated JWT claim | a request body |
+
+**Hard rules never come from retrieval.** If a `class_restriction` or a
+`compliance_rule` applies only when its chunk happens to rank in the top 8, a
+prohibition is silently dropped on a bad embedding day — and the system
+recommends a carrier the agency has banned, with no trace of why. Rules are
+fetched by exact query on the filters, every time, whatever retrieval
+returned.
+
+**Gaps are computed against the structured tables, not against an empty
+result set.** "Nothing was retrieved" and "nothing is established" are
+different facts. Filtered ANN search can miss a chunk that exists; treating
+that miss as a gap makes the false-gap rate equal to the recall miss rate,
+and the user is told "no appetite established in Wyoming" with total
+confidence.
+
+**A gap needs two exact checks, neither of them ANN** (ADR 0010 G2): no
+applicable `appetite_rows` / `carrier_jurisdiction_status` row for the subject
+key, **and** no live chunk found by an exact SQL match on `vector_store`
+metadata whose scope covers that key. Structured extraction covers table rows
+only (PLAN D2), so prose-only appetite would otherwise read as a gap. When the
+only candidates are chunks whose scope is blocked or unknown (mode
+`varies_unspecified`/`unknown`, or `all_except` awaiting a verified reference
+value), the output is **`scope_unresolved`**, a different code from
+`no_appetite_established`.
+
+The caller assembles the bundle with **exact-key** queries (carrier, jurisdiction,
+LOB, class, tenant, as-of date). Applicability matching — class hierarchy,
+jurisdiction coverage, which statements share a subject key — is pure code in
+`core/resolution/`, not SQL.
+
+`/v1/carriers/{id}/appetite` runs through this same resolver. A second path
+that skips authority and eligibility is a second set of answers.
+
+## Precedence: two axes, resolved separately
+
+**Fact axis** — will the carrier write it. Inputs: `appetite_rows`,
+`carrier_jurisdiction_status`, and fact chunks. Only levels 2 and 3 take part;
+`agency_sop` cannot appear here (CHECK in `02-schema.md`).
+1. Carrier-to-agency (rank 50) beats carrier published (rank 10).
+2. Carrier published (rank 10) is the baseline.
+
+**Recommendation axis** — should we submit it. Inputs: the fact verdict plus
+`sop_rules`. An agency SOP (rank 100) overrides the recommendation, never the
+fact. SOP rule kinds follow the table in `00-domain.md`; `compliance_rule`
+notices are always `must_display`.
+
+Both axes are returned for every (carrier, jurisdiction): the carrier would
+write it, and the SOP says do not submit. Both the winner and the loser are
+returned, each with its axis and reason. Hiding the carrier's published
+position when an SOP overrides it is how a producer ends up unable to explain
+their own recommendation to an underwriter.
+
+### Subject key
+
+Two statements conflict only if they share a **subject key**: (carrier entity
+or program, jurisdiction, LOB, class) after applicability matching. A national
+statement and a state exception do not "conflict" in the sense of competing;
+the more specific one scopes the national one. Different subject keys never
+contend. This definition is a domain assumption and is in `docs/verify.md`.
+
+## The ordered list
+
+This is the only precedence list in the specification. `PLAN.md` defers to it.
+
+Within an authority level, compare in this order and stop at the first
+difference:
+
+1. **Recency.** More recent `effective_date` wins, at day precision. A date
+   stated only as a month or year is compared at that coarser precision and
+   counts as equal to any date inside it.
+2. **Specificity**, when dates are equal. Program beats entity; jurisdiction-
+   specific beats national; class beats LOB. (Appetite attaches to entity or
+   program, never group.)
+
+   **Until `verify.md` settles the recency-vs-specificity question, if step 1
+   and step 2 would pick different winners, return both as `unresolved` and do
+   not break the tie.**
+3. **Restrictiveness**, when dates and specificity are equal. The more
+   restrictive statement wins. The order, least to most restrictive, is
+   `target < acceptable < restricted < declined` for appetite and
+   `active < restricted < withdrawn` for status; `unknown` and `not_filed` have
+   no position and never win this step. A `conditionality`-hedged statement
+   ("may", "subject to") is less restrictive than the same unhedged statement.
+4. **Confidence**, when all three are equal — and only between statements whose
+   confidence came from the same `method`. Confidence across methods is not
+   comparable (an LLM's self-reported number is not calibrated); in that case
+   go to step 5.
+5. Otherwise return both and mark it unresolved. Do not break the tie.
+
+**Recency comes first, and restrictiveness last, deliberately.** Put
+restrictiveness above recency and a carrier can never loosen its appetite in
+our system: the 2025 "restricted" outranks the 2026 "target" for ever, and the
+producer is told no on a risk the carrier now wants. The failure is invisible,
+because a false no is never reported by anyone.
+
+A missing `effective_date` is not recent. It loses step 1 to any dated
+statement. An inferred date loses to a stated one **only when the two dates are
+equal**; otherwise the dates are compared as given.
+
+### Across levels
+
+On the fact axis, authority level is compared before any of the above, and
+recency does not cross it: a 2023 carrier-to-agency email still beats a 2026
+published guide on the underwriting fact, because the carrier said it to *this* agency and the
+guide is addressed to nobody. This is a domain assumption, not a derivation —
+it is in `docs/verify.md` and should be checked with a carrier relations
+manager before Phase F.
+
+## Gaps
+
+A gap is a first-class output. "No appetite established for US-WY" is the
+correct answer when nothing says otherwise. Never infer from a neighbouring
+state, never infer from the carrier's national posture, never infer from a
+sibling program.
+
+## Eligibility
+
+Before recommending, check `tenant_carrier_appointments` for the jurisdiction
+and the line of authority. A perfect appetite match with no appointment is a
+warning, not a recommendation.
+
+## Multi-state agencies
+
+An agency licensed in several states asks questions that span them. The
+behaviour:
+
+- A request with empty `filters.jurisdictions` uses the tenant's licensed set,
+  and says so (`jurisdiction_basis`). Aravali does not infer states from text.
+- A question naming several states returns a per-state answer, never a
+  merged one. "Carrier A writes this in 3 of your 5 states" with the three
+  named.
+- Where two states disagree, that disagreement is the answer. Collapsing it
+  to the majority position is the failure mode to avoid.
+
+## Carrier expansion
+
+When a carrier enters a new state, the old rows are not wrong — they were
+right for their period. Insert a new `carrier_jurisdiction_status` row with
+its own `effective_from`; close the old one with `effective_to`. Queries are
+always as-of. An answer given in March must remain explainable in June.

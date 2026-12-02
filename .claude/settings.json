@@ -1,0 +1,43 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(make:*)",
+      "Bash(pytest:*)",
+      "Bash(ruff:*)",
+      "Bash(black:*)",
+      "Bash(mypy:*)",
+      "Bash(alembic:*)",
+      "Bash(docker compose:*)",
+      "Bash(git status)",
+      "Bash(git diff:*)",
+      "Bash(git log:*)",
+      "Read(//home/**)",
+      "Edit(core/**)",
+      "Edit(api/**)",
+      "Edit(worker/**)",
+      "Edit(tests/**)"
+    ],
+    "deny": [
+      "Read(.env)",
+      "Read(.env.*)",
+      "Read(**/secrets/**)",
+      "Read(**/*.pem)",
+      "Bash(git push:*)",
+      "Bash(aws:*)",
+      "Bash(psql:*production*)"
+    ]
+  },
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "f=\"$CLAUDE_TOOL_FILE_PATH\"; case \"$f\" in *.py) out=$(ruff check \"$f\" 2>&1); [ -n \"$out\" ] && echo \"ruff: $out\"; black --check -q \"$f\" 2>/dev/null || echo \"black: $f is not formatted. Run: black $f\"; n=$(wc -l < \"$f\"); [ \"$n\" -gt 400 ] && echo \"WARNING: $f is $n lines, over the 400-line cap. Split it.\"; ;; esac; exit 0"
+          }
+        ]
+      }
+    ]
+  }
+}

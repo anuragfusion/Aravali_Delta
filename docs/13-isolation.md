@@ -1,0 +1,166 @@
+# Isolation
+
+Four layers. A single layer is one bug away from a cross-tenant disclosure,
+which in this domain is a reportable incident, not a defect.
+
+| Layer | Mechanism | What it really is |
+|---|---|---|
+| 1 | `tenant_id` from the validated JWT claim. Never from a body or a header | Trusts whoever mints the claim. FBSPL AI is the only caller and mints tenant claims, so this layer is only as strong as FBSPL AI |
+| 2 | Postgres RLS on `current_setting('app.tenant_id')`, plus the DB roles | **The enforced boundary.** Tests concentrate here |
+| 3 | Per-scope indexes | A performance measure, not isolation (`02-schema.md` #5) |
+| 4 | Per-tenant KMS keys | Covers object storage only; chunk and SOP text sit in Postgres |
+
+The JWT contract (issuer, JWKS, audience, `sub`/`role`/business-unit claims,
+service versus user tokens, revocation) is defined in Phase A, before any route
+is written.
+
+## Two queues, two roles
+
+One worker process holding both tenant and GLOBAL privileges is a single bug
+away from a tenant upload writing shared knowledge.
+
+| Queue | DB role | Writes |
+|---|---|---|
+| `tenant-ingest` | `aravali_tenant` | tenant scopes only. **No GLOBAL grant** |
+| `global-ingest` | `aravali_global` | GLOBAL only |
+
+The job payload carries a **run id and nothing else**. The worker reads the
+tenant and the scope from `ingestion_runs` in Postgres. Payloads live in
+Redis, and tenant context does not belong in Redis — a payload field that
+decides privilege is a privilege decision made in a cache.
+
+"Fails closed" means: a `tenant-ingest` job with no tenant on its run row
+raises. A `global-ingest` job has no tenant by design and is not an error —
+the two queues are what make that distinction expressible at all.
+
+## The connection-pool case
+
+This is the one that gets shipped. A pooled connection carries
+`app.tenant_id` from whoever used it last. If the next checkout does not set
+it, RLS silently evaluates against the previous tenant.
+
+The rule: `app.tenant_id` is set with `SET LOCAL` inside the transaction, so
+it cannot outlive it. A connection returned to the pool with a session-level
+setting still on it is a bug, and the test below must catch it.
+
+## Phase ownership
+
+Isolation is built up across phases, not all at once. This table is canonical;
+`CLAUDE.md` and `PLAN.md` defer to it.
+
+| Phase | Owns |
+|---|---|
+| A | RLS policies with `FORCE ROW LEVEL SECURITY`, separate migration and app roles, `SET LOCAL` discipline, the two-queue role split, and the harness |
+| B | Tenant-aware ledger writes — every insert and retire carries a scope |
+| E | Retrieval scope isolation — partial indexes, the cache key, parallel scopes |
+| G | Endpoint-level and end-to-end tests across every route, plus offboarding |
+
+A test lands in the phase that first makes it meaningful, and is never
+deleted afterwards. Writing all eleven in Phase A means nine of them assert
+against code that does not exist.
+
+## The suite — never deleted once written
+
+**This is the single list of never-delete tests.** `CLAUDE.md` §6 refers here.
+A test lands in the phase that first makes it meaningful (ADR 0010 C9).
+
+| Phase | Test |
+|---|---|
+| A | `test_pooled_connection_does_not_inherit_tenant_context` |
+| A | `test_global_write_denied_from_tenant_role` |
+| A | `test_global_is_readable_by_all_tenants` |
+| A | `test_tenant_cannot_read_other_tenant` (at the DB, as the app role) |
+| A | `test_cross_tenant_reference_rejected` (composite FK, S1) |
+| A | `test_tenant_id_shape_check_rejects_separators` |
+| B | `test_worker_job_without_tenant_context_fails_closed` |
+| B | `test_single_crawl_never_deletes` |
+| B | `test_retire_over_threshold_halts` |
+| B | `test_quarantined_replacement_never_retires_predecessor` |
+| D | `test_unknown_jurisdiction_returns_empty_not_all` |
+| D | `test_quarantine_on_missing_required_metadata` |
+| D | `test_null_reference_value_is_not_false` |
+| D2 | `test_withdrawal_indexes_immediately` |
+| D/E | `test_exclusion_not_satisfied_by_expanded_concept` (ontology owner phase) |
+| E | `test_cache_key_differs_across_jurisdictions` |
+| E | `test_retrieval_cache_key_includes_tenant_id`, `…includes_include_global`, `…includes_submission_id` |
+| G | `test_tenant_cannot_read_other_tenant_via_every_endpoint` |
+| G | `test_jwt_claim_wins_over_body_tenant_id` (mismatch is 403, not a merge) |
+| G | `test_tenant_deletion_removes_vectors_and_ledger_rows` (counts rows before and after) |
+| G | `test_tier3_content_never_enters_vector_store` |
+| H | `test_tenant_group_sharing_denied_when_not_enabled` |
+| H | `test_tenant_group_sharing_scoped_to_enabled_content_kinds` |
+| H | `test_level2_never_auto_promotes_to_global`, `test_level2_unconfirmed_is_quarantined` |
+| H | `test_tenant_data_never_trains_a_shared_model` |
+
+"Fails closed" is the standard throughout: a missing tenant context raises,
+it never defaults to GLOBAL and never defaults to no filter.
+
+## RLS specifics the policies must get right
+
+- **`FORCE ROW LEVEL SECURITY`** on every tenant table. A table owner bypasses
+  RLS without it, and migrations run as an owner.
+- Migrations and the application use **different roles**. The isolation suite
+  runs as the app role, or it proves nothing.
+- `current_setting('app.tenant_id')` raises when unset; the two-argument form
+  returns NULL and is **fail-open** if the policy then compares loosely. The
+  policy must fail closed on both NULL and empty string.
+- The write `WITH CHECK` excludes `'GLOBAL'` for the app role. Read may
+  include it; write never.
+- `GLOBAL` is not a tenant, so either a reserved `tenants` row exists — and is
+  then explicitly excluded from the offboarding procedure — or the FK is
+  dropped. Decide; do not leave it to a migration author.
+- The two parallel scope queries each need their own transaction and their own
+  `SET LOCAL`. Thread pools and contextvars are the known way to lose this.
+- **Group sharing needs a second setting.** One `app.tenant_id` cannot express
+  "this tenant plus the enabled content of its groups". Set
+  `app.group_scopes` alongside it, resolved server-side from
+  `tenant_group_sharing` at request start — never from anything the caller
+  sends. Enforcing sharing outside RLS would mean layer 2 does not cover it,
+  and layer 2 is the layer that holds when the others have a bug.
+- **Ops tables get their own policies.** "GLOBAL is readable by all" is a rule
+  for *content*. Applied to `sources_registry` it exposes auth-walled portal
+  URLs; applied to `ingestion_runs` it exposes halted diffs and crawl health
+  to every tenant. Ops tables are readable by their owning tenant and by the
+  service role, and GLOBAL ops rows by the service role alone.
+- **`GLOBAL` as a FK target — decided:** a reserved `tenants` row with
+  `tenant_id = 'GLOBAL'` exists so the FKs hold, and the offboarding procedure
+  carries an explicit guard refusing to run against it. A test asserts the
+  refusal. The alternative — dropping the FKs — loses referential integrity on
+  every tenant table to solve one row.
+- **Level-2 is quarantined until a human confirms it** (ADR 0010 D2). No chunk
+  carries rank 50 while unconfirmed.
+- **Promotion counts** (PLAN H) are computed by a service role and shown only to
+  FBSPL reviewers, never to an agency user: even a bare number discloses that
+  other tenants hold the content.
+- A `global-ingest` job whose run row carries a tenant **fails**, in the same
+  way a `tenant-ingest` job with no tenant fails. The check runs in both
+  directions or it only catches the mistake nobody makes.
+
+## Deletion
+
+Tenant offboarding erases, in this order, with a per-store receipt:
+
+`feedback_events` → `captured_interactions` → `query_traces` → `llm_spend`
+→ cache keys (`arv:{env}:*:{tenant_id}:*`) → `submission_profiles` →
+`submissions` → `clients` → `sop_rules` → `underwriting_predicates` →
+`appetite_rows` → `carrier_jurisdiction_status` → `vector_store` →
+`chunk_ledger` → `documents` → `ingestion_runs` → `crawl_attempts` →
+`sources_registry` → `tenant_carrier_appointments` → `tenant_jurisdictions` →
+`tenant_users` → `business_units` → `tenant_group_sharing` →
+`tenant_group_members` → `corpus_epochs` (the tenant's row) → `virtual_keys`
+(and LiteLLM's own spend schema) → object storage → `tenants`.
+
+Receipts are written to `audit_log` with the tenant id **as text, with no FK to
+`tenants`**, so they outlive the tenant row. `audit_log` is the one table
+offboarding does not erase.
+
+Order is load-bearing because the FKs do not cascade, by design. GLOBAL rows
+are never touched. The KMS key is revoked last.
+
+Two things the KMS key does not cover: chunk text and SOP text sit in
+Postgres, not object storage, so revoking the key does not erase them — the
+rows must actually be deleted. And backups and WAL retain the data for the
+retention window; state that window in the tenant agreement rather than
+implying immediate erasure. A deletion that leaves
+orphan vectors is a deletion that did not happen. Test it by counting rows
+before and after, not by calling the delete function and asserting it returned.
