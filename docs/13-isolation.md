@@ -95,6 +95,11 @@ A test lands in the phase that first makes it meaningful (ADR 0010 C9).
 | B | `test_the_ontology_writer_can_neither_insert_nor_set_review_columns` (invariant 8) |
 | B | `test_a_body_too_large_to_scan_is_refused_not_skipped` (invariant 18) |
 | B | `test_every_input_changes_the_key` (invariant 14) |
+| B | `test_another_tenants_chunk_is_not_found_and_nothing_changes` (ADR 0014) |
+| B | `test_the_request_role_still_cannot_set_confirmation_directly` (ADR 0014) |
+| B | `test_ingest_roles_cannot_call_the_chunk_review_functions` (ADR 0014) |
+| B | `test_no_application_role_can_call_the_edge_review_functions` (invariant 8) |
+| B | `test_only_a_named_reviewer_may_review` (ADR 0014) |
 | D | `test_unknown_jurisdiction_returns_empty_not_all` |
 | D | `test_quarantine_on_missing_required_metadata` |
 | D | `test_null_reference_value_is_not_false` |

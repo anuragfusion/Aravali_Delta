@@ -119,4 +119,5 @@ and licensing vocabulary are all unloaded (NULL or empty), so no answer can yet 
 of them. That changes when `jurisdiction_line_rules` or a lines-of-authority seed is loaded:
 each such load needs a sourced row here first.
 | A tiny source (below `halt_min_live_chunks`) whose every chunk vanishes in one crawl is treated as a swapped document and halted for review, even though the 30% rule does not apply to it | `core/hashing/delta.py` `_check_halt` | Real crawls of small sources; the crawler's content-shape check for login walls and error pages (Phase C or later) is still unbuilt | A legitimate full restructure of a small source or SOP halts once for review |
+| The reviewer path trusts two token claims, `sub` (who) and `role = reviewer` (may review), that the real token issuer has not defined yet | `api/deps/auth.py` `get_reviewer` | Agree the claim names with whoever builds the issuer; confirm a reviewer is an agency user, not FBSPL staff | Who can bring level-2 content live. Wrong claims make review either unreachable or too open |
 
