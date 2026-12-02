@@ -62,6 +62,59 @@ silent error in every derived answer.
 | How a provider's auth failure surfaces through LiteLLM (HTTP code in the error body) was checked for OpenAI only; Azure, Gemini, Anthropic and Bedrock reasons fall back to the proxy status | `core/llm/tenant_models.py` `_provider_status` | One bad-key call per provider | The reason shown when a key is refused |
 | Removing a model while a call is in flight: behaviour inside LiteLLM is untested | `core/llm/byo.py` | A concurrent call/remove test against the real proxy | Remove and replace-key semantics |
 | `halt_min_live_chunks` (20) and `crawl_interval_seconds` (6 h) are my defaults; the spec says only "a setting" and "one crawl interval" | `core/config/settings.py` | Measure real source sizes and crawl cadence | Whether small sources halt too easily, and how soon a second absence may confirm |
-| Level-2 (`carrier_to_agency`) chunks are quarantined as `awaiting_human_confirmation` at insert, so they never go live until a reviewer path exists (Phase D+) | `core/hashing/apply.py` `_initial_state` | Ruling on invariant 19 options (a)/(b) | Level-2 content is inert until that path is built |
+| Level-2 (`carrier_to_agency`) chunks are quarantined as `awaiting_human_confirmation` at insert, so they never go live until a reviewer path exists (Phase D+) | `core/hashing/apply.py` `_initial_state` | Ruled: option (b), ADR 0012. The reviewer path that confirms chunks is not built | Level-2 content is inert until that path is built |
 | Uploaded sources (`upload`, `email`) retire absent chunks in the same run, subject to the 30% halt | `core/models/ingest.py` `SourceRow.is_upload` | Product decision on partial uploads | A partial upload that omits rules retires them |
 
+
+## Audit of 2026-12-03: what the code actually asserts
+
+Method: grep of every `# VERIFY:` marker and of the seeds, migrations, settings, core, api and
+worker for jurisdiction lists, regimes, class systems and licensing vocabulary. No marker was
+removed and no value was changed. "Depends now" means code or a test that exists today.
+
+### The important correction
+
+The first table in this file lists `seeds/jurisdictions.py` as the place that holds the
+monopolistic-state list and the own-class-system list. **It does not.** The seed contains no such
+values: it loads 69 jurisdictions (code, country, name, kind) and nothing else, and a unit test
+(`test_seed_rows_state_no_unverified_fact`) fails if a regulator, a market flag or a regime is
+added. Those claims currently live only in this document, as beliefs. Nothing in code depends on
+them. Several other rows above name files that do not exist yet (`core/resolution/placement.py`,
+`core/resolution/authority.py`, `seeds/loa.py`, `core/ontology/seed_edges.py`): they describe
+where the claim *will* be used.
+
+### Every `# VERIFY:` marker in the tree
+
+| Marker location | Claim it guards | What would settle it | Depends now? |
+|---|---|---|---|
+| `seeds/jurisdictions.py:6` | Regulator name per jurisdiction | Each regulator's own site | No: column ships NULL |
+| `seeds/jurisdictions.py:8` | Monopolistic-state list, per line; every filing regime; per-state class systems | Current regulator or rating-bureau pages (not NCCI/ISO content, which may be licensed) | No: `jurisdiction_line_rules` is empty |
+| `seeds/jurisdictions.py:65` | Territories have their own insurance codes, so are loaded but never expanded into | Territory regulator sites | **Yes**: `test_all_states_means_51_never_the_territories` asserts "all states" is 50 plus DC |
+| `migrations/versions/0004_carrier.py:26` | AM Best ratings may be licensed content | AM Best terms | No: column is unpopulated |
+| `ops/model_catalog.yaml:6` | Catalog model ids drift | Re-read LiteLLM's registry | Yes: the dropdown contents |
+| `ops/litellm/config.yaml:7` | Bedrock model ids and regional availability | A live call per alias (done once, 2026-12-02) | Yes: `extract` and `classify` |
+| `ops/litellm/config.yaml:53` | The key `turn_off_message_logging` is the right name in the LiteLLM version in use, so prompts are not stored | Read LiteLLM's docs for the pinned version, then confirm in the proxy's spend log that no prompt text is kept | **Yes, and it was not in this file before**: a wrong key name silently keeps prompts, which can contain chunk text and tenant data |
+
+### Domain facts asserted in code with no marker
+
+| Claim | Where | What would confirm or refute it | Depends now? |
+|---|---|---|---|
+| "All states" means the 50 states plus DC (51), never territories | `seeds/jurisdictions.py` `kind` values, `tests/unit/test_seed_data.py` | Carrier or regulator usage of "all states" and "nationwide" (see the DC/AK/HI row above) | Test only; retrieval does not exist yet |
+| DC is a `district`, the five territories are `territory`, Canada has 10 provinces and 3 territories | `seeds/jurisdictions.py` | ISO 3166-2 and Statistics Canada (geography, low risk) | Test only |
+| There are exactly five filing regimes: prior approval, file and use, use and file, flex rating, no file | `migrations/versions/0003_reference.py` CHECK (already listed above as "complete enumeration") | NAIC or state material | Schema constraint: a sixth regime is rejected by the database, not mapped wrongly |
+| Class systems are exactly NAICS, SIC, NCCI, ISO_GL, state_wc | `0003_reference.py`, `0006_structured.py` CHECKs | Rating bureau and carrier guide usage | Schema constraint |
+| Appetite values are exactly target, acceptable, restricted, declined, unknown, and "restricted" is stricter than "acceptable" | `0005_content.py`, `0006_structured.py` CHECKs | A carrier relations manager; the guides themselves, which differ in vocabulary | Schema constraint; the ordering will drive resolution later |
+| Appointment types are exactly direct, wholesaler, MGA | `0007_tenant.py` | Agency operations; carrier agreements | Schema constraint |
+| SOP rule kinds and directives (prohibit, prefer, require, warn) are a complete set | `0008_sop_rules.py` | Real agency SOPs | Schema constraint; SOP extraction in Phase D |
+| Licence type and lines-of-authority codes are free text and free arrays, with no vocabulary seeded | `0007_tenant.py` `licence_type`, `loa_codes` | NIPR and state licensing material | No: deliberately unconstrained so nothing is guessed. Licence matching cannot be correct until a vocabulary exists |
+| Boilerplate in carrier documents looks like page numbers, "printed on" lines and `sid`/`token`/`utm_*` URL parameters | `core/hashing/normalise.py` | Run it over real carrier PDFs and HTML and diff the result | **Yes**: a wrong pattern would either miss a regenerated PDF (extra work) or strip real content (silent loss). Tested on synthetic text only |
+| Only US and Canada exist as countries for tenants, carriers and jurisdictions | `0002_tenants.py`, `0003_reference.py`, `0004_carrier.py` CHECKs | Product scope | Schema constraint |
+
+### What currently depends on an unverified domain fact
+
+Only three things in running code lean on a domain assumption: the 51-state definition of "all
+states" (a test), the boilerplate patterns in the normaliser, and the vocabularies frozen into
+CHECK constraints. The expansion of a jurisdiction, the monopolistic-state list, filing regimes
+and licensing vocabulary are all unloaded (NULL or empty), so no answer can yet be wrong because
+of them. That changes when `jurisdiction_line_rules` or a lines-of-authority seed is loaded:
+each such load needs a sourced row here first.
