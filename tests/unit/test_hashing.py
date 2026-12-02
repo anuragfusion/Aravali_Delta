@@ -35,3 +35,21 @@ def test_session_ids_in_urls_are_dropped() -> None:
 
 def test_whitespace_collapses_and_order_is_preserved() -> None:
     assert normalise("b   c\n\n\n\na") == "b c\na"
+
+
+def test_a_number_alone_on_a_line_is_content_not_a_page_number() -> None:
+    """A changed limit or code must change the content hash, or Gate 2 loses the edit silently."""
+    a = "Revenue limit\n5000000\nClass\n238160"
+    b = "Revenue limit\n10000000\nClass\n999999"
+    assert "5000000" in normalise(a) and "238160" in normalise(a)
+    assert content_hash(normalise(a)) != content_hash(normalise(b))
+
+
+def test_explicit_page_markers_are_still_dropped() -> None:
+    body = "Body line"
+    for marker in ("Page 3", "page 3 of 12", "- 3 -", "-3-"):
+        assert normalise(f"{body}\n{marker}") == body
+
+
+def test_a_bare_year_or_code_line_survives() -> None:
+    assert normalise("Effective\n2025\nroofing") == "Effective\n2025\nroofing"
