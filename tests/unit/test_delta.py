@@ -79,6 +79,29 @@ def test_exactly_the_threshold_does_not_halt() -> None:
     assert len(compute_delta(old, new, CFG).replaced) == 3
 
 
-def test_below_the_minimum_count_a_small_source_never_halts() -> None:
+def test_below_the_minimum_count_a_partial_change_does_not_halt() -> None:
     old = _wide(4)
-    assert len(compute_delta(old, [], CFG).absent) == 4
+    d = compute_delta(old, [inc("t0", "p0"), inc("t1", "p1")], CFG)  # 2 of 4 absent
+    assert len(d.absent) == 2
+
+
+def test_every_live_chunk_vanishing_halts_even_in_a_tiny_source() -> None:
+    """A login wall or error page replaces the whole document: nothing survives. The minimum
+    count must not let that through, or two stable crawls confirm it and retire everything."""
+    with pytest.raises(HaltForReview) as e:
+        compute_delta(_wide(3), [inc("Please sign in", "Login")], CFG)
+    assert e.value.proposed["absent"] == 3
+
+
+def test_an_empty_crawl_of_a_source_with_chunks_halts() -> None:
+    with pytest.raises(HaltForReview):
+        compute_delta(_wide(1), [], CFG)
+
+
+def test_a_first_crawl_with_nothing_live_never_halts() -> None:
+    assert len(compute_delta([], [inc("a", "p1")], CFG).to_embed) == 1
+
+
+def test_a_small_source_edited_in_place_is_not_a_vanishing() -> None:
+    d = compute_delta([live("old", "p1", "s1")], [inc("new", "p1", "s1")], CFG)
+    assert len(d.replaced) == 1  # same slot: positively replaced, not absent
