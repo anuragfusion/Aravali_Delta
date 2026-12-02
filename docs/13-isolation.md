@@ -90,6 +90,11 @@ A test lands in the phase that first makes it meaningful (ADR 0010 C9).
 | B | `test_ingest_roles_cannot_confirm_anything` (ADR 0012) |
 | B | `test_a_quarantined_chunk_cannot_be_indexed_however_the_row_is_labelled` (migration 0016) |
 | B | `test_a_chunk_cannot_leave_live_while_it_is_indexed` (migration 0016) |
+| B | `test_the_request_path_never_sees_a_quarantined_fact` (ADR 0013) |
+| B | `test_curated_without_a_reviewer_is_refused` (invariant 8) |
+| B | `test_the_ontology_writer_can_neither_insert_nor_set_review_columns` (invariant 8) |
+| B | `test_a_body_too_large_to_scan_is_refused_not_skipped` (invariant 18) |
+| B | `test_every_input_changes_the_key` (invariant 14) |
 | D | `test_unknown_jurisdiction_returns_empty_not_all` |
 | D | `test_quarantine_on_missing_required_metadata` |
 | D | `test_null_reference_value_is_not_false` |

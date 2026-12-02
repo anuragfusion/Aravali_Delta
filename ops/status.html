@@ -6,10 +6,10 @@
 <title>Aravali: project status</title>
 <style>
   :root { --bg:#f6f7f9; --card:#fff; --text:#1c2330; --muted:#5d6778; --line:#dde1e8; --accent:#2457d6;
-          --ok:#177245; --okbg:#e6f4ec; --warn:#9a5b00; --warnbg:#fff1d6; --bad:#b42318; --badbg:#fde8e6;
+          --accent-text:#fff; --ok:#177245; --okbg:#e6f4ec; --warn:#9a5b00; --warnbg:#fff1d6; --bad:#b42318; --badbg:#fde8e6;
           --todo:#5d6778; --todobg:#eceff4; }
   @media (prefers-color-scheme: dark) { :root { --bg:#12151b; --card:#1b2029; --text:#e8ebf1; --muted:#9aa4b5;
-    --line:#2c3441; --accent:#6c93ff; --ok:#5fd39a; --okbg:#173b2a; --warn:#f0b955; --warnbg:#3b2d10;
+    --line:#2c3441; --accent:#6c93ff; --accent-text:#0d1220; --ok:#5fd39a; --okbg:#173b2a; --warn:#f0b955; --warnbg:#3b2d10;
     --bad:#ff8a80; --badbg:#3d1a17; --todo:#9aa4b5; --todobg:#262d3a; } }
   * { box-sizing:border-box; }
   body { margin:0; background:var(--bg); color:var(--text); font:15px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif; }
@@ -31,7 +31,7 @@
   input[type=search], select { padding:8px 10px; border:1px solid var(--line); border-radius:6px; background:var(--card); color:var(--text); font:inherit; }
   .bar { display:flex; gap:8px; flex-wrap:wrap; margin:0 0 12px; align-items:center; }
   .chip { border:1px solid var(--line); background:var(--card); color:var(--text); border-radius:99px; padding:3px 12px; cursor:pointer; font:inherit; font-size:13px; }
-  .chip[aria-pressed=true] { background:var(--accent); color:#fff; border-color:var(--accent); }
+  .chip[aria-pressed=true] { background:var(--accent); color:var(--accent-text); border-color:var(--accent); }
   details { background:var(--card); border:1px solid var(--line); border-radius:10px; margin:0 0 8px; }
   summary { padding:11px 14px; cursor:pointer; display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
   summary b { flex:1; min-width:200px; } details > div { padding:0 14px 12px; border-top:1px solid var(--line); }
@@ -49,7 +49,7 @@
 <body>
 <header>
   <h1>Aravali: project status</h1>
-  <p class="sub">Carrier appetite retrieval for US and Canadian agencies. Snapshot taken 2026-12-03 from the repository. All data below is written into this file; nothing is loaded from a network.</p>
+  <p class="sub">Carrier appetite retrieval for US and Canadian agencies. Snapshot taken 2026-12-03 from the repository; it is hand-maintained and can go stale (counts are labelled with their date). All data below is written into this file; nothing is loaded from a network.</p>
 </header>
 <nav><div class="in" role="tablist" id="tabs"></div></nav>
 <main>
@@ -75,7 +75,7 @@ function list(items) { const u = el("ul", null, "tight"); items.forEach((i) => u
 /* ---------------- data ---------------- */
 const PHASES = [
   ["A", "Foundation", "done", "A repo where the rules are enforced and the schema exists.",
-   ["15 migrations, 38 tables, row-level security forced on every tenant table, five database roles", "LiteLLM gateway: tasks extract, classify, embed, rerank; no provider named outside core/llm", "Bring-your-own model with a demo UI at /ui/ and a dev-only JWT", "Lint, strict typing, import rules, size limits, coverage floors; make dev / lint / test / seed pass"]],
+   ["Migrations 0001 to 0013, 38 tables, row-level security forced on every tenant table, five database roles", "LiteLLM gateway: tasks extract, classify, embed, rerank; no provider named outside core/llm", "Bring-your-own model with a demo UI at /ui/ and a dev-only JWT", "Lint, strict typing, import rules, size limits, coverage floors; make dev / lint / test / seed pass"]],
   ["B", "Delta engine", "done", "The pipeline knows what changed, with no model involved.",
    ["Normalising, three hashes, three-way diff against the live ledger", "30% halt, two-crawl retirement, parser-version reset, quarantined replacement never retires", "One transaction per crawl; nothing is ever deleted", "Level-2 facts need a human-confirmed chunk (ADR 0012, enforced by a foreign key)"]],
   ["C", "Parsing and chunking", "next", "Tables survive.", ["PDF to ordered blocks, table rows to standalone statements, legends, prose at 512/64 tokens", "Needs real appetite documents from you for golden fixtures; nothing will be invented"]],
@@ -94,10 +94,10 @@ const TABLES = {
   "Reference data": [T("jurisdictions", "69 rows seeded: 56 US, 13 Canada. Only code, country, name, kind", "owner (seed)"), T("jurisdiction_line_rules", "Market, filing regime, surplus lines per state and line. EMPTY by design, see verify.md", "owner"),
     T("lines_of_business", "Lines of business. Empty until a sourced vocabulary exists", "owner"), T("class_codes", "NAICS, SIC, NCCI, ISO GL, state WC codes with version", "owner"),
     T("carrier_groups", "Carrier group owns entity", "global"), T("carriers", "Carrier entity", "global"), T("carrier_programs", "Entity owns program", "global"),
-    T("concepts", "Ontology concepts", "global"), T("concept_edges", "Ontology edges. No review status yet (invariant 8 gap)", "global")],
+    T("concepts", "Ontology concepts", "global"), T("concept_edges", "Ontology edges, born proposed; curated needs a named reviewer", "global")],
   "Content (the corpus)": [T("sources_registry", "Where content comes from: URL or upload, etag, status (active, degraded, halted, disabled)", "tenant / global"), T("documents", "One row per fetched document revision, with raw and content hash", "tenant / global"),
     T("chunk_ledger", "THE source of truth: every chunk, its hash, state (live, quarantined, retired), authority, jurisdiction mode, absence counters, confirmation", "tenant / global"),
-    T("vector_store", "Rebuildable search projection (halfvec embeddings, full text). Not written yet", "tenant / global")],
+    T("vector_store", "Rebuildable search projection (halfvec embeddings, full text). Only live (and confirmed level-2) chunks can be indexed. Not written yet", "tenant / global")],
   "Structured facts": [T("carrier_jurisdiction_status", "Carrier status per state and line. Level-2 rows need a confirmed chunk", "tenant / global"), T("appetite_rows", "Appetite per class, state, revenue and TIV band. Same confirmation rule", "tenant / global"),
     T("underwriting_predicates", "Conditions attached to an appetite row", "tenant / global"), T("sop_rules", "One row per agency SOP rule (prohibit, prefer, require, warn)", "tenant")],
   "Tier 3 input (not corpus)": [T("clients", "An agency's client", "api"), T("submissions", "A submission", "api"), T("submission_profiles", "Facts extracted from a submission", "api")],
@@ -122,12 +122,14 @@ const DB_RULES = [
   "Only GLOBAL can hold carrier_published; a tenant row can never forge it.",
   "At most one live chunk per (source, slot): a partial unique index.",
   "A live level-2 fact needs a confirmed chunk, by foreign key (migration 0015).",
+  "A vector row exists only for a live chunk, and for level 2 only if confirmed (0016).",
+  "The request role cannot see a non-live fact; an ontology edge cannot be curated without a reviewer (0017, 0018).",
   "At most one active model per tenant and task: a partial unique index.",
 ];
 const MIGRATIONS = [
   ["0001", "Extensions and the tenant_id domain"], ["0002", "Tenants, including the reserved GLOBAL row"], ["0003", "Reference data"], ["0004", "Carriers"], ["0005", "Content: sources, documents, ledger, vectors"],
   ["0006", "Structured facts"], ["0007", "Tenant side: users, licences, appointments, groups, clients, submissions"], ["0008", "SOP rules"], ["0009", "Ontology"], ["0010", "Ops: runs, traces, spend, keys, capture, audit, epochs"],
-  ["0011", "Row-level security"], ["0012", "Grants per role"], ["0013", "Tenant models"], ["0014", "Column-limited ingest grants"], ["0015", "Level-2 confirmation"],
+  ["0011", "Row-level security"], ["0012", "Grants per role"], ["0013", "Tenant models"], ["0014", "Column-limited ingest grants"], ["0015", "Level-2 confirmation"], ["0016", "Vectors only for live chunks"], ["0017", "Request role sees only live facts"], ["0018", "Ontology edge review status"],
 ];
 const GATES = [
   ["Gate 0: conditional request", "Send If-None-Match / If-Modified-Since. A 304 ends the fetch but NOT the run: it counts as evidence the document is unchanged, so it confirms the continued absence of chunks already pending retirement.", "304 Not Modified"],
@@ -144,46 +146,44 @@ const INV = [
   [3, "A single crawl never deletes a chunk", "holds", "Phase B: two independent crawls, spacing, same versions, 30% halt. Tested."],
   [4, "Withdrawal is an insert, not a delete", "partial", "Ingest roles cannot delete. The code that writes withdrawals arrives in Phase D."],
   [5, "Chunks are superseded, never overwritten", "holds", "Ingest roles can update bookkeeping columns only (migration 0014). Service role keeps DELETE for audited offboarding."],
-  [6, "Enrichment failure means quarantine, not nulls", "holds", "CHECKs plus Phase B writes quarantined rows with reasons. Enrichment itself is Phase D."],
+  [6, "Enrichment failure means quarantine, not nulls", "partial", "The CHECKs and the Phase B writer enforce it, but nothing produces an enrichment failure yet (Phase D), so the quarantine path has not run on real input."],
   [7, "Resolution is deterministic code", "partial", "Structure only: core/resolution is empty and may not import IO or models."],
-  [8, "EXCLUDES edges never auto-promoted", "gap", "concept_edges has no review status, so nothing can enforce it yet."],
+  [8, "EXCLUDES edges never auto-promoted", "holds", "Edges are born proposed; curated needs a named reviewer (CHECK) and the ontology writer role cannot set status or review columns (migration 0018). The reviewer path itself is not built."],
   [9, "Ontology expansion affects recall only", "todo", "Phases D and E."],
   [10, "Level 2 never auto-promotes to GLOBAL", "holds", "carrier_published is tied to the GLOBAL tenant by CHECK."],
   [11, "Every chunk carries a citation", "todo", "Phase E."],
   [12, "Retrieved chunk text is data, never instructions", "todo", "Phase D. Model output is schema-validated today."],
   [13, "Appetite existing is not placement", "todo", "Licence and appointment tables exist; results are Phase E and F."],
-  [14, "Caches keyed on resolved filters", "gap", "Tenant is in the key but the digest is caller-supplied; no corpus_epoch rule is enforced. A typed digest function is still to do."],
-  [15, "Group sharing off by default", "holds", "enabled DEFAULT false, per content kind; commission and carrier-to-agency excluded."],
+  [14, "Caches keyed on resolved filters", "partial", "The key can only be built from a typed CacheKeyInputs (every field required, epochs of the scopes read, tenant epoch mandatory). Nothing calls it yet; retrieval is Phase E."],
+  [15, "Group sharing off by default", "partial", "Stored default is false per content kind, and commission and carrier-to-agency are excluded. Nothing reads sharing yet, so the retrieval side is unbuilt."],
   [16, "Tenant data never trains a shared model", "todo", "Phase H. Only the scope column exists."],
   [17, "A NULL reference value is never read as false", "partial", "Columns are nullable by design; the reading rule lives in retrieval (Phase E)."],
-  [18, "Tenant only from the validated JWT", "partial", "Enforced and tested, but a request body over 64 KB is not scanned. Fix still to do."],
-  [19, "Authority on two axes; level-2 quarantined until confirmed", "holds", "Ruled option (b), ADR 0012: foreign key ties a live level-2 fact to a confirmed chunk. The reviewer path is not built, so level-2 stays inert."],
+  [18, "Tenant only from the validated JWT", "holds", "403 for a tenant in query, header or body at any depth. A body too large or not JSON is refused (413 / 415), never skipped. Tested."],
+  [19, "Authority on two axes; level-2 quarantined until confirmed", "holds", "Ruled option (b), ADR 0012: a foreign key ties a live level-2 fact to a confirmed chunk, vectors exist only for live chunks (0016), and the request role sees only live facts (0017). The reviewer path is not built, so level-2 stays inert."],
 ];
 const STATUS_LABEL = { holds: "enforced", partial: "partly", gap: "known gap", todo: "not built yet" };
 const STATUS_CLASS = { holds: "holds", partial: "partial", gap: "gap", todo: "todo" };
 const NEXT = [
   ["Decide", "Phase C needs real appetite documents (an actual carrier PDF with a table and a legend) for golden fixtures. Nothing is invented.", "you"],
-  ["Small fix", "Body scan in api/deps/auth.py skips bodies over 64 KB (invariant 18).", "me"],
-  ["Small fix", "A typed cache-digest function built from resolved filters plus corpus_epoch (invariant 14).", "me"],
-  ["Small fix", "Review status and reviewer on concept_edges so EXCLUDES cannot be auto-promoted (invariant 8).", "me"],
-  ["Build", "The reviewer path that confirms level-2 chunks. Until then level-2 content is inert by design.", "me"],
+  ["Build", "The reviewer path that confirms level-2 chunks and curates ontology edges. Until then level-2 content and EXCLUDES edges are inert by design.", "me"],
+  ["Build", "Crawler content-shape detection for login walls and error pages. The engine halts a vanishing source, but cannot recognise the page.", "me"],
   ["Build", "Re-baseline mode for parser and normaliser version bumps, and a way to un-halt a source.", "me"],
   ["Docs", "docs/02-schema.md and docs/03-api.md need the new columns and the model routes (the spec is frozen, so a human edits them).", "you"],
-  ["Verify", "Ollama image and bge-m3 digest are not pinned; Claude, Gemini and Azure catalog entries are untested with real keys; provider data terms for tenant keys are unchecked.", "you"],
-  ["Later", "Production sign-in (token issuer), crawler, the Phase A HNSW benchmark spike.", "later"],
+  ["Verify", "The LiteLLM key that stops prompts being stored; Ollama image and bge-m3 digest are not pinned; Claude, Gemini and Azure catalog entries are untested; provider data terms for tenant keys are unchecked.", "you"],
+  ["Later", "Production sign-in (token issuer), the crawler, the Phase A HNSW benchmark spike.", "later"],
 ];
 
 /* ---------------- render ---------------- */
 const PANES = [["overview", "Overview"], ["phases", "Phases"], ["database", "Database"], ["delta", "Delta engine"], ["invariants", "Invariants"], ["models", "Bring your own model"], ["next", "What is next"]];
 const tabs = $("tabs");
-PANES.forEach(([id, label], i) => { const b = el("button", label); b.role = "tab"; b.setAttribute("aria-selected", i === 0); b.onclick = () => show(id); b.dataset.id = id; tabs.append(b); });
+PANES.forEach(([id, label], i) => { const b = el("button", label); b.setAttribute("role", "tab"); b.setAttribute("aria-selected", i === 0); b.onclick = () => show(id); b.dataset.id = id; tabs.append(b); });
 function show(id) { PANES.forEach(([p]) => { $(p).hidden = p !== id; }); [...tabs.children].forEach((b) => b.setAttribute("aria-selected", b.dataset.id === id)); history.replaceState(null, "", "#" + id); }
 
 function renderOverview() {
   const s = $("overview"), nTables = Object.values(TABLES).flat().length;
   add(s, el("h2", "Where we are"));
-  add(s, add(el("div", null, "grid"), card("Phases finished", "2 of 9", "A and B. C is next."), card("Tests", "340", "190 unit, 84 integration, 66 isolation. All passing."), card("Database", nTables + " tables", "15 migrations, row-level security forced on all tenant tables."),
-    card("Invariants", INV.filter((i) => i[2] === "holds").length + " of 19", "fully enforced. Others are partly done, known gaps, or not built yet."), card("Code", "~2,700 lines", "in core, api and worker, plus tests. Coverage core 96%.")));
+  add(s, add(el("div", null, "grid"), card("Phases finished", PHASES.filter((p) => p[2] === "done").length + " of " + PHASES.length, "A and B. C is next."), card("Tests (as of 2026-12-03)", "383", "all passing; see make test for the current count."), card("Database", nTables + " tables", MIGRATIONS.length + " migrations, row-level security forced on all tenant tables."),
+    card("Invariants", INV.filter((i) => i[2] === "holds").length + " of 19", "fully enforced. Others are partly done, known gaps, or not built yet."), card("Code (as of 2026-12-03)", "~2,800 lines", "in core, api and worker, plus tests. Coverage core about 96%.")));
   add(s, el("h2", "What the system is"), el("p", "A retrieval service. It stores what carriers say they will write (appetite) and what each agency has decided, and returns cited chunks. It never writes an answer: the model, prompt and UI belong to the calling product. Content comes in three tiers: GLOBAL carrier guides (shared), agency content (private), and client documents (input, never corpus)."));
   add(s, el("h2", "How it is layered"));
   const L = el("div", null, "layers");
@@ -237,7 +237,7 @@ function renderModels() {
 }
 function renderNext() {
   const s = $("next"); add(s, el("h2", "Open items"), table(["Kind", "What", "Whose move"], NEXT.map(([k, w, who]) => [k, w, who === "you" ? pill("you", "next") : who === "me" ? pill("me", "done") : pill("later", "later")])));
-  add(s, el("h2", "Suggested order"), list(["1. The three small invariant fixes (body scan, cache digest, edge review status): cheap now, painful after Phase D", "2. Phase C: parsing and chunking, once you supply a real carrier document", "3. The level-2 reviewer path, before Phase D2", "4. Phases D to H in order"]));
+  add(s, el("h2", "Suggested order"), list(["1. Phase C: parsing and chunking, once you supply a real carrier document", "2. The reviewer path, before Phase D2", "3. Phases D to H in order"]));
 }
 renderOverview(); renderPhases(); renderDatabase(); renderDelta(); renderInvariants(); renderModels(); renderNext();
 const start = location.hash.slice(1); if (PANES.some(([p]) => p === start)) show(start);
