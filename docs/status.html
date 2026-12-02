@@ -1,0 +1,246 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Aravali: project status</title>
+<style>
+  :root { --bg:#f6f7f9; --card:#fff; --text:#1c2330; --muted:#5d6778; --line:#dde1e8; --accent:#2457d6;
+          --ok:#177245; --okbg:#e6f4ec; --warn:#9a5b00; --warnbg:#fff1d6; --bad:#b42318; --badbg:#fde8e6;
+          --todo:#5d6778; --todobg:#eceff4; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#12151b; --card:#1b2029; --text:#e8ebf1; --muted:#9aa4b5;
+    --line:#2c3441; --accent:#6c93ff; --ok:#5fd39a; --okbg:#173b2a; --warn:#f0b955; --warnbg:#3b2d10;
+    --bad:#ff8a80; --badbg:#3d1a17; --todo:#9aa4b5; --todobg:#262d3a; } }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:15px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif; }
+  header { padding:22px 20px 0; max-width:1100px; margin:0 auto; }
+  h1 { margin:0 0 2px; font-size:24px; } .sub { color:var(--muted); margin:0 0 14px; }
+  nav { position:sticky; top:0; background:var(--bg); border-bottom:1px solid var(--line); z-index:5; }
+  nav .in { max-width:1100px; margin:0 auto; padding:0 12px; display:flex; gap:2px; flex-wrap:wrap; }
+  nav button { background:none; border:0; border-bottom:3px solid transparent; color:var(--muted); padding:10px 12px;
+               font:inherit; cursor:pointer; } nav button[aria-selected=true] { color:var(--text); border-color:var(--accent); font-weight:600; }
+  main { max-width:1100px; margin:0 auto; padding:18px 20px 70px; }
+  section[hidden] { display:none; }
+  .grid { display:grid; gap:12px; grid-template-columns:repeat(auto-fit,minmax(210px,1fr)); }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:14px 16px; }
+  .card h3 { margin:0 0 4px; font-size:15px; } .big { font-size:30px; font-weight:700; line-height:1.1; }
+  .muted { color:var(--muted); } .small { font-size:13px; }
+  .pill { display:inline-block; font-size:12px; padding:1px 9px; border-radius:99px; font-weight:600; white-space:nowrap; }
+  .done,.holds { background:var(--okbg); color:var(--ok); } .partial,.next { background:var(--warnbg); color:var(--warn); }
+  .gap,.violated { background:var(--badbg); color:var(--bad); } .todo,.later { background:var(--todobg); color:var(--todo); }
+  input[type=search], select { padding:8px 10px; border:1px solid var(--line); border-radius:6px; background:var(--card); color:var(--text); font:inherit; }
+  .bar { display:flex; gap:8px; flex-wrap:wrap; margin:0 0 12px; align-items:center; }
+  .chip { border:1px solid var(--line); background:var(--card); color:var(--text); border-radius:99px; padding:3px 12px; cursor:pointer; font:inherit; font-size:13px; }
+  .chip[aria-pressed=true] { background:var(--accent); color:#fff; border-color:var(--accent); }
+  details { background:var(--card); border:1px solid var(--line); border-radius:10px; margin:0 0 8px; }
+  summary { padding:11px 14px; cursor:pointer; display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+  summary b { flex:1; min-width:200px; } details > div { padding:0 14px 12px; border-top:1px solid var(--line); }
+  details > div > :first-child { margin-top:10px; }
+  table { border-collapse:collapse; width:100%; font-size:14px; } th,td { text-align:left; padding:6px 8px; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { color:var(--muted); font-weight:600; font-size:13px; } code { font:13px ui-monospace,Menlo,monospace; background:var(--todobg); padding:1px 5px; border-radius:4px; }
+  h2 { font-size:19px; margin:26px 0 8px; } h2:first-child { margin-top:4px; }
+  .steps { display:flex; gap:8px; flex-wrap:wrap; margin:6px 0 12px; }
+  .step { flex:1; min-width:150px; text-align:left; background:var(--card); border:1px solid var(--line); border-radius:10px; padding:10px 12px; cursor:pointer; color:var(--text); font:inherit; }
+  .step[aria-pressed=true] { border-color:var(--accent); box-shadow:0 0 0 2px var(--accent) inset; }
+  .layers { display:grid; gap:8px; } .layer { background:var(--card); border:1px solid var(--line); border-left:4px solid var(--accent); border-radius:8px; padding:10px 14px; }
+  ul.tight { margin:6px 0; padding-left:20px; } ul.tight li { margin:3px 0; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Aravali: project status</h1>
+  <p class="sub">Carrier appetite retrieval for US and Canadian agencies. Snapshot taken 2026-12-03 from the repository. All data below is written into this file; nothing is loaded from a network.</p>
+</header>
+<nav><div class="in" role="tablist" id="tabs"></div></nav>
+<main>
+  <section id="overview"></section>
+  <section id="phases" hidden></section>
+  <section id="database" hidden></section>
+  <section id="delta" hidden></section>
+  <section id="invariants" hidden></section>
+  <section id="models" hidden></section>
+  <section id="next" hidden></section>
+</main>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const el = (tag, text, cls) => { const e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; };
+const pill = (label, cls) => el("span", label, "pill " + cls);
+const add = (parent, ...kids) => { kids.forEach((k) => k && parent.append(k)); return parent; };
+const card = (title, big, note) => add(el("div", null, "card"), el("h3", title), big && el("div", big, "big"), note && el("div", note, "muted small"));
+function table(head, rows) { const t = el("table"), h = el("tr"); head.forEach((c) => h.append(el("th", c)));
+  t.append(h); rows.forEach((r) => { const tr = el("tr"); r.forEach((c) => { const td = el("td"); c instanceof Node ? td.append(c) : (td.textContent = c); tr.append(td); }); t.append(tr); }); return t; }
+function list(items) { const u = el("ul", null, "tight"); items.forEach((i) => u.append(el("li", i))); return u; }
+
+/* ---------------- data ---------------- */
+const PHASES = [
+  ["A", "Foundation", "done", "A repo where the rules are enforced and the schema exists.",
+   ["15 migrations, 38 tables, row-level security forced on every tenant table, five database roles", "LiteLLM gateway: tasks extract, classify, embed, rerank; no provider named outside core/llm", "Bring-your-own model with a demo UI at /ui/ and a dev-only JWT", "Lint, strict typing, import rules, size limits, coverage floors; make dev / lint / test / seed pass"]],
+  ["B", "Delta engine", "done", "The pipeline knows what changed, with no model involved.",
+   ["Normalising, three hashes, three-way diff against the live ledger", "30% halt, two-crawl retirement, parser-version reset, quarantined replacement never retires", "One transaction per crawl; nothing is ever deleted", "Level-2 facts need a human-confirmed chunk (ADR 0012, enforced by a foreign key)"]],
+  ["C", "Parsing and chunking", "next", "Tables survive.", ["PDF to ordered blocks, table rows to standalone statements, legends, prose at 512/64 tokens", "Needs real appetite documents from you for golden fixtures; nothing will be invented"]],
+  ["D", "Enrichment", "todo", "Chunks are findable, and unknown stays unknown.", ["Jurisdiction modes, the twelve questions, quarantine on failure, ontology seed and expansion"]],
+  ["D2", "Structured extraction", "todo", "appetite_rows and carrier_jurisdiction_status have a producer.", ["Needs the reviewer path that confirms level-2 chunks"]],
+  ["E", "Retrieval", "todo", "The right chunk is reachable, and the wrong state never matches.", ["Scoping, dense and lexical search, fusion, rerank, cache keyed on resolved filters and corpus_epoch"]],
+  ["F", "Resolution", "todo", "The answer is decided by code, not by the model.", ["Authority, recency, gaps, eligibility. Pure code with no IO"]],
+  ["G", "API and isolation", "todo", "A tenant cannot reach another tenant's data by any route.", ["Production sign-in (the real token issuer), the retrieve API, the full isolation suite"]],
+  ["H", "Agency content", "todo", "SOPs and carrier-to-agency material behave correctly.", ["SOP rules, level-2 handling, training capture and its gates"]],
+];
+const T = (name, note, writer) => ({ name, note, writer });
+const TABLES = {
+  "Tenancy": [T("tenants", "One row per agency, plus the reserved GLOBAL row", "service"), T("tenant_users", "Users and their roles inside an agency", "service"), T("business_units", "Optional agency subdivisions", "service"),
+    T("tenant_jurisdictions", "Where the agency is licensed: licence type, lines of authority, surplus lines flag", "service"), T("tenant_carrier_appointments", "Which carriers appoint the agency, per state, direct / wholesaler / MGA", "service"),
+    T("tenant_groups", "Groups of agencies (no tenant_id: service role only)", "service"), T("tenant_group_members", "Group membership", "service"), T("tenant_group_sharing", "Sharing per content kind, OFF by default", "service")],
+  "Reference data": [T("jurisdictions", "69 rows seeded: 56 US, 13 Canada. Only code, country, name, kind", "owner (seed)"), T("jurisdiction_line_rules", "Market, filing regime, surplus lines per state and line. EMPTY by design, see verify.md", "owner"),
+    T("lines_of_business", "Lines of business. Empty until a sourced vocabulary exists", "owner"), T("class_codes", "NAICS, SIC, NCCI, ISO GL, state WC codes with version", "owner"),
+    T("carrier_groups", "Carrier group owns entity", "global"), T("carriers", "Carrier entity", "global"), T("carrier_programs", "Entity owns program", "global"),
+    T("concepts", "Ontology concepts", "global"), T("concept_edges", "Ontology edges. No review status yet (invariant 8 gap)", "global")],
+  "Content (the corpus)": [T("sources_registry", "Where content comes from: URL or upload, etag, status (active, degraded, halted, disabled)", "tenant / global"), T("documents", "One row per fetched document revision, with raw and content hash", "tenant / global"),
+    T("chunk_ledger", "THE source of truth: every chunk, its hash, state (live, quarantined, retired), authority, jurisdiction mode, absence counters, confirmation", "tenant / global"),
+    T("vector_store", "Rebuildable search projection (halfvec embeddings, full text). Not written yet", "tenant / global")],
+  "Structured facts": [T("carrier_jurisdiction_status", "Carrier status per state and line. Level-2 rows need a confirmed chunk", "tenant / global"), T("appetite_rows", "Appetite per class, state, revenue and TIV band. Same confirmation rule", "tenant / global"),
+    T("underwriting_predicates", "Conditions attached to an appetite row", "tenant / global"), T("sop_rules", "One row per agency SOP rule (prohibit, prefer, require, warn)", "tenant")],
+  "Tier 3 input (not corpus)": [T("clients", "An agency's client", "api"), T("submissions", "A submission", "api"), T("submission_profiles", "Facts extracted from a submission", "api")],
+  "Operations": [T("ingestion_runs", "One row per run, including no-ops and halts, with halt reason and proposed diff", "worker"), T("crawl_attempts", "Fetch attempts", "worker"), T("corpus_epochs", "A counter per scope (tenant or GLOBAL:carrier) bumped on writes; feeds the cache key", "worker"),
+    T("query_traces", "Append-only trace of retrieval calls", "api"), T("llm_spend", "Per call model spend", "gateway"), T("virtual_keys", "LiteLLM virtual keys per tenant and task", "service"),
+    T("captured_interactions", "Training capture. scope is global_only or tenant", "api"), T("feedback_events", "Feedback signals", "api"), T("audit_log", "Append-only audit receipts; no update or delete for anyone", "service")],
+  "Bring your own model": [T("tenant_models", "A tenant's saved models: alias and gateway id only, never the key. One active per tenant and task", "api")],
+};
+const ROLES = [
+  ["aravali_owner", "Migrations and seeding only. Subject to row-level security like everyone else."],
+  ["aravali_api", "The request path. Reads own tenant plus GLOBAL, appends traces and spend, manages tenant_models. Cannot edit or delete evidence."],
+  ["aravali_tenant", "Tenant-ingest worker. Writes tenant content only (RLS stops any GLOBAL write). Updates only bookkeeping columns on the ledger. Cannot set confirmation."],
+  ["aravali_global", "Global-ingest worker. Writes GLOBAL content only. Same column limits."],
+  ["aravali_service", "Ops and offboarding. Full rights, kept for the audited tenant erase. Cannot touch audit_log updates or deletes."],
+];
+const DB_RULES = [
+  "Every tenant table has tenant_id NOT NULL (no default) and RLS both ENABLED and FORCED.",
+  "app_tenant() reads the transaction-local setting and fails closed: no context means no rows.",
+  "Composite foreign keys carry tenant_id, so a row in tenant A can never cite a row in tenant B.",
+  "Unknown or varies_unspecified jurisdiction mode must store an empty array (database CHECK).",
+  "A live chunk needs a jurisdiction mode; an unenriched chunk is quarantined with a reason.",
+  "Only GLOBAL can hold carrier_published; a tenant row can never forge it.",
+  "At most one live chunk per (source, slot): a partial unique index.",
+  "A live level-2 fact needs a confirmed chunk, by foreign key (migration 0015).",
+  "At most one active model per tenant and task: a partial unique index.",
+];
+const MIGRATIONS = [
+  ["0001", "Extensions and the tenant_id domain"], ["0002", "Tenants, including the reserved GLOBAL row"], ["0003", "Reference data"], ["0004", "Carriers"], ["0005", "Content: sources, documents, ledger, vectors"],
+  ["0006", "Structured facts"], ["0007", "Tenant side: users, licences, appointments, groups, clients, submissions"], ["0008", "SOP rules"], ["0009", "Ontology"], ["0010", "Ops: runs, traces, spend, keys, capture, audit, epochs"],
+  ["0011", "Row-level security"], ["0012", "Grants per role"], ["0013", "Tenant models"], ["0014", "Column-limited ingest grants"], ["0015", "Level-2 confirmation"],
+];
+const GATES = [
+  ["Gate 0: conditional request", "Send If-None-Match / If-Modified-Since. A 304 ends the fetch but NOT the run: it counts as evidence the document is unchanged, so it confirms the continued absence of chunks already pending retirement.", "304 Not Modified"],
+  ["Gate 1: raw hash", "SHA-256 of the bytes. Unchanged: record the crawl time, confirm pending absences, stop. Zero chunk writes.", "ingest twice, second run writes nothing"],
+  ["Gate 2: content hash", "Normalise first (strip page numbers, printed-on dates, session ids, boilerplate; collapse whitespace). A nightly regenerated PDF with an identical body stops here.", "cosmetic change, identical content hash"],
+  ["Gate 3: chunk diff", "Compare chunk hashes to live chunks. New slot: to_embed. Same hash: touch last_seen only. Same slot, different text: replaced. Missing: a retirement CANDIDATE, never an action. chunk_hash = sha256(text + 0x1F + stable_path); stable_path has no ordinals, so inserting a row at the top of a 200-row table creates exactly one chunk.", "one edit writes exactly one chunk"],
+  ["Safety: 30% halt", "If replacements plus absences exceed 30% of the source's live chunks (and the source has at least 20), the run halts and stores nothing: no hash, no etag, no last_changed_at. It records the reason and the proposed diff, and sets the source to halted for review. Replacements count because a parser regression garbles text at unchanged paths.", "12 of 30 changed, halted"],
+  ["Retirement: two crawls", "Absent with no replacement: first crawl records first_absent_at and versions (count 1). A second crawl counts only if it is at least one crawl interval later and under the same parser and normaliser versions. A different version resets to 1. Reappearing resets to 0. Uploads are explicit revisions and retire in the same run. Retire means state = retired; the row is never deleted.", "single crawl never retires"],
+  ["Quarantine", "A chunk that cannot be live is stored quarantined WITH a reason (enrichment failed or missing; level-2 awaiting human confirmation). A quarantined replacement never retires its predecessor: the old chunk stays live and is flagged stale.", "quarantined replacement leaves predecessor live"],
+];
+const INV = [
+  [1, "No agency path writes GLOBAL", "holds", "Database refuses it (RLS WITH CHECK); a tenant run cannot even see a GLOBAL source (tested)."],
+  [2, "Unknown jurisdiction is never all jurisdictions", "holds", "CHECK forces an empty array for unknown / varies_unspecified."],
+  [3, "A single crawl never deletes a chunk", "holds", "Phase B: two independent crawls, spacing, same versions, 30% halt. Tested."],
+  [4, "Withdrawal is an insert, not a delete", "partial", "Ingest roles cannot delete. The code that writes withdrawals arrives in Phase D."],
+  [5, "Chunks are superseded, never overwritten", "holds", "Ingest roles can update bookkeeping columns only (migration 0014). Service role keeps DELETE for audited offboarding."],
+  [6, "Enrichment failure means quarantine, not nulls", "holds", "CHECKs plus Phase B writes quarantined rows with reasons. Enrichment itself is Phase D."],
+  [7, "Resolution is deterministic code", "partial", "Structure only: core/resolution is empty and may not import IO or models."],
+  [8, "EXCLUDES edges never auto-promoted", "gap", "concept_edges has no review status, so nothing can enforce it yet."],
+  [9, "Ontology expansion affects recall only", "todo", "Phases D and E."],
+  [10, "Level 2 never auto-promotes to GLOBAL", "holds", "carrier_published is tied to the GLOBAL tenant by CHECK."],
+  [11, "Every chunk carries a citation", "todo", "Phase E."],
+  [12, "Retrieved chunk text is data, never instructions", "todo", "Phase D. Model output is schema-validated today."],
+  [13, "Appetite existing is not placement", "todo", "Licence and appointment tables exist; results are Phase E and F."],
+  [14, "Caches keyed on resolved filters", "gap", "Tenant is in the key but the digest is caller-supplied; no corpus_epoch rule is enforced. A typed digest function is still to do."],
+  [15, "Group sharing off by default", "holds", "enabled DEFAULT false, per content kind; commission and carrier-to-agency excluded."],
+  [16, "Tenant data never trains a shared model", "todo", "Phase H. Only the scope column exists."],
+  [17, "A NULL reference value is never read as false", "partial", "Columns are nullable by design; the reading rule lives in retrieval (Phase E)."],
+  [18, "Tenant only from the validated JWT", "partial", "Enforced and tested, but a request body over 64 KB is not scanned. Fix still to do."],
+  [19, "Authority on two axes; level-2 quarantined until confirmed", "holds", "Ruled option (b), ADR 0012: foreign key ties a live level-2 fact to a confirmed chunk. The reviewer path is not built, so level-2 stays inert."],
+];
+const STATUS_LABEL = { holds: "enforced", partial: "partly", gap: "known gap", todo: "not built yet" };
+const STATUS_CLASS = { holds: "holds", partial: "partial", gap: "gap", todo: "todo" };
+const NEXT = [
+  ["Decide", "Phase C needs real appetite documents (an actual carrier PDF with a table and a legend) for golden fixtures. Nothing is invented.", "you"],
+  ["Small fix", "Body scan in api/deps/auth.py skips bodies over 64 KB (invariant 18).", "me"],
+  ["Small fix", "A typed cache-digest function built from resolved filters plus corpus_epoch (invariant 14).", "me"],
+  ["Small fix", "Review status and reviewer on concept_edges so EXCLUDES cannot be auto-promoted (invariant 8).", "me"],
+  ["Build", "The reviewer path that confirms level-2 chunks. Until then level-2 content is inert by design.", "me"],
+  ["Build", "Re-baseline mode for parser and normaliser version bumps, and a way to un-halt a source.", "me"],
+  ["Docs", "docs/02-schema.md and docs/03-api.md need the new columns and the model routes (the spec is frozen, so a human edits them).", "you"],
+  ["Verify", "Ollama image and bge-m3 digest are not pinned; Claude, Gemini and Azure catalog entries are untested with real keys; provider data terms for tenant keys are unchecked.", "you"],
+  ["Later", "Production sign-in (token issuer), crawler, the Phase A HNSW benchmark spike.", "later"],
+];
+
+/* ---------------- render ---------------- */
+const PANES = [["overview", "Overview"], ["phases", "Phases"], ["database", "Database"], ["delta", "Delta engine"], ["invariants", "Invariants"], ["models", "Bring your own model"], ["next", "What is next"]];
+const tabs = $("tabs");
+PANES.forEach(([id, label], i) => { const b = el("button", label); b.role = "tab"; b.setAttribute("aria-selected", i === 0); b.onclick = () => show(id); b.dataset.id = id; tabs.append(b); });
+function show(id) { PANES.forEach(([p]) => { $(p).hidden = p !== id; }); [...tabs.children].forEach((b) => b.setAttribute("aria-selected", b.dataset.id === id)); history.replaceState(null, "", "#" + id); }
+
+function renderOverview() {
+  const s = $("overview"), nTables = Object.values(TABLES).flat().length;
+  add(s, el("h2", "Where we are"));
+  add(s, add(el("div", null, "grid"), card("Phases finished", "2 of 9", "A and B. C is next."), card("Tests", "340", "190 unit, 84 integration, 66 isolation. All passing."), card("Database", nTables + " tables", "15 migrations, row-level security forced on all tenant tables."),
+    card("Invariants", INV.filter((i) => i[2] === "holds").length + " of 19", "fully enforced. Others are partly done, known gaps, or not built yet."), card("Code", "~2,700 lines", "in core, api and worker, plus tests. Coverage core 96%.")));
+  add(s, el("h2", "What the system is"), el("p", "A retrieval service. It stores what carriers say they will write (appetite) and what each agency has decided, and returns cited chunks. It never writes an answer: the model, prompt and UI belong to the calling product. Content comes in three tiers: GLOBAL carrier guides (shared), agency content (private), and client documents (input, never corpus)."));
+  add(s, el("h2", "How it is layered"));
+  const L = el("div", null, "layers");
+  [["api/", "FastAPI. HTTP only: routing, JWT to tenant, validation. No business logic, no SQL."], ["worker/", "Ingestion jobs on arq. No HTTP."], ["core/", "The domain. config, models, db (the only SQL), llm (the only place naming a provider or model), hashing (delta engine), observability, retrieval/cache. Imports neither api nor worker."],
+   ["Postgres 16 + pgvector", "Source of truth. Row-level security does the tenant isolation, not application code."], ["LiteLLM proxy", "The only route to a model. Tasks extract, classify, embed (local bge-m3, never a fallback) and rerank (placeholder until Phase E)."], ["Redis (x2)", "One for the job queue, one for the cache. Never authoritative."]]
+    .forEach(([a, b]) => L.append(add(el("div", null, "layer"), el("b", a + "  "), el("span", b, "muted"))));
+  s.append(L);
+  add(s, el("h2", "What is enforced by tooling, not convention"), list(["import-linter: core never imports FastAPI, arq or boto3; resolution imports no IO or model code; api and worker never import sqlalchemy; only core.llm touches the gateway over HTTP", "ruff, mypy strict on core, 400-line file and 50-line function limits, coverage floors", "The isolation test suite is never deleted: a test, once written, stays"]));
+}
+function renderPhases() {
+  const s = $("phases");
+  PHASES.forEach(([id, name, st, goal, items]) => { const d = el("details"), sm = el("summary");
+    add(sm, pill(st === "done" ? "done" : st === "next" ? "next" : "not started", st === "done" ? "done" : st === "next" ? "next" : "later"), el("b", "Phase " + id + ": " + name), el("span", goal, "muted small"));
+    d.append(sm, add(el("div"), list(items))); d.open = st !== "todo" && st !== "later"; s.append(d); });
+}
+function renderDatabase() {
+  const s = $("database"), all = Object.entries(TABLES);
+  const bar = el("div", null, "bar"), q = el("input"); q.type = "search"; q.placeholder = "Search tables"; q.setAttribute("aria-label", "Search tables"); bar.append(q); s.append(bar);
+  const body = el("div"); s.append(body);
+  const draw = () => { body.replaceChildren(); const term = q.value.trim().toLowerCase();
+    all.forEach(([group, tables]) => { const rows = tables.filter((t) => !term || (t.name + " " + t.note).toLowerCase().includes(term)); if (!rows.length) return;
+      body.append(el("h2", group + " (" + rows.length + ")"), table(["Table", "What it holds", "Written by"], rows.map((t) => [el("code", t.name), t.note, t.writer]))); }); };
+  q.oninput = draw; draw();
+  add(s, el("h2", "Who can do what (five database roles)"), table(["Role", "Allowed"], ROLES.map(([r, d]) => [el("code", r), d])));
+  add(s, el("h2", "Rules the database itself enforces"), list(DB_RULES));
+  add(s, el("h2", "Migrations, in order"), table(["#", "Concern"], MIGRATIONS));
+  add(s, el("h2", "What is deliberately empty"), list(["jurisdiction_line_rules, lines_of_business and class_codes ship empty: monopolistic states, filing regimes, surplus lines and class systems are unverified and a guessed value would become an answer. See docs/verify.md.", "vector_store is not written yet (embedding and retrieval come in Phases D and E).", "regulator_name on jurisdictions is NULL for all 69 rows."]));
+}
+function renderDelta() {
+  const s = $("delta"); add(s, el("h2", "How a crawl is applied (Phase B)"), el("p", "Click a step. This is one transaction: parsing, enrichment and embedding happen before it opens, and no model is called inside it.", "muted"));
+  const steps = el("div", null, "steps"), detail = el("div", null, "card"); s.append(steps, detail);
+  GATES.forEach((g, i) => { const b = el("button", g[0], "step"); b.onclick = () => { [...steps.children].forEach((c) => c.setAttribute("aria-pressed", c === b));
+      detail.replaceChildren(el("h3", g[0]), el("p", g[1]), add(el("p", null, "small muted"), document.createTextNode("Proved by test: "), el("code", g[2]))); }; steps.append(b); if (i === 0) b.click(); });
+  add(s, el("h2", "Counts you can check"), list(["Ingest a document twice: second run writes zero chunks", "Edit one chunk of ten: exactly one new chunk, the old one retired with its lineage kept and revision + 1", "30 chunks, 12 garbled: run halts, ledger unchanged, source marked halted, proposed diff stored"]));
+}
+function renderInvariants() {
+  const s = $("invariants"), bar = el("div", null, "bar"); let active = "all";
+  const body = el("div"); const chips = [["all", "All"], ["holds", "Enforced"], ["partial", "Partly"], ["gap", "Known gap"], ["todo", "Not built yet"]];
+  chips.forEach(([k, label]) => { const c = el("button", label, "chip"); c.setAttribute("aria-pressed", k === "all"); c.onclick = () => { active = k; [...bar.children].forEach((x) => x.setAttribute("aria-pressed", x === c)); draw(); }; bar.append(c); });
+  s.append(bar, body);
+  const draw = () => { body.replaceChildren(); INV.filter((i) => active === "all" || i[2] === active).forEach(([n, rule, st, why]) => { const d = el("details"), sm = el("summary");
+      add(sm, pill(STATUS_LABEL[st], STATUS_CLASS[st]), el("b", n + ". " + rule)); d.append(sm, add(el("div"), el("p", why))); body.append(d); }); };
+  draw();
+}
+function renderModels() {
+  const s = $("models");
+  add(s, el("h2", "Bring your own model"), el("p", "A tenant can use its own model for extraction and classification. Try it at /ui/ on a running API (make dev), with a token from: uv run python -m ops.dev_token <agency> --create."));
+  add(s, list(["Catalog of 18 models across OpenAI, Azure OpenAI, Gemini, Anthropic and Bedrock. Catalog only: no free-text model names, Azure base URL must end .openai.azure.com", "The key goes once to LiteLLM, encrypted there. Aravali stores only an alias and a gateway id, never the key", "Save runs a one-word test call; a bad key stores nothing and leaves nothing behind in the gateway", "Several saved models per task; one active at a time; switch, replace key or remove at any time", "Only extract and classify. Never embed (vectors from different models are not comparable) and never for GLOBAL", "If the tenant's model fails, the call fails. There is no silent fallback to our model, because that would send their data to a provider they did not choose", "Verified end to end with a real Bedrock key (Kimi K2.5): extract used the tenant model, classify stayed on the standard one"]));
+  add(s, el("h2", "Default models (ours)"), table(["Task", "Model", "Fallback"], [["extract", "Kimi K2.5 (Bedrock)", "Nemotron Super"], ["classify", "Nemotron Nano (Bedrock)", "Nemotron Super"], ["embed", "bge-m3, local Ollama, 1024 dims", "none, ever"], ["rerank", "placeholder until Phase E", "none"]]));
+  add(s, el("h2", "Not yet verified"), list(["Claude, Gemini and Azure catalog entries have not been tried with real keys", "Whether each provider's terms allow processing a tenant's content under the tenant's own key", "How each provider's auth failures surface through LiteLLM (checked for OpenAI only)"]));
+}
+function renderNext() {
+  const s = $("next"); add(s, el("h2", "Open items"), table(["Kind", "What", "Whose move"], NEXT.map(([k, w, who]) => [k, w, who === "you" ? pill("you", "next") : who === "me" ? pill("me", "done") : pill("later", "later")])));
+  add(s, el("h2", "Suggested order"), list(["1. The three small invariant fixes (body scan, cache digest, edge review status): cheap now, painful after Phase D", "2. Phase C: parsing and chunking, once you supply a real carrier document", "3. The level-2 reviewer path, before Phase D2", "4. Phases D to H in order"]));
+}
+renderOverview(); renderPhases(); renderDatabase(); renderDelta(); renderInvariants(); renderModels(); renderNext();
+const start = location.hash.slice(1); if (PANES.some(([p]) => p === start)) show(start);
+</script>
+</body>
+</html>
