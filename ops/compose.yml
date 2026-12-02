@@ -1,0 +1,127 @@
+name: aravali
+
+x-app-env: &app-env
+  ENV: ${ENV:-dev}
+  PG_HOST: postgres
+  PG_PORT: "5432"
+  PG_DB: ${PG_DB:-aravali}
+  PG_OWNER_PASSWORD: ${PG_OWNER_PASSWORD}
+  PG_API_PASSWORD: ${PG_API_PASSWORD}
+  PG_TENANT_PASSWORD: ${PG_TENANT_PASSWORD}
+  PG_GLOBAL_PASSWORD: ${PG_GLOBAL_PASSWORD}
+  PG_SERVICE_PASSWORD: ${PG_SERVICE_PASSWORD}
+  PG_SUPERUSER_PASSWORD: ${PG_SUPERUSER_PASSWORD}
+  REDIS_QUEUE_URL: redis://redis-queue:6379/0
+  REDIS_CACHE_URL: redis://redis-cache:6379/0
+  LITELLM_URL: http://litellm:4000
+  LITELLM_MASTER_KEY: ${LITELLM_MASTER_KEY}
+  JWT_SECRET: ${JWT_SECRET:-}
+  EMBED_DIM: ${EMBED_DIM:-1024}
+  OTEL_ENDPOINT: ${OTEL_ENDPOINT:-}
+
+x-app: &app
+  build:
+    context: ..
+    dockerfile: ops/Dockerfile
+  environment: *app-env
+  depends_on:
+    postgres: {condition: service_healthy}
+    redis-queue: {condition: service_healthy}
+    redis-cache: {condition: service_healthy}
+
+services:
+  postgres:
+    # pgvector >= 0.8.0: iterative_scan arrived in 0.8.0, not 0.7.
+    image: pgvector/pgvector:0.8.0-pg16
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      PG_OWNER_PASSWORD: ${PG_OWNER_PASSWORD}
+      PG_API_PASSWORD: ${PG_API_PASSWORD}
+      PG_TENANT_PASSWORD: ${PG_TENANT_PASSWORD}
+      PG_GLOBAL_PASSWORD: ${PG_GLOBAL_PASSWORD}
+      PG_SERVICE_PASSWORD: ${PG_SERVICE_PASSWORD}
+      LITELLM_DB_PASSWORD: ${LITELLM_DB_PASSWORD}
+    ports: ["${PG_PORT:-5434}:5432"]
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d aravali"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  # Queue: ingestion stops if this is down. noeviction so jobs are never dropped.
+  redis-queue:
+    image: redis:7-alpine
+    command: ["redis-server", "--maxmemory-policy", "noeviction", "--appendonly", "yes"]
+    ports: ["6380:6379"]
+    healthcheck: {test: ["CMD", "redis-cli", "ping"], interval: 3s, timeout: 3s, retries: 20}
+
+  # Cache: queries run uncached if this is down. allkeys-lru is instance-wide.
+  redis-cache:
+    image: redis:7-alpine
+    command: ["redis-server", "--maxmemory", "256mb", "--maxmemory-policy", "allkeys-lru"]
+    ports: ["6381:6379"]
+    healthcheck: {test: ["CMD", "redis-cli", "ping"], interval: 3s, timeout: 3s, retries: 20}
+
+  ollama:
+    image: ollama/ollama:latest
+    ports: ["11434:11434"]
+    volumes: [ollama:/root/.ollama]
+
+  litellm:
+    image: ghcr.io/berriai/litellm:main-stable
+    command: ["--config", "/app/config.yaml", "--port", "4000"]
+    environment:
+      LITELLM_MASTER_KEY: ${LITELLM_MASTER_KEY}
+      STORE_MODEL_IN_DB: "True"  # tenant models added at runtime persist in LiteLLM's DB
+      # Encrypts stored provider keys. NEVER change it once models exist. Dev default only.
+      LITELLM_SALT_KEY: ${LITELLM_SALT_KEY:-sk-dev-salt-do-not-change}
+      LITELLM_DATABASE_URL: postgresql://litellm:${LITELLM_DB_PASSWORD}@postgres:5432/litellm
+      OLLAMA_API_BASE: http://ollama:11434
+      AWS_REGION: ${AWS_REGION:-}
+      AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:-}
+      AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:-}
+      AWS_BEARER_TOKEN_BEDROCK: ${AWS_BEARER_TOKEN_BEDROCK:-}  # Bedrock API key; LiteLLM reads it natively
+    volumes: ["./litellm/config.yaml:/app/config.yaml:ro"]
+    ports: ["4000:4000"]
+    depends_on:
+      postgres: {condition: service_healthy}
+
+  api:
+    <<: *app
+    command: ["uvicorn", "api.main:create_app", "--factory", "--host", "0.0.0.0", "--port", "8000", "--reload"]
+    ports: ["8000:8000"]
+    volumes: ["../api:/app/api", "../core:/app/core", "../worker:/app/worker"]  # not ..:/app: that hides the image .venv
+
+  # One worker per queue, each with its own DB role. A tenant job can never write GLOBAL.
+  worker-tenant:
+    <<: *app
+    command: ["arq", "worker.main.TenantWorkerSettings"]
+    volumes: ["../api:/app/api", "../core:/app/core", "../worker:/app/worker"]  # not ..:/app: that hides the image .venv
+
+  worker-global:
+    <<: *app
+    command: ["arq", "worker.main.GlobalWorkerSettings"]
+    volumes: ["../api:/app/api", "../core:/app/core", "../worker:/app/worker"]  # not ..:/app: that hides the image .venv
+
+  otel-collector:
+    profiles: ["observability"]
+    image: otel/opentelemetry-collector:latest
+    command: ["--config=/etc/otel/collector.yaml"]
+    volumes: ["./otel/collector.yaml:/etc/otel/collector.yaml:ro"]
+    ports: ["4318:4318"]
+
+  # Needed from Phase G (object storage). Image tag unverified: pin one before enabling.
+  minio:
+    profiles: ["storage"]
+    image: quay.io/minio/minio
+    command: ["server", "/data", "--console-address", ":9001"]
+    ports: ["9000:9000", "9001:9001"]
+    volumes: [miniodata:/data]
+
+volumes:
+  pgdata:
+  ollama:
+  miniodata:

@@ -1,0 +1,46 @@
+# The dropdown: the ONLY models a tenant may register (docs: BYO-model ADR).
+#
+# Source: the model registry bundled in the running LiteLLM image, read on 2026-12-02. That proves
+# LiteLLM knows the string; it does NOT prove the tenant's account can use it (region, access,
+# quota). The real check is the test call made when a tenant saves a model.
+# VERIFY: ids drift as providers release and retire models. Re-read the registry before adding.
+#
+# `fields` is what the form must ask for; `litellm_model` is the string sent to LiteLLM.
+# `{deployment}` is filled from the tenant's own Azure deployment name.
+# Only the extract and classify tasks are allowed: embeddings can never be tenant-supplied.
+
+tasks: [extract, classify]
+
+models:
+  # --- OpenAI ---------------------------------------------------------------------------
+  - {id: openai-gpt-5-5, provider: openai, label: "OpenAI GPT-5.5", litellm_model: "openai/gpt-5.5", fields: [api_key]}
+  - {id: openai-gpt-5-4, provider: openai, label: "OpenAI GPT-5.4", litellm_model: "openai/gpt-5.4", fields: [api_key]}
+  - {id: openai-gpt-5-4-mini, provider: openai, label: "OpenAI GPT-5.4 mini", litellm_model: "openai/gpt-5.4-mini", fields: [api_key]}
+  - {id: openai-gpt-5-4-nano, provider: openai, label: "OpenAI GPT-5.4 nano", litellm_model: "openai/gpt-5.4-nano", fields: [api_key]}
+
+  # --- Anthropic (direct API) -----------------------------------------------------------
+  - {id: anthropic-opus-5-5, provider: anthropic, label: "Claude Opus 5.5", litellm_model: "anthropic/claude-opus-5-5", fields: [api_key]}
+  - {id: anthropic-sonnet-5-5, provider: anthropic, label: "Claude Sonnet 5.5", litellm_model: "anthropic/claude-sonnet-5-5", fields: [api_key]}
+  - {id: anthropic-haiku-5-5, provider: anthropic, label: "Claude Haiku 5.5", litellm_model: "anthropic/claude-haiku-5-5", fields: [api_key]}
+
+  # --- Google Gemini (API key route; Vertex AI is not offered yet) ----------------------
+  - {id: gemini-2-5-pro, provider: gemini, label: "Gemini 2.5 Pro", litellm_model: "gemini/gemini-2.5-pro", fields: [api_key]}
+  - {id: gemini-2-5-flash, provider: gemini, label: "Gemini 2.5 Flash", litellm_model: "gemini/gemini-2.5-flash", fields: [api_key]}
+  - {id: gemini-2-5-flash-lite, provider: gemini, label: "Gemini 2.5 Flash-Lite", litellm_model: "gemini/gemini-2.5-flash-lite", fields: [api_key]}
+  - {id: gemini-3-1-pro-preview, provider: gemini, label: "Gemini 3.1 Pro (preview)", litellm_model: "gemini/gemini-3.1-pro-preview", fields: [api_key]}
+
+  # --- Azure OpenAI: the tenant names their own deployment ------------------------------
+  - id: azure-openai-deployment
+    provider: azure
+    label: "Azure OpenAI (your deployment)"
+    litellm_model: "azure/{deployment}"
+    fields: [api_key, api_base, api_version, deployment]
+    api_base_suffix: ".openai.azure.com"   # the base URL host must end with this
+
+  # --- AWS Bedrock: bearer-token API key plus the tenant's region -----------------------
+  - {id: bedrock-claude-sonnet-5-5, provider: bedrock, label: "Bedrock: Claude Sonnet 5.5", litellm_model: "bedrock/us.anthropic.claude-sonnet-5-5", fields: [api_key, aws_region_name]}
+  - {id: bedrock-claude-haiku-5-5, provider: bedrock, label: "Bedrock: Claude Haiku 5.5", litellm_model: "bedrock/us.anthropic.claude-haiku-5-5", fields: [api_key, aws_region_name]}
+  - {id: bedrock-kimi-k2-5, provider: bedrock, label: "Bedrock: Kimi K2.5", litellm_model: "bedrock/moonshotai.kimi-k2.5", fields: [api_key, aws_region_name]}
+  - {id: bedrock-nemotron-super, provider: bedrock, label: "Bedrock: Nemotron Super 120B", litellm_model: "bedrock/nvidia.nemotron-super-3-120b", fields: [api_key, aws_region_name]}
+  - {id: bedrock-nemotron-nano, provider: bedrock, label: "Bedrock: Nemotron Nano 30B", litellm_model: "bedrock/nvidia.nemotron-nano-3-30b", fields: [api_key, aws_region_name]}
+  - {id: bedrock-nova-pro, provider: bedrock, label: "Bedrock: Amazon Nova Pro", litellm_model: "bedrock/us.amazon.nova-pro-v1:0", fields: [api_key, aws_region_name]}
