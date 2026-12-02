@@ -15,23 +15,41 @@ from core.models.context import TenantContext, TenantContextError
 ALGORITHMS = ["HS256"]
 TENANT_NAMES = {"tenant_id", "tenant", "x-tenant-id", "x-tenant"}
 _MAX_BODY_SCAN = 64 * 1024
+_MAX_DEPTH = 8
 
 
 def _names_a_tenant(keys: list[str]) -> bool:
     return any(k.lower() in TENANT_NAMES for k in keys)
 
 
+def _all_keys(node: object, depth: int = 0) -> list[str]:
+    """Every object key at any depth: a tenant hidden in a nested object is still a tenant."""
+    if depth > _MAX_DEPTH:
+        raise HTTPException(422, "request body is nested too deeply")
+    if isinstance(node, dict):
+        return [*node, *(k for v in node.values() for k in _all_keys(v, depth + 1))]
+    if isinstance(node, list):
+        return [k for v in node for k in _all_keys(v, depth + 1)]
+    return []
+
+
 async def _body_keys(request: Request) -> list[str]:
-    if "json" not in request.headers.get("content-type", ""):
-        return []
+    """A body that cannot be scanned is REFUSED, not skipped: skipping would let a client that
+    names a tenant in a large or oddly typed body through without the 403 (invariant 18)."""
+    declared = request.headers.get("content-length", "")
+    if declared.isdigit() and int(declared) > _MAX_BODY_SCAN:
+        raise HTTPException(413, "request body is too large")
     raw = await request.body()
-    if not raw or len(raw) > _MAX_BODY_SCAN:
+    if not raw:
         return []
+    if len(raw) > _MAX_BODY_SCAN:
+        raise HTTPException(413, "request body is too large")
+    if "json" not in request.headers.get("content-type", ""):
+        raise HTTPException(415, "request bodies must be JSON")
     try:
-        body = json.loads(raw)
+        return _all_keys(json.loads(raw))
     except ValueError:
         return []  # malformed JSON is the schema validator's job to reject
-    return list(body) if isinstance(body, dict) else []
 
 
 def _decode(token: str, secret: str) -> dict[str, object]:

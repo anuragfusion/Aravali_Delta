@@ -100,6 +100,28 @@ async def test_a_tenant_in_the_json_body_is_403(settings: Settings) -> None:
     assert res.status_code == 403
 
 
+async def test_a_tenant_in_a_nested_object_is_403(settings: Settings) -> None:
+    body = {"task": "extract", "extra": {"deep": [{"tenant_id": "agy_other"}]}}
+    res = await call(settings, "POST", json=body, headers=bearer(settings))
+    assert res.status_code == 403
+
+
+async def test_a_body_too_large_to_scan_is_refused_not_skipped(settings: Settings) -> None:
+    body = {"label": "x" * (70 * 1024), "tenant_id": "agy_other"}
+    res = await call(settings, "POST", json=body, headers=bearer(settings))
+    assert res.status_code == 413
+
+
+async def test_a_non_json_body_is_refused(settings: Settings) -> None:
+    res = await call(
+        settings,
+        "POST",
+        content=b"tenant_id=agy_other",
+        headers=bearer(settings) | {"Content-Type": "application/x-www-form-urlencoded"},
+    )
+    assert res.status_code == 415
+
+
 async def test_without_a_configured_secret_every_request_is_refused(settings: Settings) -> None:
     unconfigured = settings.model_copy(update={"jwt_secret": None})
     res = await call(unconfigured, headers={"Authorization": "Bearer anything"})
