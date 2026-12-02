@@ -13,7 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.config.settings import Settings
 from core.db.repositories import documents as docs
-from core.db.repositories import ledger
+from core.db.repositories import ledger, vectors
 from core.db.repositories import runs as run_repo
 from core.db.repositories import sources as src
 from core.hashing.delta import compute_delta
@@ -102,6 +102,7 @@ async def _replace(r: _Run, old: LiveChunk, new: IncomingChunk) -> None:
         await _insert(r, new, old.lineage_id, old.revision + 1)
         await ledger.touch_stale(r.session, [old.chunk_id])
         return
+    await vectors.delete_vectors(r.session, [old.chunk_id])  # the index never outlives `live`
     await ledger.touch_retire(r.session, old.chunk_id, r.req.now)  # frees the live slot first
     new_id, _ = await _insert(r, new, old.lineage_id, old.revision + 1)
     await ledger.touch_link_successor(r.session, old.chunk_id, new_id)
@@ -113,6 +114,7 @@ async def _absence(r: _Run, chunk: LiveChunk) -> None:
     policy = AbsencePolicy(timedelta(seconds=s.crawl_interval_seconds), s.retire_confirmations)
     decision = advance_absence(chunk, r.req.now, r.versions, policy, r.source.is_upload)
     if decision.action == "retire":
+        await vectors.delete_vectors(r.session, [chunk.chunk_id])
         await ledger.touch_retire(r.session, chunk.chunk_id, r.req.now)
         r.retired += 1
     elif decision.action == "record":
