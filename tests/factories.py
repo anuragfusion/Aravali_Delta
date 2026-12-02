@@ -92,8 +92,14 @@ async def make_chunk(
         "retired_at": None,
         "quarantine_reason": None,
         "chunk_kind": "prose",
+        "confirmed_by": None,
     }
     row.update(over)
+    if row["authority_type"] == "carrier_to_agency" and row["state"] == "live":
+        row.setdefault("confirmed_by", None)
+        row["confirmed_by"] = (
+            row["confirmed_by"] or "reviewer-test"
+        )  # a live level-2 chunk is confirmed
     await s.execute(
         text(
             """
@@ -101,11 +107,12 @@ async def make_chunk(
               first_document_id, last_seen_document_id, chunk_hash, stable_path, display_path,
               ordinal, slot_key, text, token_count, chunk_kind, jurisdictions, jurisdiction_mode,
               authority_type, authority_rank, state, quarantine_reason, retired_at,
-              parser_version, normaliser_version, first_seen_at, last_seen_at)
+              parser_version, normaliser_version, first_seen_at, last_seen_at, confirmed_by, confirmed_at)
             VALUES (:chunk_id, :tenant_id, :lineage_id, :source_id, :doc, :doc, 'h', 'p', 'p', 0,
               :slot_key, 'test chunk', 2, :chunk_kind, CAST(:jurisdictions AS text[]), :mode,
               :authority_type, :authority_rank, :state, :quarantine_reason, :retired_at,
-              'p1', 'n1', now(), now())
+              'p1', 'n1', now(), now(), :confirmed_by,
+              CASE WHEN CAST(:confirmed_by AS text) IS NULL THEN NULL ELSE now() END)
             """
         ),
         row,
