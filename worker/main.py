@@ -1,0 +1,43 @@
+"""arq worker entrypoints. Two queues, two DB roles, two processes (docs/13)."""
+
+from typing import Any
+
+from arq.connections import RedisSettings
+
+from core.config.settings import get_settings
+from core.models.runs import Queue
+from worker.jobs.noop import noop_job
+from worker.resources import build_resources
+
+
+async def _startup(queue: Queue, ctx: dict[str, Any]) -> None:
+    ctx["res"] = build_resources(get_settings(), queue)
+
+
+async def _shutdown(ctx: dict[str, Any]) -> None:
+    await ctx["res"].http.aclose()
+    await ctx["res"].engine.dispose()
+
+
+async def _tenant_startup(ctx: dict[str, Any]) -> None:
+    await _startup(Queue.TENANT, ctx)
+
+
+async def _global_startup(ctx: dict[str, Any]) -> None:
+    await _startup(Queue.GLOBAL, ctx)
+
+
+class TenantWorkerSettings:
+    functions = [noop_job]
+    queue_name = Queue.TENANT.value
+    on_startup = _tenant_startup
+    on_shutdown = _shutdown
+    redis_settings = RedisSettings.from_dsn(get_settings().redis_queue_url)
+
+
+class GlobalWorkerSettings:
+    functions = [noop_job]
+    queue_name = Queue.GLOBAL.value
+    on_startup = _global_startup
+    on_shutdown = _shutdown
+    redis_settings = RedisSettings.from_dsn(get_settings().redis_queue_url)

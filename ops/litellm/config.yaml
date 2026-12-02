@@ -1,0 +1,59 @@
+# LiteLLM Proxy config. This file and core/config/settings.py are the ONLY places a
+# provider or model id may appear. Code asks for a task alias; this file picks the model.
+#
+# Every task alias below must equal a member of core.config.tasks.Task.
+# Fallback aliases ("<task>-fallback") are never called directly by code.
+#
+# VERIFY before first live call: Bedrock model ids and regional availability (Bedrock console);
+# the Ollama embedding model and its output dimension (must equal EMBED_DIM).
+
+model_list:
+  # embed: local model. NO FALLBACK, by rule (ADR 0003): a different model writes
+  # vectors from a different space into the same index.
+  - model_name: embed
+    litellm_params:
+      model: ollama/bge-m3
+      api_base: os.environ/OLLAMA_API_BASE
+    model_info:
+      mode: embedding
+
+  - model_name: extract
+    litellm_params:
+      model: bedrock/moonshotai.kimi-k2.5
+      aws_region_name: os.environ/AWS_REGION
+  - model_name: extract-fallback
+    litellm_params:
+      model: bedrock/nvidia.nemotron-super-3-120b
+      aws_region_name: os.environ/AWS_REGION
+
+  - model_name: classify
+    litellm_params:
+      model: bedrock/nvidia.nemotron-nano-3-30b
+      aws_region_name: os.environ/AWS_REGION
+  - model_name: classify-fallback
+    litellm_params:
+      model: bedrock/nvidia.nemotron-super-3-120b
+      aws_region_name: os.environ/AWS_REGION
+
+  # rerank: not configured until Phase E. The .invalid host makes any call fail loudly
+  # (connection error) while keeping the config well-formed so the proxy starts without a traceback.
+  - model_name: rerank
+    litellm_params:
+      model: openai/rerank-not-configured
+      api_base: http://rerank-not-configured.invalid
+      api_key: not-configured
+
+router_settings:
+  # No entry for "embed", ever. tests/unit/test_no_embed_fallback.py asserts this.
+  fallbacks:
+    - extract: [extract-fallback]
+    - classify: [classify-fallback]
+
+litellm_settings:
+  # VERIFY: key name against the LiteLLM version in use. Prompts must never be stored.
+  turn_off_message_logging: true
+
+general_settings:
+  master_key: os.environ/LITELLM_MASTER_KEY
+  database_url: os.environ/LITELLM_DATABASE_URL
+  store_prompts_in_spend_logs: false

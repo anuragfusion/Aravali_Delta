@@ -1,0 +1,180 @@
+"""Delta-engine types. Pure data: no ORM, no IO."""
+
+from dataclasses import dataclass, field
+from datetime import datetime, timedelta
+from uuid import UUID
+
+
+class HaltForReview(Exception):
+    """Retirements plus replacements exceed the safety threshold. Store nothing (docs/04)."""
+
+    def __init__(self, reason: str, proposed: dict[str, int]) -> None:
+        super().__init__(reason)
+        self.reason = reason
+        self.proposed = proposed
+
+
+@dataclass(frozen=True)
+class LiveChunk:
+    chunk_id: UUID
+    lineage_id: UUID
+    chunk_hash: str
+    slot_key: str
+    revision: int
+    pending_retire_count: int = 0
+    first_absent_at: datetime | None = None
+    absent_parser_version: str | None = None
+    absent_normaliser_version: str | None = None
+
+
+@dataclass(frozen=True)
+class IncomingChunk:
+    """A chunk produced by parsing, chunking and enrichment. Enrichment output is an INPUT here:
+    Phase B has no model. A chunk whose enrichment failed arrives with `is_quarantined`."""
+
+    chunk_hash: str
+    slot_key: str
+    stable_path: str
+    display_path: str
+    ordinal: int
+    text: str
+    token_count: int
+    chunk_kind: str
+    authority_type: str
+    jurisdiction_mode: str | None = None
+    jurisdictions: tuple[str, ...] = ()
+    is_quarantined: bool = False
+    quarantine_reason: str | None = None
+
+
+@dataclass(frozen=True)
+class Delta:
+    to_embed: tuple[IncomingChunk, ...]  # new slot, new hash
+    to_touch: tuple[tuple[LiveChunk, IncomingChunk], ...]  # same hash: move last_seen only
+    replaced: tuple[tuple[LiveChunk, IncomingChunk], ...]  # same slot, different text
+    absent: tuple[LiveChunk, ...]  # CANDIDATES for retirement, never an action
+
+    def counts(self) -> dict[str, int]:
+        return {
+            "to_embed": len(self.to_embed),
+            "to_touch": len(self.to_touch),
+            "replaced": len(self.replaced),
+            "absent": len(self.absent),
+        }
+
+
+@dataclass(frozen=True)
+class DeltaConfig:
+    halt_fraction: float
+    halt_min_live_chunks: int
+
+
+@dataclass(frozen=True)
+class AbsenceDecision:
+    action: str  # 'retire' | 'record' | 'wait'
+    pending_retire_count: int = 0
+    first_absent_at: datetime | None = None
+    parser_version: str | None = None
+    normaliser_version: str | None = None
+    reasons: list[str] = field(default_factory=list)
+
+
+AUTHORITY_RANK = {"agency_sop": 100, "carrier_to_agency": 50, "carrier_published": 10}
+
+
+@dataclass(frozen=True)
+class SourceRow:
+    source_id: UUID
+    tenant_id: str
+    source_type: str
+    carrier_id: UUID | None
+    status: str
+
+    @property
+    def is_upload(self) -> bool:
+        return self.source_type in ("upload", "email")
+
+
+@dataclass(frozen=True)
+class DocumentRow:
+    document_id: UUID
+    raw_hash: str
+    content_hash: str
+    revision: int
+
+
+@dataclass(frozen=True)
+class IngestRequest:
+    """One crawl or upload, fully prepared. Parsing, enrichment and embedding happened BEFORE
+    the transaction opened; nothing in the apply step calls a model."""
+
+    run_id: UUID
+    source_id: UUID
+    raw_hash: str
+    content_hash: str
+    chunks: tuple[IncomingChunk, ...]
+    parser_version: str
+    normaliser_version: str
+    now: datetime
+    not_modified: bool = False  # Gate 0: a 304 is positive evidence the document is unchanged
+    etag: str | None = None
+    last_modified: str | None = None
+
+
+@dataclass(frozen=True)
+class IngestResult:
+    outcome: str  # 'ok' | 'noop' | 'halted'
+    inserted: int = 0
+    retired: int = 0
+    touched: int = 0
+    halt_reason: str | None = None
+
+
+@dataclass(frozen=True)
+class Versions:
+    parser: str
+    normaliser: str
+
+
+@dataclass(frozen=True)
+class AbsencePolicy:
+    spacing: timedelta
+    confirmations: int
+
+
+@dataclass(frozen=True)
+class NewChunk:
+    """One ledger row to insert. `state`/`reason` are decided by the caller, never defaulted."""
+
+    tenant_id: str
+    source_id: UUID
+    document_id: UUID
+    chunk_id: UUID
+    lineage_id: UUID
+    revision: int
+    chunk: IncomingChunk
+    state: str
+    reason: str | None
+    versions: Versions
+    now: datetime
+
+
+@dataclass(frozen=True)
+class RunResult:
+    run_id: UUID
+    source_id: UUID
+    outcome: str
+    versions: Versions
+    halt_reason: str | None = None
+    proposed_diff: dict[str, int] | None = None
+
+
+@dataclass(frozen=True)
+class NewDocument:
+    document_id: UUID
+    tenant_id: str
+    source_id: UUID
+    raw_hash: str
+    content_hash: str
+    revision: int
+    now: datetime

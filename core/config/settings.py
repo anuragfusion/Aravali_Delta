@@ -1,0 +1,124 @@
+"""Pydantic Settings: the only place a literal threshold, limit or model alias lives.
+
+Provider and model ids are NOT here either: they live in ops/litellm/config.yaml. Settings
+holds LiteLLM *aliases* per task, so code never names a model.
+"""
+
+from decimal import Decimal
+from enum import StrEnum
+from functools import lru_cache
+from pathlib import Path
+from urllib.parse import quote
+
+from pydantic import BaseModel, Field, SecretStr, model_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+from core.config.catalog import DEFAULT_PATH as DEFAULT_CATALOG_PATH
+from core.config.tasks import Task
+
+
+class DbRole(StrEnum):
+    """Postgres login roles. Grants and RLS policies live in migrations 0011 and 0012."""
+
+    OWNER = "owner"  # migrations only
+    API = "api"  # request path: reads GLOBAL + own tenant
+    TENANT = "tenant"  # tenant-ingest worker: no GLOBAL write
+    GLOBAL = "global"  # global-ingest worker: GLOBAL only
+    SERVICE = "service"  # ops rows and offboarding
+
+
+class TaskConfig(BaseModel, frozen=True):
+    alias: str
+    fallbacks: tuple[str, ...] = ()
+
+
+def _default_task_models() -> dict[Task, TaskConfig]:
+    return {
+        Task.EMBED: TaskConfig(alias="embed"),  # NO fallback, by rule (ADR 0003)
+        Task.RERANK: TaskConfig(alias="rerank"),
+        Task.EXTRACT: TaskConfig(alias="extract", fallbacks=("extract-fallback",)),
+        Task.CLASSIFY: TaskConfig(alias="classify", fallbacks=("classify-fallback",)),
+    }
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(
+        env_file=".env", frozen=True, extra="ignore", case_sensitive=False
+    )
+
+    env: str = "dev"
+
+    pg_host: str = "localhost"
+    pg_port: int = 5434
+    pg_db: str = "aravali"
+    pg_owner_password: SecretStr
+    pg_api_password: SecretStr
+    pg_tenant_password: SecretStr
+    pg_global_password: SecretStr
+    pg_service_password: SecretStr
+    pg_superuser_password: SecretStr | None = None  # container init and the test harness only
+
+    redis_queue_url: str
+    redis_cache_url: str
+
+    litellm_url: str
+    litellm_master_key: SecretStr
+    llm_timeout_seconds: float = 60.0
+    key_rpm_limit: int = 60
+    key_daily_budget_usd: Decimal = Decimal("5.00")
+
+    max_tenant_models: int = 10  # saved models per tenant (docs/decisions/0011)
+    model_catalog_path: Path = DEFAULT_CATALOG_PATH
+
+    # Signs and verifies API tokens. None means the API refuses every authenticated request.
+    jwt_secret: SecretStr | None = None
+
+    embed_dim: int = 1024
+
+    # Delta engine (docs/04). These are the only place the thresholds live.
+    halt_fraction: float = 0.30
+    halt_min_live_chunks: int = 20
+    retire_confirmations: int = 2
+    crawl_interval_seconds: int = 21600
+    cache_ttl_seconds: int = 3600  # a backstop only; correctness comes from the key
+
+    otel_endpoint: str | None = None
+
+    task_models: dict[Task, TaskConfig] = Field(default_factory=_default_task_models)
+
+    @model_validator(mode="after")
+    def _embed_has_no_fallback(self) -> "Settings":
+        missing = set(Task) - set(self.task_models)
+        if missing:
+            raise ValueError(f"task_models missing tasks: {sorted(missing)}")
+        if self.task_models[Task.EMBED].fallbacks:
+            raise ValueError("embed must never have a fallback (ADR 0003)")
+        return self
+
+    def _password(self, role: DbRole) -> str:
+        return {
+            DbRole.OWNER: self.pg_owner_password,
+            DbRole.API: self.pg_api_password,
+            DbRole.TENANT: self.pg_tenant_password,
+            DbRole.GLOBAL: self.pg_global_password,
+            DbRole.SERVICE: self.pg_service_password,
+        }[role].get_secret_value()
+
+    def dsn(self, role: DbRole, *, driver: str = "asyncpg", db: str | None = None) -> str:
+        pw = quote(self._password(role), safe="")
+        return (
+            f"postgresql+{driver}://aravali_{role.value}:{pw}"
+            f"@{self.pg_host}:{self.pg_port}/{db or self.pg_db}"
+        )
+
+    def admin_dsn(self, db: str = "postgres") -> str:
+        """Superuser DSN (sync psycopg). Test harness only; never used by application code."""
+        if self.pg_superuser_password is None:
+            raise RuntimeError("PG_SUPERUSER_PASSWORD is not set")
+        pw = quote(self.pg_superuser_password.get_secret_value(), safe="")
+        return f"postgresql+psycopg://postgres:{pw}@{self.pg_host}:{self.pg_port}/{db}"
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()  # type: ignore[call-arg]  # required fields come from the environment

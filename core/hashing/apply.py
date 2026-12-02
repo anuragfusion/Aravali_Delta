@@ -1,0 +1,207 @@
+"""Gates 0-3 applied in ONE transaction (docs/04). No model is called here: parsing, enrichment
+and embedding happened before the caller opened the session.
+
+A halted run stores nothing but its own record and the source's `halted` status. A replacement
+that is quarantined never retires its predecessor. Nothing is ever deleted.
+"""
+
+from dataclasses import dataclass, field
+from datetime import timedelta
+from uuid import UUID
+
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from core.config.settings import Settings
+from core.db.repositories import documents as docs
+from core.db.repositories import ledger
+from core.db.repositories import runs as run_repo
+from core.db.repositories import sources as src
+from core.hashing.delta import compute_delta
+from core.hashing.retirement import advance_absence
+from core.models.context import GLOBAL
+from core.models.ids import uuid7
+from core.models.ingest import (
+    AbsencePolicy,
+    DeltaConfig,
+    DocumentRow,
+    HaltForReview,
+    IncomingChunk,
+    IngestRequest,
+    IngestResult,
+    LiveChunk,
+    NewChunk,
+    NewDocument,
+    RunResult,
+    SourceRow,
+    Versions,
+)
+
+
+class SourceBusyError(RuntimeError):
+    """Another crawl holds this source's lock. Retry later; never run two at once."""
+
+
+@dataclass
+class _Run:
+    session: AsyncSession
+    req: IngestRequest
+    source: SourceRow
+    settings: Settings
+    document_id: UUID = field(default_factory=uuid7)
+    versions: Versions = field(init=False)
+    quarantined: set[str] = field(default_factory=set)
+    inserted: int = 0
+    retired: int = 0
+    touched: int = 0
+
+    def __post_init__(self) -> None:
+        self.versions = Versions(self.req.parser_version, self.req.normaliser_version)
+
+
+def _initial_state(chunk: IncomingChunk) -> tuple[str, str | None]:
+    """Invariant 6: a chunk that cannot be live is quarantined WITH a reason, never written with
+    nulls. Level-2 content stays quarantined until a human confirms it (invariant 19)."""
+    if chunk.is_quarantined:
+        return "quarantined", chunk.quarantine_reason or "enrichment_failed"
+    if chunk.authority_type == "carrier_to_agency":
+        return "quarantined", "awaiting_human_confirmation"
+    if chunk.jurisdiction_mode is None:
+        return "quarantined", "enrichment_missing"
+    return "live", None
+
+
+async def _insert(r: _Run, chunk: IncomingChunk, lineage: UUID, revision: int) -> tuple[UUID, str]:
+    state, reason = _initial_state(chunk)
+    if state == "quarantined" and chunk.chunk_hash in r.quarantined:
+        return uuid7(), "skipped"  # already quarantined by an earlier crawl: no duplicate row
+    chunk_id = uuid7()
+    await ledger.insert_chunk(
+        r.session,
+        NewChunk(
+            r.source.tenant_id,
+            r.source.source_id,
+            r.document_id,
+            chunk_id,
+            lineage,
+            revision,
+            chunk,
+            state,
+            reason,
+            r.versions,
+            r.req.now,
+        ),
+    )
+    if state == "quarantined":
+        r.quarantined.add(chunk.chunk_hash)
+    r.inserted += 1
+    return chunk_id, state
+
+
+async def _replace(r: _Run, old: LiveChunk, new: IncomingChunk) -> None:
+    if _initial_state(new)[0] == "quarantined":  # never retire on a quarantined replacement
+        await _insert(r, new, old.lineage_id, old.revision + 1)
+        await ledger.touch_stale(r.session, [old.chunk_id])
+        return
+    await ledger.touch_retire(r.session, old.chunk_id, r.req.now)  # frees the live slot first
+    new_id, _ = await _insert(r, new, old.lineage_id, old.revision + 1)
+    await ledger.touch_link_successor(r.session, old.chunk_id, new_id)
+    r.retired += 1
+
+
+async def _absence(r: _Run, chunk: LiveChunk) -> None:
+    s = r.settings
+    policy = AbsencePolicy(timedelta(seconds=s.crawl_interval_seconds), s.retire_confirmations)
+    decision = advance_absence(chunk, r.req.now, r.versions, policy, r.source.is_upload)
+    if decision.action == "retire":
+        await ledger.touch_retire(r.session, chunk.chunk_id, r.req.now)
+        r.retired += 1
+    elif decision.action == "record":
+        await ledger.touch_absence(r.session, chunk.chunk_id, decision)
+
+
+def _epoch_scope(source: SourceRow) -> str:
+    if source.tenant_id != GLOBAL:
+        return source.tenant_id
+    return f"GLOBAL:{source.carrier_id or '*'}"
+
+
+async def _finish(
+    r: _Run, outcome: str, reason: str | None = None, proposed: dict[str, int] | None = None
+) -> IngestResult:
+    await run_repo.touch_run_result(
+        r.session,
+        RunResult(r.req.run_id, r.source.source_id, outcome, r.versions, reason, proposed),
+    )
+    return IngestResult(outcome, r.inserted, r.retired, r.touched, reason)
+
+
+async def _unchanged(r: _Run, live: list[LiveChunk]) -> IngestResult:
+    """Gates 0-2. A 304 or an unchanged hash is positive evidence the document is the same, so it
+    confirms the continued absence of chunks already pending retirement (docs/04, Gate 0)."""
+    for chunk in live:
+        if chunk.pending_retire_count > 0:
+            await _absence(r, chunk)
+    await src.touch_source_crawled(r.session, r.source.source_id, r.req.now)
+    if r.retired:
+        await ledger.touch_corpus_epoch(r.session, _epoch_scope(r.source), r.source.tenant_id)
+    return await _finish(r, "noop")
+
+
+async def _changed(r: _Run, live: list[LiveChunk], latest: DocumentRow | None) -> IngestResult:
+    cfg = DeltaConfig(r.settings.halt_fraction, r.settings.halt_min_live_chunks)
+    try:
+        delta = compute_delta(live, r.req.chunks, cfg)
+    except HaltForReview as halt:
+        await src.touch_source_halted(r.session, r.source.source_id)
+        return await _finish(r, "halted", halt.reason, halt.proposed)
+    await docs.insert_document(
+        r.session,
+        NewDocument(
+            r.document_id,
+            r.source.tenant_id,
+            r.source.source_id,
+            r.req.raw_hash,
+            r.req.content_hash,
+            1 if latest is None else latest.revision + 1,
+            r.req.now,
+        ),
+    )
+    if latest is not None:
+        await docs.touch_supersede_document(r.session, latest.document_id, r.document_id)
+    seen = [old.chunk_id for old, _ in delta.to_touch]
+    if seen:
+        await ledger.touch_seen(r.session, seen, r.document_id, r.req.now)
+        r.touched = len(seen)
+    r.quarantined = await ledger.fetch_quarantined_hashes(r.session, r.source.source_id)
+    for fresh in delta.to_embed:
+        await _insert(r, fresh, uuid7(), 1)
+    for old, new in delta.replaced:
+        await _replace(r, old, new)
+    for gone in delta.absent:
+        await _absence(r, gone)
+    if r.inserted or r.retired:
+        await ledger.touch_corpus_epoch(r.session, _epoch_scope(r.source), r.source.tenant_id)
+    await src.touch_source_changed(
+        r.session, r.source.source_id, r.req.now, r.req.etag, r.req.last_modified
+    )
+    return await _finish(r, "ok")
+
+
+async def ingest(session: AsyncSession, req: IngestRequest, settings: Settings) -> IngestResult:
+    """Apply one prepared crawl or upload. The caller owns the transaction and commits it."""
+    if not await src.fetch_try_source_lock(session, req.source_id):
+        raise SourceBusyError(str(req.source_id))
+    source = await src.fetch_source(session, req.source_id)
+    if source is None:
+        raise LookupError(f"unknown source {req.source_id}")
+    r = _Run(session, req, source, settings)
+    if source.status == "halted":  # waiting for a human: do not re-halt, do not proceed
+        return await _finish(r, "halted", "source is halted pending review")
+    latest = await docs.fetch_latest_document(session, req.source_id)
+    live = await ledger.fetch_live_chunks(session, req.source_id)
+    unchanged = latest is not None and (
+        req.raw_hash == latest.raw_hash or req.content_hash == latest.content_hash
+    )
+    if req.not_modified or unchanged:
+        return await _unchanged(r, live)
+    return await _changed(r, live, latest)

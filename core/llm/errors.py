@@ -1,0 +1,38 @@
+class GatewayError(RuntimeError):
+    """The LiteLLM proxy returned an error or was unreachable."""
+
+
+class OffSchemaError(GatewayError):
+    """A model response did not validate against its schema. Rejected, never coerced."""
+
+
+class EmbeddingDimensionError(GatewayError):
+    """The embedding model returned a vector of the wrong size: a config or model mismatch."""
+
+
+class ByoError(Exception):
+    """Base for tenant-model failures. Messages name fields and causes, never secret values."""
+
+
+class InvalidCredentialsError(ByoError, ValueError):
+    """What the tenant supplied is malformed or does not match the catalog entry."""
+
+
+class UnknownCatalogEntryError(ByoError):
+    """The catalog id, or the task for it, is not offered."""
+
+
+class ModelLimitError(ByoError):
+    """The tenant already holds the maximum number of saved models."""
+
+
+class ModelNotFoundError(ByoError):
+    """No such saved model for this tenant. Also what another tenant's id looks like."""
+
+
+class ProviderRejectedError(ByoError):
+    """The test call failed: the provider refused the key, the model, or the region."""
+
+    def __init__(self, reason: str) -> None:
+        super().__init__(reason)
+        self.reason = reason
