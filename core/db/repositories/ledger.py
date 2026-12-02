@@ -1,0 +1,141 @@
+"""chunk_ledger writes for the delta engine. Nothing here deletes: retire and supersede only."""
+
+from datetime import datetime
+from uuid import UUID
+
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from core.models.ingest import AUTHORITY_RANK, AbsenceDecision, LiveChunk, NewChunk
+
+_IDS = "CAST(:ids AS uuid[])"
+
+
+async def fetch_live_chunks(session: AsyncSession, source_id: UUID) -> list[LiveChunk]:
+    rows = await session.execute(
+        text(
+            "SELECT chunk_id, lineage_id, chunk_hash, slot_key, revision, pending_retire_count, "
+            "first_absent_at, absent_parser_version, absent_normaliser_version "
+            "FROM chunk_ledger WHERE source_id = :s AND state = 'live' ORDER BY slot_key"
+        ),
+        {"s": source_id},
+    )
+    return [LiveChunk(*r) for r in rows]
+
+
+async def fetch_quarantined_hashes(session: AsyncSession, source_id: UUID) -> set[str]:
+    """So a quarantined chunk that keeps arriving is not inserted again on every crawl."""
+    rows = await session.execute(
+        text("SELECT chunk_hash FROM chunk_ledger WHERE source_id = :s AND state = 'quarantined'"),
+        {"s": source_id},
+    )
+    return {r[0] for r in rows}
+
+
+async def insert_chunk(session: AsyncSession, new: NewChunk) -> None:
+    c = new.chunk
+    await session.execute(
+        text(
+            """
+            INSERT INTO chunk_ledger (chunk_id, tenant_id, lineage_id, source_id,
+              first_document_id, last_seen_document_id, chunk_hash, stable_path, display_path,
+              ordinal, slot_key, text, token_count, chunk_kind, jurisdictions, jurisdiction_mode,
+              authority_type, authority_rank, state, quarantine_reason, parser_version,
+              normaliser_version, revision, first_seen_at, last_seen_at)
+            VALUES (:id, :t, :lin, :s, :d, :d, :h, :sp, :dp, :o, :slot, :txt, :tok, :kind,
+              CAST(:jur AS text[]), :mode, :auth, :rank, :state, :reason, :pv, :nv, :rev, :n, :n)
+            """
+        ),
+        {
+            "id": new.chunk_id,
+            "t": new.tenant_id,
+            "lin": new.lineage_id,
+            "s": new.source_id,
+            "d": new.document_id,
+            "h": c.chunk_hash,
+            "sp": c.stable_path,
+            "dp": c.display_path,
+            "o": c.ordinal,
+            "slot": c.slot_key,
+            "txt": c.text,
+            "tok": c.token_count,
+            "kind": c.chunk_kind,
+            "jur": list(c.jurisdictions),
+            "mode": c.jurisdiction_mode,
+            "auth": c.authority_type,
+            "rank": AUTHORITY_RANK[c.authority_type],
+            "state": new.state,
+            "reason": new.reason,
+            "pv": new.versions.parser,
+            "nv": new.versions.normaliser,
+            "rev": new.revision,
+            "n": new.now,
+        },
+    )
+
+
+async def touch_seen(
+    session: AsyncSession, chunk_ids: list[UUID], document_id: UUID, now: datetime
+) -> None:
+    """Seen again: move last_seen forward and clear any absence or staleness. The text, hash and
+    document_id never change (invariant 5)."""
+    await session.execute(
+        text(
+            "UPDATE chunk_ledger SET last_seen_document_id = :d, last_seen_at = :n, "
+            "pending_retire_count = 0, first_absent_at = NULL, absent_parser_version = NULL, "
+            f"absent_normaliser_version = NULL, is_stale = false WHERE chunk_id = ANY({_IDS})"
+        ),
+        {"ids": chunk_ids, "d": document_id, "n": now},
+    )
+
+
+async def touch_absence(session: AsyncSession, chunk_id: UUID, decision: AbsenceDecision) -> None:
+    await session.execute(
+        text(
+            "UPDATE chunk_ledger SET pending_retire_count = :c, first_absent_at = :f, "
+            "absent_parser_version = :p, absent_normaliser_version = :v WHERE chunk_id = :id"
+        ),
+        {
+            "id": chunk_id,
+            "c": decision.pending_retire_count,
+            "f": decision.first_absent_at,
+            "p": decision.parser_version,
+            "v": decision.normaliser_version,
+        },
+    )
+
+
+async def touch_stale(session: AsyncSession, chunk_ids: list[UUID]) -> None:
+    """A quarantined replacement exists: the predecessor stays LIVE and is flagged, not retired."""
+    await session.execute(
+        text(f"UPDATE chunk_ledger SET is_stale = true WHERE chunk_id = ANY({_IDS})"),
+        {"ids": chunk_ids},
+    )
+
+
+async def touch_retire(
+    session: AsyncSession, chunk_id: UUID, now: datetime, superseded_by: UUID | None = None
+) -> None:
+    await session.execute(
+        text(
+            "UPDATE chunk_ledger SET state = 'retired', retired_at = :n, "
+            "superseded_by = COALESCE(:sup, superseded_by) WHERE chunk_id = :id"
+        ),
+        {"id": chunk_id, "n": now, "sup": superseded_by},
+    )
+
+
+async def touch_link_successor(session: AsyncSession, old: UUID, new: UUID) -> None:
+    await session.execute(
+        text("UPDATE chunk_ledger SET superseded_by = :n WHERE chunk_id = :o"), {"o": old, "n": new}
+    )
+
+
+async def touch_corpus_epoch(session: AsyncSession, scope_key: str, tenant_id: str) -> None:
+    await session.execute(
+        text(
+            "INSERT INTO corpus_epochs (scope_key, tenant_id, epoch) VALUES (:k, :t, 1) "
+            "ON CONFLICT (scope_key) DO UPDATE SET epoch = corpus_epochs.epoch + 1"
+        ),
+        {"k": scope_key, "t": tenant_id},
+    )

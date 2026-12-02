@@ -1,0 +1,129 @@
+[project]
+name = "aravali"
+version = "0.1.0"
+description = "Carrier appetite retrieval service"
+requires-python = ">=3.12,<3.13"
+dependencies = []
+
+# core must not depend on fastapi, arq or boto3 (enforced by import-linter).
+[dependency-groups]
+core = [
+  "pydantic-settings",
+  "sqlalchemy[asyncio]",
+  "asyncpg",
+  "psycopg[binary]",  # alembic and test fixtures only
+  "alembic",
+  "httpx",
+  "structlog",
+  "opentelemetry-api",
+  "opentelemetry-sdk",
+  "opentelemetry-exporter-otlp-proto-http",
+  "uuid-utils",  # app-side UUIDv7: Postgres 16 has no native uuidv7()
+  "redis",
+  "pyyaml>=6.0.4",
+]
+api = [
+    "fastapi",
+    "pyjwt>=2.15.1",
+    "uvicorn[standard]",
+]
+worker = ["arq"]
+dev = [
+  "pytest",
+  "pytest-asyncio",
+  "pytest-cov",
+  "ruff",
+  "mypy",
+  "import-linter",
+  "types-PyYAML",
+]
+
+[tool.uv]
+package = false
+default-groups = ["core", "api", "worker", "dev"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+extend-exclude = ["migrations/versions/*.py"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "C90", "PLR0913"]
+# The formatter owns line layout; it cannot wrap long strings and docstrings, so E501 is noise.
+ignore = ["E501"]
+
+[tool.ruff.lint.mccabe]
+max-complexity = 10
+
+[tool.ruff.lint.pylint]
+max-args = 5
+
+[tool.mypy]
+strict = true
+files = ["core"]
+plugins = []
+
+[[tool.mypy.overrides]]
+module = ["asyncpg.*", "arq.*", "uuid_utils.*"]
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "session"
+asyncio_default_test_loop_scope = "session"
+testpaths = ["tests"]
+pythonpath = ["."]
+markers = [
+  "unit: pure, no database or network",
+  "integration: real Postgres and Redis in Docker, no network",
+  "isolation: the never-deleted isolation suite",
+  "golden: committed fixtures and expected chunk JSON",
+  "probe: the 50-question probe set",
+]
+
+[tool.coverage.run]
+branch = true
+source = ["core", "api", "worker"]
+
+[tool.importlinter]
+root_packages = ["core", "api", "worker"]
+include_external_packages = true
+
+[[tool.importlinter.contracts]]
+name = "core imports no framework, queue or cloud SDK"
+type = "forbidden"
+source_modules = ["core"]
+forbidden_modules = ["fastapi", "arq", "boto3"]
+# boto3 is allowed only inside core.storage (Phase G); add an ignore_imports line then.
+
+[[tool.importlinter.contracts]]
+name = "resolution is pure: no IO, no database, no model"
+type = "forbidden"
+source_modules = ["core.resolution"]
+forbidden_modules = [
+  "core.db", "core.llm", "core.storage", "core.retrieval", "core.sources",
+  "sqlalchemy", "asyncpg", "psycopg", "httpx", "redis", "boto3",
+]
+
+[[tool.importlinter.contracts]]
+name = "worker serves no HTTP"
+type = "forbidden"
+source_modules = ["worker"]
+forbidden_modules = ["fastapi", "uvicorn"]
+
+[[tool.importlinter.contracts]]
+name = "no SQL outside core.db (api and worker never import sqlalchemy)"
+type = "forbidden"
+source_modules = ["api", "worker"]
+forbidden_modules = ["sqlalchemy"]
+# Direct imports only: api and worker reach the database through core.db, which imports it.
+allow_indirect_imports = true
+
+[[tool.importlinter.contracts]]
+name = "only core.llm talks to the gateway over HTTP"
+type = "forbidden"
+source_modules = [
+  "core.db", "core.models", "core.config", "core.resolution", "core.retrieval",
+  "core.enrichment", "core.ontology", "core.chunking", "core.parsing", "core.capture",
+]
+forbidden_modules = ["httpx"]

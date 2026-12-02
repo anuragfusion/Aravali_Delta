@@ -72,10 +72,19 @@ A test lands in the phase that first makes it meaningful (ADR 0010 C9).
 | A | `test_tenant_cannot_read_other_tenant` (at the DB, as the app role) |
 | A | `test_cross_tenant_reference_rejected` (composite FK, S1) |
 | A | `test_tenant_id_shape_check_rejects_separators` |
+| A | `test_another_tenants_model_id_is_a_404_and_changes_nothing` (ADR 0011) |
+| A | `test_the_resolver_cannot_be_pointed_at_another_tenant` (ADR 0011) |
+| A | `test_a_lookup_failure_fails_closed_instead_of_using_our_model` (ADR 0011) |
+| A | `test_a_tenant_in_the_json_body_is_403` (invariant 18) |
 | B | `test_worker_job_without_tenant_context_fails_closed` |
 | B | `test_single_crawl_never_deletes` |
 | B | `test_retire_over_threshold_halts` |
 | B | `test_quarantined_replacement_never_retires_predecessor` |
+| B | `test_a_single_crawl_never_retires_and_two_independent_crawls_do` (realises `test_single_crawl_never_deletes`) |
+| B | `test_a_mass_change_halts_and_stores_nothing` (realises `test_retire_over_threshold_halts`) |
+| B | `test_a_quarantined_replacement_never_retires_its_predecessor` |
+| B | `test_ingest_roles_cannot_overwrite_a_chunk_in_place` (invariant 5, column grants) |
+| B | `test_a_tenant_ingest_cannot_write_a_global_chunk` (invariant 1) |
 | D | `test_unknown_jurisdiction_returns_empty_not_all` |
 | D | `test_quarantine_on_missing_required_metadata` |
 | D | `test_null_reference_value_is_not_false` |
