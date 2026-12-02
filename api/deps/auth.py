@@ -6,6 +6,7 @@ ignored: ignoring it hides a client that believes it is choosing the tenant.
 """
 
 import json
+from dataclasses import dataclass
 
 import jwt
 from fastapi import HTTPException, Request
@@ -59,7 +60,15 @@ def _decode(token: str, secret: str) -> dict[str, object]:
         raise HTTPException(401, "invalid or expired token") from exc
 
 
-async def get_tenant_context(request: Request) -> TenantContext:
+@dataclass(frozen=True)
+class Reviewer:
+    """A signed-in agency user allowed to confirm that agency's level-2 content."""
+
+    ctx: TenantContext
+    name: str
+
+
+async def _authenticate(request: Request) -> tuple[dict[str, object], TenantContext]:
     secret = request.app.state.settings.jwt_secret
     if secret is None or not secret.get_secret_value():
         raise HTTPException(503, "authentication is not configured")
@@ -71,6 +80,20 @@ async def get_tenant_context(request: Request) -> TenantContext:
     if _names_a_tenant(names):
         raise HTTPException(403, "the tenant is taken from the token, never from the request")
     try:
-        return TenantContext(str(claims.get("tenant_id", "")))
+        return claims, TenantContext(str(claims.get("tenant_id", "")))
     except TenantContextError as exc:
         raise HTTPException(403, "the token does not carry an agency tenant") from exc
+
+
+async def get_tenant_context(request: Request) -> TenantContext:
+    return (await _authenticate(request))[1]
+
+
+async def get_reviewer(request: Request) -> Reviewer:
+    """The token must say who the user is (`sub`) and that they may review (`role`). The reviewer
+    name written to the audit log comes from the token, never from the request."""
+    claims, ctx = await _authenticate(request)
+    name = str(claims.get("sub", "")).strip()
+    if claims.get("role") != "reviewer" or not name:
+        raise HTTPException(403, "this token may not review content")
+    return Reviewer(ctx, name)
