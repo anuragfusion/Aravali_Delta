@@ -77,10 +77,10 @@ const PHASES = [
   ["A", "Foundation", "done", "A repo where the rules are enforced and the schema exists.",
    ["Migrations 0001 to 0013, 38 tables, row-level security forced on every tenant table, five database roles", "LiteLLM gateway: tasks extract, classify, embed, rerank; no provider named outside core/llm", "Bring-your-own model with a demo UI at /ui/ and a dev-only JWT", "Lint, strict typing, import rules, size limits, coverage floors; make dev / lint / test / seed pass"]],
   ["B", "Delta engine", "done", "The pipeline knows what changed, with no model involved.",
-   ["Normalising, three hashes, three-way diff against the live ledger", "30% halt, two-crawl retirement, parser-version reset, quarantined replacement never retires", "One transaction per crawl; nothing is ever deleted", "Level-2 facts need a human-confirmed chunk (ADR 0012, enforced by a foreign key)"]],
+   ["Normalising, three hashes, three-way diff against the live ledger", "30% halt, two-crawl retirement, parser-version reset, quarantined replacement never retires", "One transaction per crawl; nothing is ever deleted", "Level-2 facts need a human-confirmed chunk (ADR 0012, enforced by a foreign key)", "Reviewer path: agency reviewers confirm or reject level-2 chunks over the API; staff curate ontology edges by command (ADR 0014)"]],
   ["C", "Parsing and chunking", "next", "Tables survive.", ["PDF to ordered blocks, table rows to standalone statements, legends, prose at 512/64 tokens", "Needs real appetite documents from you for golden fixtures; nothing will be invented"]],
   ["D", "Enrichment", "todo", "Chunks are findable, and unknown stays unknown.", ["Jurisdiction modes, the twelve questions, quarantine on failure, ontology seed and expansion"]],
-  ["D2", "Structured extraction", "todo", "appetite_rows and carrier_jurisdiction_status have a producer.", ["Needs the reviewer path that confirms level-2 chunks"]],
+  ["D2", "Structured extraction", "todo", "appetite_rows and carrier_jurisdiction_status have a producer.", ["Uses the reviewer path (built) that confirms level-2 chunks"]],
   ["E", "Retrieval", "todo", "The right chunk is reachable, and the wrong state never matches.", ["Scoping, dense and lexical search, fusion, rerank, cache keyed on resolved filters and corpus_epoch"]],
   ["F", "Resolution", "todo", "The answer is decided by code, not by the model.", ["Authority, recency, gaps, eligibility. Pure code with no IO"]],
   ["G", "API and isolation", "todo", "A tenant cannot reach another tenant's data by any route.", ["Production sign-in (the real token issuer), the retrieve API, the full isolation suite"]],
@@ -129,7 +129,7 @@ const DB_RULES = [
 const MIGRATIONS = [
   ["0001", "Extensions and the tenant_id domain"], ["0002", "Tenants, including the reserved GLOBAL row"], ["0003", "Reference data"], ["0004", "Carriers"], ["0005", "Content: sources, documents, ledger, vectors"],
   ["0006", "Structured facts"], ["0007", "Tenant side: users, licences, appointments, groups, clients, submissions"], ["0008", "SOP rules"], ["0009", "Ontology"], ["0010", "Ops: runs, traces, spend, keys, capture, audit, epochs"],
-  ["0011", "Row-level security"], ["0012", "Grants per role"], ["0013", "Tenant models"], ["0014", "Column-limited ingest grants"], ["0015", "Level-2 confirmation"], ["0016", "Vectors only for live chunks"], ["0017", "Request role sees only live facts"], ["0018", "Ontology edge review status"],
+  ["0011", "Row-level security"], ["0012", "Grants per role"], ["0013", "Tenant models"], ["0014", "Column-limited ingest grants"], ["0015", "Level-2 confirmation"], ["0016", "Vectors only for live chunks"], ["0017", "Request role sees only live facts"], ["0018", "Ontology edge review status"], ["0019", "Reviewer path functions"],
 ];
 const GATES = [
   ["Gate 0: conditional request", "Send If-None-Match / If-Modified-Since. A 304 ends the fetch but NOT the run: it counts as evidence the document is unchanged, so it confirms the continued absence of chunks already pending retirement.", "304 Not Modified"],
@@ -148,7 +148,7 @@ const INV = [
   [5, "Chunks are superseded, never overwritten", "holds", "Ingest roles can update bookkeeping columns only (migration 0014). Service role keeps DELETE for audited offboarding."],
   [6, "Enrichment failure means quarantine, not nulls", "partial", "The CHECKs and the Phase B writer enforce it, but nothing produces an enrichment failure yet (Phase D), so the quarantine path has not run on real input."],
   [7, "Resolution is deterministic code", "partial", "Structure only: core/resolution is empty and may not import IO or models."],
-  [8, "EXCLUDES edges never auto-promoted", "holds", "Edges are born proposed; curated needs a named reviewer (CHECK) and the ontology writer role cannot set status or review columns (migration 0018). The reviewer path itself is not built."],
+  [8, "EXCLUDES edges never auto-promoted", "holds", "Edges are born proposed; curated needs a named reviewer (CHECK) and the ontology writer role cannot set status or review columns (migration 0018). Curating is a staff command (ops.review_edges), audited, never an API route."],
   [9, "Ontology expansion affects recall only", "todo", "Phases D and E."],
   [10, "Level 2 never auto-promotes to GLOBAL", "holds", "carrier_published is tied to the GLOBAL tenant by CHECK."],
   [11, "Every chunk carries a citation", "todo", "Phase E."],
@@ -159,13 +159,13 @@ const INV = [
   [16, "Tenant data never trains a shared model", "todo", "Phase H. Only the scope column exists."],
   [17, "A NULL reference value is never read as false", "partial", "Columns are nullable by design; the reading rule lives in retrieval (Phase E)."],
   [18, "Tenant only from the validated JWT", "holds", "403 for a tenant in query, header or body at any depth. A body too large or not JSON is refused (413 / 415), never skipped. Tested."],
-  [19, "Authority on two axes; level-2 quarantined until confirmed", "holds", "Ruled option (b), ADR 0012: a foreign key ties a live level-2 fact to a confirmed chunk, vectors exist only for live chunks (0016), and the request role sees only live facts (0017). The reviewer path is not built, so level-2 stays inert."],
+  [19, "Authority on two axes; level-2 quarantined until confirmed", "holds", "Ruled option (b), ADR 0012: a foreign key ties a live level-2 fact to a confirmed chunk, vectors exist only for live chunks (0016), and the request role sees only live facts (0017). The reviewer path (0019, ADR 0014) is the only way a chunk goes live: an agency reviewer confirms over the API and it is audited."],
 ];
 const STATUS_LABEL = { holds: "enforced", partial: "partly", gap: "known gap", todo: "not built yet" };
 const STATUS_CLASS = { holds: "holds", partial: "partial", gap: "gap", todo: "todo" };
 const NEXT = [
   ["Decide", "Phase C needs real appetite documents (an actual carrier PDF with a table and a legend) for golden fixtures. Nothing is invented.", "you"],
-  ["Build", "The reviewer path that confirms level-2 chunks and curates ontology edges. Until then level-2 content and EXCLUDES edges are inert by design.", "me"],
+  ["Decide", "The real token issuer must supply the claims the reviewer path trusts: sub (who) and role = reviewer.", "you"],
   ["Build", "Crawler content-shape detection for login walls and error pages. The engine halts a vanishing source, but cannot recognise the page.", "me"],
   ["Build", "Re-baseline mode for parser and normaliser version bumps, and a way to un-halt a source.", "me"],
   ["Docs", "docs/02-schema.md and docs/03-api.md need the new columns and the model routes (the spec is frozen, so a human edits them).", "you"],
@@ -182,7 +182,7 @@ function show(id) { PANES.forEach(([p]) => { $(p).hidden = p !== id; }); [...tab
 function renderOverview() {
   const s = $("overview"), nTables = Object.values(TABLES).flat().length;
   add(s, el("h2", "Where we are"));
-  add(s, add(el("div", null, "grid"), card("Phases finished", PHASES.filter((p) => p[2] === "done").length + " of " + PHASES.length, "A and B. C is next."), card("Tests (as of 2026-12-03)", "383", "all passing; see make test for the current count."), card("Database", nTables + " tables", MIGRATIONS.length + " migrations, row-level security forced on all tenant tables."),
+  add(s, add(el("div", null, "grid"), card("Phases finished", PHASES.filter((p) => p[2] === "done").length + " of " + PHASES.length, "A and B. C is next."), card("Tests (as of 2026-12-03)", "415", "all passing; see make test for the current count."), card("Database", nTables + " tables", MIGRATIONS.length + " migrations, row-level security forced on all tenant tables."),
     card("Invariants", INV.filter((i) => i[2] === "holds").length + " of 19", "fully enforced. Others are partly done, known gaps, or not built yet."), card("Code (as of 2026-12-03)", "~2,800 lines", "in core, api and worker, plus tests. Coverage core about 96%.")));
   add(s, el("h2", "What the system is"), el("p", "A retrieval service. It stores what carriers say they will write (appetite) and what each agency has decided, and returns cited chunks. It never writes an answer: the model, prompt and UI belong to the calling product. Content comes in three tiers: GLOBAL carrier guides (shared), agency content (private), and client documents (input, never corpus)."));
   add(s, el("h2", "How it is layered"));
@@ -237,7 +237,7 @@ function renderModels() {
 }
 function renderNext() {
   const s = $("next"); add(s, el("h2", "Open items"), table(["Kind", "What", "Whose move"], NEXT.map(([k, w, who]) => [k, w, who === "you" ? pill("you", "next") : who === "me" ? pill("me", "done") : pill("later", "later")])));
-  add(s, el("h2", "Suggested order"), list(["1. Phase C: parsing and chunking, once you supply a real carrier document", "2. The reviewer path, before Phase D2", "3. Phases D to H in order"]));
+  add(s, el("h2", "Suggested order"), list(["1. Phase C: parsing and chunking, once you supply a real carrier document", "2. Phases D to H in order"]));
 }
 renderOverview(); renderPhases(); renderDatabase(); renderDelta(); renderInvariants(); renderModels(); renderNext();
 const start = location.hash.slice(1); if (PANES.some(([p]) => p === start)) show(start);

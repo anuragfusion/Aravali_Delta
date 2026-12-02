@@ -29,6 +29,9 @@ def main() -> None:
     parser.add_argument("tenant_id")
     parser.add_argument("--create", action="store_true", help="also insert the tenant row")
     parser.add_argument("--hours", type=int, default=8)
+    parser.add_argument(
+        "--reviewer", metavar="NAME", help="make this a review-capable token for NAME"
+    )
     args = parser.parse_args()
     TenantContext(args.tenant_id)  # refuses GLOBAL and malformed ids
     secret = get_settings().jwt_secret
@@ -37,7 +40,10 @@ def main() -> None:
     if args.create:
         asyncio.run(_create(args.tenant_id))
     exp = datetime.now(UTC) + timedelta(hours=args.hours)
-    print(jwt.encode({"tenant_id": args.tenant_id, "exp": exp}, secret.get_secret_value(), "HS256"))
+    claims: dict[str, object] = {"tenant_id": args.tenant_id, "exp": exp}
+    if args.reviewer:
+        claims |= {"sub": args.reviewer, "role": "reviewer"}
+    print(jwt.encode(claims, secret.get_secret_value(), "HS256"))
 
 
 if __name__ == "__main__":
