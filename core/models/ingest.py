@@ -54,6 +54,8 @@ class IncomingChunk:
     jurisdiction_expression: str | None = None
     jurisdiction_exclusions: tuple[str, ...] = ()
     mode_inherited: bool = False
+    document_kind: str | None = None
+    conditionality: bool | None = None
     provenance: dict[str, Any] = field(default_factory=dict)
 
 
