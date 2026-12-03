@@ -145,6 +145,9 @@ def prose_chunks(
     heading, paras = "Document", []  # type: str, list[str]
     start = 1  # the page the current heading's text began on (the citation page)
     for page in doc.pages:
+        if paras:  # a chunk never spans a page break, so the page it is cited to is exact
+            out += _flush(heading, paras, cfg, seen, start)
+            paras = []
         boxes = _boxes(a, page.number)
         lines = _lines(_leftover(page, boxes, skip))
         if not lines:

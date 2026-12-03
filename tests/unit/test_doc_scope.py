@@ -1,0 +1,96 @@
+"""A guide that names its states in its title applies them to the whole document (Hartford's state
+guides). Narrow on purpose: one clear title, and a chunk with its own statement keeps it."""
+
+import pytest
+
+from core.enrichment.deterministic import enrich
+from core.enrichment.doc_scope import find_doc_scope
+from core.enrichment.reference import Context, Reference
+from core.models.ingest import IncomingChunk
+from tests.unit.test_jurisdictions import JURS
+
+pytestmark = pytest.mark.unit
+REF, US = Reference(JURS), Context(country="US")
+TITLE = "Small Business Appetite Guide - Arizona"
+
+
+def chunk(text: str, page: int = 1, **over: object) -> IncomingChunk:
+    base = dict(
+        chunk_hash=f"h-{abs(hash(text)) % 10**8}", slot_key=text[:20], stable_path="Doc", display_path="Doc",
+        ordinal=0, text=text, token_count=5, chunk_kind="prose", authority_type="carrier_published",
+        page_start=page,
+    )  # fmt: skip
+    return IncomingChunk(**(base | over))  # type: ignore[arg-type]
+
+
+def run(*chunks: IncomingChunk) -> list[IncomingChunk]:
+    scope = find_doc_scope(list(chunks), REF, US)
+    ctx = Context(country="US", document_scope=scope)
+    return [enrich(c, REF, ctx) for c in chunks]
+
+
+def test_every_chunk_without_a_statement_of_its_own_inherits_the_title_states() -> None:
+    title, classes = run(chunk(TITLE), chunk("Beauty Shops, Churches and Florists are written.", 2))
+    assert classes.jurisdictions == ("US-AZ",) and classes.jurisdiction_mode == "explicit_inclusion"
+    assert classes.mode_inherited is True and not title.mode_inherited  # the title states its own
+    assert classes.provenance["scope_resolution"]["value"] == "expanded"
+    assert classes.provenance["jurisdictions"]["evidence_span"] == TITLE  # the guide's own words
+
+
+def test_a_chunk_that_states_something_about_states_keeps_its_own_statement() -> None:
+    varies = chunk("Certain coverages vary by state and may not be available to all businesses.", 2)
+    refuses = chunk("Not available in Florida or Texas.", 2)
+    named = chunk("Also written in Oregon.", 2)
+    out = {c.text: c for c in run(chunk(TITLE), varies, refuses, named)}
+    assert (
+        out[varies.text].jurisdiction_mode == "varies_unspecified"
+        and not out[varies.text].mode_inherited
+    )
+    assert out[refuses.text].jurisdictions == () and not out[refuses.text].mode_inherited
+    assert out[named.text].jurisdictions == ("US-OR",) and not out[named.text].mode_inherited
+
+
+def test_a_chunk_whose_states_appear_only_in_a_note_does_not_inherit() -> None:
+    noted = chunk("Roofing - GL: Preferred. Row note: WC available: AZ and NV only", 2)
+    assert run(chunk(TITLE), noted)[1].mode_inherited is False
+
+
+def test_several_states_in_one_title_are_all_inherited() -> None:
+    out = run(chunk("Small Business Appetite Guide - MD, VA, WV"), chunk("A class list.", 2))
+    assert out[1].jurisdictions == ("US-MD", "US-VA", "US-WV")
+
+
+def test_a_document_with_no_title_scope_inherits_nothing() -> None:
+    """The general guides name no states in a title: nothing may be assumed for them."""
+    out = run(chunk("2024 Small Business Appetite Guide"), chunk("Roofing: Preferred.", 1))
+    assert find_doc_scope([chunk("2024 Small Business Appetite Guide")], REF, US) is None
+    assert all(c.jurisdiction_mode == "unknown" and not c.mode_inherited for c in out)
+
+
+def test_two_titles_that_disagree_are_ambiguous_so_nothing_is_inherited() -> None:
+    chunks = [
+        chunk(TITLE),
+        chunk("Small Business Appetite Guide - Texas"),
+        chunk("A class list.", 2),
+    ]
+    assert find_doc_scope(chunks, REF, US) is None
+
+
+def test_only_a_short_chunk_on_the_first_page_can_be_the_title() -> None:
+    long_page_one = chunk("Appetite Guide - Arizona. " + "We write many classes of business. " * 10)
+    on_page_two = chunk(TITLE, page=2)
+    assert find_doc_scope([long_page_one], REF, US) is None
+    assert find_doc_scope([on_page_two, chunk("cover", 1)], REF, US) is None
+
+
+@pytest.mark.parametrize(
+    "title", ["Appetite Guide - New York City", "Appetite Guide - New York State (excludes NYC)"]
+)
+def test_a_title_for_part_of_a_state_gives_no_scope(title: str) -> None:
+    assert find_doc_scope([chunk(title), chunk("A class list.", 2)], REF, US) is None
+
+
+def test_a_quarantined_chunk_is_left_exactly_as_it_was() -> None:
+    q = chunk("unreadable", 2, is_quarantined=True, quarantine_reason="unreadable_table: x")
+    scope = find_doc_scope([chunk(TITLE), q], REF, US)
+    assert enrich(q, REF, Context(country="US", document_scope=scope)) is q

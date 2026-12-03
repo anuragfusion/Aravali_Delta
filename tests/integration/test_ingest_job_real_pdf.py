@@ -79,3 +79,53 @@ async def test_a_source_with_a_carrier_gets_the_carriers_country_on_every_chunk(
         source,
     )
     assert row[0] == row[1] and row[0] > 50
+
+
+HARTFORD_AZ = Path("tests/fixtures/samples/hartford/state_appetite_guide_az.pdf")
+
+
+@pytest.mark.skipif(
+    not HARTFORD_AZ.exists(), reason="Hartford guides not fetched (ops/fetch_samples.py)"
+)
+async def test_a_state_filter_finds_a_hartford_class_list_for_its_state_and_not_another(
+    engines: Any, settings: Settings
+) -> None:
+    """The point of document scope: Arizona's class list is found for Arizona and never for California,
+    through the real job, the real database and the real search (query vectors are 3-dimensional here)."""
+    from uuid import uuid4
+
+    from core.models.context import TenantContext
+    from core.retrieval.filters import build_filters
+    from core.retrieval.scope import RetrievalDeps, search_scopes
+    from tests.search_helpers import World
+
+    version = f"hv{uuid4().hex[:8]}"
+    cfg = settings.model_copy(update={"embedding_version": version, "embed_dim": 3})
+    async with plain_session(engines[DbRole.SERVICE]) as s:
+        source = await make_source(s, "GLOBAL", "carrier_site", await make_carrier(s))
+    store, gw = MemStore(), CountingClassifier()
+    run = await start_run(
+        engines,
+        store,
+        tenant="GLOBAL",
+        queue=Queue.GLOBAL,
+        source=source,
+        data=HARTFORD_AZ.read_bytes(),
+    )
+    assert (await run_ingest(deps(engines, cfg, Queue.GLOBAL, store, gw), run)).outcome == "ok"
+
+    w = await World(engines, settings).build()
+    rd = RetrievalDeps(engines[DbRole.API], None, cfg)
+    ctx = TenantContext(w.t["a"])
+    from core.db.repositories.search import Probe
+
+    def probe(state: str) -> Probe:
+        return Probe(
+            "beauty shops churches florists", "[0.1,0.2,0.3]", build_filters([state]), version, 3
+        )
+
+    arizona = await search_scopes(rd, ctx, probe("US-AZ"), k=10)
+    classes = [h for h in arizona.hits if "Beauty Shops" in h.text]
+    assert classes and all(h.jurisdictions == ("US-AZ",) and h.page_start == 2 for h in classes)
+    california = await search_scopes(rd, ctx, probe("US-CA"), k=10)
+    assert not california.hits  # nothing in this guide is for California
