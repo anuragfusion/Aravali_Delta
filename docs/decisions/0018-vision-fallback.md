@@ -59,3 +59,9 @@ misreading the same way twice. It costs two model calls per page.
 - A label must be whole words on the page. The word-order fallback needs the words in order within 40
   words, so words taken from different parts of the page no longer make a label. Cost: Chubb lost 4 of
   36 statements whose header the model composed from two places on the page (rejected, visible).
+
+## Shifted rows (2026-12-03)
+A row with exactly as many values as columns always maps one to one. A row one value short maps to
+the columns after the first only when the TABLE is of that shape (more rows one short than full
+width: the model listed the label as a column). Otherwise it is a dropped cell, and is rejected, because
+its values cannot be placed. On the nine pages this changed no result.

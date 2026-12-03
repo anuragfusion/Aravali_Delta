@@ -289,3 +289,54 @@ def test_words_from_different_rows_do_not_make_a_label_but_a_wrapped_label_does(
         ],
     )
     assert not check_reading(bad, reversed_).statements
+
+
+def test_one_short_row_among_full_rows_is_rejected_not_shifted_onto_other_columns() -> None:
+    r = check_reading(
+        reading(
+            [
+                ReadRow(label="Row 1", values=["Yes", "No"]),
+                ReadRow(label="Row 2", values=["Yes", "No"]),
+                ReadRow(label="Row 3", values=["Yes"]),  # a dropped cell: which column is unknown
+            ]
+        ),
+        PAGE,
+    )
+    assert {s.row for s in r.statements} == {"Row 1", "Row 2"}
+    assert any(x.what == "row: Row 3" and "1 values for 2 columns" in x.reason for x in r.rejected)
+
+
+def test_when_the_label_is_listed_as_a_column_a_full_width_row_still_maps_one_to_one() -> None:
+    cols = ["Industry", *COLS]
+    r = check_reading(
+        reading(
+            [
+                ReadRow(label="Row 1", values=["Yes", "No"]),
+                ReadRow(label="Row 2", values=["Yes", "No"]),
+                ReadRow(label="Row 3", values=[None, "Yes", "No"]),
+            ],
+            cols=cols,
+        ),
+        PAGE,
+    )
+    assert {(s.row, s.column) for s in r.statements} == {
+        ("Row 1", "Column A"),
+        ("Row 1", "Column B"),
+        ("Row 2", "Column A"),
+        ("Row 2", "Column B"),
+        ("Row 3", "Column A"),
+        ("Row 3", "Column B"),
+    }
+
+
+def test_a_tie_between_shapes_drops_nothing() -> None:
+    r = check_reading(
+        reading(
+            [
+                ReadRow(label="Row 1", values=["Yes", "No"]),
+                ReadRow(label="Row 2", values=["Yes"]),
+            ]
+        ),
+        PAGE,
+    )
+    assert {s.row for s in r.statements} == {"Row 1"} and len(r.rejected) == 1
