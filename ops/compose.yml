@@ -18,6 +18,12 @@ x-app-env: &app-env
   JWT_SECRET: ${JWT_SECRET:-}
   EMBED_DIM: ${EMBED_DIM:-1024}
   OTEL_ENDPOINT: ${OTEL_ENDPOINT:-}
+  # Dev object store: MinIO in this compose file (profile storage). Staging and production leave
+  # S3_ENDPOINT_URL unset and use the official AWS S3 with the task or instance role (ADR 0021).
+  S3_ENDPOINT_URL: ${S3_DOCKER_ENDPOINT:-http://minio:9000}
+  S3_BUCKET: ${S3_BUCKET:-aravali}
+  S3_ACCESS_KEY: ${S3_ACCESS_KEY:-aravali-dev}
+  S3_SECRET_KEY: ${S3_SECRET_KEY:-aravali-dev-secret}
 
 x-app: &app
   build:
@@ -113,17 +119,21 @@ services:
     volumes: ["./otel/collector.yaml:/etc/otel/collector.yaml:ro"]
     ports: ["4318:4318"]
 
-  # Object storage AND KMS stand-in for dev (docs/13-isolation.md needs both). Profile "storage".
-  # LocalStack's community edition was archived in March 2026 and current images need an account
-  # token, so the tag is pinned to a version that predates that. It gets no fixes (docs/verify.md).
-  localstack:
+  # Dev object store (profile "storage"). MinIO's own registries are empty (quay.io has no tags, Docker
+  # Hub refuses the pull) and the project is archived, so this is Chainguard's build, pinned by DIGEST.
+  # It is MinIO RELEASE.2026-11-23T00-10-37Z, AGPLv3, and will get no upstream fixes (docs/verify.md).
+  # Dev only: nothing in production uses it. It is not a KMS: the KMS stub (Phase G) is separate.
+  minio:
     profiles: ["storage"]
-    image: localstack/localstack:3.8
+    image: cgr.dev/chainguard/minio@sha256:0e37bf3b452dbea1f62d0782961a91304e051460f3b87cfd6bc65a5acdd66560
+    command: ["server", "/data", "--console-address", ":9001"]
     environment:
-      SERVICES: s3,kms
-    ports: ["4566:4566"]
-    volumes: ["./localstack/init-s3.sh:/etc/localstack/init/ready.d/init-s3.sh:ro"]
+      MINIO_ROOT_USER: ${S3_ACCESS_KEY:-aravali-dev}
+      MINIO_ROOT_PASSWORD: ${S3_SECRET_KEY:-aravali-dev-secret}
+    ports: ["9000:9000", "9001:9001"]
+    volumes: [miniodata:/data]
 
 volumes:
   pgdata:
   ollama:
+  miniodata:

@@ -102,3 +102,57 @@ async def test_delete_tenant_removes_only_that_tenants_objects_across_pages(
     await s.put("agy_b", "runs/0", b"keep")
     assert await s.delete_tenant("agy_a") == 5
     assert sorted(fake.objects) == ["agy_ab/runs/0", "agy_b/runs/0"]
+
+
+def _cfg(store: S3Store) -> Any:
+    return store._client.meta.config  # noqa: SLF001 - what boto3 was actually built with
+
+
+def test_a_custom_endpoint_uses_path_style_and_real_aws_uses_the_default(
+    settings: Settings,
+) -> None:
+    """MinIO needs path-style addressing; AWS S3 should be left on its own default."""
+    local = S3Store(settings.model_copy(update={"s3_endpoint_url": "http://localhost:9000"}))
+    aws = S3Store(settings.model_copy(update={"s3_endpoint_url": None}))
+    assert _cfg(local).s3["addressing_style"] == "path"
+    assert not (_cfg(aws).s3 or {}).get("addressing_style")
+
+
+def test_outside_dev_a_plain_http_endpoint_is_refused(settings: Settings) -> None:
+    bad = settings.model_copy(
+        update={"env": "prod", "s3_endpoint_url": "http://minio.internal:9000"}
+    )
+    with pytest.raises(ValueError, match="https"):
+        S3Store(bad)
+    ok = settings.model_copy(update={"env": "prod", "s3_endpoint_url": None})
+    S3Store(ok)  # real AWS S3: https by default, credentials from the instance or task role
+
+
+async def test_a_bucket_is_only_ever_created_against_a_local_endpoint(settings: Settings) -> None:
+    """Production buckets belong to the infrastructure; the app must never create one on AWS."""
+    aws = S3Store(settings.model_copy(update={"s3_endpoint_url": None}), client=FakeS3())
+    with pytest.raises(RuntimeError, match="local"):
+        await aws.ensure_bucket()
+
+
+async def test_ensure_bucket_creates_a_missing_bucket_once(settings: Settings) -> None:
+    class Missing(FakeS3):
+        made = 0
+
+        def head_bucket(self, Bucket: str) -> None:  # noqa: N803
+            if not self.made:
+                raise _NotFound()
+
+        def create_bucket(self, Bucket: str) -> None:  # noqa: N803
+            self.made += 1
+
+    class _NotFound(Exception):
+        response = {"Error": {"Code": "404"}}
+
+    fake = Missing()
+    s = S3Store(
+        settings.model_copy(update={"s3_endpoint_url": "http://localhost:9000"}), client=fake
+    )
+    await s.ensure_bucket()
+    await s.ensure_bucket()
+    assert fake.made == 1

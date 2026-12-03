@@ -35,18 +35,25 @@ import-linter contract (verified to break when boto3 is imported elsewhere) and 
 Every key is stored under the tenant's own prefix, built in one function, and a key with `..`, an empty
 segment or a leading `/`, or a tenant id that is not valid, is refused. The port gained `size()`.
 
-## The dev store: LocalStack 3.8, pinned (decided by the owner)
-docs/13-isolation.md needs a stand-in for BOTH S3 and KMS; LocalStack provides both in one service, so
-there is one dependency and one config path. MinIO is out: its community images were discontinued and
-its repository archived (a candidate tag returned "no such manifest"). docs/12-infrastructure.md and
-ADR 0009 still say MinIO; this ADR supersedes them for the object store.
+## Object store by environment (decided by the owner)
+**Dev: MinIO. Staging and production: the official AWS S3.** The adapter is the same code for both:
+`S3_ENDPOINT_URL` set means a local S3-compatible store, unset means AWS.
 
-Verified, not assumed: `localstack/localstack:3.8` exists, starts WITHOUT an auth token, creates the
-bucket from `ops/localstack/init-s3.sh`, reports S3 and KMS available, and the adapter's real-endpoint
-test passes against it. The risk is that LocalStack's community edition was itself archived in March 2026
-and current images need an account token: 3.8 gets no fixes, and the day it stops running the stand-in has
-to change. The adapter is endpoint-driven (`S3_ENDPOINT_URL`), so that change is configuration, not code.
-The KMS stub itself (Phase G) is not built.
+- **Dev (MinIO).** MinIO's own registries are empty (`quay.io/minio/minio` has no tags, Docker Hub
+  refuses the pull) and the project is archived. The only image found is Chainguard's, so compose pins it
+  by DIGEST (`cgr.dev/chainguard/minio@sha256:0e37bf3b...`, MinIO `RELEASE.2026-11-23T00-10-37Z`, AGPLv3,
+  dev only). It gets no upstream fixes. `make storage` starts it and creates the bucket through the
+  adapter. The adapter test runs when it is up and skips when it is not, so `make test` never needs it.
+  It replaces LocalStack, which I had tried first: it also ran, but its community edition was archived
+  in March 2026 and it was dropped because the owner chose MinIO.
+- **Staging and production (AWS S3).** Leave `S3_ENDPOINT_URL` unset: https, AWS's own addressing, and
+  credentials from the task or instance role (no static keys). Outside `ENV=dev` an `http://` endpoint
+  is refused at construction. The adapter NEVER creates a bucket against AWS (`ensure_bucket` raises):
+  the bucket, its encryption, public-access block and policy belong to the infrastructure. S3 encrypts
+  new objects at rest by default; a per-tenant KMS key is the Phase G KMS work and is not built.
+- **KMS.** MinIO is not a KMS stand-in. docs/13-isolation.md still needs one; the KMS stub stays a
+  Phase G item. docs/12-infrastructure.md and ADR 0009 say "MinIO and a KMS stub": this ADR keeps the
+  MinIO half for dev and does not supply the stub.
 
 A crawler must check the response's Content-Length BEFORE it downloads, which is a different check
 from `size()` and is not built.
