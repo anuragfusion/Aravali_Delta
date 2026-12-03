@@ -82,6 +82,9 @@ class Settings(BaseSettings):
     embedding_model: str = ""
     embedding_version: str = "e1"
     embed_batch_size: int = 64
+    ingest_job_timeout_seconds: int = (
+        1800  # arq's default 300 s cancels a big guide embedding on CPU
+    )
     # Retrieval (docs/06). Candidates per arm, the fusion constant, and the scope size under which an
     # exact scan beats the HNSW index (measure, do not assume: docs/12 spike).
     retrieval_candidates: int = 50

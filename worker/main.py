@@ -35,6 +35,7 @@ async def _global_startup(ctx: dict[str, Any]) -> None:
 class TenantWorkerSettings:
     functions = [noop_job, ingest_job]
     queue_name = Queue.TENANT.value
+    job_timeout = get_settings().ingest_job_timeout_seconds
     on_startup = _tenant_startup
     on_shutdown = _shutdown
     redis_settings = RedisSettings.from_dsn(get_settings().redis_queue_url)
@@ -43,6 +44,7 @@ class TenantWorkerSettings:
 class GlobalWorkerSettings:
     functions = [noop_job, ingest_job]
     queue_name = Queue.GLOBAL.value
+    job_timeout = get_settings().ingest_job_timeout_seconds
     on_startup = _global_startup
     on_shutdown = _shutdown
     redis_settings = RedisSettings.from_dsn(get_settings().redis_queue_url)
