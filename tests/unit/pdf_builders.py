@@ -4,6 +4,7 @@ strip below). NOT appetite content: nothing here is a claim about any carrier (C
 """
 
 from dataclasses import dataclass, field
+from typing import Any
 
 from core.models.blocks import BBox, Line, Page, ParsedDocument, Shape, Word
 
@@ -128,3 +129,49 @@ def rendered(
         draw.line((x0 + 1, (y0 + y1) / 2, x1 - 2, (y0 + y1) / 2), fill="black", width=2)
         draw.line(((x0 + x1) / 2, y0 + 1, (x0 + x1) / 2, y1 - 2), fill="black", width=2)
     return PageImage(im, p.width)
+
+
+# ---- tables whose cells are TEXT (a symbol, a coloured glyph, a letter) and whose key is text -----
+
+
+def text_page(
+    number: int, rows: list[str], cols: list[str], cells: dict[tuple[int, int], str], **opt: Any
+) -> Page:
+    """Row labels left (plain), headers above, one word per populated cell, an optional text key,
+    optional coloured swatch legend, optional bold group headings before given rows, and an optional
+    notes column to the right with its own header. Same geometry as the shape builder."""
+    key: list[Word] = opt.get("key") or []
+    glyph_colours: dict[tuple[int, int], str] = opt.get("glyph_colours") or {}
+    swatch_legend: dict[str, str] = opt.get("swatch_legend") or {}
+    headings: dict[int, str] = opt.get("headings") or {}
+    notes: dict[int, str] = opt.get("notes") or {}
+    notes_header: str | None = opt.get("notes_header")
+    words = [word("Sample Table", LABEL_X, 60.0, 120.0, 22.0)]
+    shapes: list[Shape] = []
+    for c, name in enumerate(cols):
+        words.append(word(name, COL_X0 + COL_DX * c - 12, ROW_Y0 - 40, 24.0))
+    if notes_header:
+        words.append(word(notes_header, COL_X0 + COL_DX * len(cols) + 20, ROW_Y0 - 40, 70.0))
+    for r, label in enumerate(rows):
+        y = ROW_Y0 + ROW_DY * r
+        if r in headings:
+            words.append(word(headings[r], LABEL_X - 8, y - 20, 150.0, 10.0, bold=True))
+        words.append(word(label, LABEL_X, y - 6, 80.0, 12.0))
+        if r in notes:
+            words.append(word(notes[r], COL_X0 + COL_DX * len(cols) + 20, y - 6, 120.0, 10.0))
+    for (r, c), text in cells.items():
+        cx, cy = COL_X0 + COL_DX * c, ROW_Y0 + ROW_DY * r
+        colour = glyph_colours.get((r, c))
+        words.append(Word(text, BBox(cx - 3, cy - 5, cx + 3, cy + 5), colour=colour))
+    gy = ROW_Y0 + ROW_DY * len(rows) + 40
+    words += key
+    if swatch_legend:
+        for i, (colour, label) in enumerate(swatch_legend.items()):
+            x = 60.0 + 160 * i
+            shapes.append(square(x + 5, gy + 5, colour))
+            words.append(word(label, x + 16, gy, 90.0))
+    return Page(number, 700.0, 800.0, tuple(words), tuple(shapes), ())
+
+
+def key_line(text: str, y: float = 400.0, x: float = 60.0) -> Word:
+    return word(text, x, y, 300.0)

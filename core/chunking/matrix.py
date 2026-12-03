@@ -2,7 +2,7 @@
 labels from the text beside and above them. Nothing here reads a colour's meaning."""
 
 import statistics
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 from core.chunking import headers as hd
 from core.chunking import rows as rw
@@ -25,7 +25,7 @@ def build_grid(marks: list[Mark]) -> Grid | None:
         return None
     mw = statistics.median(m.box.w for m in marks)
     mh = statistics.median(m.box.h for m in marks)
-    col_groups = cluster_1d([m.box.cx for m in marks], 0.5 * mw)
+    col_groups = cluster_1d([m.box.cx for m in marks], max(0.5 * mw, 4.0))
     core = [g for g in col_groups if len(g) >= 2]
     if len(core) < 2:
         return None
@@ -60,9 +60,10 @@ def _modifiers(
     names = dict(legend.glyphs) if legend else {}
     out: dict[tuple[int, int], list[str]] = {}
     used: list[Word] = []
+    own = {(m.box, m.symbol) for ms in grid.cells.values() for m in ms if m.symbol}
     for w in page.words:
         g = w.text.strip()
-        if g not in GLYPHS:
+        if g not in GLYPHS or (w.box, g) in own:  # a symbol that IS the mark is not an overlay
             continue
         for key, ms in grid.cells.items():
             if any(w.box.overlaps(m.box, pad=3.0) for m in ms):
@@ -96,20 +97,26 @@ def _caption(page: Page, top: float, x_lo: float, x_hi: float) -> tuple[str, lis
     return " ".join(w.text for w in chosen), chosen
 
 
-def _header_notes(page: Page, top: float, x_lo: float, x_hi: float) -> tuple[list[str], list[Word]]:
+def _header_notes(
+    page: Page, top: float, x_lo: float, x_hi: float, header_bottom: float
+) -> tuple[list[str], list[Word]]:
     """Text in the header band to the right of the marks (beside a NOTES title): a caveat that applies
-    to the whole table. The title itself is accounted for but is not a caveat."""
+    to the whole table. It must START inside the header block: a note that begins below the header
+    belongs to the first row, and applying it to every row would be a silent error."""
     ws = [
         w
         for w in page.words
         if w.rotation == 0.0
-        and top - 70.0 <= w.box.y0
+        and top - 70.0 <= w.box.y0 < header_bottom
         and w.box.y1 <= top + 2.0
         and w.box.x0 >= x_lo
         and w.box.x1 <= x_hi + 2.0
     ]
     ws.sort(key=lambda w: (round(w.box.y0 / 3), w.box.x0))
-    text = " ".join(w.text for w in ws if w.text.strip().upper() != "NOTES")
+    lines = len({round(w.box.y0 / 3) for w in ws})
+    # a single line is the column's TITLE ("NOTES", "Additional UW Guidelines"), not a caveat; caveats
+    # are the further lines beside it (Travelers). The words are accounted for either way.
+    text = " ".join(w.text for w in ws if w.text.strip().upper() != "NOTES") if lines > 1 else ""
     return ([text] if text else []), ws
 
 
@@ -141,40 +148,66 @@ def build_matrix(
     top, bottom = min(m.box.y0 for m in mw), max(m.box.y1 for m in mw)
     used: list[Word] = []
     heads = _column_headers(page, grid, top, spacing, used)
+    header_bottom = max(
+        (w.box.y1 for w in used), default=top
+    )  # only the column headers are in `used` yet
     seps, sep_x = rw.separators(
         page.lines, top - 40.0, bottom + 40.0, grid.cols[0] - 40.0, grid.cols[-1]
     )
-    bounds = rw.bands(grid.rows, seps)
+    bounds, ruled = rw.bands(grid.rows, seps)
     first_x0 = min(m.box.x0 for m in mw)
     lx0 = rw.label_x0(list(page.words), bounds, first_x0) or first_x0 - 100.0
-    rows = _rows(page, grid, bounds, (lx0, first_x0, grid.cols[-1] + spacing / 2, sep_x), used)
+    n_lo, n_hi, n_title = _notes_zone(page, grid, top, spacing, sep_x)
+    used += n_title
+    ext = (lx0, first_x0, n_lo, n_hi, ruled, header_bottom)
+    rows = _rows(page, grid, bounds, ext, used)
+    rows = _sections(page, rows, (lx0, first_x0), used)
     mods, glyph_words = _modifiers(page, grid, legend)
     used += glyph_words
+    mark_words = {(m.box, m.symbol) for ms in grid.cells.values() for m in ms if m.symbol}
+    used += [
+        w for w in page.words if (w.box, w.text.strip()) in mark_words
+    ]  # the symbols ARE the marks
     x_hi = sep_x if sep_x else grid.cols[-1] + spacing / 2
-    caption, cap_words = _caption(page, top - 1.0, lx0, x_hi)
-    foot, foot_words = _footnotes(page, bottom, lx0, x_hi, legend.text_boxes if legend else ())
-    hnotes, hwords = (
-        _header_notes(page, top, grid.cols[-1] + spacing / 2 + 2.0, sep_x) if sep_x else ([], [])
+    context = _context(
+        page, (top, bottom, header_bottom), (lx0, x_hi, sep_x, grid.cols[-1] + spacing / 2), legend
     )
-    foot = hnotes + foot
-    used += cap_words + foot_words + hwords
+    used += context.words
+    return _finish(
+        page,
+        grid,
+        (rows, heads, mods, used),
+        (context, legend, legend_page),
+        (lx0, x_hi, bounds[-1][1], top),
+    )
+
+
+def _finish(
+    page: Page,
+    grid: Grid,
+    parts: tuple[list[Row], list[str], dict[tuple[int, int], tuple[str, ...]], list[Word]],
+    framing: tuple["_Context", Legend | None, int | None],
+    extent: tuple[float, float, float, float],
+) -> Matrix:
+    rows, heads, mods, used = parts
+    context, legend, legend_page = framing
+    lx0, x_hi, bottom, top = extent
     cells = tuple(
         Cell(r, c, ms[0], mods.get((r, c), ())) for (r, c), ms in sorted(grid.cells.items())
     )
-    box = BBox(lx0 - 3.0, top - 20.0, x_hi, bounds[-1][1])
     stray = tuple(grid.stray) + tuple(m for ms in grid.cells.values() for m in ms[1:])
     return Matrix(
         page.number,
-        caption,
+        context.caption,
         tuple(heads),
         tuple(rows),
         cells,
         legend,
         legend_page,
-        tuple(foot),
-        box,
+        tuple(context.footnotes),
+        BBox(lx0 - 3.0, top - 20.0, x_hi, bottom),
         tuple(used),
-        tuple(stray),
+        stray,
         tuple(grid.cols),
     )
 
@@ -200,21 +233,109 @@ def _column_headers(
     return out
 
 
+@dataclass
+class _Context:
+    caption: str
+    footnotes: list[str]
+    words: list[Word]
+
+
+def _context(
+    page: Page,
+    vertical: tuple[float, float, float],
+    horizontal: tuple[float, float, float, float],
+    legend: Legend | None,
+) -> _Context:
+    """The text that frames a table: its caption above, the caveats beside the notes header and
+    the footnotes below."""
+    top, bottom, header_bottom = vertical
+    lx0, x_hi, sep_x, grid_right = horizontal
+    caption, cap_words = _caption(page, top - 1.0, lx0, x_hi)
+    foot, foot_words = _footnotes(page, bottom, lx0, x_hi, legend.text_boxes if legend else ())
+    hnotes, hwords = (
+        _header_notes(page, top, grid_right + 2.0, sep_x, header_bottom) if sep_x else ([], [])
+    )
+    return _Context(caption, hnotes + foot, cap_words + foot_words + hwords)
+
+
+def _notes_zone(
+    page: Page, grid: Grid, top: float, spacing: float, sep_x: float
+) -> tuple[float, float, list[Word]]:
+    """Where a notes column lives: right of the marks. A header right of the last column means the
+    column exists and runs to the page edge (the rules often stop short of it). Without such a header
+    it ends at the ruled edge, if any. Returns (left, right, header words); (0, 0, []) is none."""
+    lo = grid.cols[-1] + spacing / 2
+    title = [
+        w
+        for w in page.words
+        if w.rotation == 0.0 and top - 70.0 <= w.box.y0 and w.box.y1 <= top + 2.0 and w.box.x0 >= lo
+    ]
+    if title:
+        return lo, max(sep_x, page.width - 5.0), ([] if sep_x else title)
+    return (lo, sep_x, []) if sep_x else (0.0, 0.0, [])
+
+
 def _rows(
     page: Page,
     grid: Grid,
     bounds: list[tuple[float, float]],
-    extent: tuple[float, float, float, float],
+    extent: tuple[float, float, float, float, bool, float],
     used: list[Word],
 ) -> list[Row]:
-    lx0, first_x0, notes_lo, sep_x = extent
+    lx0, first_x0, notes_lo, notes_hi, ruled, header_bottom = extent
     out = []
     for r, band in enumerate(bounds):
-        label, detail, words = rw.row_text(list(page.words), band, lx0, first_x0)
+        label, detail, words = rw.row_text(
+            list(page.words), band, (lx0, first_x0), grid.rows[r], ruled
+        )
         note: str = ""
         nwords: list[Word] = []
-        if sep_x:
-            note, nwords = rw.notes_text(list(page.words), band, notes_lo + 4.0, sep_x)
+        if notes_hi:
+            nband = (
+                (min(band[0], header_bottom), band[1]) if r == 0 else band
+            )  # a first note may start above its marks
+            note, nwords = rw.notes_text(list(page.words), nband, notes_lo, notes_hi)
         used.extend(words + nwords)
         out.append(Row(r, label, detail, note, grid.rows[r]))
+    return out
+
+
+def _sections(
+    page: Page, rows: list[Row], extent: tuple[float, float], used: list[Word]
+) -> list[Row]:
+    """Group headings: bold lines in the label column, a little left of the labels, that no row took.
+    Each row gets the headings above it (an ALL-CAPS line starts a group, a later line is a
+    sub-group). Without headings, rows are returned untouched."""
+    lx0, first_x0 = extent
+    claimed = set(used)
+    bold = [
+        w
+        for w in page.words
+        if w.bold
+        and w.rotation == 0.0
+        and w not in claimed
+        and lx0 - 12.0 <= w.box.x0 < lx0 + 1.0
+        and w.box.x1 <= first_x0
+    ]
+    if not bold:
+        return rows
+    lines = [
+        sorted((bold[i] for i in g), key=lambda w: w.box.x0)
+        for g in cluster_1d([w.box.cy for w in bold], 3.0)
+    ]
+    heads = sorted(
+        (sum(w.box.cy for w in ln) / len(ln), " ".join(w.text for w in ln)) for ln in lines
+    )
+    used.extend(w for ln in lines for w in ln)
+    top = sub = ""
+    out, i = [], 0
+    for row in rows:
+        while i < len(heads) and heads[i][0] < row.cy:
+            text = heads[i][1]
+            if text.upper() == text and len(text) > 3:
+                top, sub = text, ""
+            else:
+                sub = text
+            i += 1
+        out.append(replace(row, section=" > ".join(x for x in (top, sub) if x)))
     return out

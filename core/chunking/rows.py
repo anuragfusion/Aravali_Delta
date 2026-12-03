@@ -25,8 +25,9 @@ def separators(
     return sorted(ys), xmax
 
 
-def bands(row_cy: list[float], seps: list[float]) -> list[tuple[float, float]]:
-    """(top, bottom) per row. Separators are used only if they put every row in a band of its own.
+def bands(row_cy: list[float], seps: list[float]) -> tuple[list[tuple[float, float]], bool]:
+    """((top, bottom) per row, whether rules were used). Separators are used only if they put every row
+    in a band of its own.
     The first band never reaches further above its row, nor the last below, than one row pitch:
     otherwise a caption or a footnote is read as part of the first or last row."""
     pitch = (
@@ -48,7 +49,7 @@ def bands(row_cy: list[float], seps: list[float]) -> list[tuple[float, float]]:
         out = list(zip(lo, hi, strict=True))
     out[0] = (max(out[0][0], row_cy[0] - pitch), out[0][1])
     out[-1] = (out[-1][0], min(out[-1][1], row_cy[-1] + pitch))
-    return out
+    return out, bool(seps) and len(set(own)) == len(row_cy)
 
 
 def label_x0(words: list[Word], bounds: list[tuple[float, float]], left_of: float) -> float | None:
@@ -66,9 +67,16 @@ def label_x0(words: list[Word], bounds: list[tuple[float, float]], left_of: floa
 
 
 def row_text(
-    words: list[Word], band: tuple[float, float], x_lo: float, x_hi: float
+    words: list[Word],
+    band: tuple[float, float],
+    x_range: tuple[float, float],
+    cy: float = 0.0,
+    ruled: bool = True,
 ) -> tuple[str, str, list[Word]]:
-    """(label, detail, words used). The label is the leading bold lines, else the first line."""
+    """(label, detail, words used). In a ruled table the label is the leading bold lines, else the
+    first line. Without rules a band can also hold a group heading, so the label is the line
+    nearest the row's marks, and bold lines are left for the heading pass."""
+    x_lo, x_hi = x_range
     mine = [
         w
         for w in words
@@ -79,15 +87,19 @@ def row_text(
     ]
     if not mine:
         return "", "", []
-    lines = [
-        sorted((mine[i] for i in g), key=lambda w: w.box.x0)
-        for g in cluster_1d([w.box.cy for w in mine], 3.0)
-    ]
+    groups = cluster_1d([w.box.cy for w in mine], 3.0)
+    lines = [sorted((mine[i] for i in g), key=lambda w: w.box.x0) for g in groups]
+    text = [" ".join(w.text for w in ln) for ln in lines]
+    if not ruled:
+        centre = [sum(w.box.cy for w in ln) / len(ln) for ln in lines]
+        near = min(range(len(lines)), key=lambda i: abs(centre[i] - cy))
+        rest = [i for i in range(len(lines)) if i != near and not all(w.bold for w in lines[i])]
+        used = [w for i in [near, *rest] for w in lines[i]]
+        return text[near], " ".join(text[i] for i in rest), used
     lead = 0
     while lead < len(lines) and all(w.bold for w in lines[lead]):
         lead += 1
     lead = max(lead, 1)
-    text = [" ".join(w.text for w in ln) for ln in lines]
     return " ".join(text[:lead]), " ".join(text[lead:]), mine
 
 

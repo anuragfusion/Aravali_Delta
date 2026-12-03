@@ -5,13 +5,13 @@ from collections.abc import Mapping
 from dataclasses import dataclass, replace
 
 from core.chunking.checks import check_matrix, page_findings, summarise
-from core.chunking.legend import discover_legend, legend_for
-from core.chunking.marks import group_marks
+from core.chunking.legend import find_marks_and_legend, legend_for
+from core.chunking.marks import glyph_marks, group_marks, symbol_marks
 from core.chunking.matrix import build_matrix
 from core.chunking.render import PageImage, verify_render
 from core.chunking.statements import linearise
 from core.models.blocks import Page, ParsedDocument
-from core.models.tables import Finding, Legend, Matrix, ParseReport, Statement
+from core.models.tables import Finding, Legend, Mark, Matrix, ParseReport, Statement
 
 
 @dataclass(frozen=True)
@@ -65,34 +65,80 @@ def carry_headers(matrices: list[Matrix]) -> list[Matrix]:
     return out
 
 
-def analyse(doc: ParsedDocument, images: Mapping[int, PageImage] | None = None) -> Analysis:
-    """`images` are the rendered pages. Without them the vector data is trusted and the report says so."""
-    found = [(p, group_marks(p)) for p in doc.pages]
-    own: dict[int, Legend] = {}
-    prepared = []
-    for page, marks in found:
-        legend, rest = discover_legend(page, marks)
-        if legend:
-            own[page.number] = legend
-        prepared.append((page, marks, rest))
-    boiler = _boilerplate(doc)
+@dataclass(frozen=True)
+class _PageMarks:
+    page: Page
+    legend: Legend | None  # the legend that applies here, possibly from an earlier page
+    marks: list[Mark]  # everything that could be a grid mark, legend swatches excluded
+    total: int  # coloured shapes, glyphs and key symbols seen on the page
+    swatches: int  # of those, the ones that are legend swatches
+    ignored: int = (
+        0  # coloured shapes ignored because this guide's key defines symbols, not colours
+    )
+
+
+def _prepare(doc: ParsedDocument) -> list[_PageMarks]:
+    """Two passes: find each page's own legend (swatches and text key), then read each page's marks
+    with the legend that applies to it. A key on page 1 governs the symbols of pages 2 and 3."""
+    first = [(p, *find_marks_and_legend(p)) for p in doc.pages]
+    own = {p.number: lg for p, lg, _ in first if lg}
+    out = []
+    for page, own_legend, rest in first:
+        legend = legend_for(own, page.number)
+        symbols = {e.symbol for e in legend.entries if e.symbol} if legend else set()
+        skip = own_legend.text_boxes if own_legend else ()
+        syms = symbol_marks(page, symbols, skip) if symbols else []
+        swatches = len(group_marks(page)) + len(glyph_marks(page)) - len(rest)
+        coloured = [m for m in rest if m.colour]
+        keep_colour = legend is None or any(e.colour for e in legend.entries)
+        kept = (rest if keep_colour else [m for m in rest if not m.colour]) + syms
+        out.append(
+            _PageMarks(
+                page,
+                legend,
+                kept,
+                len(kept) + swatches,
+                swatches,
+                0 if keep_colour else len(coloured),
+            )
+        )
+    return out
+
+
+def _build_all(doc: ParsedDocument) -> tuple[list[_Built], list[Finding]]:
     built: list[_Built] = []
     extra: list[Finding] = []
-    for page, marks, rest in prepared:
-        extra += page_findings(page)
-        legend = legend_for(own, page.number)
-        m = build_matrix(page, rest, legend, legend.page if legend else None)
-        if m is None and rest:
+    for pm in _prepare(doc):
+        extra += page_findings(pm.page)
+        n = pm.page.number
+        if pm.ignored:
+            extra.append(
+                Finding(
+                    "info",
+                    "ignored_marks",
+                    f"{pm.ignored} coloured shapes ignored: the key defines symbols, not colours",
+                    n,
+                )
+            )
+        lg = pm.legend
+        m = build_matrix(pm.page, pm.marks, lg, lg.page if lg else None)
+        if m is None and pm.marks:
             extra.append(
                 Finding(
                     "info",
                     "marks_without_table",
-                    f"{len(rest)} coloured marks on the page did not form a table",
-                    page.number,
+                    f"{len(pm.marks)} marks on the page did not form a table",
+                    n,
                 )
             )
         if m is not None:
-            built.append(_Built(m, page, len(marks), len(marks) - len(rest)))
+            built.append(_Built(m, pm.page, pm.total, pm.swatches))
+    return built, extra
+
+
+def analyse(doc: ParsedDocument, images: Mapping[int, PageImage] | None = None) -> Analysis:
+    """`images` are the rendered pages. Without them the vector data is trusted and the report says so."""
+    built, extra = _build_all(doc)
     matrices = carry_headers([b.matrix for b in built])
     if images is not None:
         matrices = [verify_render(m, images[m.page]) if m.page in images else m for m in matrices]
@@ -105,10 +151,22 @@ def analyse(doc: ParsedDocument, images: Mapping[int, PageImage] | None = None) 
                 0,
             )
         )
+    boiler = _boilerplate(doc)
     coverages = [
         check_matrix(m, b.page, b.all_marks, b.swatches, boiler)
         for m, b in zip(matrices, built, strict=True)
     ]
     stmts = tuple((m, tuple(linearise(m))) for m in matrices)
-    report = summarise(len(doc.pages), matrices, coverages, sum(len(s) for _, s in stmts), extra)
-    return Analysis(tuple(matrices), stmts, report)
+    count = sum(len(x) for _, x in stmts)
+    if count == 0 and any(len(p.words) >= 5 for p in doc.pages):
+        extra.append(
+            Finding(
+                "warn",
+                "no_statements",
+                "this document produced no appetite statements: it may use an encoding this parser does not read",
+                0,
+            )
+        )
+    return Analysis(
+        tuple(matrices), stmts, summarise(len(doc.pages), matrices, coverages, count, extra)
+    )

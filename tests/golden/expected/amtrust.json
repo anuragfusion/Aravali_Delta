@@ -1,0 +1,3530 @@
+[
+ [
+  1,
+  "Accountants",
+  "Auto",
+  "Preferred",
+  []
+ ],
+ [
+  1,
+  "Accountants",
+  "BOP",
+  "Preferred",
+  []
+ ],
+ [
+  1,
+  "Accountants",
+  "Cyber",
+  "Preferred",
+  []
+ ],
+ [
+  1,
+  "Accountants",
+  "EPLI",
+  "Eligible",
+  []
+ ],
+ [
+  1,
+  "Accountants",
+  "IM",
+  "Preferred",
+  []
+ ],
+ [
+  1,
+  "Accountants",
+  "PKG",
+  "Preferred",
+  []
+ ],
+ [
+  1,
+  "Accountants",
+  "UMB",
+  "Preferred",
+  []
+ ],
+ [
+  1,
+  "Accountants",
+  "WC",
+  "Preferred",
+  []
+ ],
+ [
+  1,
+  "Barber / Beauty / Nail Salons",
+  "Auto",
+  "Preferred",
+  []
+ ],
+ [
+  1,
+  "Barber / Beauty / Nail Salons",
+  "BOP",
+  "Preferred",
+  []
+ ],
+ [
+  1,
+  "Barber / Beauty / Nail Salons",
+  "Cyber",
+  "Preferred",
+  []
+ ],
+ [
+  1,
+  "Barber / Beauty / Nail Salons",
+  "EPLI",
+  "Eligible",
+  []
+ ],
+ [
+  1,
+  "Barber / Beauty / Nail Salons",
+  "IM",
+  "Preferred",
+  []
+ ],
+ [
+  1,
+  "Barber / Beauty / Nail Salons",
+  "PKG",
+  "Preferred",
+  []
+ ],
+ [
+  1,
+  "Barber / Beauty / Nail Salons",
+  "UMB",
+  "Preferred",
+  []
+ ],
+ [
+  1,
+  "Barber / Beauty / Nail Salons",
+  "WC",
+  "Preferred",
+  []
+ ],
+ [
+  1,
+  "Computer Programmers",
+  "Auto",
+  "Preferred",
+  []
+ ],
+ [
+  1,
+  "Computer Programmers",
+  "BOP",
+  "Ineligible or Not Available at this time",
+  []
+ ],
+ [
+  1,
+  "Computer Programmers",
+  "Cyber",
+  "Preferred",
+  []
+ ],
+ [
+  1,
+  "Computer Programmers",
+  "EPLI",
+  "Eligible",
+  []
+ ],
+ [
+  1,
+  "Computer Programmers",
+  "IM",
+  "Preferred",
+  []
+ ],
+ [
+  1,
+  "Computer Programmers",
+  "PKG",
+  "Eligible",
+  []
+ ],
+ [
+  1,
+  "Computer Programmers",
+  "UMB",
+  "Eligible",
+  []
+ ],
+ [
+  1,
+  "Computer Programmers",
+  "WC",
+  "Preferred",
+  []
+ ],
+ [
+  1,
+  "Copy / Duplicating",
+  "Auto",
+  "Preferred",
+  []
+ ],
+ [
+  1,
+  "Copy / Duplicating",
+  "BOP",
+  "Preferred",
+  []
+ ],
+ [
+  1,
+  "Copy / Duplicating",
+  "Cyber",
+  "Preferred",
+  []
+ ],
+ [
+  1,
+  "Copy / Duplicating",
+  "EPLI",
+  "Preferred",
+  []
+ ],
+ [
+  1,
+  "Copy / Duplicating",
+  "IM",
+  "Preferred",
+  []
+ ],
+ [
+  1,
+  "Copy / Duplicating",
+  "PKG",
+  "Preferred",
+  []
+ ],
+ [
+  1,
+  "Copy / Duplicating",
+  "UMB",
+  "Preferred",
+  []
+ ],
+ [
+  1,
+  "Copy / Duplicating",
+  "WC",
+  "Preferred",
+  []
+ ],
+ [
+  1,
+  "Dentists and Orthodontists",
+  "Auto",
+  "Preferred",
+  []
+ ],
+ [
+  1,
+  "Dentists and Orthodontists",
+  "BOP",
+  "Preferred",
+  []
+ ],
+ [
+  1,
+  "Dentists and Orthodontists",
+  "Cyber",
+  "Preferred",
+  []
+ ],
+ [
+  1,
+  "Dentists and Orthodontists",
+  "EPLI",
+  "Eligible",
+  []
+ ],
+ [
+  1,
+  "Dentists and Orthodontists",
+  "IM",
+  "Preferred",
+  []
+ ],
+ [
+  1,
+  "Dentists and Orthodontists",
+  "PKG",
+  "Preferred",
+  []
+ ],
+ [
+  1,
+  "Dentists and Orthodontists",
+  "UMB",
+  "Preferred",
+  []
+ ],
+ [
+  1,
+  "Dentists and Orthodontists",
+  "WC",
+  "Preferred",
+  []
+ ],
+ [
+  1,
+  "Engineers or Architects*",
+  "Auto",
+  "Preferred",
+  []
+ ],
+ [
+  1,
+  "Engineers or Architects*",
+  "BOP",
+  "Preferred",
+  []
+ ],
+ [
+  1,
+  "Engineers or Architects*",
+  "Cyber",
+  "Preferred",
+  []
+ ],
+ [
+  1,
+  "Engineers or Architects*",
+  "EPLI",
+  "Eligible",
+  []
+ ],
+ [
+  1,
+  "Engineers or Architects*",
+  "IM",
+  "Preferred",
+  []
+ ],
+ [
+  1,
+  "Engineers or Architects*",
+  "PKG",
+  "Preferred",
+  []
+ ],
+ [
+  1,
+  "Engineers or Architects*",
+  "UMB",
+  "Preferred",
+  []
+ ],
+ [
+  1,
+  "Engineers or Architects*",
+  "WC",
+  "Eligible",
+  []
+ ],
+ [
+  1,
+  "Funeral Services",
+  "Auto",
+  "Eligible",
+  []
+ ],
+ [
+  1,
+  "Funeral Services",
+  "BOP",
+  "Preferred",
+  []
+ ],
+ [
+  1,
+  "Funeral Services",
+  "Cyber",
+  "Preferred",
+  []
+ ],
+ [
+  1,
+  "Funeral Services",
+  "EPLI",
+  "Eligible",
+  []
+ ],
+ [
+  1,
+  "Funeral Services",
+  "IM",
+  "Preferred",
+  []
+ ],
+ [
+  1,
+  "Funeral Services",
+  "PKG",
+  "Preferred",
+  []
+ ],
+ [
+  1,
+  "Funeral Services",
+  "UMB",
+  "Preferred",
+  []
+ ],
+ [
+  1,
+  "Funeral Services",
+  "WC",
+  "Preferred",
+  []
+ ],
+ [
+  1,
+  "Insurance Agents",
+  "Auto",
+  "Preferred",
+  []
+ ],
+ [
+  1,
+  "Insurance Agents",
+  "BOP",
+  "Preferred",
+  []
+ ],
+ [
+  1,
+  "Insurance Agents",
+  "Cyber",
+  "Preferred",
+  []
+ ],
+ [
+  1,
+  "Insurance Agents",
+  "EPLI",
+  "Eligible",
+  []
+ ],
+ [
+  1,
+  "Insurance Agents",
+  "IM",
+  "Preferred",
+  []
+ ],
+ [
+  1,
+  "Insurance Agents",
+  "PKG",
+  "Preferred",
+  []
+ ],
+ [
+  1,
+  "Insurance Agents",
+  "UMB",
+  "Preferred",
+  []
+ ],
+ [
+  1,
+  "Insurance Agents",
+  "WC",
+  "Preferred",
+  []
+ ],
+ [
+  1,
+  "Lawyers Office",
+  "Auto",
+  "Preferred",
+  []
+ ],
+ [
+  1,
+  "Lawyers Office",
+  "BOP",
+  "Preferred",
+  []
+ ],
+ [
+  1,
+  "Lawyers Office",
+  "Cyber",
+  "Preferred",
+  []
+ ],
+ [
+  1,
+  "Lawyers Office",
+  "EPLI",
+  "Ineligible or Not Available at this time",
+  []
+ ],
+ [
+  1,
+  "Lawyers Office",
+  "IM",
+  "Preferred",
+  []
+ ],
+ [
+  1,
+  "Lawyers Office",
+  "PKG",
+  "Preferred",
+  []
+ ],
+ [
+  1,
+  "Lawyers Office",
+  "UMB",
+  "Preferred",
+  []
+ ],
+ [
+  1,
+  "Lawyers Office",
+  "WC",
+  "Preferred",
+  []
+ ],
+ [
+  1,
+  "Medical Offices",
+  "Auto",
+  "Preferred",
+  []
+ ],
+ [
+  1,
+  "Medical Offices",
+  "BOP",
+  "Preferred",
+  []
+ ],
+ [
+  1,
+  "Medical Offices",
+  "Cyber",
+  "Preferred",
+  []
+ ],
+ [
+  1,
+  "Medical Offices",
+  "EPLI",
+  "Eligible",
+  []
+ ],
+ [
+  1,
+  "Medical Offices",
+  "IM",
+  "Preferred",
+  []
+ ],
+ [
+  1,
+  "Medical Offices",
+  "PKG",
+  "Preferred",
+  []
+ ],
+ [
+  1,
+  "Medical Offices",
+  "UMB",
+  "Preferred",
+  []
+ ],
+ [
+  1,
+  "Medical Offices",
+  "WC",
+  "Preferred",
+  []
+ ],
+ [
+  1,
+  "Photographers / Videographers",
+  "Auto",
+  "Eligible",
+  []
+ ],
+ [
+  1,
+  "Photographers / Videographers",
+  "BOP",
+  "Preferred",
+  []
+ ],
+ [
+  1,
+  "Photographers / Videographers",
+  "Cyber",
+  "Preferred",
+  []
+ ],
+ [
+  1,
+  "Photographers / Videographers",
+  "EPLI",
+  "Eligible",
+  []
+ ],
+ [
+  1,
+  "Photographers / Videographers",
+  "IM",
+  "Preferred",
+  []
+ ],
+ [
+  1,
+  "Photographers / Videographers",
+  "PKG",
+  "Preferred",
+  []
+ ],
+ [
+  1,
+  "Photographers / Videographers",
+  "UMB",
+  "Preferred",
+  []
+ ],
+ [
+  1,
+  "Photographers / Videographers",
+  "WC",
+  "Preferred",
+  []
+ ],
+ [
+  1,
+  "Physical Therapy",
+  "Auto",
+  "Preferred",
+  []
+ ],
+ [
+  1,
+  "Physical Therapy",
+  "BOP",
+  "Preferred",
+  []
+ ],
+ [
+  1,
+  "Physical Therapy",
+  "Cyber",
+  "Preferred",
+  []
+ ],
+ [
+  1,
+  "Physical Therapy",
+  "EPLI",
+  "Eligible",
+  []
+ ],
+ [
+  1,
+  "Physical Therapy",
+  "IM",
+  "Preferred",
+  []
+ ],
+ [
+  1,
+  "Physical Therapy",
+  "PKG",
+  "Preferred",
+  []
+ ],
+ [
+  1,
+  "Physical Therapy",
+  "UMB",
+  "Preferred",
+  []
+ ],
+ [
+  1,
+  "Physical Therapy",
+  "WC",
+  "Preferred",
+  []
+ ],
+ [
+  1,
+  "Printing",
+  "Auto",
+  "Eligible",
+  []
+ ],
+ [
+  1,
+  "Printing",
+  "BOP",
+  "Ineligible or Not Available at this time",
+  []
+ ],
+ [
+  1,
+  "Printing",
+  "Cyber",
+  "Preferred",
+  []
+ ],
+ [
+  1,
+  "Printing",
+  "EPLI",
+  "Preferred",
+  []
+ ],
+ [
+  1,
+  "Printing",
+  "IM",
+  "Eligible",
+  []
+ ],
+ [
+  1,
+  "Printing",
+  "PKG",
+  "Eligible",
+  []
+ ],
+ [
+  1,
+  "Printing",
+  "UMB",
+  "Eligible",
+  []
+ ],
+ [
+  1,
+  "Printing",
+  "WC",
+  "Preferred",
+  []
+ ],
+ [
+  1,
+  "Real Estate Agents",
+  "Auto",
+  "Ineligible or Not Available at this time",
+  []
+ ],
+ [
+  1,
+  "Real Estate Agents",
+  "BOP",
+  "Eligible",
+  []
+ ],
+ [
+  1,
+  "Real Estate Agents",
+  "Cyber",
+  "Preferred",
+  []
+ ],
+ [
+  1,
+  "Real Estate Agents",
+  "EPLI",
+  "Eligible",
+  []
+ ],
+ [
+  1,
+  "Real Estate Agents",
+  "IM",
+  "Preferred",
+  []
+ ],
+ [
+  1,
+  "Real Estate Agents",
+  "PKG",
+  "Eligible",
+  []
+ ],
+ [
+  1,
+  "Real Estate Agents",
+  "UMB",
+  "Eligible",
+  []
+ ],
+ [
+  1,
+  "Real Estate Agents",
+  "WC",
+  "Preferred",
+  []
+ ],
+ [
+  1,
+  "Website Design",
+  "Auto",
+  "Eligible",
+  []
+ ],
+ [
+  1,
+  "Website Design",
+  "BOP",
+  "Ineligible or Not Available at this time",
+  []
+ ],
+ [
+  1,
+  "Website Design",
+  "Cyber",
+  "Preferred",
+  []
+ ],
+ [
+  1,
+  "Website Design",
+  "EPLI",
+  "Eligible",
+  []
+ ],
+ [
+  1,
+  "Website Design",
+  "IM",
+  "Eligible",
+  []
+ ],
+ [
+  1,
+  "Website Design",
+  "PKG",
+  "Eligible",
+  []
+ ],
+ [
+  1,
+  "Website Design",
+  "UMB",
+  "Eligible",
+  []
+ ],
+ [
+  1,
+  "Website Design",
+  "WC",
+  "Preferred",
+  []
+ ],
+ [
+  2,
+  "Auto Parts",
+  "Auto",
+  "Preferred",
+  []
+ ],
+ [
+  2,
+  "Auto Parts",
+  "BOP",
+  "Preferred",
+  []
+ ],
+ [
+  2,
+  "Auto Parts",
+  "Cyber",
+  "Preferred",
+  []
+ ],
+ [
+  2,
+  "Auto Parts",
+  "EPLI",
+  "Preferred",
+  []
+ ],
+ [
+  2,
+  "Auto Parts",
+  "IM",
+  "Preferred",
+  []
+ ],
+ [
+  2,
+  "Auto Parts",
+  "PKG",
+  "Preferred",
+  []
+ ],
+ [
+  2,
+  "Auto Parts",
+  "UMB",
+  "Preferred",
+  []
+ ],
+ [
+  2,
+  "Auto Parts",
+  "WC",
+  "Preferred",
+  []
+ ],
+ [
+  2,
+  "Bakeries & Coffee Shops",
+  "Auto",
+  "Preferred",
+  []
+ ],
+ [
+  2,
+  "Bakeries & Coffee Shops",
+  "BOP",
+  "Preferred",
+  []
+ ],
+ [
+  2,
+  "Bakeries & Coffee Shops",
+  "Cyber",
+  "Preferred",
+  []
+ ],
+ [
+  2,
+  "Bakeries & Coffee Shops",
+  "EPLI",
+  "Eligible",
+  []
+ ],
+ [
+  2,
+  "Bakeries & Coffee Shops",
+  "IM",
+  "Preferred",
+  []
+ ],
+ [
+  2,
+  "Bakeries & Coffee Shops",
+  "PKG",
+  "Preferred",
+  []
+ ],
+ [
+  2,
+  "Bakeries & Coffee Shops",
+  "UMB",
+  "Preferred",
+  []
+ ],
+ [
+  2,
+  "Bakeries & Coffee Shops",
+  "WC",
+  "Preferred",
+  []
+ ],
+ [
+  2,
+  "Candy / Confectionary",
+  "Auto",
+  "Preferred",
+  []
+ ],
+ [
+  2,
+  "Candy / Confectionary",
+  "BOP",
+  "Preferred",
+  []
+ ],
+ [
+  2,
+  "Candy / Confectionary",
+  "Cyber",
+  "Preferred",
+  []
+ ],
+ [
+  2,
+  "Candy / Confectionary",
+  "EPLI",
+  "Preferred",
+  []
+ ],
+ [
+  2,
+  "Candy / Confectionary",
+  "IM",
+  "Preferred",
+  []
+ ],
+ [
+  2,
+  "Candy / Confectionary",
+  "PKG",
+  "Preferred",
+  []
+ ],
+ [
+  2,
+  "Candy / Confectionary",
+  "UMB",
+  "Preferred",
+  []
+ ],
+ [
+  2,
+  "Candy / Confectionary",
+  "WC",
+  "Preferred",
+  []
+ ],
+ [
+  2,
+  "Clothing",
+  "Auto",
+  "Preferred",
+  []
+ ],
+ [
+  2,
+  "Clothing",
+  "BOP",
+  "Preferred",
+  []
+ ],
+ [
+  2,
+  "Clothing",
+  "Cyber",
+  "Preferred",
+  []
+ ],
+ [
+  2,
+  "Clothing",
+  "EPLI",
+  "Eligible",
+  []
+ ],
+ [
+  2,
+  "Clothing",
+  "IM",
+  "Preferred",
+  []
+ ],
+ [
+  2,
+  "Clothing",
+  "PKG",
+  "Preferred",
+  []
+ ],
+ [
+  2,
+  "Clothing",
+  "UMB",
+  "Preferred",
+  []
+ ],
+ [
+  2,
+  "Clothing",
+  "WC",
+  "Preferred",
+  []
+ ],
+ [
+  2,
+  "Dry Cleaning Receiving Stores",
+  "Auto",
+  "Preferred",
+  []
+ ],
+ [
+  2,
+  "Dry Cleaning Receiving Stores",
+  "BOP",
+  "Preferred",
+  []
+ ],
+ [
+  2,
+  "Dry Cleaning Receiving Stores",
+  "Cyber",
+  "Preferred",
+  []
+ ],
+ [
+  2,
+  "Dry Cleaning Receiving Stores",
+  "EPLI",
+  "Preferred",
+  []
+ ],
+ [
+  2,
+  "Dry Cleaning Receiving Stores",
+  "IM",
+  "Preferred",
+  []
+ ],
+ [
+  2,
+  "Dry Cleaning Receiving Stores",
+  "PKG",
+  "Preferred",
+  []
+ ],
+ [
+  2,
+  "Dry Cleaning Receiving Stores",
+  "UMB",
+  "Preferred",
+  []
+ ],
+ [
+  2,
+  "Dry Cleaning Receiving Stores",
+  "WC",
+  "Preferred",
+  []
+ ],
+ [
+  2,
+  "Electronics Shops (No cell phone stores)",
+  "Auto",
+  "Preferred",
+  []
+ ],
+ [
+  2,
+  "Electronics Shops (No cell phone stores)",
+  "BOP",
+  "Preferred",
+  []
+ ],
+ [
+  2,
+  "Electronics Shops (No cell phone stores)",
+  "Cyber",
+  "Preferred",
+  []
+ ],
+ [
+  2,
+  "Electronics Shops (No cell phone stores)",
+  "EPLI",
+  "Preferred",
+  []
+ ],
+ [
+  2,
+  "Electronics Shops (No cell phone stores)",
+  "IM",
+  "Preferred",
+  []
+ ],
+ [
+  2,
+  "Electronics Shops (No cell phone stores)",
+  "PKG",
+  "Preferred",
+  []
+ ],
+ [
+  2,
+  "Electronics Shops (No cell phone stores)",
+  "UMB",
+  "Preferred",
+  []
+ ],
+ [
+  2,
+  "Electronics Shops (No cell phone stores)",
+  "WC",
+  "Preferred",
+  []
+ ],
+ [
+  2,
+  "Family Sit-Down",
+  "Auto",
+  "Eligible",
+  []
+ ],
+ [
+  2,
+  "Family Sit-Down",
+  "BOP",
+  "Eligible",
+  []
+ ],
+ [
+  2,
+  "Family Sit-Down",
+  "Cyber",
+  "Preferred",
+  []
+ ],
+ [
+  2,
+  "Family Sit-Down",
+  "EPLI",
+  "Preferred",
+  []
+ ],
+ [
+  2,
+  "Family Sit-Down",
+  "IM",
+  "Preferred",
+  []
+ ],
+ [
+  2,
+  "Family Sit-Down",
+  "PKG",
+  "Eligible",
+  []
+ ],
+ [
+  2,
+  "Family Sit-Down",
+  "UMB",
+  "Eligible",
+  []
+ ],
+ [
+  2,
+  "Family Sit-Down",
+  "WC",
+  "Preferred",
+  []
+ ],
+ [
+  2,
+  "Fast Food",
+  "Auto",
+  "Eligible",
+  []
+ ],
+ [
+  2,
+  "Fast Food",
+  "BOP",
+  "Eligible",
+  []
+ ],
+ [
+  2,
+  "Fast Food",
+  "Cyber",
+  "Preferred",
+  []
+ ],
+ [
+  2,
+  "Fast Food",
+  "EPLI",
+  "Preferred",
+  []
+ ],
+ [
+  2,
+  "Fast Food",
+  "IM",
+  "Preferred",
+  []
+ ],
+ [
+  2,
+  "Fast Food",
+  "PKG",
+  "Eligible",
+  []
+ ],
+ [
+  2,
+  "Fast Food",
+  "UMB",
+  "Eligible",
+  []
+ ],
+ [
+  2,
+  "Fast Food",
+  "WC",
+  "Preferred",
+  []
+ ],
+ [
+  2,
+  "Fine Dining",
+  "Auto",
+  "Eligible",
+  []
+ ],
+ [
+  2,
+  "Fine Dining",
+  "BOP",
+  "Preferred",
+  []
+ ],
+ [
+  2,
+  "Fine Dining",
+  "Cyber",
+  "Preferred",
+  []
+ ],
+ [
+  2,
+  "Fine Dining",
+  "EPLI",
+  "Preferred",
+  []
+ ],
+ [
+  2,
+  "Fine Dining",
+  "IM",
+  "Preferred",
+  []
+ ],
+ [
+  2,
+  "Fine Dining",
+  "PKG",
+  "Preferred",
+  []
+ ],
+ [
+  2,
+  "Fine Dining",
+  "UMB",
+  "Eligible",
+  []
+ ],
+ [
+  2,
+  "Fine Dining",
+  "WC",
+  "Preferred",
+  []
+ ],
+ [
+  2,
+  "Florists",
+  "Auto",
+  "Eligible",
+  []
+ ],
+ [
+  2,
+  "Florists",
+  "BOP",
+  "Preferred",
+  []
+ ],
+ [
+  2,
+  "Florists",
+  "Cyber",
+  "Preferred",
+  []
+ ],
+ [
+  2,
+  "Florists",
+  "EPLI",
+  "Eligible",
+  []
+ ],
+ [
+  2,
+  "Florists",
+  "IM",
+  "Preferred",
+  []
+ ],
+ [
+  2,
+  "Florists",
+  "PKG",
+  "Preferred",
+  []
+ ],
+ [
+  2,
+  "Florists",
+  "UMB",
+  "Preferred",
+  []
+ ],
+ [
+  2,
+  "Florists",
+  "WC",
+  "Preferred",
+  []
+ ],
+ [
+  2,
+  "Gift and Hobby",
+  "Auto",
+  "Preferred",
+  []
+ ],
+ [
+  2,
+  "Gift and Hobby",
+  "BOP",
+  "Preferred",
+  []
+ ],
+ [
+  2,
+  "Gift and Hobby",
+  "Cyber",
+  "Preferred",
+  []
+ ],
+ [
+  2,
+  "Gift and Hobby",
+  "EPLI",
+  "Eligible",
+  []
+ ],
+ [
+  2,
+  "Gift and Hobby",
+  "IM",
+  "Preferred",
+  []
+ ],
+ [
+  2,
+  "Gift and Hobby",
+  "PKG",
+  "Preferred",
+  []
+ ],
+ [
+  2,
+  "Gift and Hobby",
+  "UMB",
+  "Preferred",
+  []
+ ],
+ [
+  2,
+  "Gift and Hobby",
+  "WC",
+  "Preferred",
+  []
+ ],
+ [
+  2,
+  "Household Appliance & Home Furnishings",
+  "Auto",
+  "Preferred",
+  []
+ ],
+ [
+  2,
+  "Household Appliance & Home Furnishings",
+  "BOP",
+  "Preferred",
+  []
+ ],
+ [
+  2,
+  "Household Appliance & Home Furnishings",
+  "Cyber",
+  "Preferred",
+  []
+ ],
+ [
+  2,
+  "Household Appliance & Home Furnishings",
+  "EPLI",
+  "Preferred",
+  []
+ ],
+ [
+  2,
+  "Household Appliance & Home Furnishings",
+  "IM",
+  "Preferred",
+  []
+ ],
+ [
+  2,
+  "Household Appliance & Home Furnishings",
+  "PKG",
+  "Preferred",
+  []
+ ],
+ [
+  2,
+  "Household Appliance & Home Furnishings",
+  "UMB",
+  "Preferred",
+  []
+ ],
+ [
+  2,
+  "Household Appliance & Home Furnishings",
+  "WC",
+  "Preferred",
+  []
+ ],
+ [
+  2,
+  "Optical and Hearing Aid",
+  "Auto",
+  "Preferred",
+  []
+ ],
+ [
+  2,
+  "Optical and Hearing Aid",
+  "BOP",
+  "Preferred",
+  []
+ ],
+ [
+  2,
+  "Optical and Hearing Aid",
+  "Cyber",
+  "Preferred",
+  []
+ ],
+ [
+  2,
+  "Optical and Hearing Aid",
+  "EPLI",
+  "Preferred",
+  []
+ ],
+ [
+  2,
+  "Optical and Hearing Aid",
+  "IM",
+  "Preferred",
+  []
+ ],
+ [
+  2,
+  "Optical and Hearing Aid",
+  "PKG",
+  "Preferred",
+  []
+ ],
+ [
+  2,
+  "Optical and Hearing Aid",
+  "UMB",
+  "Preferred",
+  []
+ ],
+ [
+  2,
+  "Optical and Hearing Aid",
+  "WC",
+  "Preferred",
+  []
+ ],
+ [
+  2,
+  "Pet Grooming",
+  "Auto",
+  "Eligible",
+  []
+ ],
+ [
+  2,
+  "Pet Grooming",
+  "BOP",
+  "Preferred",
+  []
+ ],
+ [
+  2,
+  "Pet Grooming",
+  "Cyber",
+  "Preferred",
+  []
+ ],
+ [
+  2,
+  "Pet Grooming",
+  "EPLI",
+  "Preferred",
+  []
+ ],
+ [
+  2,
+  "Pet Grooming",
+  "IM",
+  "Preferred",
+  []
+ ],
+ [
+  2,
+  "Pet Grooming",
+  "PKG",
+  "Preferred",
+  []
+ ],
+ [
+  2,
+  "Pet Grooming",
+  "UMB",
+  "Preferred",
+  []
+ ],
+ [
+  2,
+  "Pet Grooming",
+  "WC",
+  "Preferred",
+  []
+ ],
+ [
+  2,
+  "Pet Stores and Supply",
+  "Auto",
+  "Preferred",
+  []
+ ],
+ [
+  2,
+  "Pet Stores and Supply",
+  "BOP",
+  "Preferred",
+  []
+ ],
+ [
+  2,
+  "Pet Stores and Supply",
+  "Cyber",
+  "Preferred",
+  []
+ ],
+ [
+  2,
+  "Pet Stores and Supply",
+  "EPLI",
+  "Eligible",
+  []
+ ],
+ [
+  2,
+  "Pet Stores and Supply",
+  "IM",
+  "Eligible",
+  []
+ ],
+ [
+  2,
+  "Pet Stores and Supply",
+  "PKG",
+  "Preferred",
+  []
+ ],
+ [
+  2,
+  "Pet Stores and Supply",
+  "UMB",
+  "Preferred",
+  []
+ ],
+ [
+  2,
+  "Pet Stores and Supply",
+  "WC",
+  "Preferred",
+  []
+ ],
+ [
+  2,
+  "Photographers",
+  "Auto",
+  "Preferred",
+  []
+ ],
+ [
+  2,
+  "Photographers",
+  "BOP",
+  "Preferred",
+  []
+ ],
+ [
+  2,
+  "Photographers",
+  "Cyber",
+  "Preferred",
+  []
+ ],
+ [
+  2,
+  "Photographers",
+  "EPLI",
+  "Preferred",
+  []
+ ],
+ [
+  2,
+  "Photographers",
+  "IM",
+  "Preferred",
+  []
+ ],
+ [
+  2,
+  "Photographers",
+  "PKG",
+  "Preferred",
+  []
+ ],
+ [
+  2,
+  "Photographers",
+  "UMB",
+  "Preferred",
+  []
+ ],
+ [
+  2,
+  "Photographers",
+  "WC",
+  "Preferred",
+  []
+ ],
+ [
+  2,
+  "Pizzerias",
+  "Auto",
+  "Eligible",
+  []
+ ],
+ [
+  2,
+  "Pizzerias",
+  "BOP",
+  "Preferred",
+  []
+ ],
+ [
+  2,
+  "Pizzerias",
+  "Cyber",
+  "Preferred",
+  []
+ ],
+ [
+  2,
+  "Pizzerias",
+  "EPLI",
+  "Preferred",
+  []
+ ],
+ [
+  2,
+  "Pizzerias",
+  "IM",
+  "Preferred",
+  []
+ ],
+ [
+  2,
+  "Pizzerias",
+  "PKG",
+  "Preferred",
+  []
+ ],
+ [
+  2,
+  "Pizzerias",
+  "UMB",
+  "Eligible",
+  []
+ ],
+ [
+  2,
+  "Pizzerias",
+  "WC",
+  "Preferred",
+  []
+ ],
+ [
+  2,
+  "Tailor Shops and Shoe Repair",
+  "Auto",
+  "Preferred",
+  []
+ ],
+ [
+  2,
+  "Tailor Shops and Shoe Repair",
+  "BOP",
+  "Preferred",
+  []
+ ],
+ [
+  2,
+  "Tailor Shops and Shoe Repair",
+  "Cyber",
+  "Preferred",
+  []
+ ],
+ [
+  2,
+  "Tailor Shops and Shoe Repair",
+  "EPLI",
+  "Preferred",
+  []
+ ],
+ [
+  2,
+  "Tailor Shops and Shoe Repair",
+  "IM",
+  "Preferred",
+  []
+ ],
+ [
+  2,
+  "Tailor Shops and Shoe Repair",
+  "PKG",
+  "Preferred",
+  []
+ ],
+ [
+  2,
+  "Tailor Shops and Shoe Repair",
+  "UMB",
+  "Preferred",
+  []
+ ],
+ [
+  2,
+  "Tailor Shops and Shoe Repair",
+  "WC",
+  "Preferred",
+  []
+ ],
+ [
+  3,
+  "Beverage, Deli, & Snack Shops",
+  "Auto",
+  "Eligible",
+  []
+ ],
+ [
+  3,
+  "Beverage, Deli, & Snack Shops",
+  "BOP",
+  "Preferred",
+  []
+ ],
+ [
+  3,
+  "Beverage, Deli, & Snack Shops",
+  "Cyber",
+  "Preferred",
+  []
+ ],
+ [
+  3,
+  "Beverage, Deli, & Snack Shops",
+  "EPLI",
+  "Preferred",
+  []
+ ],
+ [
+  3,
+  "Beverage, Deli, & Snack Shops",
+  "IM",
+  "Preferred",
+  []
+ ],
+ [
+  3,
+  "Beverage, Deli, & Snack Shops",
+  "PKG",
+  "Preferred",
+  []
+ ],
+ [
+  3,
+  "Beverage, Deli, & Snack Shops",
+  "UMB",
+  "Eligible",
+  []
+ ],
+ [
+  3,
+  "Beverage, Deli, & Snack Shops",
+  "WC",
+  "Preferred",
+  []
+ ],
+ [
+  3,
+  "Carpentry Interior*",
+  "Auto",
+  "Eligible",
+  []
+ ],
+ [
+  3,
+  "Carpentry Interior*",
+  "BOP",
+  "Eligible",
+  []
+ ],
+ [
+  3,
+  "Carpentry Interior*",
+  "Cyber",
+  "Preferred",
+  []
+ ],
+ [
+  3,
+  "Carpentry Interior*",
+  "EPLI",
+  "Eligible",
+  []
+ ],
+ [
+  3,
+  "Carpentry Interior*",
+  "IM",
+  "Preferred",
+  []
+ ],
+ [
+  3,
+  "Carpentry Interior*",
+  "PKG",
+  "Eligible",
+  []
+ ],
+ [
+  3,
+  "Carpentry Interior*",
+  "UMB",
+  "Preferred",
+  []
+ ],
+ [
+  3,
+  "Carpentry Interior*",
+  "WC",
+  "Eligible",
+  []
+ ],
+ [
+  3,
+  "Collision and Auto Body",
+  "Auto",
+  "Eligible",
+  []
+ ],
+ [
+  3,
+  "Collision and Auto Body",
+  "BOP",
+  "Preferred",
+  []
+ ],
+ [
+  3,
+  "Collision and Auto Body",
+  "Cyber",
+  "Preferred",
+  []
+ ],
+ [
+  3,
+  "Collision and Auto Body",
+  "EPLI",
+  "Preferred",
+  []
+ ],
+ [
+  3,
+  "Collision and Auto Body",
+  "IM",
+  "Preferred",
+  []
+ ],
+ [
+  3,
+  "Collision and Auto Body",
+  "PKG",
+  "Preferred",
+  []
+ ],
+ [
+  3,
+  "Collision and Auto Body",
+  "UMB",
+  "Eligible",
+  []
+ ],
+ [
+  3,
+  "Collision and Auto Body",
+  "WC",
+  "Preferred",
+  []
+ ],
+ [
+  3,
+  "Commercial Janitorial",
+  "Auto",
+  "Eligible",
+  []
+ ],
+ [
+  3,
+  "Commercial Janitorial",
+  "BOP",
+  "Ineligible or Not Available at this time",
+  []
+ ],
+ [
+  3,
+  "Commercial Janitorial",
+  "Cyber",
+  "Preferred",
+  []
+ ],
+ [
+  3,
+  "Commercial Janitorial",
+  "EPLI",
+  "Preferred",
+  []
+ ],
+ [
+  3,
+  "Commercial Janitorial",
+  "IM",
+  "Preferred",
+  []
+ ],
+ [
+  3,
+  "Commercial Janitorial",
+  "PKG",
+  "Preferred",
+  []
+ ],
+ [
+  3,
+  "Commercial Janitorial",
+  "UMB",
+  "Preferred",
+  []
+ ],
+ [
+  3,
+  "Commercial Janitorial",
+  "WC",
+  "Preferred",
+  []
+ ],
+ [
+  3,
+  "Drywall",
+  "Auto",
+  "Eligible",
+  []
+ ],
+ [
+  3,
+  "Drywall",
+  "BOP",
+  "Preferred",
+  []
+ ],
+ [
+  3,
+  "Drywall",
+  "Cyber",
+  "Preferred",
+  []
+ ],
+ [
+  3,
+  "Drywall",
+  "EPLI",
+  "Eligible",
+  []
+ ],
+ [
+  3,
+  "Drywall",
+  "IM",
+  "Preferred",
+  []
+ ],
+ [
+  3,
+  "Drywall",
+  "PKG",
+  "Preferred",
+  []
+ ],
+ [
+  3,
+  "Drywall",
+  "UMB",
+  "Preferred",
+  []
+ ],
+ [
+  3,
+  "Drywall",
+  "WC",
+  "Eligible",
+  []
+ ],
+ [
+  3,
+  "Electrical (Interior)",
+  "Auto",
+  "Eligible",
+  []
+ ],
+ [
+  3,
+  "Electrical (Interior)",
+  "BOP",
+  "Preferred",
+  []
+ ],
+ [
+  3,
+  "Electrical (Interior)",
+  "Cyber",
+  "Preferred",
+  []
+ ],
+ [
+  3,
+  "Electrical (Interior)",
+  "EPLI",
+  "Eligible",
+  []
+ ],
+ [
+  3,
+  "Electrical (Interior)",
+  "IM",
+  "Preferred",
+  []
+ ],
+ [
+  3,
+  "Electrical (Interior)",
+  "PKG",
+  "Preferred",
+  []
+ ],
+ [
+  3,
+  "Electrical (Interior)",
+  "UMB",
+  "Preferred",
+  []
+ ],
+ [
+  3,
+  "Electrical (Interior)",
+  "WC",
+  "Preferred",
+  []
+ ],
+ [
+  3,
+  "Fast Casual",
+  "Auto",
+  "Eligible",
+  []
+ ],
+ [
+  3,
+  "Fast Casual",
+  "BOP",
+  "Preferred",
+  []
+ ],
+ [
+  3,
+  "Fast Casual",
+  "Cyber",
+  "Preferred",
+  []
+ ],
+ [
+  3,
+  "Fast Casual",
+  "EPLI",
+  "Preferred",
+  []
+ ],
+ [
+  3,
+  "Fast Casual",
+  "IM",
+  "Preferred",
+  []
+ ],
+ [
+  3,
+  "Fast Casual",
+  "PKG",
+  "Preferred",
+  []
+ ],
+ [
+  3,
+  "Fast Casual",
+  "UMB",
+  "Eligible",
+  []
+ ],
+ [
+  3,
+  "Fast Casual",
+  "WC",
+  "Preferred",
+  []
+ ],
+ [
+  3,
+  "Flooring",
+  "Auto",
+  "Eligible",
+  []
+ ],
+ [
+  3,
+  "Flooring",
+  "BOP",
+  "Preferred",
+  []
+ ],
+ [
+  3,
+  "Flooring",
+  "Cyber",
+  "Preferred",
+  []
+ ],
+ [
+  3,
+  "Flooring",
+  "EPLI",
+  "Eligible",
+  []
+ ],
+ [
+  3,
+  "Flooring",
+  "IM",
+  "Preferred",
+  []
+ ],
+ [
+  3,
+  "Flooring",
+  "PKG",
+  "Preferred",
+  []
+ ],
+ [
+  3,
+  "Flooring",
+  "UMB",
+  "Preferred",
+  []
+ ],
+ [
+  3,
+  "Flooring",
+  "WC",
+  "Preferred",
+  []
+ ],
+ [
+  3,
+  "General Auto Service and Repair",
+  "Auto",
+  "Eligible",
+  []
+ ],
+ [
+  3,
+  "General Auto Service and Repair",
+  "BOP",
+  "Preferred",
+  []
+ ],
+ [
+  3,
+  "General Auto Service and Repair",
+  "Cyber",
+  "Preferred",
+  []
+ ],
+ [
+  3,
+  "General Auto Service and Repair",
+  "EPLI",
+  "Preferred",
+  []
+ ],
+ [
+  3,
+  "General Auto Service and Repair",
+  "IM",
+  "Preferred",
+  []
+ ],
+ [
+  3,
+  "General Auto Service and Repair",
+  "PKG",
+  "Preferred",
+  []
+ ],
+ [
+  3,
+  "General Auto Service and Repair",
+  "UMB",
+  "Eligible",
+  []
+ ],
+ [
+  3,
+  "General Auto Service and Repair",
+  "WC",
+  "Preferred",
+  []
+ ],
+ [
+  3,
+  "Glass and Windshield",
+  "Auto",
+  "Preferred",
+  []
+ ],
+ [
+  3,
+  "Glass and Windshield",
+  "BOP",
+  "Preferred",
+  []
+ ],
+ [
+  3,
+  "Glass and Windshield",
+  "Cyber",
+  "Preferred",
+  []
+ ],
+ [
+  3,
+  "Glass and Windshield",
+  "EPLI",
+  "Preferred",
+  []
+ ],
+ [
+  3,
+  "Glass and Windshield",
+  "IM",
+  "Preferred",
+  []
+ ],
+ [
+  3,
+  "Glass and Windshield",
+  "PKG",
+  "Preferred",
+  []
+ ],
+ [
+  3,
+  "Glass and Windshield",
+  "UMB",
+  "Preferred",
+  []
+ ],
+ [
+  3,
+  "Glass and Windshield",
+  "WC",
+  "Preferred",
+  []
+ ],
+ [
+  3,
+  "HVAC & Plumbing",
+  "Auto",
+  "Eligible",
+  []
+ ],
+ [
+  3,
+  "HVAC & Plumbing",
+  "BOP",
+  "Preferred",
+  []
+ ],
+ [
+  3,
+  "HVAC & Plumbing",
+  "Cyber",
+  "Preferred",
+  []
+ ],
+ [
+  3,
+  "HVAC & Plumbing",
+  "EPLI",
+  "Eligible",
+  []
+ ],
+ [
+  3,
+  "HVAC & Plumbing",
+  "IM",
+  "Preferred",
+  []
+ ],
+ [
+  3,
+  "HVAC & Plumbing",
+  "PKG",
+  "Preferred",
+  []
+ ],
+ [
+  3,
+  "HVAC & Plumbing",
+  "UMB",
+  "Preferred",
+  []
+ ],
+ [
+  3,
+  "HVAC & Plumbing",
+  "WC",
+  "Preferred",
+  []
+ ],
+ [
+  3,
+  "Landscaping & Lawn Care",
+  "Auto",
+  "Eligible",
+  []
+ ],
+ [
+  3,
+  "Landscaping & Lawn Care",
+  "BOP",
+  "Preferred",
+  []
+ ],
+ [
+  3,
+  "Landscaping & Lawn Care",
+  "Cyber",
+  "Preferred",
+  []
+ ],
+ [
+  3,
+  "Landscaping & Lawn Care",
+  "EPLI",
+  "Eligible",
+  []
+ ],
+ [
+  3,
+  "Landscaping & Lawn Care",
+  "IM",
+  "Preferred",
+  []
+ ],
+ [
+  3,
+  "Landscaping & Lawn Care",
+  "PKG",
+  "Preferred",
+  []
+ ],
+ [
+  3,
+  "Landscaping & Lawn Care",
+  "UMB",
+  "Preferred",
+  []
+ ],
+ [
+  3,
+  "Landscaping & Lawn Care",
+  "WC",
+  "Preferred",
+  []
+ ],
+ [
+  3,
+  "Limited Cooking & Sandwich",
+  "Auto",
+  "Eligible",
+  []
+ ],
+ [
+  3,
+  "Limited Cooking & Sandwich",
+  "BOP",
+  "Preferred",
+  []
+ ],
+ [
+  3,
+  "Limited Cooking & Sandwich",
+  "Cyber",
+  "Preferred",
+  []
+ ],
+ [
+  3,
+  "Limited Cooking & Sandwich",
+  "EPLI",
+  "Preferred",
+  []
+ ],
+ [
+  3,
+  "Limited Cooking & Sandwich",
+  "IM",
+  "Preferred",
+  []
+ ],
+ [
+  3,
+  "Limited Cooking & Sandwich",
+  "PKG",
+  "Preferred",
+  []
+ ],
+ [
+  3,
+  "Limited Cooking & Sandwich",
+  "UMB",
+  "Eligible",
+  []
+ ],
+ [
+  3,
+  "Limited Cooking & Sandwich",
+  "WC",
+  "Preferred",
+  []
+ ],
+ [
+  3,
+  "Muffler Shops",
+  "Auto",
+  "Eligible",
+  []
+ ],
+ [
+  3,
+  "Muffler Shops",
+  "BOP",
+  "Preferred",
+  []
+ ],
+ [
+  3,
+  "Muffler Shops",
+  "Cyber",
+  "Preferred",
+  []
+ ],
+ [
+  3,
+  "Muffler Shops",
+  "EPLI",
+  "Preferred",
+  []
+ ],
+ [
+  3,
+  "Muffler Shops",
+  "IM",
+  "Preferred",
+  []
+ ],
+ [
+  3,
+  "Muffler Shops",
+  "PKG",
+  "Preferred",
+  []
+ ],
+ [
+  3,
+  "Muffler Shops",
+  "UMB",
+  "Eligible",
+  []
+ ],
+ [
+  3,
+  "Muffler Shops",
+  "WC",
+  "Preferred",
+  []
+ ],
+ [
+  3,
+  "Painting (Interior)",
+  "Auto",
+  "Eligible",
+  []
+ ],
+ [
+  3,
+  "Painting (Interior)",
+  "BOP",
+  "Preferred",
+  []
+ ],
+ [
+  3,
+  "Painting (Interior)",
+  "Cyber",
+  "Preferred",
+  []
+ ],
+ [
+  3,
+  "Painting (Interior)",
+  "EPLI",
+  "Eligible",
+  []
+ ],
+ [
+  3,
+  "Painting (Interior)",
+  "IM",
+  "Preferred",
+  []
+ ],
+ [
+  3,
+  "Painting (Interior)",
+  "PKG",
+  "Preferred",
+  []
+ ],
+ [
+  3,
+  "Painting (Interior)",
+  "UMB",
+  "Preferred",
+  []
+ ],
+ [
+  3,
+  "Painting (Interior)",
+  "WC",
+  "Eligible",
+  []
+ ],
+ [
+  3,
+  "Transmission Repair",
+  "Auto",
+  "Eligible",
+  []
+ ],
+ [
+  3,
+  "Transmission Repair",
+  "BOP",
+  "Preferred",
+  []
+ ],
+ [
+  3,
+  "Transmission Repair",
+  "Cyber",
+  "Preferred",
+  []
+ ],
+ [
+  3,
+  "Transmission Repair",
+  "EPLI",
+  "Preferred",
+  []
+ ],
+ [
+  3,
+  "Transmission Repair",
+  "IM",
+  "Preferred",
+  []
+ ],
+ [
+  3,
+  "Transmission Repair",
+  "PKG",
+  "Preferred",
+  []
+ ],
+ [
+  3,
+  "Transmission Repair",
+  "UMB",
+  "Eligible",
+  []
+ ],
+ [
+  3,
+  "Transmission Repair",
+  "WC",
+  "Preferred",
+  []
+ ],
+ [
+  3,
+  "Upholstery Repair",
+  "Auto",
+  "Eligible",
+  []
+ ],
+ [
+  3,
+  "Upholstery Repair",
+  "BOP",
+  "Preferred",
+  []
+ ],
+ [
+  3,
+  "Upholstery Repair",
+  "Cyber",
+  "Preferred",
+  []
+ ],
+ [
+  3,
+  "Upholstery Repair",
+  "EPLI",
+  "Preferred",
+  []
+ ],
+ [
+  3,
+  "Upholstery Repair",
+  "IM",
+  "Eligible",
+  []
+ ],
+ [
+  3,
+  "Upholstery Repair",
+  "PKG",
+  "Preferred",
+  []
+ ],
+ [
+  3,
+  "Upholstery Repair",
+  "UMB",
+  "Eligible",
+  []
+ ],
+ [
+  3,
+  "Upholstery Repair",
+  "WC",
+  "Preferred",
+  []
+ ],
+ [
+  4,
+  "Apartment Buildings",
+  "Auto",
+  "Eligible",
+  []
+ ],
+ [
+  4,
+  "Apartment Buildings",
+  "BOP",
+  "Eligible",
+  []
+ ],
+ [
+  4,
+  "Apartment Buildings",
+  "Cyber",
+  "Preferred",
+  []
+ ],
+ [
+  4,
+  "Apartment Buildings",
+  "EPLI",
+  "Eligible",
+  []
+ ],
+ [
+  4,
+  "Apartment Buildings",
+  "IM",
+  "Eligible",
+  []
+ ],
+ [
+  4,
+  "Apartment Buildings",
+  "PKG",
+  "Eligible",
+  []
+ ],
+ [
+  4,
+  "Apartment Buildings",
+  "UMB",
+  "Eligible",
+  []
+ ],
+ [
+  4,
+  "Apartment Buildings",
+  "WC",
+  "Preferred",
+  []
+ ],
+ [
+  4,
+  "Automobile parts and supplies (new)",
+  "Auto",
+  "Eligible",
+  []
+ ],
+ [
+  4,
+  "Automobile parts and supplies (new)",
+  "BOP",
+  "Eligible",
+  []
+ ],
+ [
+  4,
+  "Automobile parts and supplies (new)",
+  "Cyber",
+  "Preferred",
+  []
+ ],
+ [
+  4,
+  "Automobile parts and supplies (new)",
+  "EPLI",
+  "Preferred",
+  []
+ ],
+ [
+  4,
+  "Automobile parts and supplies (new)",
+  "IM",
+  "Eligible",
+  []
+ ],
+ [
+  4,
+  "Automobile parts and supplies (new)",
+  "PKG",
+  "Eligible",
+  []
+ ],
+ [
+  4,
+  "Automobile parts and supplies (new)",
+  "UMB",
+  "Eligible",
+  []
+ ],
+ [
+  4,
+  "Automobile parts and supplies (new)",
+  "WC",
+  "Preferred",
+  []
+ ],
+ [
+  4,
+  "Bakeries",
+  "Auto",
+  "Eligible",
+  []
+ ],
+ [
+  4,
+  "Bakeries",
+  "BOP",
+  "Eligible",
+  []
+ ],
+ [
+  4,
+  "Bakeries",
+  "Cyber",
+  "Preferred",
+  []
+ ],
+ [
+  4,
+  "Bakeries",
+  "EPLI",
+  "Preferred",
+  []
+ ],
+ [
+  4,
+  "Bakeries",
+  "IM",
+  "Eligible",
+  []
+ ],
+ [
+  4,
+  "Bakeries",
+  "PKG",
+  "Eligible",
+  []
+ ],
+ [
+  4,
+  "Bakeries",
+  "UMB",
+  "Eligible",
+  []
+ ],
+ [
+  4,
+  "Bakeries",
+  "WC",
+  "Preferred",
+  []
+ ],
+ [
+  4,
+  "Bakery Plants",
+  "Auto",
+  "Eligible",
+  []
+ ],
+ [
+  4,
+  "Bakery Plants",
+  "BOP",
+  "Ineligible or Not Available at this time",
+  []
+ ],
+ [
+  4,
+  "Bakery Plants",
+  "Cyber",
+  "Preferred",
+  []
+ ],
+ [
+  4,
+  "Bakery Plants",
+  "EPLI",
+  "Preferred",
+  []
+ ],
+ [
+  4,
+  "Bakery Plants",
+  "IM",
+  "Ineligible or Not Available at this time",
+  []
+ ],
+ [
+  4,
+  "Bakery Plants",
+  "PKG",
+  "Eligible",
+  []
+ ],
+ [
+  4,
+  "Bakery Plants",
+  "UMB",
+  "Eligible",
+  []
+ ],
+ [
+  4,
+  "Bakery Plants",
+  "WC",
+  "Eligible",
+  []
+ ],
+ [
+  4,
+  "Clothing",
+  "Auto",
+  "Eligible",
+  []
+ ],
+ [
+  4,
+  "Clothing",
+  "BOP",
+  "Eligible",
+  []
+ ],
+ [
+  4,
+  "Clothing",
+  "Cyber",
+  "Preferred",
+  []
+ ],
+ [
+  4,
+  "Clothing",
+  "EPLI",
+  "Preferred",
+  []
+ ],
+ [
+  4,
+  "Clothing",
+  "IM",
+  "Eligible",
+  []
+ ],
+ [
+  4,
+  "Clothing",
+  "PKG",
+  "Eligible",
+  []
+ ],
+ [
+  4,
+  "Clothing",
+  "UMB",
+  "Eligible",
+  []
+ ],
+ [
+  4,
+  "Clothing",
+  "WC",
+  "Preferred",
+  []
+ ],
+ [
+  4,
+  "Commercial Condominium Associations",
+  "Auto",
+  "Eligible",
+  []
+ ],
+ [
+  4,
+  "Commercial Condominium Associations",
+  "BOP",
+  "Eligible",
+  []
+ ],
+ [
+  4,
+  "Commercial Condominium Associations",
+  "Cyber",
+  "Preferred",
+  []
+ ],
+ [
+  4,
+  "Commercial Condominium Associations",
+  "EPLI",
+  "Eligible",
+  []
+ ],
+ [
+  4,
+  "Commercial Condominium Associations",
+  "IM",
+  "Preferred",
+  []
+ ],
+ [
+  4,
+  "Commercial Condominium Associations",
+  "PKG",
+  "Eligible",
+  []
+ ],
+ [
+  4,
+  "Commercial Condominium Associations",
+  "UMB",
+  "Eligible",
+  []
+ ],
+ [
+  4,
+  "Commercial Condominium Associations",
+  "WC",
+  "Preferred",
+  []
+ ],
+ [
+  4,
+  "Commercial and Office Lessors Risk",
+  "Auto",
+  "Eligible",
+  []
+ ],
+ [
+  4,
+  "Commercial and Office Lessors Risk",
+  "BOP",
+  "Eligible",
+  []
+ ],
+ [
+  4,
+  "Commercial and Office Lessors Risk",
+  "Cyber",
+  "Preferred",
+  []
+ ],
+ [
+  4,
+  "Commercial and Office Lessors Risk",
+  "EPLI",
+  "Eligible",
+  []
+ ],
+ [
+  4,
+  "Commercial and Office Lessors Risk",
+  "IM",
+  "Eligible",
+  []
+ ],
+ [
+  4,
+  "Commercial and Office Lessors Risk",
+  "PKG",
+  "Eligible",
+  []
+ ],
+ [
+  4,
+  "Commercial and Office Lessors Risk",
+  "UMB",
+  "Eligible",
+  []
+ ],
+ [
+  4,
+  "Commercial and Office Lessors Risk",
+  "WC",
+  "Preferred",
+  []
+ ],
+ [
+  4,
+  "Electrical - Equipment / Supplies",
+  "Auto",
+  "Eligible",
+  []
+ ],
+ [
+  4,
+  "Electrical - Equipment / Supplies",
+  "BOP",
+  "Preferred",
+  []
+ ],
+ [
+  4,
+  "Electrical - Equipment / Supplies",
+  "Cyber",
+  "Preferred",
+  []
+ ],
+ [
+  4,
+  "Electrical - Equipment / Supplies",
+  "EPLI",
+  "Preferred",
+  []
+ ],
+ [
+  4,
+  "Electrical - Equipment / Supplies",
+  "IM",
+  "Eligible",
+  []
+ ],
+ [
+  4,
+  "Electrical - Equipment / Supplies",
+  "PKG",
+  "Preferred",
+  []
+ ],
+ [
+  4,
+  "Electrical - Equipment / Supplies",
+  "UMB",
+  "Preferred",
+  []
+ ],
+ [
+  4,
+  "Electrical - Equipment / Supplies",
+  "WC",
+  "Preferred",
+  []
+ ],
+ [
+  4,
+  "Electrical Parts, Components or Accessories Mfg",
+  "Auto",
+  "Eligible",
+  []
+ ],
+ [
+  4,
+  "Electrical Parts, Components or Accessories Mfg",
+  "BOP",
+  "Ineligible or Not Available at this time",
+  []
+ ],
+ [
+  4,
+  "Electrical Parts, Components or Accessories Mfg",
+  "Cyber",
+  "Preferred",
+  []
+ ],
+ [
+  4,
+  "Electrical Parts, Components or Accessories Mfg",
+  "EPLI",
+  "Preferred",
+  []
+ ],
+ [
+  4,
+  "Electrical Parts, Components or Accessories Mfg",
+  "IM",
+  "Ineligible or Not Available at this time",
+  []
+ ],
+ [
+  4,
+  "Electrical Parts, Components or Accessories Mfg",
+  "PKG",
+  "Eligible",
+  []
+ ],
+ [
+  4,
+  "Electrical Parts, Components or Accessories Mfg",
+  "UMB",
+  "Eligible",
+  []
+ ],
+ [
+  4,
+  "Electrical Parts, Components or Accessories Mfg",
+  "WC",
+  "Eligible",
+  []
+ ],
+ [
+  4,
+  "Homeowner Associations",
+  "Auto",
+  "Eligible",
+  []
+ ],
+ [
+  4,
+  "Homeowner Associations",
+  "BOP",
+  "Eligible",
+  []
+ ],
+ [
+  4,
+  "Homeowner Associations",
+  "Cyber",
+  "Preferred",
+  []
+ ],
+ [
+  4,
+  "Homeowner Associations",
+  "EPLI",
+  "Eligible",
+  []
+ ],
+ [
+  4,
+  "Homeowner Associations",
+  "IM",
+  "Preferred",
+  []
+ ],
+ [
+  4,
+  "Homeowner Associations",
+  "PKG",
+  "Eligible",
+  []
+ ],
+ [
+  4,
+  "Homeowner Associations",
+  "UMB",
+  "Eligible",
+  []
+ ],
+ [
+  4,
+  "Homeowner Associations",
+  "WC",
+  "Preferred",
+  []
+ ],
+ [
+  4,
+  "Metal Goods Mfg",
+  "Auto",
+  "Eligible",
+  []
+ ],
+ [
+  4,
+  "Metal Goods Mfg",
+  "BOP",
+  "Ineligible or Not Available at this time",
+  []
+ ],
+ [
+  4,
+  "Metal Goods Mfg",
+  "Cyber",
+  "Preferred",
+  []
+ ],
+ [
+  4,
+  "Metal Goods Mfg",
+  "EPLI",
+  "Preferred",
+  []
+ ],
+ [
+  4,
+  "Metal Goods Mfg",
+  "IM",
+  "Ineligible or Not Available at this time",
+  []
+ ],
+ [
+  4,
+  "Metal Goods Mfg",
+  "PKG",
+  "Eligible",
+  []
+ ],
+ [
+  4,
+  "Metal Goods Mfg",
+  "UMB",
+  "Eligible",
+  []
+ ],
+ [
+  4,
+  "Metal Goods Mfg",
+  "WC",
+  "Eligible",
+  []
+ ],
+ [
+  4,
+  "Plumbing Equipment / Supplies",
+  "Auto",
+  "Eligible",
+  []
+ ],
+ [
+  4,
+  "Plumbing Equipment / Supplies",
+  "BOP",
+  "Preferred",
+  []
+ ],
+ [
+  4,
+  "Plumbing Equipment / Supplies",
+  "Cyber",
+  "Preferred",
+  []
+ ],
+ [
+  4,
+  "Plumbing Equipment / Supplies",
+  "EPLI",
+  "Preferred",
+  []
+ ],
+ [
+  4,
+  "Plumbing Equipment / Supplies",
+  "IM",
+  "Eligible",
+  []
+ ],
+ [
+  4,
+  "Plumbing Equipment / Supplies",
+  "PKG",
+  "Preferred",
+  []
+ ],
+ [
+  4,
+  "Plumbing Equipment / Supplies",
+  "UMB",
+  "Preferred",
+  []
+ ],
+ [
+  4,
+  "Plumbing Equipment / Supplies",
+  "WC",
+  "Preferred",
+  []
+ ],
+ [
+  4,
+  "Plumbing Fixtures and Supplies Mfg",
+  "Auto",
+  "Eligible",
+  []
+ ],
+ [
+  4,
+  "Plumbing Fixtures and Supplies Mfg",
+  "BOP",
+  "Ineligible or Not Available at this time",
+  []
+ ],
+ [
+  4,
+  "Plumbing Fixtures and Supplies Mfg",
+  "Cyber",
+  "Preferred",
+  []
+ ],
+ [
+  4,
+  "Plumbing Fixtures and Supplies Mfg",
+  "EPLI",
+  "Preferred",
+  []
+ ],
+ [
+  4,
+  "Plumbing Fixtures and Supplies Mfg",
+  "IM",
+  "Ineligible or Not Available at this time",
+  []
+ ],
+ [
+  4,
+  "Plumbing Fixtures and Supplies Mfg",
+  "PKG",
+  "Eligible",
+  []
+ ],
+ [
+  4,
+  "Plumbing Fixtures and Supplies Mfg",
+  "UMB",
+  "Eligible",
+  []
+ ],
+ [
+  4,
+  "Plumbing Fixtures and Supplies Mfg",
+  "WC",
+  "Eligible",
+  []
+ ]
+]
