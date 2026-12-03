@@ -78,7 +78,8 @@ const PHASES = [
    ["Migrations 0001 to 0013, 38 tables, row-level security forced on every tenant table, five database roles", "LiteLLM gateway: tasks extract, classify, embed, rerank; no provider named outside core/llm", "Bring-your-own model with a demo UI at /ui/ and a dev-only JWT", "Lint, strict typing, import rules, size limits, coverage floors; make dev / lint / test / seed pass"]],
   ["B", "Delta engine", "done", "The pipeline knows what changed, with no model involved.",
    ["Normalising, three hashes, three-way diff against the live ledger", "30% halt, two-crawl retirement, parser-version reset, quarantined replacement never retires", "One transaction per crawl; nothing is ever deleted", "Level-2 facts need a human-confirmed chunk (ADR 0012, enforced by a foreign key)", "Reviewer path: agency reviewers confirm or reject level-2 chunks over the API; staff curate ontology edges by command (ADR 0014)"]],
-  ["C", "Parsing and chunking", "next", "Tables survive.", ["PDF to ordered blocks, table rows to standalone statements, legends, prose at 512/64 tokens", "Needs real appetite documents from you for golden fixtures; nothing will be invented"]],
+  ["C", "Parsing and chunking", "done", "Tables survive.", ["LiteParse reads digital PDFs; tables are rebuilt from geometry (symbol and colour matrices, rotated headers, multi-page tables)", "Meaning comes only from each document's legend; no legend means quarantined", "Reconciliation checks and a parse report say whether to trust a table", "Render check: each mark's colour is read from the rendered page and the page wins (ADR 0016)", "Verified on real Travelers and Chubb guides (golden tests): colours match the page in 2,482 of 2,482 cells; best-case, since the parser was built on them"]],
+  ["C2", "HTML pages", "next", "Carrier web pages parse into the same shape.", ["Nationwide-style pages: lists and prose, no tables; needs its own parser and a robots / terms check"]],
   ["D", "Enrichment", "todo", "Chunks are findable, and unknown stays unknown.", ["Jurisdiction modes, the twelve questions, quarantine on failure, ontology seed and expansion"]],
   ["D2", "Structured extraction", "todo", "appetite_rows and carrier_jurisdiction_status have a producer.", ["Uses the reviewer path (built) that confirms level-2 chunks"]],
   ["E", "Retrieval", "todo", "The right chunk is reachable, and the wrong state never matches.", ["Scoping, dense and lexical search, fusion, rerank, cache keyed on resolved filters and corpus_epoch"]],
@@ -164,7 +165,10 @@ const INV = [
 const STATUS_LABEL = { holds: "enforced", partial: "partly", gap: "known gap", todo: "not built yet" };
 const STATUS_CLASS = { holds: "holds", partial: "partial", gap: "gap", todo: "todo" };
 const NEXT = [
-  ["Decide", "Phase C needs real appetite documents (an actual carrier PDF with a table and a legend) for golden fixtures. Nothing is invented.", "you"],
+  ["Decide", "Phase C2 (HTML pages such as Nationwide) and which carriers matter first; each new layout style needs a real example.", "you"],
+  ["Verify", "Terms and robots.txt of the carrier sites, and whether the golden expectations may be kept in git (docs/verify.md).", "you"],
+  ["Build", "OCR for scanned pages, and a second extractor or vision cross-check for tables the rules cannot read.", "me"],
+  ["Verify", "Score the parser on three carriers it has never seen: the 2,482-cell figure is best-case.", "you"],
   ["Decide", "The real token issuer must supply the claims the reviewer path trusts: sub (who) and role = reviewer.", "you"],
   ["Build", "Crawler content-shape detection for login walls and error pages. The engine halts a vanishing source, but cannot recognise the page.", "me"],
   ["Build", "Re-baseline mode for parser and normaliser version bumps, and a way to un-halt a source.", "me"],
@@ -182,7 +186,7 @@ function show(id) { PANES.forEach(([p]) => { $(p).hidden = p !== id; }); [...tab
 function renderOverview() {
   const s = $("overview"), nTables = Object.values(TABLES).flat().length;
   add(s, el("h2", "Where we are"));
-  add(s, add(el("div", null, "grid"), card("Phases finished", PHASES.filter((p) => p[2] === "done").length + " of " + PHASES.length, "A and B. C is next."), card("Tests (as of 2026-12-03)", "415", "all passing; see make test for the current count."), card("Database", nTables + " tables", MIGRATIONS.length + " migrations, row-level security forced on all tenant tables."),
+  add(s, add(el("div", null, "grid"), card("Phases finished", PHASES.filter((p) => p[2] === "done").length + " of " + PHASES.length, "A and B. C is next."), card("Tests (as of 2026-12-03)", "475", "all passing (462 plus 13 golden); see make test for the current count."), card("Database", nTables + " tables", MIGRATIONS.length + " migrations, row-level security forced on all tenant tables."),
     card("Invariants", INV.filter((i) => i[2] === "holds").length + " of 19", "fully enforced. Others are partly done, known gaps, or not built yet."), card("Code (as of 2026-12-03)", "~2,800 lines", "in core, api and worker, plus tests. Coverage core about 96%.")));
   add(s, el("h2", "What the system is"), el("p", "A retrieval service. It stores what carriers say they will write (appetite) and what each agency has decided, and returns cited chunks. It never writes an answer: the model, prompt and UI belong to the calling product. Content comes in three tiers: GLOBAL carrier guides (shared), agency content (private), and client documents (input, never corpus)."));
   add(s, el("h2", "How it is layered"));
@@ -237,7 +241,7 @@ function renderModels() {
 }
 function renderNext() {
   const s = $("next"); add(s, el("h2", "Open items"), table(["Kind", "What", "Whose move"], NEXT.map(([k, w, who]) => [k, w, who === "you" ? pill("you", "next") : who === "me" ? pill("me", "done") : pill("later", "later")])));
-  add(s, el("h2", "Suggested order"), list(["1. Phase C: parsing and chunking, once you supply a real carrier document", "2. Phases D to H in order"]));
+  add(s, el("h2", "Suggested order"), list(["1. Phase C2 (HTML) or Phase D (enrichment), your call", "2. Phases D to H in order"]));
 }
 renderOverview(); renderPhases(); renderDatabase(); renderDelta(); renderInvariants(); renderModels(); renderNext();
 const start = location.hash.slice(1); if (PANES.some(([p]) => p === start)) show(start);

@@ -21,6 +21,10 @@ core = [
   "uuid-utils",  # app-side UUIDv7: Postgres 16 has no native uuidv7()
   "redis",
   "pyyaml>=6.0.4",
+  # Digital-PDF extraction (docs/decisions/0015). Pinned: an upgrade changes every chunk hash.
+  "liteparse==2.21.5",
+  # Reads the rendered page to verify what the vector data claims (docs/decisions/0016).
+  "pillow",
 ]
 api = [
     "fastapi",

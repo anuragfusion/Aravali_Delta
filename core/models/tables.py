@@ -1,0 +1,103 @@
+"""A reconstructed symbol-coded matrix and the findings that say whether to trust it."""
+
+from dataclasses import dataclass, field
+
+from core.models.blocks import BBox, Word
+
+
+@dataclass(frozen=True)
+class Mark:
+    box: BBox
+    colour: str  # 'rrggbb'
+    page: int
+
+
+@dataclass(frozen=True)
+class LegendEntry:
+    colour: str
+    label: str
+    box: BBox
+
+
+@dataclass(frozen=True)
+class Legend:
+    page: int
+    entries: tuple[LegendEntry, ...]
+    glyphs: tuple[tuple[str, str], ...] = ()  # ("+", "Indicates E&O")
+    text_boxes: tuple[BBox, ...] = ()  # where the legend text sits, so coverage can account for it
+
+
+@dataclass(frozen=True)
+class Finding:
+    severity: str  # 'error' quarantines the table; 'warn' and 'info' are reported
+    code: str
+    message: str
+    page: int = 0
+
+
+@dataclass(frozen=True)
+class Row:
+    index: int
+    label: str
+    detail: str
+    note: str
+    cy: float
+
+
+@dataclass(frozen=True)
+class Cell:
+    row: int
+    col: int
+    mark: Mark
+    modifiers: tuple[str, ...] = ()  # meanings of glyphs sitting on the mark, from the legend
+
+
+@dataclass(frozen=True)
+class Matrix:
+    page: int
+    caption: str
+    columns: tuple[str, ...]
+    rows: tuple[Row, ...]
+    cells: tuple[Cell, ...]
+    legend: Legend | None
+    legend_page: int | None
+    footnotes: tuple[str, ...]
+    box: BBox
+    accounted: tuple[Word, ...]  # words that were given a role (header, label, note, caption, ...)
+    stray_marks: tuple[Mark, ...] = ()
+    col_x: tuple[float, ...] = ()  # column centres, to recognise a continuation on the next page
+    findings: list[Finding] = field(default_factory=list)
+
+    @property
+    def is_quarantined(self) -> bool:
+        return any(f.severity == "error" for f in self.findings)
+
+
+@dataclass(frozen=True)
+class Statement:
+    """One populated cell as a standalone sentence carrying both axis labels (docs PLAN, Phase C)."""
+
+    text: str
+    row: int
+    col: int
+    row_label: str
+    column_label: str
+    meaning: str
+    page: int
+    mark_box: BBox
+    modifiers: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
+class ParseReport:
+    """What a person reads to decide whether to trust a parse (and what a test pins)."""
+
+    pages: int
+    tables: int
+    quarantined: int
+    statements: int
+    coverage: float  # share of words inside tables that were given a role
+    findings: tuple[Finding, ...]
+
+    def codes(self, severity: str | None = None) -> list[str]:
+        return sorted({f.code for f in self.findings if severity in (None, f.severity)})
