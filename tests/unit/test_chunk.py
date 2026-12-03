@@ -111,3 +111,38 @@ def test_text_that_appears_on_one_page_only_stays_with_its_own_page() -> None:
 
 def test_the_repeated_chunk_is_stable_across_runs() -> None:
     assert [c.chunk_hash for c in repeating(4)] == [c.chunk_hash for c in repeating(4)]
+
+
+# ---- a chunk is cited to the page its own text is on ---------------------------------------------
+
+
+def prose_doc(*page_texts: str):  # type: ignore[no-untyped-def]
+    """Pages of plain sentences under ONE heading (no table anywhere), one sentence per line."""
+    from core.models.blocks import Page
+    from tests.unit.pdf_builders import word
+
+    pages = []
+    for n, text in enumerate(page_texts, start=1):
+        words = [word("An Appetite Heading", 40.0, 40.0, 200.0, h=22.0)] if n == 1 else []
+        words += [word(s, 40.0, 100.0 + 14 * i, 300.0) for i, s in enumerate(text.split("|"))]
+        pages.append(Page(n, 612.0, 792.0, tuple(words), (), ()))
+    d = doc(*pages)
+    return chunk_document(d, analyse(d), CFG)
+
+
+def test_text_on_page_two_is_cited_to_page_two_not_to_the_page_the_heading_was_on() -> None:
+    """Real: a Hartford state guide's page-2 class list was cited as page 1, because one run of prose
+    stayed open across the page break and took the page it began on."""
+    cs = prose_doc("Cover sentence on page one.", "Beauty shops are written.|Florists are written.")
+    by_text = {c.page_start: c.text for c in cs if c.chunk_kind == "prose"}
+    assert "Cover sentence" in by_text[1] and "Beauty shops" not in by_text[1]
+    assert "Beauty shops" in by_text[2] and "Florists are written" in by_text[2]
+
+
+def test_no_prose_chunk_spans_a_page_break() -> None:
+    cs = prose_doc("One.|Two.", "Three.|Four.", "Five.|Six.")
+    texts = [c.text for c in cs if c.chunk_kind == "prose"]
+    assert not any(
+        a in t and b in t for t in texts for a, b in (("Two.", "Three."), ("Four.", "Five."))
+    )
+    assert sorted(c.page_start for c in cs if c.chunk_kind == "prose") == [1, 2, 3]

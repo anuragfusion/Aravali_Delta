@@ -5,7 +5,19 @@ from datetime import date
 
 from core.models.reference import Jur, Reference
 
-__all__ = ["Context", "Jur", "Reference"]
+__all__ = ["Context", "DocScope", "Jur", "Reference"]
+
+
+@dataclass(frozen=True)
+class DocScope:
+    """The states a document names in its own title: they apply to every chunk of it that says nothing
+    about states itself. `evidence` is the title's words; `chunk_hash` is the title chunk (it states its
+    own scope and is never marked inherited)."""
+
+    jurisdictions: tuple[str, ...]
+    evidence: str
+    page: int
+    chunk_hash: str
 
 
 @dataclass(frozen=True)
@@ -15,3 +27,4 @@ class Context:
     country: str | None = None  # "US" | "CA"; abbreviations are only read against this
     lob: str | None = None
     document_date: tuple[date, str] | None = None  # (date, evidence) from the cover, if stated
+    document_scope: DocScope | None = None  # states named in the document's title

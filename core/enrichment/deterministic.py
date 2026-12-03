@@ -27,6 +27,8 @@ def _mode_prov(r: Resolved) -> dict[str, Prov]:
     out = {"jurisdiction_mode": Prov(r.mode, "pattern", 1.0, r.evidence)}
     out["jurisdictions"] = Prov(list(r.jurisdictions), "pattern", 1.0, r.evidence)
     out["scope_resolution"] = Prov(scope_resolution(r), "pattern", 1.0, r.evidence)
+    if r.inherited:  # say so, with where it came from: a person can check the title
+        out["jurisdiction_inherited"] = Prov(True, "pattern", 1.0, r.evidence)
     if r.note_mentions:  # kept for whoever reads the note's own line of business later
         out["jurisdiction_note_mentions"] = Prov(list(r.note_mentions), "pattern", 1.0, None)
     if r.note:
@@ -34,12 +36,25 @@ def _mode_prov(r: Resolved) -> dict[str, Prov]:
     return out
 
 
+# VERIFY: a chunk that says nothing about states takes the document title's (docs/verify.md)
+def _inherit(chunk: IncomingChunk, r: Resolved, ctx: Context) -> Resolved:
+    """A chunk that says nothing about states takes the document title's. One that says anything (it
+    varies, it refuses states, it names some, even only in a note) keeps its own statement."""
+    scope = ctx.document_scope
+    silent = r.mode == "unknown" and not r.exclusions and not r.note_mentions
+    if scope is None or not silent or chunk.chunk_hash == scope.chunk_hash:
+        return r
+    return Resolved(
+        "explicit_inclusion", scope.jurisdictions, evidence=scope.evidence, inherited=True
+    )
+
+
 def enrich(chunk: IncomingChunk, ref: Reference, ctx: Context) -> IncomingChunk:
     """Fill what tiers 1 and 2 can determine. A chunk already quarantined stays as it is; a chunk
     still missing a required value is quarantined with the names of what is missing."""
     if chunk.is_quarantined:
         return chunk
-    r = resolve(chunk.text, ref, ctx)
+    r = _inherit(chunk, resolve(chunk.text, ref, ctx), ctx)
     prov = structural(chunk, ctx) | _mode_prov(r)
     found = find_effective_date(chunk.text)
     inferred = found is None and ctx.document_date is not None
@@ -56,6 +71,7 @@ def enrich(chunk: IncomingChunk, ref: Reference, ctx: Context) -> IncomingChunk:
         jurisdiction_mode=r.mode,
         jurisdiction_expression=r.expression,
         jurisdiction_exclusions=r.exclusions,
+        mode_inherited=r.inherited,
         effective_date=when[0] if when else None,
         effective_date_is_inferred=inferred,
         provenance=to_json(prov),
