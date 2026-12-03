@@ -6,6 +6,8 @@ from datetime import date, datetime, timedelta
 from typing import Any
 from uuid import UUID
 
+from core.models.appetite import AppetiteDraft, Cell
+
 
 class HaltForReview(Exception):
     """Retirements plus replacements exceed the safety threshold. Store nothing (docs/04)."""
@@ -58,6 +60,8 @@ class IncomingChunk:
     document_kind: str | None = None
     conditionality: bool | None = None
     provenance: dict[str, Any] = field(default_factory=dict)
+    cells: tuple[Cell, ...] = ()  # a table row's cells, as the chunker read them
+    appetite: tuple[AppetiteDraft, ...] = ()  # the rows made from those cells (core/enrichment)
 
 
 @dataclass(frozen=True)

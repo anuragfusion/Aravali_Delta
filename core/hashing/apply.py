@@ -12,6 +12,7 @@ from uuid import UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.config.settings import Settings
+from core.db.repositories import appetite as appetite_repo
 from core.db.repositories import documents as docs
 from core.db.repositories import ledger, vectors
 from core.db.repositories import runs as run_repo
@@ -87,6 +88,8 @@ async def _insert(r: _Run, chunk: IncomingChunk, lineage: UUID, revision: int) -
     )
     await ledger.insert_chunk(r.session, new)
     await ledger.touch_retire_failed_attempts(r.session, new)
+    if chunk.appetite and r.source.carrier_id is not None:  # a row needs a carrier; no guess
+        await appetite_repo.insert_appetite_rows(r.session, new, r.source.carrier_id)
     if state == "live":
         r.live_new.append((chunk_id, r.req.vectors[chunk.chunk_hash]))
     if state == "quarantined" and not (reason or "").startswith("enrichment_"):

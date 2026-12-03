@@ -15,6 +15,7 @@ from core.chunking.split import split_prose
 from core.chunking.tokens import count_tokens
 from core.hashing.hashes import chunk_hash
 from core.hashing.normalise import normalise
+from core.models.appetite import Cell
 from core.models.blocks import BBox, Page, ParsedDocument, Word
 from core.models.ingest import IncomingChunk
 from core.models.tables import Matrix, Statement
@@ -96,7 +97,12 @@ def table_chunks(
         display = f"{m.caption or 'Table'} > p{m.page} > row {r + 1}: {label}"
         notes = [f"Table note: {f}" for f in m.footnotes]  # once per row chunk, not per cell
         text = "\n".join([*(s.text for s in row_stmts), *notes])
-        out.append(_chunk((path, f"{path}|{seen[path]}", display), text, "table_row", cfg))
+        row = _chunk((path, f"{path}|{seen[path]}", display), text, "table_row", cfg)
+        cells = tuple(
+            Cell(s.row_label, s.column_label, s.meaning, s.text, s.page, s.modifiers)
+            for s in row_stmts
+        )
+        out.append(replace(row, cells=cells))
     return [replace(c, page_start=m.page) for c in out]
 
 
