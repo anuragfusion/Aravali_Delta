@@ -225,3 +225,30 @@ def test_a_note_that_follows_a_statement_on_the_same_line_is_still_a_note() -> N
     r = resolve(text, REF, US)
     assert r.mode == "unknown" and r.jurisdictions == ()
     assert set(r.note_mentions) == {"US-AZ", "US-NV", "US-CA"}
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Appetite Guide - New York City",
+        "Written in Kansas City",
+        "We write in Oklahoma City and nearby",
+        "Available in Washington County only",
+        "Appetite Guide - New York State (excludes NYC)",
+        "Eligible in Texas (excluding Harris County)",
+    ],
+)
+def test_a_city_or_county_or_a_state_with_an_exclusion_is_not_read_as_the_whole_state(
+    text: str,
+) -> None:
+    """Real: Hartford has a "New York City" guide and a "New York State (excludes NYC)" guide. Reading
+    either as US-NY claims all of New York. A part of a state is not the state: unresolved, a gap."""
+    r = resolve(text, REF, US)
+    assert r.mode == "unknown" and r.jurisdictions == ()
+
+
+def test_the_whole_state_is_still_read_when_nothing_narrows_it() -> None:
+    assert codes("Written in Kansas.") == ("US-KS",)
+    assert codes("Written in Texas only.") == ("US-TX",)
+    assert codes("Appetite Guide - Arizona") == ("US-AZ",)
+    assert codes("Appetite Guide - New York State") == ("US-NY",)

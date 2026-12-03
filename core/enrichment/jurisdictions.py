@@ -83,12 +83,25 @@ class Resolved:
     evidence: str | None = None
     note: str | None = None  # why an expansion did not happen
     note_mentions: tuple[str, ...] = ()  # states named only in a note: kept, not applied
+    inherited: bool = False  # the states came from the document's title, not from this chunk
 
 
 def _sentence(text: str, pos: int, end: int | None = None) -> str:
     a = max((text.rfind(c, 0, pos) for c in ".;\n"), default=-1) + 1
     m = _BOUND.search(text, end if end is not None else pos)
     return " ".join(text[a : m.start() if m else len(text)].split())[:240]
+
+
+# VERIFY: a state name followed by City/County, or by a parenthetical exclusion, is a part of a state
+# and is not read as the state (docs/verify.md)
+_NARROWED = re.compile(
+    r"\s+(?:city|county|parish|borough)\b|\s*(?:state\s*)?\(\s*(?:excludes?|excluding|except)\b",
+    re.I,
+)
+
+
+def _narrowed(after: str) -> bool:
+    return _NARROWED.match(after) is not None
 
 
 def _name_hits(text: str, ref: Reference) -> list[Hit]:
@@ -123,6 +136,8 @@ def find_hits(text: str, ref: Reference, country: str | None) -> list[Hit]:
     found = sorted(_name_hits(text, ref) + _abbr_hits(text, country, ref), key=lambda h: h.start)
     out: list[Hit] = []
     for h in found:
+        if _narrowed(text[h.end :]):
+            continue
         if not out or h.start >= out[-1].end:
             out.append(h)
     return out

@@ -1,0 +1,162 @@
+{
+  "_about": "The Hartford's state appetite guides, as listed by the owner on 2026-12-03. `named_in_title` is what each file's NAME says it covers. It is an ORACLE for tests only: enrichment must read the states from the document's own text and must never be given this list (invariants 12 and 18). Files are not committed (tests/fixtures/samples/ is gitignored); each is pinned by SHA-256 in samples.json once downloaded.",
+  "guides": {
+    "state_appetite_guide_al_ms.pdf": {
+      "url": "https://assets.thehartford.com/image/upload/state_appetite_guide_al_ms.pdf",
+      "named_in_title": [
+        "US-AL",
+        "US-MS"
+      ]
+    },
+    "state_appetite_guide_az.pdf": {
+      "url": "https://assets.thehartford.com/image/upload/state_appetite_guide_az.pdf",
+      "named_in_title": [
+        "US-AZ"
+      ]
+    },
+    "state_appetite_guide_ar_la_ok_tx.pdf": {
+      "url": "https://assets.thehartford.com/image/upload/state_appetite_guide_ar_la_ok_tx.pdf",
+      "named_in_title": [
+        "US-AR",
+        "US-LA",
+        "US-OK",
+        "US-TX"
+      ]
+    },
+    "state_appetite_guide_ca.pdf": {
+      "url": "https://assets.thehartford.com/image/upload/state_appetite_guide_ca.pdf",
+      "named_in_title": [
+        "US-CA"
+      ]
+    },
+    "state_appetite_guide_co.pdf": {
+      "url": "https://assets.thehartford.com/image/upload/state_appetite_guide_co.pdf",
+      "named_in_title": [
+        "US-CO"
+      ]
+    },
+    "state_appetite_guide_ct_me_ma_nh_ri_vt.pdf": {
+      "url": "https://assets.thehartford.com/image/upload/state_appetite_guide_ct_me_ma_nh_ri_vt.pdf",
+      "named_in_title": [
+        "US-CT",
+        "US-ME",
+        "US-MA",
+        "US-NH",
+        "US-RI",
+        "US-VT"
+      ]
+    },
+    "state_appetite_guide_md_va_wv.pdf": {
+      "url": "https://assets.thehartford.com/image/upload/state_appetite_guide_md_va_wv.pdf",
+      "named_in_title": [
+        "US-DC",
+        "US-MD",
+        "US-VA",
+        "US-WV"
+      ]
+    },
+    "state_appetite_guide_de_pa.pdf": {
+      "url": "https://assets.thehartford.com/image/upload/state_appetite_guide_de_pa.pdf",
+      "named_in_title": [
+        "US-DE",
+        "US-PA"
+      ]
+    },
+    "state_appetite_guide_fl.pdf": {
+      "url": "https://assets.thehartford.com/image/upload/state_appetite_guide_fl.pdf",
+      "named_in_title": [
+        "US-FL"
+      ]
+    },
+    "state_appetite_guide_ga.pdf": {
+      "url": "https://assets.thehartford.com/image/upload/state_appetite_guide_ga.pdf",
+      "named_in_title": [
+        "US-GA"
+      ]
+    },
+    "state_appetite_guide_id_mt_or_wa_wy.pdf": {
+      "url": "https://assets.thehartford.com/image/upload/state_appetite_guide_id_mt_or_wa_wy.pdf",
+      "named_in_title": [
+        "US-ID",
+        "US-MT",
+        "US-OR",
+        "US-WA",
+        "US-WY"
+      ]
+    },
+    "state_appetite_guide_il_in_mi_mn_nd_oh_sd_wi.pdf": {
+      "url": "https://assets.thehartford.com/image/upload/state_appetite_guide_il_in_mi_mn_nd_oh_sd_wi.pdf",
+      "named_in_title": [
+        "US-IL",
+        "US-IN",
+        "US-MI",
+        "US-MN",
+        "US-ND",
+        "US-OH",
+        "US-SD",
+        "US-WI"
+      ]
+    },
+    "state_appetite_guide_ia_ks_mo_ne.pdf": {
+      "url": "https://assets.thehartford.com/image/upload/state_appetite_guide_ia_ks_mo_ne.pdf",
+      "named_in_title": [
+        "US-IA",
+        "US-KS",
+        "US-MO",
+        "US-NE"
+      ]
+    },
+    "state_appetite_guide_ky_tn.pdf": {
+      "url": "https://assets.thehartford.com/image/upload/state_appetite_guide_ky_tn.pdf",
+      "named_in_title": [
+        "US-KY",
+        "US-TN"
+      ]
+    },
+    "state_appetite_guide_nv.pdf": {
+      "url": "https://assets.thehartford.com/image/upload/state_appetite_guide_nv.pdf",
+      "named_in_title": [
+        "US-NV"
+      ]
+    },
+    "state_appetite_guide_nj.pdf": {
+      "url": "https://assets.thehartford.com/image/upload/state_appetite_guide_nj.pdf",
+      "named_in_title": [
+        "US-NJ"
+      ]
+    },
+    "state_appetite_guide_nm.pdf": {
+      "url": "https://assets.thehartford.com/image/upload/state_appetite_guide_nm.pdf",
+      "named_in_title": [
+        "US-NM"
+      ]
+    },
+    "state_appetite_guide_nyc.pdf": {
+      "url": "https://assets.thehartford.com/image/upload/state_appetite_guide_nyc.pdf",
+      "named_in_title": [
+        "US-NY"
+      ],
+      "scope_note": "New York City only"
+    },
+    "state_appetite_guide_ny_excludes_nyc.pdf": {
+      "url": "https://assets.thehartford.com/image/upload/state_appetite_guide_ny_excludes_nyc.pdf",
+      "named_in_title": [
+        "US-NY"
+      ],
+      "scope_note": "New York State excluding New York City"
+    },
+    "state_appetite_guide_nc_sc.pdf": {
+      "url": "https://assets.thehartford.com/image/upload/state_appetite_guide_nc_sc.pdf",
+      "named_in_title": [
+        "US-NC",
+        "US-SC"
+      ]
+    },
+    "state_appetite_guide_ut.pdf": {
+      "url": "https://assets.thehartford.com/image/upload/state_appetite_guide_ut.pdf",
+      "named_in_title": [
+        "US-UT"
+      ]
+    }
+  }
+}

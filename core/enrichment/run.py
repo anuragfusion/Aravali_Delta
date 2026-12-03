@@ -4,6 +4,7 @@ from dataclasses import dataclass, replace
 from typing import Any
 
 from core.enrichment.deterministic import enrich
+from core.enrichment.doc_scope import find_doc_scope
 from core.enrichment.provenance import Prov, to_json
 from core.enrichment.reference import Context, Reference
 from core.enrichment.tier3_classifier import Classifier, Tagged, classify_batch
@@ -69,9 +70,12 @@ async def enrich_all(
     marks it seen). Everything else is enriched deterministically, then the rest go to the
     classifier `batch_size` at a time. A chunk quarantined on the way never reaches the model."""
     out = list(chunks)
+    # the title is found among ALL chunks (an unchanged title chunk is not re-enriched, but it still
+    # names the scope of the chunks that are)
+    ctx = replace(env.ctx, document_scope=find_doc_scope(chunks, env.ref, env.ctx))
     todo = [i for i, c in enumerate(chunks) if c.chunk_hash not in known.live | known.quarantined]
     for i in todo:
-        out[i] = enrich(chunks[i], env.ref, env.ctx)
+        out[i] = enrich(chunks[i], env.ref, ctx)
     ready = [i for i in todo if not out[i].is_quarantined]
     for start in range(0, len(ready), env.batch_size):
         part = ready[start : start + env.batch_size]

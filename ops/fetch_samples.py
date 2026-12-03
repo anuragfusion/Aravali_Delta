@@ -2,6 +2,8 @@
 
     uv run python -m ops.fetch_samples
 
+The Hartford's files are fetched from its Cloudinary origin host: its Akamai front (assets.thehartford.com,
+the address the carrier publishes) drops non-browser clients.
 They are third-party documents, so they are NOT committed: tests/fixtures/samples/ is gitignored
 and the manifest (tests/golden/samples.json) pins each by SHA-256. A changed file fails loudly:
 that is a new edition and needs its golden expectations reviewed, not silently re-accepted.
@@ -24,6 +26,7 @@ def main() -> int:
     for name, meta in json.loads(MANIFEST.read_text()).items():
         target = DEST / name
         if not target.exists():
+            target.parent.mkdir(parents=True, exist_ok=True)
             with urllib.request.urlopen(meta["url"], timeout=60) as resp:  # noqa: S310 - pinned https URLs
                 target.write_bytes(resp.read())
         digest = hashlib.sha256(target.read_bytes()).hexdigest()
