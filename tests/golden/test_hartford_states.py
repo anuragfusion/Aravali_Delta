@@ -4,6 +4,7 @@ MD, VA, WV"); enrichment must read them from the document's words and never be h
 
 import hashlib
 import json
+import os
 from pathlib import Path
 
 import pytest
@@ -103,3 +104,20 @@ def test_every_chunk_of_a_state_guide_carries_the_guides_states_and_says_where_t
         for c in inherited
     )
     assert all(c.provenance["scope_resolution"]["value"] == "expanded" for c in rest)
+
+
+def test_the_chunks_of_every_guide_are_the_ones_approved() -> None:
+    """The regression artifact: what the parser, chunker and enricher make of each guide (text, page,
+    states, mode, inherited). The PDFs are not committed (third-party documents); this derived file is.
+    A change shows up as a diff a person approves (GOLDEN_UPDATE=1 rewrites it)."""
+    got = {
+        name: [
+            [c.page_start, c.jurisdiction_mode, sorted(c.jurisdictions), c.mode_inherited, c.text]
+            for c in enriched(name)
+        ]
+        for name in ORACLE
+    }
+    path = HERE / "expected" / "hartford.json"
+    if os.environ.get("GOLDEN_UPDATE") or not path.exists():
+        path.write_text(json.dumps(got, indent=1, ensure_ascii=False) + "\n")
+    assert json.loads(path.read_text()) == got, "the parse changed. Review the diff and commit it."
