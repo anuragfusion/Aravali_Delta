@@ -48,3 +48,14 @@ same recall as one read (AmTrust 120/120, Travelers 60/60, EMC 150/150, biBERK 8
 Chubb 36/297). There were 0 disputes, so this run never showed the comparison catching an error: the
 model was consistent with itself. It guards against a one-off misreading; it cannot catch the model
 misreading the same way twice. It costs two model calls per page.
+
+## Review fixes (2026-12-03)
+- A footnote marker stays with the value ("C**" becomes "Considered (pre-survey required)", an
+  undefined marker is kept as "(*)"), so it is never silently dropped. BMIC has 7 such rows.
+- A legend name claimed by two entries is refused, and a whole key outranks a single-character token
+  of another key ("N" beats a token of "N/A").
+- `compare` matches a repeated row and column by order of appearance, so a label that repeats is not
+  merged.
+- A label must be whole words on the page. The word-order fallback needs the words in order within 40
+  words, so words taken from different parts of the page no longer make a label. Cost: Chubb lost 4 of
+  36 statements whose header the model composed from two places on the page (rejected, visible).
