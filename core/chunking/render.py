@@ -82,8 +82,11 @@ def verify_render(m: Matrix, img: PageImage) -> Matrix:
     over: list[str] = []
     bad: list[str] = []
     for c in m.cells:
-        seen = img.colour_at(c.mark.box)
         mark = c.mark
+        if not mark.colour:  # a symbol read from a key has no colour to verify
+            cells.append(c)
+            continue
+        seen = img.colour_at(mark.box)
         if seen is None:
             bad.append(_label(m, c))
         elif not same_colour(seen, mark.colour, TOLERANCE):

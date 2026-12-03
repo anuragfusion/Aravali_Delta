@@ -6,16 +6,12 @@ a mis-parse is silent: a wrong "writes this class" looks exactly like a right on
 
 from collections import Counter
 
-from core.chunking.marks import same_colour
+from core.chunking.legend import entry_for
 from core.models.blocks import Page, Word
 from core.models.tables import Finding, Matrix, ParseReport
 
 MIN_COVERAGE = 0.9  # below this, text in the table was not given a role: a warning, with the text
 _SAMPLE = 6
-
-
-def _has_meaning(m: Matrix, colour: str) -> bool:
-    return bool(m.legend) and any(same_colour(colour, e.colour) for e in m.legend.entries)  # type: ignore[union-attr]
 
 
 def _in_region(m: Matrix, page: Page) -> list[Word]:
@@ -47,15 +43,18 @@ def _legend_findings(m: Matrix) -> list[Finding]:
                 "info", "legend_from_other_page", f"legend taken from page {m.legend_page}", m.page
             )
         )
-    for colour, n in sorted(Counter(c.mark.colour for c in m.cells).items()):
-        if not _has_meaning(m, colour):
-            out.append(
-                _err(
-                    m,
-                    "colour_without_meaning",
-                    f"{n} marks of colour #{colour} are not in the legend",
-                )
-            )
+    missing = Counter(
+        c.mark.colour or c.mark.symbol for c in m.cells if entry_for(m.legend, c.mark) is None
+    )
+    for key, n in sorted(missing.items()):
+        what = (
+            f"colour #{key}"
+            if len(key) == 6 and all(ch in "0123456789abcdef" for ch in key)
+            else f"symbol {key!r}"
+        )
+        out.append(
+            _err(m, "colour_without_meaning", f"{n} marks of {what} are not in the legend or key")
+        )
     if any("unexplained glyph" in mod for c in m.cells for mod in c.modifiers):
         out.append(_err(m, "unexplained_glyph", "a symbol on a mark has no entry in the legend"))
     used = {mod for c in m.cells for mod in c.modifiers}

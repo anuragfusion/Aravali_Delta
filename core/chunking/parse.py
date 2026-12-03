@@ -38,7 +38,13 @@ def _word(it: Any) -> Word:
     weight = getattr(it, "font_weight", None) or 0
     bold = weight >= _BOLD_WEIGHT or "bold" in str(it.font_name or "").lower()
     box = BBox(it.x, it.y, it.x + it.width, it.y + it.height)
-    return Word(it.text, box, _rotation(getattr(it, "rotation", 0.0)), bold)
+    return Word(
+        it.text,
+        box,
+        _rotation(getattr(it, "rotation", 0.0)),
+        bold,
+        _hex(getattr(it, "fill_color", None)),
+    )
 
 
 def _shape(s: Any) -> Shape:

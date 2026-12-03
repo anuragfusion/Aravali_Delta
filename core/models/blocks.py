@@ -55,6 +55,7 @@ class Word:
     box: BBox
     rotation: float = 0.0  # degrees, clockwise on screen; 0 is ordinary horizontal text
     bold: bool = False
+    colour: str | None = None  # the text's own fill colour, 'rrggbb'
 
 
 @dataclass(frozen=True)

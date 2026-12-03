@@ -4,7 +4,9 @@ The meaning of a colour comes from here and nowhere else. If no legend is found 
 quarantined; "green means write" is never assumed (the evidence-first rule).
 """
 
-from core.chunking.marks import cluster_1d, group_marks, same_colour
+import re
+
+from core.chunking.marks import cluster_1d, glyph_marks, group_marks, is_symbol_char, same_colour
 from core.models.blocks import BBox, Page, Word
 from core.models.tables import Legend, LegendEntry, Mark
 
@@ -108,5 +110,70 @@ def legend_for(legends: dict[int, Legend], page: int) -> Legend | None:
     return legends[min(legends)] if legends else None
 
 
+# --- text keys: "Y=Yes N=No", or a line that starts with its symbol -------------------------------
+_PAIR = re.compile(r"(?:^|(?<=\s))([A-Za-z/]{1,4})=(.+?)(?=\s+[A-Za-z/]{1,4}=|$)")
+_LEAD = re.compile(r"^(\S)\s+(\S.{5,})$")
+_KEY_SPAN = 100.0  # points: the lines of one key sit together
+# VERIFY: that a key line starting with a lone capital "X" defines a symbol (CNA: "X Selectively or not
+# written"). Seen once; a line like "X Ray Laboratories" would match but needs a second key line nearby to
+# count (docs/verify.md).
+_LONE_LETTERS = {"X"}  # a capital that may be a key symbol when its line leads with it
+
+
+def _key_from_word(words: list[Word], w: Word) -> tuple[list[LegendEntry], list[BBox]]:
+    pairs = _PAIR.findall(w.text)
+    if len(pairs) >= 2:
+        return [LegendEntry("", label.strip(), w.box, sym) for sym, label in pairs], [w.box]
+    lead = _LEAD.match(w.text)
+    if lead and (is_symbol_char(lead.group(1)) or lead.group(1) in _LONE_LETTERS):
+        return [LegendEntry("", lead.group(2).strip(), w.box, lead.group(1))], [w.box]
+    lone = w.text.strip()
+    if is_symbol_char(lone) or lone == "*":
+        lab = _label(words, w.box)
+        if lab:
+            return [LegendEntry("", lab[0], w.box, lone)], [w.box, *lab[1]]
+    return [], []
+
+
+def discover_text_key(page: Page) -> tuple[list[LegendEntry], list[BBox]]:
+    """A key that defines symbols or letters in words: 'Key: Y=Yes N=No', or lines such as
+    '(check) Actively written' / 'X Selectively or not written'. Needs two or more entries close
+    together, so one stray 'X marks the spot' is not a key."""
+    words = _plain(page)
+    entries: list[LegendEntry] = []
+    boxes: list[BBox] = []
+    for w in words:
+        e, b = _key_from_word(words, w)
+        entries += e
+        boxes += b
+    if len(entries) < 2:
+        return [], []
+    ys = [e.box.cy for e in entries]
+    if max(ys) - min(ys) > _KEY_SPAN:
+        return [], []
+    return entries, boxes
+
+
+def entry_for(legend: Legend | None, mark: Mark) -> LegendEntry | None:
+    """What the guide says this mark means: by colour for a coloured mark, by symbol otherwise."""
+    if legend is None:
+        return None
+    if mark.colour:
+        return next(
+            (e for e in legend.entries if e.colour and same_colour(mark.colour, e.colour)), None
+        )
+    return next((e for e in legend.entries if e.symbol and e.symbol == mark.symbol), None)
+
+
 def find_marks_and_legend(page: Page) -> tuple[Legend | None, list[Mark]]:
-    return discover_legend(page, group_marks(page))
+    """Coloured shapes and glyphs as marks; the swatch legend and the text key merged into one
+    legend. Symbol-key marks are added later, once the legend that applies to the page is known."""
+    legend, rest = discover_legend(page, group_marks(page) + glyph_marks(page))
+    key, boxes = discover_text_key(page)
+    if not key:
+        return legend, rest
+    if legend is None:
+        return Legend(page.number, tuple(key), (), tuple(boxes)), rest
+    return Legend(
+        page.number, (*legend.entries, *key), legend.glyphs, (*legend.text_boxes, *boxes)
+    ), rest

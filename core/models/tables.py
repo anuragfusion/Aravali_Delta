@@ -7,16 +7,21 @@ from core.models.blocks import BBox, Word
 
 @dataclass(frozen=True)
 class Mark:
+    """Something in a cell that carries appetite: a coloured shape, a coloured glyph, or a symbol or
+    letter whose meaning a text key gives. `symbol` is "" for a shape."""
+
     box: BBox
-    colour: str  # 'rrggbb'
+    colour: str  # 'rrggbb', or "" when only the symbol means something
     page: int
+    symbol: str = ""
 
 
 @dataclass(frozen=True)
 class LegendEntry:
-    colour: str
+    colour: str  # "" for a text-key entry
     label: str
     box: BBox
+    symbol: str = ""  # "" for a swatch entry
 
 
 @dataclass(frozen=True)
@@ -42,6 +47,7 @@ class Row:
     detail: str
     note: str
     cy: float
+    section: str = ""  # the group heading above this row, if the table has them
 
 
 @dataclass(frozen=True)

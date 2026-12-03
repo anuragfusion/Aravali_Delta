@@ -6,5 +6,17 @@
   "travelers-select-accounts-appetite-guide.pdf": {
     "url": "https://bolttech.io/wp-content/uploads/2024/09/Travelers-Industries-Appetites-.pdf",
     "sha256": "3f2886ef0f74a409aa41420b8b4299f099874261a24853d8154f5734a0f388a4"
+  },
+  "cna-small-business-2026-appetite-guide.pdf": {
+    "url": "https://www.cna.com/sites/default/files/assets/f3d9d366-b768-4816-9dd7-a199ba73b91d/cna-small-business-2026-appetite-guide.pdf",
+    "sha256": "8aa3a03cbb96048e9326672fd2aedae61f40e27d344d4769f8dc34681f4732b6"
+  },
+  "amtrust-small-business-appetite-guide-mkt6404.pdf": {
+    "url": "https://amtrustfinancial.com/getmedia/8508e83c-a5a2-4e54-a58b-8b7ccd82c5d5/ANA_Appetite_Guide_Small_Business_MKT6404.pdf?ext=.pdf",
+    "sha256": "cc4637ad12feea9f83bf92a4c5161855b6a5b7647993a1a750c7541c43df553f"
+  },
+  "biberk-appetite-guide-commercial-lines-2021.pdf": {
+    "url": "https://bolttech.io/wp-content/uploads/2024/09/biBERK-Appetite-Guide-.pdf",
+    "sha256": "ca9c72776979dfe7b910e4d466cb43e440efbf1d86bcbbaaee8428062a5bcb88"
   }
 }

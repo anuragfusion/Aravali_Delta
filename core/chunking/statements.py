@@ -5,18 +5,20 @@ is not a decline (invariant 17: a missing value is never read as false).
 # (docs/verify.md); a guide that uses blank for "declined" would need a different reading.
 """
 
-from core.chunking.marks import same_colour
-from core.models.tables import Matrix, Statement
+from core.chunking.legend import entry_for
+from core.models.tables import Mark, Matrix, Statement
 
 
-def _meaning(m: Matrix, colour: str) -> str:
-    assert m.legend is not None  # a quarantined matrix is never linearised
-    return next(e.label for e in m.legend.entries if same_colour(colour, e.colour))
+def _meaning(m: Matrix, mark: Mark) -> str:
+    entry = entry_for(m.legend, mark)
+    assert entry is not None  # a quarantined matrix is never linearised
+    return entry.label
 
 
 def _text(m: Matrix, row: int, col: int, meaning: str, mods: tuple[str, ...]) -> str:
     r = m.rows[row]
-    parts = [f"{m.caption + ' - ' if m.caption else ''}{r.label} - {m.columns[col]}: {meaning}."]
+    head = " - ".join(x for x in (m.caption, r.section, r.label, m.columns[col]) if x)
+    parts = [f"{head}: {meaning}."]
     parts += [f"{mod}." for mod in mods]
     if r.detail:
         parts.append(f"Class note: {r.detail}")
@@ -31,7 +33,7 @@ def linearise(m: Matrix) -> list[Statement]:
         return []
     out = []
     for c in m.cells:
-        meaning = _meaning(m, c.mark.colour)
+        meaning = _meaning(m, c.mark)
         out.append(
             Statement(
                 _text(m, c.row, c.col, meaning, c.modifiers),
