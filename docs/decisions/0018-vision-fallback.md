@@ -38,3 +38,13 @@ never precision: that is the intended direction.
 - Not solved: free-text matrices, legends drawn as images. They stay flagged.
 - Next step if adopted: a second reading to compare with the first, and a review queue entry, before
   anything is stored. See docs/verify.md for what is unverified.
+
+## Two-read comparison (`core/chunking/vision_compare.py`)
+Each page is read twice at different resolutions (130 and 170 dpi). A statement is `agreed` only if
+both reads give the same value for the same row and column; a differing value is `disputed` (both
+values go to a person); one in a single read is `single`. Titles are ignored in matching because two
+reads word them differently. Measured on the nine pages: agreed sets had 0 wrong statements and the
+same recall as one read (AmTrust 120/120, Travelers 60/60, EMC 150/150, biBERK 84/88, BMIC 66 agreed,
+Chubb 36/297). There were 0 disputes, so this run never showed the comparison catching an error: the
+model was consistent with itself. It guards against a one-off misreading; it cannot catch the model
+misreading the same way twice. It costs two model calls per page.

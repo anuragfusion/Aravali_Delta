@@ -187,7 +187,7 @@ function show(id) { PANES.forEach(([p]) => { $(p).hidden = p !== id; }); [...tab
 function renderOverview() {
   const s = $("overview"), nTables = Object.values(TABLES).flat().length;
   add(s, el("h2", "Where we are"));
-  add(s, add(el("div", null, "grid"), card("Phases finished", PHASES.filter((p) => p[2] === "done").length + " of " + PHASES.length, "A and B. C is next."), card("Tests (as of 2026-12-03)", "508", "all passing (489 plus 19 golden); see make test for the current count."), card("Database", nTables + " tables", MIGRATIONS.length + " migrations, row-level security forced on all tenant tables."),
+  add(s, add(el("div", null, "grid"), card("Phases finished", PHASES.filter((p) => p[2] === "done").length + " of " + PHASES.length, "A and B. C is next."), card("Tests (as of 2026-12-03)", "512", "all passing (493 plus 19 golden); see make test for the current count."), card("Database", nTables + " tables", MIGRATIONS.length + " migrations, row-level security forced on all tenant tables."),
     card("Invariants", INV.filter((i) => i[2] === "holds").length + " of 19", "fully enforced. Others are partly done, known gaps, or not built yet."), card("Code (as of 2026-12-03)", "~2,800 lines", "in core, api and worker, plus tests. Coverage core about 96%.")));
   add(s, el("h2", "What the system is"), el("p", "A retrieval service. It stores what carriers say they will write (appetite) and what each agency has decided, and returns cited chunks. It never writes an answer: the model, prompt and UI belong to the calling product. Content comes in three tiers: GLOBAL carrier guides (shared), agency content (private), and client documents (input, never corpus)."));
   add(s, el("h2", "How it is layered"));
