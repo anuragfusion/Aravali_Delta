@@ -147,3 +147,49 @@ async def test_rerank_returns_scored_hits() -> None:
     hits = await h.gateway.llm_rerank("q", ["a", "b"], SCOPE, 1)
     assert (hits[0].index, hits[0].score) == (1, 0.9)
     assert h.body()["model"] == "rerank"
+
+
+async def test_images_are_sent_as_data_blocks_after_the_untrusted_text() -> None:
+    h = Harness(
+        {
+            "choices": [{"message": {"content": '{"polarity": "p", "confidence": 0.5}'}}],
+            "model": "m",
+            "usage": {},
+        }
+    )
+    await h.gateway.llm_extract("sys", "page text", Verdict, SCOPE, images=[b"\x89PNG-bytes"])
+    body = json.loads(h.requests[0].content)
+    user = body["messages"][1]["content"]
+    assert user[0]["type"] == "text" and "<data>" in user[0]["text"]
+    assert user[1]["type"] == "image_url" and user[1]["image_url"]["url"].startswith(
+        "data:image/png;base64,"
+    )
+    assert body["max_tokens"] > 1000  # room for a page of cells
+
+
+async def test_a_call_without_images_stays_a_plain_text_message_with_no_token_cap() -> None:
+    h = Harness(
+        {
+            "choices": [{"message": {"content": '{"polarity": "p", "confidence": 0.5}'}}],
+            "model": "m",
+            "usage": {},
+        }
+    )
+    await h.gateway.llm_extract("sys", "text", Verdict, SCOPE)
+    body = json.loads(h.requests[0].content)
+    assert isinstance(body["messages"][1]["content"], str) and "max_tokens" not in body
+
+
+async def test_a_json_code_fence_around_the_reply_is_stripped_not_repaired() -> None:
+    fenced = '```json\n{"polarity": "p", "confidence": 0.5}\n```'
+    h = Harness({"choices": [{"message": {"content": fenced}}], "model": "m", "usage": {}})
+    assert (await h.gateway.llm_extract("s", "t", Verdict, SCOPE)).polarity == "p"
+    bad = Harness(
+        {
+            "choices": [{"message": {"content": '```json\n{"polarity": "p"\n```'}}],
+            "model": "m",
+            "usage": {},
+        }
+    )
+    with pytest.raises(OffSchemaError):
+        await bad.gateway.llm_extract("s", "t", Verdict, SCOPE)

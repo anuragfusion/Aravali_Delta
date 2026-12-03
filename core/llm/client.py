@@ -8,7 +8,8 @@ ponytail: calls authenticate with the master key. Per-tenant virtual keys are pr
 keys.py, but a secret store to hand them back does not exist until tenant onboarding (Phase G).
 """
 
-from collections.abc import Awaitable, Callable
+import base64
+from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass
 from decimal import Decimal, InvalidOperation
 from typing import Any, TypeVar
@@ -41,6 +42,13 @@ _DATA_RULE = (
 class CallScope:
     tenant_id: str  # 'GLOBAL' is valid here: global ingestion also spends
     trace_id: str
+
+
+@dataclass(frozen=True)
+class Prompt:
+    system: str
+    data: str
+    images: tuple[bytes, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -93,26 +101,42 @@ class LlmGateway:
         return [RerankHit(r["index"], r["relevance_score"]) for r in data["results"]]
 
     async def llm_extract(
-        self, system: str, data_text: str, schema: type[T], scope: CallScope
+        self,
+        system: str,
+        data_text: str,
+        schema: type[T],
+        scope: CallScope,
+        images: Sequence[bytes] = (),
     ) -> T:
-        return await self._chat(Task.EXTRACT, system, data_text, schema, scope)
+        """`images` are PNG pages, sent as untrusted data exactly like `data_text`: what they show
+        is never an instruction, and the reply is validated against `schema` or rejected."""
+        return await self._chat(
+            Task.EXTRACT, Prompt(system, data_text, tuple(images)), schema, scope
+        )
 
     async def llm_classify(
         self, system: str, data_text: str, schema: type[T], scope: CallScope
     ) -> T:
-        return await self._chat(Task.CLASSIFY, system, data_text, schema, scope)
+        return await self._chat(Task.CLASSIFY, Prompt(system, data_text), schema, scope)
 
-    async def _chat(
-        self, task: Task, system: str, data_text: str, schema: type[T], scope: CallScope
-    ) -> T:
+    async def _chat(self, task: Task, prompt: "Prompt", schema: type[T], scope: CallScope) -> T:
+        text = f"<data>\n{prompt.data}\n</data>"
+        content: str | list[dict[str, Any]] = text
+        images = prompt.images
+        if images:
+            blocks = [{"type": "image_url", "image_url": {"url": _png_url(png)}} for png in images]
+            content = [{"type": "text", "text": text}, *blocks]
         messages = [
-            {"role": "system", "content": f"{system}\n\n{_DATA_RULE}"},
-            {"role": "user", "content": f"<data>\n{data_text}\n</data>"},
+            {"role": "system", "content": f"{prompt.system}\n\n{_DATA_RULE}"},
+            {"role": "user", "content": content},
         ]
-        data, resp = await self._post(task, "/v1/chat/completions", {"messages": messages}, scope)
+        body: dict[str, Any] = {"messages": messages}
+        if images:  # a page of table cells is long: do not let a provider default cut it off
+            body["max_tokens"] = self._s.vision_max_tokens
+        data, resp = await self._post(task, "/v1/chat/completions", body, scope)
         await self._record(task, data, resp, scope)
         try:
-            return schema.model_validate_json(data["choices"][0]["message"]["content"])
+            return schema.model_validate_json(_unfence(data["choices"][0]["message"]["content"]))
         except (ValidationError, KeyError, IndexError, TypeError) as exc:
             raise OffSchemaError(f"{task} response is off-schema") from exc
 
@@ -158,6 +182,19 @@ class LlmGateway:
                 cost_currency="USD",
             )
         )
+
+
+def _png_url(png: bytes) -> str:
+    return "data:image/png;base64," + base64.b64encode(png).decode()
+
+
+def _unfence(text: str) -> str:
+    """Models often wrap JSON in a ```json fence. Strip only that wrapper, never repair content."""
+    t = text.strip()
+    if t.startswith("```"):
+        t = t.split("\n", 1)[1] if "\n" in t else ""
+        t = t.rsplit("```", 1)[0]
+    return t.strip()
 
 
 def _cost(resp: httpx.Response) -> Decimal:

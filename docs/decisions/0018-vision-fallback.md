@@ -1,0 +1,40 @@
+# 0018. Vision fallback for layouts with no deterministic style (prototype)
+
+Status: prototype, not wired into ingestion. Uncommitted work is `core/chunking/vision.py`,
+`ops/vision_probe.py` and the image support in `core/llm/client.py`.
+
+## Decision
+When the deterministic reader (ADR 0015-0017) reports `no_statements` or quarantines a table, a
+vision model MAY read the rendered page. It is untrusted data (invariant 12):
+
+- It returns a fixed JSON shape (legend, tables of label + one value per column, lists).
+- Code verifies every row label, column header and legend meaning is in the page's extracted text
+  (verbatim, or every token). A value must map to a verified legend meaning (by meaning or key).
+  Anything else is rejected and listed, never repaired. Free-text cells are rejected by design.
+- Every statement is `needs_review`. A label can be proved; a symbol or colour read cannot. Nothing
+  from this path is written live without a person or a deterministic agreement.
+- The model call goes through the LiteLLM `extract` task only, with a bounded `max_tokens`.
+
+## Measured (9 pages, Kimi K2.5 via the gateway, 130 dpi, 10-34 s per page)
+After the code checks, against the deterministic parser's own result (itself checked by eye):
+
+| Page | Truth | Correct | Wrong | Note |
+|---|---|---|---|---|
+| AmTrust p1 | 120 | 120 | 0 | |
+| Travelers p10 | 60 | 60 | 0 | 1 extra |
+| biBERK p3 | 88 | 84 | 0 | 4 missing |
+| EMC p4 (by eye) | 150 | 150 | 0 | |
+| Chubb p1 | 297 | 36 | 0 | 29 rows rejected: model emitted 12 values for 11 columns; raw reading was 280/297 |
+| CNA p2 | 131 | 0 | 0 | legend wording is not in the page text, so nothing verifies |
+| BMIC p1 | n/a | 69 verified | n/a | the deterministic result is quarantined and misaligned; by eye the model's rows are right |
+| Markel p3, QBE p1 | n/a | 56 / 0 | n/a | Markel is lists; QBE cells are free text, rejected by design |
+
+No wrong statement survived the checks on any page with a trustworthy truth. The checks cost recall,
+never precision: that is the intended direction.
+
+## Consequences
+- The model sometimes lists the label column as a column (n-1 values): handled. n+1 values (Chubb)
+  is rejected, not guessed.
+- Not solved: free-text matrices, legends drawn as images. They stay flagged.
+- Next step if adopted: a second reading to compare with the first, and a review queue entry, before
+  anything is stored. See docs/verify.md for what is unverified.
