@@ -1,106 +1,132 @@
 {
-  "chubb-small-business-appetite-guide-2024.pdf": {
-    "url": "https://www.chubb.com/content/dam/chubb-sites/chubb-com/us-en/agents-brokers/campaigns/2024-appetite-guide/chubb_small-business-appetite-guide.pdf",
-    "sha256": "46c2734290fe7bdecf12fefc05b0919edcc98d8389ab38f5c18ad091c705881a"
-  },
-  "travelers-select-accounts-appetite-guide.pdf": {
-    "url": "https://bolttech.io/wp-content/uploads/2024/09/Travelers-Industries-Appetites-.pdf",
-    "sha256": "3f2886ef0f74a409aa41420b8b4299f099874261a24853d8154f5734a0f388a4"
-  },
-  "cna-small-business-2026-appetite-guide.pdf": {
-    "url": "https://www.cna.com/sites/default/files/assets/f3d9d366-b768-4816-9dd7-a199ba73b91d/cna-small-business-2026-appetite-guide.pdf",
-    "sha256": "8aa3a03cbb96048e9326672fd2aedae61f40e27d344d4769f8dc34681f4732b6"
-  },
-  "amtrust-small-business-appetite-guide-mkt6404.pdf": {
-    "url": "https://amtrustfinancial.com/getmedia/8508e83c-a5a2-4e54-a58b-8b7ccd82c5d5/ANA_Appetite_Guide_Small_Business_MKT6404.pdf?ext=.pdf",
-    "sha256": "cc4637ad12feea9f83bf92a4c5161855b6a5b7647993a1a750c7541c43df553f"
-  },
-  "biberk-appetite-guide-commercial-lines-2021.pdf": {
-    "url": "https://bolttech.io/wp-content/uploads/2024/09/biBERK-Appetite-Guide-.pdf",
-    "sha256": "ca9c72776979dfe7b910e4d466cb43e440efbf1d86bcbbaaee8428062a5bcb88"
-  },
-  "hartford/state_appetite_guide_al_ms.pdf": {
-    "url": "https://hig-res.cloudinary.com/image/upload/state_appetite_guide_al_ms.pdf",
-    "sha256": "fd5cb1ffdcf495c345d3b2a9efbfb3a600d808c4c473b5962a78e00d89a9e99a"
-  },
-  "hartford/state_appetite_guide_az.pdf": {
-    "url": "https://hig-res.cloudinary.com/image/upload/state_appetite_guide_az.pdf",
-    "sha256": "2d1f903f671aa8a672f2e539398a2f77417f6e511e31ee26822b6c754c070217"
-  },
-  "hartford/state_appetite_guide_ar_la_ok_tx.pdf": {
-    "url": "https://hig-res.cloudinary.com/image/upload/state_appetite_guide_ar_la_ok_tx.pdf",
-    "sha256": "4f398bc127da8454c7de9ea4e49544c8e2f5193b83207239734e2310d8ecb4f7"
-  },
-  "hartford/state_appetite_guide_ca.pdf": {
-    "url": "https://hig-res.cloudinary.com/image/upload/state_appetite_guide_ca.pdf",
-    "sha256": "b2df740a6c46ca6eec97ce24aba292b73b74539e0abb83ad0b90bce6149d02e8"
-  },
-  "hartford/state_appetite_guide_co.pdf": {
-    "url": "https://hig-res.cloudinary.com/image/upload/state_appetite_guide_co.pdf",
-    "sha256": "1023716d65f7bf52a6ca04ac6530b4064201f66a916c2017e64ef2dae89d4b12"
-  },
-  "hartford/state_appetite_guide_ct_me_ma_nh_ri_vt.pdf": {
-    "url": "https://hig-res.cloudinary.com/image/upload/state_appetite_guide_ct_me_ma_nh_ri_vt.pdf",
-    "sha256": "17ff456bc2b3bb049f935b5db845a77862c4ae827c1f04d92030c317d023aab7"
-  },
-  "hartford/state_appetite_guide_md_va_wv.pdf": {
-    "url": "https://hig-res.cloudinary.com/image/upload/state_appetite_guide_md_va_wv.pdf",
-    "sha256": "0d5ac516717b5393e52c9d71015d8a49f9664ab83647a376923fc853b5d6b182"
-  },
-  "hartford/state_appetite_guide_de_pa.pdf": {
-    "url": "https://hig-res.cloudinary.com/image/upload/state_appetite_guide_de_pa.pdf",
-    "sha256": "ee301a50868c31652d2b951b22dea2b549b3f36ec24e758f956cea9a0638fe94"
-  },
-  "hartford/state_appetite_guide_fl.pdf": {
-    "url": "https://hig-res.cloudinary.com/image/upload/state_appetite_guide_fl.pdf",
-    "sha256": "fa7ab3d411ec8893bf118c798bf1210377c496569e1e505554d014a8bad2b183"
-  },
-  "hartford/state_appetite_guide_ga.pdf": {
-    "url": "https://hig-res.cloudinary.com/image/upload/state_appetite_guide_ga.pdf",
-    "sha256": "d2ac90bd6648dfeae5f14ed619792bbb95f3e75f64d88b735574a76bc4a5c2d7"
-  },
-  "hartford/state_appetite_guide_id_mt_or_wa_wy.pdf": {
-    "url": "https://hig-res.cloudinary.com/image/upload/state_appetite_guide_id_mt_or_wa_wy.pdf",
-    "sha256": "59ab46c1970cbf27e1a74392d9f2648ce54d659d37d76dd72d64d7d74d318fd8"
-  },
-  "hartford/state_appetite_guide_il_in_mi_mn_nd_oh_sd_wi.pdf": {
-    "url": "https://hig-res.cloudinary.com/image/upload/state_appetite_guide_il_in_mi_mn_nd_oh_sd_wi.pdf",
-    "sha256": "7c98ede0f62ea7e2173ff7c018a1b9b7bbdf766cd44ee72d98eb78bf33c5cd19"
-  },
-  "hartford/state_appetite_guide_ia_ks_mo_ne.pdf": {
-    "url": "https://hig-res.cloudinary.com/image/upload/state_appetite_guide_ia_ks_mo_ne.pdf",
-    "sha256": "68e80645f4622c6df911d6a7275b6d3dea385fbeaa5ddd32b27a62b5dc8e437b"
-  },
-  "hartford/state_appetite_guide_ky_tn.pdf": {
-    "url": "https://hig-res.cloudinary.com/image/upload/state_appetite_guide_ky_tn.pdf",
-    "sha256": "fe6abb7a88687847fbe5a1f25e18907744652eae196646b048f12a08f45fc55b"
-  },
-  "hartford/state_appetite_guide_nv.pdf": {
-    "url": "https://hig-res.cloudinary.com/image/upload/state_appetite_guide_nv.pdf",
-    "sha256": "39205d4d9fa02c6e087bbd1a7d967f8d1fc23aafa344d7f711bb8bf95eb7d66d"
-  },
-  "hartford/state_appetite_guide_nj.pdf": {
-    "url": "https://hig-res.cloudinary.com/image/upload/state_appetite_guide_nj.pdf",
-    "sha256": "066e191e2a972d816d316d8bc0de9ba2b07665f094177b42f591a8d05d19df93"
-  },
-  "hartford/state_appetite_guide_nm.pdf": {
-    "url": "https://hig-res.cloudinary.com/image/upload/state_appetite_guide_nm.pdf",
-    "sha256": "ffe866a231d4aaa099276ab9b0afa415865c0ce3a70e062bdece790d3aded121"
-  },
-  "hartford/state_appetite_guide_nyc.pdf": {
-    "url": "https://hig-res.cloudinary.com/image/upload/state_appetite_guide_nyc.pdf",
-    "sha256": "e2e3ebe9e63974ec4b7612947bf90091c22c28f3f941f32493a0334df50a948c"
-  },
-  "hartford/state_appetite_guide_ny_excludes_nyc.pdf": {
-    "url": "https://hig-res.cloudinary.com/image/upload/state_appetite_guide_ny_excludes_nyc.pdf",
-    "sha256": "238182928c43688d0aa12581577a0fd90595db635e45589cb931026cf7d2fb1f"
-  },
-  "hartford/state_appetite_guide_nc_sc.pdf": {
-    "url": "https://hig-res.cloudinary.com/image/upload/state_appetite_guide_nc_sc.pdf",
-    "sha256": "3df0dbdbd4e422e1d9dcfa0b83e732f8059ff35ac9af2c642d28968f27741db7"
-  },
-  "hartford/state_appetite_guide_ut.pdf": {
-    "url": "https://hig-res.cloudinary.com/image/upload/state_appetite_guide_ut.pdf",
-    "sha256": "90d8bd47f29120081c18fb1c6cacfa4df4bc38b493b8500d9d70b54e4eb872fd"
-  }
+ "chubb-small-business-appetite-guide-2024.pdf": {
+  "url": "https://www.chubb.com/content/dam/chubb-sites/chubb-com/us-en/agents-brokers/campaigns/2024-appetite-guide/chubb_small-business-appetite-guide.pdf",
+  "sha256": "46c2734290fe7bdecf12fefc05b0919edcc98d8389ab38f5c18ad091c705881a",
+  "fetched": "2026-12-03"
+ },
+ "travelers-select-accounts-appetite-guide.pdf": {
+  "url": "https://bolttech.io/wp-content/uploads/2024/09/Travelers-Industries-Appetites-.pdf",
+  "sha256": "3f2886ef0f74a409aa41420b8b4299f099874261a24853d8154f5734a0f388a4",
+  "fetched": "2026-12-03"
+ },
+ "cna-small-business-2026-appetite-guide.pdf": {
+  "url": "https://www.cna.com/sites/default/files/assets/f3d9d366-b768-4816-9dd7-a199ba73b91d/cna-small-business-2026-appetite-guide.pdf",
+  "sha256": "8aa3a03cbb96048e9326672fd2aedae61f40e27d344d4769f8dc34681f4732b6",
+  "fetched": "2026-12-03"
+ },
+ "amtrust-small-business-appetite-guide-mkt6404.pdf": {
+  "url": "https://amtrustfinancial.com/getmedia/8508e83c-a5a2-4e54-a58b-8b7ccd82c5d5/ANA_Appetite_Guide_Small_Business_MKT6404.pdf?ext=.pdf",
+  "sha256": "cc4637ad12feea9f83bf92a4c5161855b6a5b7647993a1a750c7541c43df553f",
+  "fetched": "2026-12-03"
+ },
+ "biberk-appetite-guide-commercial-lines-2021.pdf": {
+  "url": "https://bolttech.io/wp-content/uploads/2024/09/biBERK-Appetite-Guide-.pdf",
+  "sha256": "ca9c72776979dfe7b910e4d466cb43e440efbf1d86bcbbaaee8428062a5bcb88",
+  "fetched": "2026-12-03"
+ },
+ "hartford/state_appetite_guide_al_ms.pdf": {
+  "url": "https://hig-res.cloudinary.com/image/upload/state_appetite_guide_al_ms.pdf",
+  "sha256": "fd5cb1ffdcf495c345d3b2a9efbfb3a600d808c4c473b5962a78e00d89a9e99a",
+  "fetched": "2026-12-03"
+ },
+ "hartford/state_appetite_guide_az.pdf": {
+  "url": "https://hig-res.cloudinary.com/image/upload/state_appetite_guide_az.pdf",
+  "sha256": "2d1f903f671aa8a672f2e539398a2f77417f6e511e31ee26822b6c754c070217",
+  "fetched": "2026-12-03"
+ },
+ "hartford/state_appetite_guide_ar_la_ok_tx.pdf": {
+  "url": "https://hig-res.cloudinary.com/image/upload/state_appetite_guide_ar_la_ok_tx.pdf",
+  "sha256": "4f398bc127da8454c7de9ea4e49544c8e2f5193b83207239734e2310d8ecb4f7",
+  "fetched": "2026-12-03"
+ },
+ "hartford/state_appetite_guide_ca.pdf": {
+  "url": "https://hig-res.cloudinary.com/image/upload/state_appetite_guide_ca.pdf",
+  "sha256": "b2df740a6c46ca6eec97ce24aba292b73b74539e0abb83ad0b90bce6149d02e8",
+  "fetched": "2026-12-03"
+ },
+ "hartford/state_appetite_guide_co.pdf": {
+  "url": "https://hig-res.cloudinary.com/image/upload/state_appetite_guide_co.pdf",
+  "sha256": "1023716d65f7bf52a6ca04ac6530b4064201f66a916c2017e64ef2dae89d4b12",
+  "fetched": "2026-12-03"
+ },
+ "hartford/state_appetite_guide_ct_me_ma_nh_ri_vt.pdf": {
+  "url": "https://hig-res.cloudinary.com/image/upload/state_appetite_guide_ct_me_ma_nh_ri_vt.pdf",
+  "sha256": "17ff456bc2b3bb049f935b5db845a77862c4ae827c1f04d92030c317d023aab7",
+  "fetched": "2026-12-03"
+ },
+ "hartford/state_appetite_guide_md_va_wv.pdf": {
+  "url": "https://hig-res.cloudinary.com/image/upload/state_appetite_guide_md_va_wv.pdf",
+  "sha256": "0d5ac516717b5393e52c9d71015d8a49f9664ab83647a376923fc853b5d6b182",
+  "fetched": "2026-12-03"
+ },
+ "hartford/state_appetite_guide_de_pa.pdf": {
+  "url": "https://hig-res.cloudinary.com/image/upload/state_appetite_guide_de_pa.pdf",
+  "sha256": "ee301a50868c31652d2b951b22dea2b549b3f36ec24e758f956cea9a0638fe94",
+  "fetched": "2026-12-03"
+ },
+ "hartford/state_appetite_guide_fl.pdf": {
+  "url": "https://hig-res.cloudinary.com/image/upload/state_appetite_guide_fl.pdf",
+  "sha256": "fa7ab3d411ec8893bf118c798bf1210377c496569e1e505554d014a8bad2b183",
+  "fetched": "2026-12-03"
+ },
+ "hartford/state_appetite_guide_ga.pdf": {
+  "url": "https://hig-res.cloudinary.com/image/upload/state_appetite_guide_ga.pdf",
+  "sha256": "d2ac90bd6648dfeae5f14ed619792bbb95f3e75f64d88b735574a76bc4a5c2d7",
+  "fetched": "2026-12-03"
+ },
+ "hartford/state_appetite_guide_id_mt_or_wa_wy.pdf": {
+  "url": "https://hig-res.cloudinary.com/image/upload/state_appetite_guide_id_mt_or_wa_wy.pdf",
+  "sha256": "59ab46c1970cbf27e1a74392d9f2648ce54d659d37d76dd72d64d7d74d318fd8",
+  "fetched": "2026-12-03"
+ },
+ "hartford/state_appetite_guide_il_in_mi_mn_nd_oh_sd_wi.pdf": {
+  "url": "https://hig-res.cloudinary.com/image/upload/state_appetite_guide_il_in_mi_mn_nd_oh_sd_wi.pdf",
+  "sha256": "7c98ede0f62ea7e2173ff7c018a1b9b7bbdf766cd44ee72d98eb78bf33c5cd19",
+  "fetched": "2026-12-03"
+ },
+ "hartford/state_appetite_guide_ia_ks_mo_ne.pdf": {
+  "url": "https://hig-res.cloudinary.com/image/upload/state_appetite_guide_ia_ks_mo_ne.pdf",
+  "sha256": "68e80645f4622c6df911d6a7275b6d3dea385fbeaa5ddd32b27a62b5dc8e437b",
+  "fetched": "2026-12-03"
+ },
+ "hartford/state_appetite_guide_ky_tn.pdf": {
+  "url": "https://hig-res.cloudinary.com/image/upload/state_appetite_guide_ky_tn.pdf",
+  "sha256": "fe6abb7a88687847fbe5a1f25e18907744652eae196646b048f12a08f45fc55b",
+  "fetched": "2026-12-03"
+ },
+ "hartford/state_appetite_guide_nv.pdf": {
+  "url": "https://hig-res.cloudinary.com/image/upload/state_appetite_guide_nv.pdf",
+  "sha256": "39205d4d9fa02c6e087bbd1a7d967f8d1fc23aafa344d7f711bb8bf95eb7d66d",
+  "fetched": "2026-12-03"
+ },
+ "hartford/state_appetite_guide_nj.pdf": {
+  "url": "https://hig-res.cloudinary.com/image/upload/state_appetite_guide_nj.pdf",
+  "sha256": "066e191e2a972d816d316d8bc0de9ba2b07665f094177b42f591a8d05d19df93",
+  "fetched": "2026-12-03"
+ },
+ "hartford/state_appetite_guide_nm.pdf": {
+  "url": "https://hig-res.cloudinary.com/image/upload/state_appetite_guide_nm.pdf",
+  "sha256": "ffe866a231d4aaa099276ab9b0afa415865c0ce3a70e062bdece790d3aded121",
+  "fetched": "2026-12-03"
+ },
+ "hartford/state_appetite_guide_nyc.pdf": {
+  "url": "https://hig-res.cloudinary.com/image/upload/state_appetite_guide_nyc.pdf",
+  "sha256": "e2e3ebe9e63974ec4b7612947bf90091c22c28f3f941f32493a0334df50a948c",
+  "fetched": "2026-12-03"
+ },
+ "hartford/state_appetite_guide_ny_excludes_nyc.pdf": {
+  "url": "https://hig-res.cloudinary.com/image/upload/state_appetite_guide_ny_excludes_nyc.pdf",
+  "sha256": "238182928c43688d0aa12581577a0fd90595db635e45589cb931026cf7d2fb1f",
+  "fetched": "2026-12-03"
+ },
+ "hartford/state_appetite_guide_nc_sc.pdf": {
+  "url": "https://hig-res.cloudinary.com/image/upload/state_appetite_guide_nc_sc.pdf",
+  "sha256": "3df0dbdbd4e422e1d9dcfa0b83e732f8059ff35ac9af2c642d28968f27741db7",
+  "fetched": "2026-12-03"
+ },
+ "hartford/state_appetite_guide_ut.pdf": {
+  "url": "https://hig-res.cloudinary.com/image/upload/state_appetite_guide_ut.pdf",
+  "sha256": "90d8bd47f29120081c18fb1c6cacfa4df4bc38b493b8500d9d70b54e4eb872fd",
+  "fetched": "2026-12-03"
+ }
 }

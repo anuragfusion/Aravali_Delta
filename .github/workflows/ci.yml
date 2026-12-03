@@ -9,3 +9,5 @@ jobs:
       - run: uv sync --frozen
       - run: make lint
       - run: make test
+      - run: uv run python -m ops.fetch_samples  # hash-verified; a changed file fails here
+      - run: make test-golden

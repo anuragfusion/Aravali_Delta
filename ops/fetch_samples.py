@@ -5,7 +5,8 @@
 The Hartford's files are fetched from its Cloudinary origin host: its Akamai front (assets.thehartford.com,
 the address the carrier publishes) drops non-browser clients.
 They are third-party documents, so they are NOT committed: tests/fixtures/samples/ is gitignored
-and the manifest (tests/golden/samples.json) pins each by SHA-256. A changed file fails loudly:
+and the manifest (tests/golden/samples.json) pins each by URL, SHA-256 and fetch date. What IS committed
+is the derived chunk JSON (tests/golden/expected/), the regression artifact; CI re-fetches and verifies. A changed file fails loudly:
 that is a new edition and needs its golden expectations reviewed, not silently re-accepted.
 """
 
