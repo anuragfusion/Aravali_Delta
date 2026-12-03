@@ -55,7 +55,13 @@ class Crawler:
         run_id = uuid4()
         async with plain_session(self.engines[DbRole.SERVICE]) as s:
             await insert_run(
-                s, run_id=run_id, tenant_id=self.tenant, queue=Queue.TENANT, trace_id=uuid4()
+                s,
+                run_id=run_id,
+                tenant_id=self.tenant,
+                queue=Queue.TENANT,
+                trace_id=uuid4(),
+                source_object_key=f"runs/{run_id}",
+                source_id=self.source,
             )
         text_blob = body if body is not None else "|".join(c.chunk_hash for c in chunks)
         req = IngestRequest(

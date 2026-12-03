@@ -6,13 +6,14 @@ request's tenant (docs/13, "the connection-pool case"). A session-level SET is a
 """
 
 from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager
+from contextlib import AbstractAsyncContextManager, asynccontextmanager
 
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, create_async_engine
 
 from core.config.settings import DbRole, Settings
 from core.models.context import TenantContext
+from core.models.runs import Queue
 
 TENANT_GUC = "app.tenant_id"
 GROUPS_GUC = "app.group_scopes"
@@ -50,3 +51,12 @@ async def plain_session(engine: AsyncEngine) -> AsyncIterator[AsyncSession]:
     """A transaction with NO tenant context: global-ingest, service and migration-adjacent work."""
     async with AsyncSession(engine, expire_on_commit=False) as session, session.begin():
         yield session
+
+
+def queue_session(
+    engine: AsyncEngine, queue: Queue, tenant_id: str
+) -> AbstractAsyncContextManager[AsyncSession]:
+    """tenant-ingest always runs under a tenant context; global-ingest under none."""
+    if queue is Queue.TENANT:
+        return tenant_session(engine, TenantContext(tenant_id))
+    return plain_session(engine)

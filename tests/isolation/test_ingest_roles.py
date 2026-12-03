@@ -63,7 +63,14 @@ async def test_a_tenant_ingest_cannot_write_a_global_chunk(
         carrier = await make_carrier(s)
         global_source = await make_source(s, GLOBAL, "carrier_site", carrier)
         run_id = uuid4()
-        await insert_run(s, run_id=run_id, tenant_id=tenant, queue=Queue.TENANT, trace_id=uuid4())
+        await insert_run(
+            s,
+            run_id=run_id,
+            tenant_id=tenant,
+            queue=Queue.TENANT,
+            trace_id=uuid4(),
+            source_object_key=f"runs/{run_id}",
+        )
     chunk = IncomingChunk("h", "slot", "p", "p", 0, "t", 1, "prose", "carrier_published", "unknown")
     req = IngestRequest(run_id, global_source, "r", "c", (chunk,), "p1", "n1", T0)
     with pytest.raises(LookupError):  # RLS hides the GLOBAL source from the tenant role
@@ -85,7 +92,14 @@ async def test_global_ingest_writes_global_chunks_and_bumps_the_carriers_epoch(
         carrier = await make_carrier(s)
         source = await make_source(s, GLOBAL, "carrier_site", carrier)
         run_id = uuid4()
-        await insert_run(s, run_id=run_id, tenant_id=GLOBAL, queue=Queue.GLOBAL, trace_id=uuid4())
+        await insert_run(
+            s,
+            run_id=run_id,
+            tenant_id=GLOBAL,
+            queue=Queue.GLOBAL,
+            trace_id=uuid4(),
+            source_object_key=f"runs/{run_id}",
+        )
     chunk = IncomingChunk(
         "h1", "slot", "p", "p", 0, "t", 1, "prose", "carrier_published", "unknown"
     )

@@ -34,3 +34,18 @@ SOP rules (no SOP chunker exists, so that chunk kind is refused rather than wave
 ## Also changed
 `IncomingChunk` and `insert_chunk` now carry the enrichment columns the ledger already had. The
 chunker now records `page_start`, which the citation (invariant 11) needs and nothing stored before.
+
+## Addendum: what five real guides showed (ADR 0021 work)
+Running the job on real PDFs found jurisdiction misreads that 550 synthetic tests had not. All were
+false inclusions, the unsafe direction. Each is now a test:
+- "All products may **not** be available in all states" was stored as 51 states. A negation or hedge in
+  the clause now makes it `varies_unspecified`.
+- A street address ("New York, NY 10038"), "CT scan", "Advertising & PR" (read as Puerto Rico) and
+  "Texas and Washington writing companies" each became a state. A state is now an inclusion only when
+  its clause speaks of availability, and every abbreviation needs a list or a cue word.
+- Two row notes each listing states for a different line of business were merged into one array. Note
+  text is now kept in `provenance.jurisdiction_note_mentions` and not applied to the chunk.
+- "Appetite differs in CA, FL & NY" named the states where it DIFFERS; now `varies_unspecified`.
+
+Result on 1,193 real chunks: none is read as a list of specific states. For biBERK and Chubb the lists
+live in notes, so the array stays empty (a coverage gap, not an error).

@@ -32,3 +32,13 @@ def check_run_scope(worker_queue: Queue, run: RunScope) -> None:
         raise ScopeError(f"run {run.run_id}: tenant-ingest job has no tenant")
     if worker_queue is Queue.GLOBAL and run.tenant_id != GLOBAL:
         raise ScopeError(f"run {run.run_id}: global-ingest job carries a tenant")
+
+
+@dataclass(frozen=True)
+class RunInput:
+    """What the run row says about its document. `source_id` is None for a run that is not an
+    ingestion of a registered source (the plumbing probe)."""
+
+    source_id: UUID | None
+    object_key: str
+    mode: str  # 'normal' | 'rebaseline'

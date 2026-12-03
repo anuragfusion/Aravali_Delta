@@ -98,7 +98,14 @@ async def _indexed_chunk_in_a_crawled_source(w: dict[str, Any]) -> tuple[UUID, U
             s, w["t"], src, doc, slot_key="slot-1", authority_type="agency_sop", authority_rank=100
         )
         run = uuid4()
-        await insert_run(s, run_id=run, tenant_id=w["t"], queue=Queue.TENANT, trace_id=uuid4())
+        await insert_run(
+            s,
+            run_id=run,
+            tenant_id=w["t"],
+            queue=Queue.TENANT,
+            trace_id=uuid4(),
+            source_object_key=f"runs/{run}",
+        )
         row = {
             "c": old,
             "t": w["t"],

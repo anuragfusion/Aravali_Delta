@@ -135,7 +135,7 @@ class IngestRequest:
 
 @dataclass(frozen=True)
 class IngestResult:
-    outcome: str  # 'ok' | 'noop' | 'halted'
+    outcome: str  # 'ok' | 'noop' | 'halted' | 'error'
     inserted: int = 0
     retired: int = 0
     touched: int = 0

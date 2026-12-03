@@ -21,8 +21,16 @@ def app_files() -> list[Path]:
     return [p for d in APP_DIRS for p in (ROOT / d).rglob("*.py")]
 
 
+STORAGE_ADAPTER = ROOT / "core" / "storage" / "s3.py"  # the one file allowed boto3 and botocore
+CLOUD_SDKS = {"boto3", "botocore"}
+
+
 def test_no_provider_sdk_is_imported_anywhere() -> None:
-    offenders = [str(p) for p in app_files() if SDK_IMPORT.search(p.read_text())]
+    offenders = []
+    for p in app_files():
+        for m in SDK_IMPORT.finditer(p.read_text()):
+            if not (p == STORAGE_ADAPTER and m.group(2) in CLOUD_SDKS):
+                offenders.append(str(p))
     assert offenders == []
 
 

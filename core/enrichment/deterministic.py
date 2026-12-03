@@ -16,6 +16,8 @@ def _mode_prov(r: Resolved) -> dict[str, Prov]:
     the span is what lets a person check it."""
     out = {"jurisdiction_mode": Prov(r.mode, "pattern", 1.0, r.evidence)}
     out["jurisdictions"] = Prov(list(r.jurisdictions), "pattern", 1.0, r.evidence)
+    if r.note_mentions:  # kept for whoever reads the note's own line of business later
+        out["jurisdiction_note_mentions"] = Prov(list(r.note_mentions), "pattern", 1.0, None)
     if r.note:
         out["jurisdiction_expansion"] = Prov(f"not expanded: {r.note}", "pattern", 1.0, r.evidence)
     return out

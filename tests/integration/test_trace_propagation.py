@@ -49,7 +49,14 @@ def app_with_run_route(
         run_id = uuid7()
         trace = current_trace_id()
         async with tenant_session(request.app.state.engine, TenantContext(tenant_id)) as s:
-            await insert_run(s, run_id=run_id, tenant_id=tenant_id, queue=queue, trace_id=trace)  # type: ignore[arg-type]
+            await insert_run(
+                s,
+                run_id=run_id,
+                tenant_id=tenant_id,
+                queue=queue,
+                trace_id=trace,
+                source_object_key=f"runs/{run_id}",
+            )  # type: ignore[arg-type]
         run_ids.append(str(run_id))
         return {"run_id": str(run_id), "trace_id": trace}
 
@@ -94,9 +101,23 @@ async def test_a_job_on_the_wrong_queue_fails_closed(settings: Settings, seeded_
     async with plain_session(service) as s:
         tenant = await make_tenant(s)
         run_id = uuid7()
-        await insert_run(s, run_id=run_id, tenant_id=tenant, queue=Queue.TENANT, trace_id=uuid7())
+        await insert_run(
+            s,
+            run_id=run_id,
+            tenant_id=tenant,
+            queue=Queue.TENANT,
+            trace_id=uuid7(),
+            source_object_key=f"runs/{run_id}",
+        )
         gid = uuid7()
-        await insert_run(s, run_id=gid, tenant_id=GLOBAL, queue=Queue.GLOBAL, trace_id=uuid7())
+        await insert_run(
+            s,
+            run_id=gid,
+            tenant_id=GLOBAL,
+            queue=Queue.GLOBAL,
+            trace_id=uuid7(),
+            source_object_key=f"runs/{gid}",
+        )
     res_g = build_resources(settings, Queue.GLOBAL, mock_gateway(settings.embed_dim))
     res_t = build_resources(settings, Queue.TENANT, mock_gateway(settings.embed_dim))
     try:

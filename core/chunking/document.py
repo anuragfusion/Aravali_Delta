@@ -32,7 +32,7 @@ class Analysis:
 BOILERPLATE_SHARE = 0.4  # text on at least this share of pages (and 3+) is page furniture
 
 
-def _boilerplate(doc: ParsedDocument) -> frozenset[str]:
+def boilerplate(doc: ParsedDocument) -> frozenset[str]:
     seen: Counter[str] = Counter()
     for page in doc.pages:
         seen.update({w.text.strip() for w in page.words})
@@ -151,7 +151,7 @@ def analyse(doc: ParsedDocument, images: Mapping[int, PageImage] | None = None) 
                 0,
             )
         )
-    boiler = _boilerplate(doc)
+    boiler = boilerplate(doc)
     coverages = [
         check_matrix(m, b.page, b.all_marks, b.swatches, boiler)
         for m, b in zip(matrices, built, strict=True)

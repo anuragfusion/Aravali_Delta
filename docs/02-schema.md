@@ -349,8 +349,10 @@ synonym_of / related_to / excludes / typically_requires), `confidence`,
 
 ## Ops
 
-`ingestion_runs` (run id, source, scope, tenant, parser and normaliser
-versions, outcome, `halt_reason`, `proposed_diff` JSONB),
+`ingestion_runs` (run id, source, scope, tenant, `source_object_key TEXT NOT NULL` —
+where the run's document bytes are in the object store, so a halted run says where its
+input was; parser and normaliser versions, outcome, `halt_reason`, `proposed_diff` JSONB;
+`outcome = 'error'` records a refused or failed run with a reason code in `halt_reason`),
 `crawl_attempts` (source, status, etag, bytes, started, finished),
 `query_traces`, `llm_spend`, `virtual_keys`,
 `captured_interactions` (including `scope`), `feedback_events`, `audit_log`,

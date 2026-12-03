@@ -111,8 +111,8 @@ async def test_ingestion_run_queue_must_match_tenant(engines: Engines, tenant: s
         async with plain_session(engines[DbRole.SERVICE]) as s:
             await s.execute(
                 text(
-                    "INSERT INTO ingestion_runs (run_id, tenant_id, queue, outcome, trace_id, created_at) "
-                    "VALUES (:r, :t, :q, 'pending', :tr, now())"
+                    "INSERT INTO ingestion_runs (run_id, tenant_id, queue, outcome, trace_id, created_at,"
+                    " source_object_key) VALUES (:r, :t, :q, 'pending', :tr, now(), 'runs/x')"
                 ),
                 {"r": uuid7(), "t": tid, "q": queue, "tr": uuid7()},
             )
@@ -269,3 +269,18 @@ async def test_only_workers_may_resolve_a_run_by_id(engines: Engines) -> None:
             engines, "SELECT has_function_privilege(:r, 'fetch_run_scope(uuid)', 'EXECUTE')", r=role
         )
         assert found[0][0] is allowed, role
+
+
+async def test_a_run_must_say_where_its_bytes_are(engines: Engines, tenant: str) -> None:
+    """NOT NULL with no default and no placeholder: a run without an object key cannot be written."""
+    for key in (None, "", "   "):
+        with pytest.raises(IntegrityError):
+            async with plain_session(engines[DbRole.SERVICE]) as s:
+                await s.execute(
+                    text(
+                        "INSERT INTO ingestion_runs (run_id, tenant_id, queue, outcome, trace_id,"
+                        " created_at, source_object_key) VALUES (:r, :t, 'tenant-ingest', 'pending',"
+                        " :tr, now(), :k)"
+                    ),
+                    {"r": uuid7(), "t": tenant, "tr": uuid7(), "k": key},
+                )
