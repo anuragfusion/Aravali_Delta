@@ -1,0 +1,176 @@
+"""One ingestion run, from a run id to an applied delta (docs/04, docs/13). A module, not a package.
+
+The job payload is the run id and nothing else. Scope, source and the object key are read from the
+run row; the authority of the content comes from the run's scope and the source's type, never from
+the document and never from a model (invariants 12, 18, 19). The order is fixed:
+
+  1. a short read session: scope, source, reference data, what the ledger already holds;
+  2. no session open: read the bytes, parse, chunk, enrich (the only model calls);
+  3. one transaction: the delta engine applies the result.
+"""
+
+import asyncio
+from dataclasses import dataclass
+from datetime import UTC, datetime
+from typing import Any
+from uuid import UUID
+
+from core.chunking.chunk import ChunkConfig, chunk_document
+from core.chunking.document import boilerplate
+from core.chunking.pipeline import read_pdf
+from core.chunking.version import versions_for
+from core.config.settings import Settings
+from core.db import AsyncEngine, plain_session
+from core.db.repositories import ledger, runs
+from core.db.repositories.reference import fetch_carrier_country, fetch_reference
+from core.db.repositories.sources import fetch_source
+from core.db.session import queue_session
+from core.enrichment.reference import Context
+from core.enrichment.run import Env, KnownHashes, enrich_all
+from core.hashing.apply import SourceBusyError, ingest
+from core.hashing.hashes import content_hash, raw_hash
+from core.llm.client import CallScope
+from core.models.context import GLOBAL
+from core.models.ingest import IncomingChunk, IngestRequest, IngestResult, SourceRow
+from core.models.reference import Reference
+from core.models.runs import Queue, RunInput, RunScope, ScopeError, check_run_scope
+from core.observability.trace import bind_trace
+from core.storage.ports import ObjectStore
+
+
+class IngestRefused(Exception):  # noqa: N818 - a refusal, not a fault: recorded, never retried
+    """The run cannot be applied and retrying will not change that. `code` is recorded on the run."""
+
+    def __init__(self, code: str) -> None:
+        super().__init__(code)
+        self.code = code
+
+
+@dataclass
+class IngestDeps:
+    queue: Queue
+    engine: AsyncEngine
+    gateway: Any  # LlmGateway: llm_classify is all enrichment calls
+    store: ObjectStore
+    settings: Settings
+
+
+@dataclass(frozen=True)
+class Inputs:
+    run: RunScope
+    given: RunInput
+    source: SourceRow
+    authority: str
+    ref: Reference
+    country: str | None
+    known: KnownHashes
+
+
+# VERIFY: a tenant upload gets no authority; email is carrier_to_agency (docs/verify.md)
+def authority_for(tenant_id: str, source_type: str) -> str:
+    """Whose content this is, from where the run came from. Never assigned on a guess: a tenant
+    upload may be the agency's own SOP (rank 100) or a carrier's public PDF a producer added, and
+    giving the second one the first one's authority is the trap PLAN section 3 names. So an upload
+    gets none, and the run is refused before any byte is read."""
+    if tenant_id == GLOBAL:
+        return "carrier_published"
+    if source_type == "email":
+        return "carrier_to_agency"  # quarantined until a human confirms it (invariant 19)
+    raise IngestRefused(f"unsupported_authority: {source_type}")
+
+
+async def _load(deps: IngestDeps, run: RunScope) -> Inputs:
+    async with queue_session(deps.engine, deps.queue, run.tenant_id) as s:
+        given = await runs.fetch_run_input(s, run.run_id)
+        if given is None or given.source_id is None:
+            raise IngestRefused("run_has_no_source")
+        source = await fetch_source(s, given.source_id)
+        if source is None or source.tenant_id != run.tenant_id:  # RLS hides it; this says so too
+            raise IngestRefused("source_not_found")
+        authority = authority_for(run.tenant_id, source.source_type)
+        country = await fetch_carrier_country(s, source.carrier_id) if source.carrier_id else None
+        live = frozenset(c.chunk_hash for c in await ledger.fetch_live_chunks(s, source.source_id))
+        stuck = frozenset(await ledger.fetch_quarantined_hashes(s, source.source_id))
+        ref = await fetch_reference(s)
+    return Inputs(run, given, source, authority, ref, country, KnownHashes(live, stuck))
+
+
+async def _read(deps: IngestDeps, run: RunScope, given: RunInput) -> bytes:
+    """The size is asked of the store first: an oversized object is refused without being pulled."""
+    limit = deps.settings.max_pdf_bytes
+    if await deps.store.size(run.tenant_id, given.object_key) > limit:
+        raise IngestRefused("too_large")
+    data = await deps.store.get(run.tenant_id, given.object_key)
+    if len(data) > limit:  # the object changed between the two calls
+        raise IngestRefused("too_large")
+    return data
+
+
+async def _prepare(
+    deps: IngestDeps, data: bytes, inputs: Inputs
+) -> tuple[Any, list[IncomingChunk]]:
+    doc, analysis = await asyncio.to_thread(read_pdf, data)  # blocking: LiteParse and a render
+    # VERIFY: the page limit is checked after parsing, the byte limit before (docs/verify.md)
+    if len(doc.pages) > deps.settings.max_pdf_pages:
+        raise IngestRefused("too_many_pages")
+    chunks = chunk_document(doc, analysis, ChunkConfig(inputs.authority), boilerplate(doc))
+    if not chunks:
+        raise IngestRefused("no_chunks")
+    env = Env(
+        deps.gateway,
+        inputs.ref,
+        Context(country=inputs.country),
+        CallScope(inputs.run.tenant_id, str(inputs.run.trace_id)),
+        deps.settings.classify_batch_size,
+    )
+    return doc, await enrich_all(chunks, inputs.known, env)
+
+
+def _request(
+    data: bytes, doc: Any, chunks: list[IncomingChunk], inputs: Inputs, now: datetime
+) -> IngestRequest:
+    v = versions_for(doc)
+    body = "|".join(c.chunk_hash for c in chunks)  # boilerplate never counts as a change
+    return IngestRequest(
+        inputs.run.run_id,
+        inputs.source.source_id,
+        raw_hash(data),
+        content_hash(body),
+        tuple(chunks),
+        v.parser,
+        v.normaliser,
+        now,
+    )
+
+
+async def _record_error(deps: IngestDeps, run: RunScope, reason: str) -> None:
+    async with queue_session(deps.engine, deps.queue, run.tenant_id) as s:
+        await runs.touch_run_error(s, run.run_id, reason)
+
+
+async def run_ingest(deps: IngestDeps, run_id: UUID, now: datetime | None = None) -> IngestResult:
+    """Apply one run. A wrong queue or a missing run raises ScopeError and records nothing (the
+    scope itself cannot be trusted). A refusal is recorded as an `error` with its code and returned,
+    not raised: retrying cannot help. Anything unexpected is recorded by class name only (never
+    document text) and re-raised so the queue retries."""
+    async with plain_session(deps.engine) as s:
+        run = await runs.fetch_run_scope(s, run_id)
+    if run is None:
+        raise ScopeError(f"run {run_id} not found")
+    check_run_scope(deps.queue, run)
+    bind_trace(str(run.trace_id), run.tenant_id)
+    try:
+        inputs = await _load(deps, run)
+        data = await _read(deps, run, inputs.given)
+        doc, chunks = await _prepare(deps, data, inputs)
+        request = _request(data, doc, chunks, inputs, now or datetime.now(UTC))
+        async with queue_session(deps.engine, deps.queue, run.tenant_id) as s:
+            return await ingest(s, request, deps.settings)
+    except IngestRefused as refusal:
+        await _record_error(deps, run, refusal.code)
+        return IngestResult("error", halt_reason=refusal.code)
+    except SourceBusyError:
+        raise  # another crawl holds the source: nothing is wrong, try again later
+    except Exception as exc:
+        await _record_error(deps, run, f"unexpected: {type(exc).__name__}")
+        raise

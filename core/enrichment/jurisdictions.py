@@ -7,22 +7,25 @@ that cannot be fully read stops an expansion rather than being skipped (invarian
 """
 
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from core.enrichment.reference import Context, Reference
 
-# Two-letter codes that are also ordinary words or common abbreviations: read only as part of a
-# list ("CA, OR, WA") or straight after a cue word ("except HI"), never alone.
-# VERIFY: which codes are ambiguous, and the list/cue rule that reads them (docs/verify.md)
-_AMBIGUOUS = frozenset(
-    "OR IN ME OK HI OH AS ID LA CO MA PA MI MO NE DE AL AR MD NB NS ON PE SK NU NT AB BC MB".split()
-)
+# Every two-letter code must sit in a list ("CA, FL & NY") or follow a cue word ("except HI"): so "PR"
+# in "Advertising & PR", "CT" in "CT scan" and "NY" in a street address are never read.
 _ABBR = re.compile(r"(?<![A-Za-z0-9.])[A-Z]{2}(?![A-Za-z0-9])")
 _SEP = re.compile(r"\s*(?:,|/|&|;|,?\s+and)\s*")
 _CUE = re.compile(
     r"(?:except|excluding|excludes|other than|not in|states?:|state of|in|only)\s+$", re.I
 )
 # VERIFY: a state in a clause with a negation word is refused, not included (docs/verify.md)
+# VERIFY: a state is an inclusion only if its clause speaks of availability (docs/verify.md)
+_AVAILABILITY = re.compile(
+    r"\b(?:available|availability|write|writes|written|eligible|eligibility|offered|offers"
+    r"|appetite|licensed|operate|operates|admitted|approved|only|bind|binding|accept|accepts|accepted)\b",
+    re.I,
+)
+_NOTE_MARK = re.compile(r"\b(?:Row|Table|Class) note:")
 _NEGATION = re.compile(
     r"\b(?:not|no|never|cannot|can't|ineligible|excluded?|excluding|except|exception|unavailable"
     r"|prohibited|declined?|don't|doesn't)\b",
@@ -34,11 +37,21 @@ _ALL = re.compile(
     r"(?:states|provinces)\b|\bnationwide\b",
     re.I,
 )
+# VERIFY: negation/hedge words that turn "all states" into varies (docs/verify.md)
+# "All products may NOT be available in all states" says the opposite of full coverage. A negation
+# or a hedge in the same clause as "all states" means it is not a statement of coverage everywhere.
+_BEFORE_ALL = re.compile(
+    r"\b(?:not|no|never|cannot|can't|don't|doesn't|isn't|aren't|may|might|could|generally|typically"
+    r"|usually|sometimes|ineligible|unavailable)\b",
+    re.I,
+)
+_AFTER_ALL = re.compile(r"\b(?:subject to|may|might|could|depending|depends|varies|vary)\b", re.I)
 _EXCEPT = re.compile(r"\b(?:except(?:\s+for)?|excluding|other than|with the exception of)\b", re.I)
 _MONOPOLISTIC = re.compile(r"\bmonopolistic\b", re.I)
 _VARIES = re.compile(
     r"\bvar(?:y|ies)\s+(?:by|from|per)\s+(?:state|jurisdiction|province)|\bstate[- ]specific\b"
-    r"|\bdiffers?\s+by\s+(?:state|jurisdiction)|\bstate[- ]by[- ]state\b|\bsubject to state\b",
+    r"|\bdiffers?\s+(?:by|in)\s+(?:state|jurisdiction|(?-i:[A-Z]{2})\b)|\bmay\s+vary\b"
+    r"|\bstate[- ]by[- ]state\b|\bsubject to state\b",
     re.I,
 )
 _FILLER = frozenset("the state states province provinces of and or only".split())
@@ -69,6 +82,7 @@ class Resolved:
     exclusions: tuple[str, ...] = ()
     evidence: str | None = None
     note: str | None = None  # why an expansion did not happen
+    note_mentions: tuple[str, ...] = ()  # states named only in a note: kept, not applied
 
 
 def _sentence(text: str, pos: int, end: int | None = None) -> str:
@@ -98,9 +112,7 @@ def _abbr_hits(text: str, country: str | None, ref: Reference) -> list[Hit]:
     return [
         Hit(codes[m.group()], m.start(), m.end())
         for i, m in enumerate(cands)
-        if m.group() not in _AMBIGUOUS
-        or _CUE.search(text[max(0, m.start() - 14) : m.start()])
-        or _linked(text, cands, i)
+        if _CUE.search(text[max(0, m.start() - 14) : m.start()]) or _linked(text, cands, i)
     ]
 
 
@@ -121,8 +133,16 @@ def _is_negated(text: str, start: int) -> bool:
     return _NEGATION.search(text[a:start]) is not None
 
 
+def _in_scope(text: str, h: Hit) -> bool:
+    """The hit's own clause says something about availability, so this is a statement of where the
+    carrier writes and not an address, a product name or an incidental mention."""
+    a = max((text.rfind(c, 0, h.start) for c in ".;\n"), default=-1) + 1
+    end = _BOUND.search(text, h.end)
+    return _AVAILABILITY.search(text[a : end.start() if end else len(text)]) is not None
+
+
 def _listed(text: str, hits: list[Hit]) -> Resolved:
-    inc = sorted({h.code for h in hits if not _is_negated(text, h.start)})
+    inc = sorted({h.code for h in hits if not _is_negated(text, h.start) and _in_scope(text, h)})
     exc = sorted({h.code for h in hits if _is_negated(text, h.start)})
     first = hits[0].start if hits else 0
     ev = _sentence(text, first) if hits else None
@@ -210,9 +230,41 @@ def _all_states(text: str, all_: re.Match[str], ref: Reference, ctx: Context) ->
     return Resolved(mode, codes, expression=ev, exclusions=tuple(named), evidence=ev)
 
 
+def _hedged(text: str, all_: re.Match[str]) -> bool:
+    """True if a negation or hedge sits in the same clause as the "all states" phrase."""
+    a = max((text.rfind(c, 0, all_.start()) for c in ".;\n"), default=-1) + 1
+    end = _BOUND.search(text, all_.end())
+    clause_end = end.start() if end else len(text)
+    return bool(
+        _BEFORE_ALL.search(text[a : all_.start()])
+        or _AFTER_ALL.search(text[all_.end() : clause_end])
+    )
+
+
 def resolve(text: str, ref: Reference, ctx: Context) -> Resolved:
-    """The mode and the jurisdiction array for one chunk's text. Deterministic; no model."""
+    """The mode and the jurisdiction array for one chunk's text. Deterministic; no model.
+
+    Text from "Row note:", "Table note:" or "Class note:" to the end of its line qualifies one cell or one table, not
+    the chunk (a row note can say "WC available: AZ and NV only" about one line of business). States
+    named there are recorded as `note_mentions` and never applied to the chunk's array."""
+    body_lines, note_lines = [], []
+    for ln in text.split("\n"):
+        m = _NOTE_MARK.search(ln)  # a note runs from its marker to the end of its line
+        body_lines.append(ln[: m.start()] if m else ln)
+        if m:
+            note_lines.append(ln[m.start() :])
+    body, notes = "\n".join(body_lines), "\n".join(note_lines)
+    mentioned = tuple(sorted({h.code for h in find_hits(notes, ref, ctx.country)}))
+    return replace(_resolve_body(body, ref, ctx), note_mentions=mentioned)
+
+
+def _resolve_body(text: str, ref: Reference, ctx: Context) -> Resolved:
     all_ = _ALL.search(text)
+    if all_ and _hedged(text, all_):
+        note = "a hedged or negated 'all states' is not a statement of coverage"
+        return Resolved(
+            "varies_unspecified", evidence=_sentence(text, all_.start(), all_.end()), note=note
+        )
     if all_:
         return _all_states(text, all_, ref, ctx)
     varies = _VARIES.search(text)

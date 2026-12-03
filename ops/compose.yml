@@ -113,15 +113,17 @@ services:
     volumes: ["./otel/collector.yaml:/etc/otel/collector.yaml:ro"]
     ports: ["4318:4318"]
 
-  # Needed from Phase G (object storage). Image tag unverified: pin one before enabling.
-  minio:
+  # Object storage AND KMS stand-in for dev (docs/13-isolation.md needs both). Profile "storage".
+  # LocalStack's community edition was archived in March 2026 and current images need an account
+  # token, so the tag is pinned to a version that predates that. It gets no fixes (docs/verify.md).
+  localstack:
     profiles: ["storage"]
-    image: quay.io/minio/minio
-    command: ["server", "/data", "--console-address", ":9001"]
-    ports: ["9000:9000", "9001:9001"]
-    volumes: [miniodata:/data]
+    image: localstack/localstack:3.8
+    environment:
+      SERVICES: s3,kms
+    ports: ["4566:4566"]
+    volumes: ["./localstack/init-s3.sh:/etc/localstack/init/ready.d/init-s3.sh:ro"]
 
 volumes:
   pgdata:
   ollama:
-  miniodata:
