@@ -1,0 +1,89 @@
+"""Marks: the coloured symbols that carry appetite in a symbol-coded matrix.
+
+A colour means nothing by itself (its meaning is in that document's legend), so this module only
+FINDS marks and groups the several shapes one icon is drawn from. It never interprets a colour.
+"""
+
+from core.models.blocks import BBox, Page, Shape
+from core.models.tables import Mark
+
+# VERIFY: that an appetite mark is a coloured shape of 5-30 points; seen only on Chubb (9 pt squares)
+# and Travelers (11 pt icons). A carrier with other sizes is reported (`marks_without_table`), never
+# guessed (docs/verify.md).
+MIN_SIZE, MAX_SIZE = 5.0, 30.0  # points: an icon, not a panel or a rule
+MIN_CHROMA = 48  # 0-255 spread between channels; greys and white are not marks
+
+
+def _rgb(colour: str) -> tuple[int, int, int]:
+    return int(colour[0:2], 16), int(colour[2:4], 16), int(colour[4:6], 16)
+
+
+def is_chromatic(colour: str | None) -> bool:
+    if not colour or len(colour) != 6:
+        return False
+    rgb = _rgb(colour)
+    return max(rgb) - min(rgb) >= MIN_CHROMA
+
+
+def shape_colour(shape: Shape) -> str | None:
+    """A filled icon uses its fill; a hollow ring (white fill, coloured outline) uses its stroke."""
+    if is_chromatic(shape.fill):
+        return shape.fill
+    if is_chromatic(shape.stroke):
+        return shape.stroke
+    return None
+
+
+def same_colour(a: str, b: str, tolerance: int = 24) -> bool:
+    return all(abs(x - y) <= tolerance for x, y in zip(_rgb(a), _rgb(b), strict=True))
+
+
+def _components(items: list[tuple[BBox, str]]) -> list[list[int]]:
+    parent = list(range(len(items)))
+
+    def find(i: int) -> int:
+        while parent[i] != i:
+            parent[i] = parent[parent[i]]
+            i = parent[i]
+        return i
+
+    for i, (box_i, col_i) in enumerate(items):
+        for j in range(i + 1, len(items)):
+            box_j, col_j = items[j]
+            if same_colour(col_i, col_j) and box_i.overlaps(box_j, pad=0.5):
+                parent[find(j)] = find(i)
+    groups: dict[int, list[int]] = {}
+    for i in range(len(items)):
+        groups.setdefault(find(i), []).append(i)
+    return list(groups.values())
+
+
+def group_marks(page: Page) -> list[Mark]:
+    """One Mark per icon: overlapping same-coloured shapes are one icon (a ring plus its inner bars)."""
+    items = [
+        (s.box, c)
+        for s in page.shapes
+        if (c := shape_colour(s)) and s.box.w <= MAX_SIZE and s.box.h <= MAX_SIZE
+    ]
+    marks = []
+    for group in _components(items):
+        box = items[group[0]][0]
+        for i in group[1:]:
+            box = box.union(items[i][0])
+        largest = max(group, key=lambda i: items[i][0].w * items[i][0].h)
+        w, h = box.w, box.h
+        if MIN_SIZE <= w <= MAX_SIZE and MIN_SIZE <= h <= MAX_SIZE and 0.5 <= w / h <= 2.0:
+            marks.append(Mark(box, items[largest][1], page.number))
+    return marks
+
+
+def cluster_1d(values: list[float], gap: float) -> list[list[int]]:
+    """Indices of `values` grouped so that consecutive sorted values within `gap` share a group."""
+    order = sorted(range(len(values)), key=lambda i: values[i])
+    groups: list[list[int]] = []
+    for i in order:
+        if groups and values[i] - values[groups[-1][-1]] <= gap:
+            groups[-1].append(i)
+        else:
+            groups.append([i])
+    return groups

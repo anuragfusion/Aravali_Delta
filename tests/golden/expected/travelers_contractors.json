@@ -1,0 +1,1402 @@
+[
+ [
+  10,
+  "Air Conditioning",
+  "BOP/ PKG*",
+  "JUST RIGHT",
+  []
+ ],
+ [
+  10,
+  "Air Conditioning",
+  "COMM AUTO",
+  "JUST RIGHT",
+  []
+ ],
+ [
+  10,
+  "Air Conditioning",
+  "UMB",
+  "JUST RIGHT",
+  []
+ ],
+ [
+  10,
+  "Air Conditioning",
+  "WC",
+  "JUST RIGHT",
+  []
+ ],
+ [
+  10,
+  "Awning Installation",
+  "BOP/ PKG*",
+  "JUST RIGHT",
+  []
+ ],
+ [
+  10,
+  "Awning Installation",
+  "COMM AUTO",
+  "JUST RIGHT",
+  []
+ ],
+ [
+  10,
+  "Awning Installation",
+  "UMB",
+  "JUST RIGHT",
+  []
+ ],
+ [
+  10,
+  "Awning Installation",
+  "WC",
+  "DEFINITELY MAYBE",
+  []
+ ],
+ [
+  10,
+  "Boiler Inspection, Installation, Cleaning",
+  "BOP/ PKG*",
+  "IT'S NOT YOU; IT'S US",
+  []
+ ],
+ [
+  10,
+  "Boiler Inspection, Installation, Cleaning",
+  "COMM AUTO",
+  "IT'S NOT YOU; IT'S US",
+  []
+ ],
+ [
+  10,
+  "Boiler Inspection, Installation, Cleaning",
+  "UMB",
+  "IT'S NOT YOU; IT'S US",
+  []
+ ],
+ [
+  10,
+  "Boiler Inspection, Installation, Cleaning",
+  "WC",
+  "IT'S NOT YOU; IT'S US",
+  []
+ ],
+ [
+  10,
+  "Carpenters - Carpentry 1 and 2 Family Dwellings",
+  "BOP/ PKG*",
+  "IT'S NOT YOU; IT'S US",
+  []
+ ],
+ [
+  10,
+  "Carpenters - Carpentry 1 and 2 Family Dwellings",
+  "COMM AUTO",
+  "JUST RIGHT",
+  []
+ ],
+ [
+  10,
+  "Carpenters - Carpentry 1 and 2 Family Dwellings",
+  "UMB",
+  "IT'S NOT YOU; IT'S US",
+  []
+ ],
+ [
+  10,
+  "Carpenters - Carpentry 1 and 2 Family Dwellings",
+  "WC",
+  "IT'S NOT YOU; IT'S US",
+  []
+ ],
+ [
+  10,
+  "Carpenters - Interior Carpentry",
+  "BOP/ PKG*",
+  "DEFINITELY MAYBE",
+  []
+ ],
+ [
+  10,
+  "Carpenters - Interior Carpentry",
+  "COMM AUTO",
+  "JUST RIGHT",
+  []
+ ],
+ [
+  10,
+  "Carpenters - Interior Carpentry",
+  "UMB",
+  "DEFINITELY MAYBE",
+  []
+ ],
+ [
+  10,
+  "Carpenters - Interior Carpentry",
+  "WC",
+  "DEFINITELY MAYBE",
+  []
+ ],
+ [
+  10,
+  "Carpet and Floor Covering Installation",
+  "BOP/ PKG*",
+  "JUST RIGHT",
+  []
+ ],
+ [
+  10,
+  "Carpet and Floor Covering Installation",
+  "COMM AUTO",
+  "JUST RIGHT",
+  []
+ ],
+ [
+  10,
+  "Carpet and Floor Covering Installation",
+  "UMB",
+  "JUST RIGHT",
+  []
+ ],
+ [
+  10,
+  "Carpet and Floor Covering Installation",
+  "WC",
+  "JUST RIGHT",
+  []
+ ],
+ [
+  10,
+  "Communication Equipment - Cable and Satellite Installation",
+  "BOP/ PKG*",
+  "JUST RIGHT",
+  []
+ ],
+ [
+  10,
+  "Communication Equipment - Cable and Satellite Installation",
+  "COMM AUTO",
+  "JUST RIGHT",
+  []
+ ],
+ [
+  10,
+  "Communication Equipment - Cable and Satellite Installation",
+  "UMB",
+  "JUST RIGHT",
+  []
+ ],
+ [
+  10,
+  "Communication Equipment - Cable and Satellite Installation",
+  "WC",
+  "JUST RIGHT",
+  []
+ ],
+ [
+  10,
+  "Concrete Construction",
+  "BOP/ PKG*",
+  "DEFINITELY MAYBE",
+  []
+ ],
+ [
+  10,
+  "Concrete Construction",
+  "COMM AUTO",
+  "DEFINITELY MAYBE",
+  []
+ ],
+ [
+  10,
+  "Concrete Construction",
+  "UMB",
+  "DEFINITELY MAYBE",
+  []
+ ],
+ [
+  10,
+  "Concrete Construction",
+  "WC",
+  "DEFINITELY MAYBE",
+  []
+ ],
+ [
+  10,
+  "Counter Top Installation",
+  "BOP/ PKG*",
+  "JUST RIGHT",
+  []
+ ],
+ [
+  10,
+  "Counter Top Installation",
+  "COMM AUTO",
+  "JUST RIGHT",
+  []
+ ],
+ [
+  10,
+  "Counter Top Installation",
+  "UMB",
+  "JUST RIGHT",
+  []
+ ],
+ [
+  10,
+  "Counter Top Installation",
+  "WC",
+  "JUST RIGHT",
+  []
+ ],
+ [
+  10,
+  "Debris Removal",
+  "BOP/ PKG*",
+  "IT'S NOT YOU; IT'S US",
+  []
+ ],
+ [
+  10,
+  "Debris Removal",
+  "COMM AUTO",
+  "IT'S NOT YOU; IT'S US",
+  []
+ ],
+ [
+  10,
+  "Debris Removal",
+  "UMB",
+  "IT'S NOT YOU; IT'S US",
+  []
+ ],
+ [
+  10,
+  "Debris Removal",
+  "WC",
+  "IT'S NOT YOU; IT'S US",
+  []
+ ],
+ [
+  10,
+  "Door, Window and Assembled Millwork",
+  "BOP/ PKG*",
+  "DEFINITELY MAYBE",
+  []
+ ],
+ [
+  10,
+  "Door, Window and Assembled Millwork",
+  "COMM AUTO",
+  "JUST RIGHT",
+  []
+ ],
+ [
+  10,
+  "Door, Window and Assembled Millwork",
+  "UMB",
+  "DEFINITELY MAYBE",
+  []
+ ],
+ [
+  10,
+  "Door, Window and Assembled Millwork",
+  "WC",
+  "DEFINITELY MAYBE",
+  []
+ ],
+ [
+  10,
+  "Driveways, Sidewalks and Parking Areas",
+  "BOP/ PKG*",
+  "JUST RIGHT",
+  []
+ ],
+ [
+  10,
+  "Driveways, Sidewalks and Parking Areas",
+  "COMM AUTO",
+  "JUST RIGHT",
+  []
+ ],
+ [
+  10,
+  "Driveways, Sidewalks and Parking Areas",
+  "UMB",
+  "JUST RIGHT",
+  []
+ ],
+ [
+  10,
+  "Driveways, Sidewalks and Parking Areas",
+  "WC",
+  "JUST RIGHT",
+  []
+ ],
+ [
+  10,
+  "Drywall",
+  "BOP/ PKG*",
+  "IT'S NOT YOU; IT'S US",
+  []
+ ],
+ [
+  10,
+  "Drywall",
+  "COMM AUTO",
+  "JUST RIGHT",
+  []
+ ],
+ [
+  10,
+  "Drywall",
+  "UMB",
+  "IT'S NOT YOU; IT'S US",
+  []
+ ],
+ [
+  10,
+  "Drywall",
+  "WC",
+  "IT'S NOT YOU; IT'S US",
+  []
+ ],
+ [
+  10,
+  "Electricians - Electrical Wiring Within Buildings",
+  "BOP/ PKG*",
+  "JUST RIGHT",
+  []
+ ],
+ [
+  10,
+  "Electricians - Electrical Wiring Within Buildings",
+  "COMM AUTO",
+  "JUST RIGHT",
+  []
+ ],
+ [
+  10,
+  "Electricians - Electrical Wiring Within Buildings",
+  "UMB",
+  "JUST RIGHT",
+  []
+ ],
+ [
+  10,
+  "Electricians - Electrical Wiring Within Buildings",
+  "WC",
+  "JUST RIGHT",
+  []
+ ],
+ [
+  10,
+  "Electricians - Electrical, Household Appliance and Equipment Installation, Service and Repair",
+  "BOP/ PKG*",
+  "JUST RIGHT",
+  []
+ ],
+ [
+  10,
+  "Electricians - Electrical, Household Appliance and Equipment Installation, Service and Repair",
+  "COMM AUTO",
+  "JUST RIGHT",
+  []
+ ],
+ [
+  10,
+  "Electricians - Electrical, Household Appliance and Equipment Installation, Service and Repair",
+  "UMB",
+  "JUST RIGHT",
+  []
+ ],
+ [
+  10,
+  "Electricians - Electrical, Household Appliance and Equipment Installation, Service and Repair",
+  "WC",
+  "JUST RIGHT",
+  []
+ ],
+ [
+  11,
+  "Excavators - Excavation",
+  "BOP/ PKG*",
+  "DEFINITELY MAYBE",
+  []
+ ],
+ [
+  11,
+  "Excavators - Excavation",
+  "COMM AUTO",
+  "DEFINITELY MAYBE",
+  []
+ ],
+ [
+  11,
+  "Excavators - Excavation",
+  "UMB",
+  "DEFINITELY MAYBE",
+  []
+ ],
+ [
+  11,
+  "Excavators - Excavation",
+  "WC",
+  "DEFINITELY MAYBE",
+  []
+ ],
+ [
+  11,
+  "Fence Dealers and Installation",
+  "BOP/ PKG*",
+  "JUST RIGHT",
+  []
+ ],
+ [
+  11,
+  "Fence Dealers and Installation",
+  "COMM AUTO",
+  "JUST RIGHT",
+  []
+ ],
+ [
+  11,
+  "Fence Dealers and Installation",
+  "UMB",
+  "JUST RIGHT",
+  []
+ ],
+ [
+  11,
+  "Fence Dealers and Installation",
+  "WC",
+  "DEFINITELY MAYBE",
+  []
+ ],
+ [
+  11,
+  "Furniture and Fixture Installation - Commercial",
+  "BOP/ PKG*",
+  "JUST RIGHT",
+  []
+ ],
+ [
+  11,
+  "Furniture and Fixture Installation - Commercial",
+  "COMM AUTO",
+  "JUST RIGHT",
+  []
+ ],
+ [
+  11,
+  "Furniture and Fixture Installation - Commercial",
+  "UMB",
+  "JUST RIGHT",
+  []
+ ],
+ [
+  11,
+  "Furniture and Fixture Installation - Commercial",
+  "WC",
+  "JUST RIGHT",
+  []
+ ],
+ [
+  11,
+  "General Contractor",
+  "BOP/ PKG*",
+  "IT'S NOT YOU; IT'S US",
+  []
+ ],
+ [
+  11,
+  "General Contractor",
+  "COMM AUTO",
+  "JUST RIGHT",
+  []
+ ],
+ [
+  11,
+  "General Contractor",
+  "UMB",
+  "IT'S NOT YOU; IT'S US",
+  []
+ ],
+ [
+  11,
+  "General Contractor",
+  "WC",
+  "IT'S NOT YOU; IT'S US",
+  []
+ ],
+ [
+  11,
+  "Glaziers",
+  "BOP/ PKG*",
+  "DEFINITELY MAYBE",
+  []
+ ],
+ [
+  11,
+  "Glaziers",
+  "COMM AUTO",
+  "JUST RIGHT",
+  []
+ ],
+ [
+  11,
+  "Glaziers",
+  "UMB",
+  "DEFINITELY MAYBE",
+  []
+ ],
+ [
+  11,
+  "Glaziers",
+  "WC",
+  "DEFINITELY MAYBE",
+  []
+ ],
+ [
+  11,
+  "Grading of Land and Site Preparation",
+  "BOP/ PKG*",
+  "DEFINITELY MAYBE",
+  []
+ ],
+ [
+  11,
+  "Grading of Land and Site Preparation",
+  "COMM AUTO",
+  "DEFINITELY MAYBE",
+  []
+ ],
+ [
+  11,
+  "Grading of Land and Site Preparation",
+  "UMB",
+  "DEFINITELY MAYBE",
+  []
+ ],
+ [
+  11,
+  "Grading of Land and Site Preparation",
+  "WC",
+  "DEFINITELY MAYBE",
+  []
+ ],
+ [
+  11,
+  "Handyman Services",
+  "BOP/ PKG*",
+  "IT'S NOT YOU; IT'S US",
+  []
+ ],
+ [
+  11,
+  "Handyman Services",
+  "COMM AUTO",
+  "JUST RIGHT",
+  []
+ ],
+ [
+  11,
+  "Handyman Services",
+  "UMB",
+  "IT'S NOT YOU; IT'S US",
+  []
+ ],
+ [
+  11,
+  "Handyman Services",
+  "WC",
+  "IT'S NOT YOU; IT'S US",
+  []
+ ],
+ [
+  11,
+  "Heating - Combined HVAC",
+  "BOP/ PKG*",
+  "JUST RIGHT",
+  []
+ ],
+ [
+  11,
+  "Heating - Combined HVAC",
+  "COMM AUTO",
+  "JUST RIGHT",
+  []
+ ],
+ [
+  11,
+  "Heating - Combined HVAC",
+  "UMB",
+  "JUST RIGHT",
+  []
+ ],
+ [
+  11,
+  "Heating - Combined HVAC",
+  "WC",
+  "JUST RIGHT",
+  []
+ ],
+ [
+  11,
+  "House Furnishings Installation",
+  "BOP/ PKG*",
+  "JUST RIGHT",
+  []
+ ],
+ [
+  11,
+  "House Furnishings Installation",
+  "COMM AUTO",
+  "JUST RIGHT",
+  []
+ ],
+ [
+  11,
+  "House Furnishings Installation",
+  "UMB",
+  "JUST RIGHT",
+  []
+ ],
+ [
+  11,
+  "House Furnishings Installation",
+  "WC",
+  "JUST RIGHT",
+  []
+ ],
+ [
+  11,
+  "Insulation Work - Mineral, Organic, Plastic",
+  "BOP/ PKG*",
+  "IT'S NOT YOU; IT'S US",
+  []
+ ],
+ [
+  11,
+  "Insulation Work - Mineral, Organic, Plastic",
+  "COMM AUTO",
+  "IT'S NOT YOU; IT'S US",
+  []
+ ],
+ [
+  11,
+  "Insulation Work - Mineral, Organic, Plastic",
+  "UMB",
+  "IT'S NOT YOU; IT'S US",
+  []
+ ],
+ [
+  11,
+  "Insulation Work - Mineral, Organic, Plastic",
+  "WC",
+  "IT'S NOT YOU; IT'S US",
+  []
+ ],
+ [
+  11,
+  "Interior Tree Pruning, Dusting, Spraying",
+  "BOP/ PKG*",
+  "IT'S NOT YOU; IT'S US",
+  []
+ ],
+ [
+  11,
+  "Interior Tree Pruning, Dusting, Spraying",
+  "COMM AUTO",
+  "IT'S NOT YOU; IT'S US",
+  []
+ ],
+ [
+  11,
+  "Interior Tree Pruning, Dusting, Spraying",
+  "UMB",
+  "IT'S NOT YOU; IT'S US",
+  []
+ ],
+ [
+  11,
+  "Interior Tree Pruning, Dusting, Spraying",
+  "WC",
+  "IT'S NOT YOU; IT'S US",
+  []
+ ],
+ [
+  11,
+  "Iron Works - Decorative or Artistic",
+  "BOP/ PKG*",
+  "IT'S NOT YOU; IT'S US",
+  []
+ ],
+ [
+  11,
+  "Iron Works - Decorative or Artistic",
+  "COMM AUTO",
+  "IT'S NOT YOU; IT'S US",
+  []
+ ],
+ [
+  11,
+  "Iron Works - Decorative or Artistic",
+  "UMB",
+  "DEFINITELY MAYBE",
+  []
+ ],
+ [
+  11,
+  "Iron Works - Decorative or Artistic",
+  "WC",
+  "IT'S NOT YOU; IT'S US",
+  []
+ ],
+ [
+  11,
+  "Irrigation or Drainage Systems",
+  "BOP/ PKG*",
+  "JUST RIGHT",
+  []
+ ],
+ [
+  11,
+  "Irrigation or Drainage Systems",
+  "COMM AUTO",
+  "JUST RIGHT",
+  []
+ ],
+ [
+  11,
+  "Irrigation or Drainage Systems",
+  "UMB",
+  "JUST RIGHT",
+  []
+ ],
+ [
+  11,
+  "Irrigation or Drainage Systems",
+  "WC",
+  "DEFINITELY MAYBE",
+  []
+ ],
+ [
+  11,
+  "Landscapers - Landscape Gardening",
+  "BOP/ PKG*",
+  "JUST RIGHT",
+  []
+ ],
+ [
+  11,
+  "Landscapers - Landscape Gardening",
+  "COMM AUTO",
+  "JUST RIGHT",
+  []
+ ],
+ [
+  11,
+  "Landscapers - Landscape Gardening",
+  "UMB",
+  "JUST RIGHT",
+  []
+ ],
+ [
+  11,
+  "Landscapers - Landscape Gardening",
+  "WC",
+  "JUST RIGHT",
+  []
+ ],
+ [
+  11,
+  "Lawn and Garden Sprinkler Installation",
+  "BOP/ PKG*",
+  "JUST RIGHT",
+  []
+ ],
+ [
+  11,
+  "Lawn and Garden Sprinkler Installation",
+  "COMM AUTO",
+  "JUST RIGHT",
+  []
+ ],
+ [
+  11,
+  "Lawn and Garden Sprinkler Installation",
+  "UMB",
+  "JUST RIGHT",
+  []
+ ],
+ [
+  11,
+  "Lawn and Garden Sprinkler Installation",
+  "WC",
+  "JUST RIGHT",
+  []
+ ],
+ [
+  11,
+  "Machinery or Equipment Installation",
+  "BOP/ PKG*",
+  "IT'S NOT YOU; IT'S US",
+  []
+ ],
+ [
+  11,
+  "Machinery or Equipment Installation",
+  "COMM AUTO",
+  "IT'S NOT YOU; IT'S US",
+  []
+ ],
+ [
+  11,
+  "Machinery or Equipment Installation",
+  "UMB",
+  "IT'S NOT YOU; IT'S US",
+  []
+ ],
+ [
+  11,
+  "Machinery or Equipment Installation",
+  "WC",
+  "IT'S NOT YOU; IT'S US",
+  []
+ ],
+ [
+  11,
+  "Masonry",
+  "BOP/ PKG*",
+  "DEFINITELY MAYBE",
+  []
+ ],
+ [
+  11,
+  "Masonry",
+  "COMM AUTO",
+  "JUST RIGHT",
+  []
+ ],
+ [
+  11,
+  "Masonry",
+  "UMB",
+  "DEFINITELY MAYBE",
+  []
+ ],
+ [
+  11,
+  "Masonry",
+  "WC",
+  "DEFINITELY MAYBE",
+  []
+ ],
+ [
+  12,
+  "Monument Engraving and Installation",
+  "BOP/ PKG*",
+  "JUST RIGHT",
+  []
+ ],
+ [
+  12,
+  "Monument Engraving and Installation",
+  "COMM AUTO",
+  "JUST RIGHT",
+  []
+ ],
+ [
+  12,
+  "Monument Engraving and Installation",
+  "UMB",
+  "JUST RIGHT",
+  []
+ ],
+ [
+  12,
+  "Monument Engraving and Installation",
+  "WC",
+  "DEFINITELY MAYBE",
+  []
+ ],
+ [
+  12,
+  "Painters - Exterior Painting",
+  "BOP/ PKG*",
+  "DEFINITELY MAYBE",
+  []
+ ],
+ [
+  12,
+  "Painters - Exterior Painting",
+  "COMM AUTO",
+  "JUST RIGHT",
+  []
+ ],
+ [
+  12,
+  "Painters - Exterior Painting",
+  "UMB",
+  "DEFINITELY MAYBE",
+  []
+ ],
+ [
+  12,
+  "Painters - Exterior Painting",
+  "WC",
+  "DEFINITELY MAYBE",
+  []
+ ],
+ [
+  12,
+  "Painters - Painting or Wallpaper Hanging Interior",
+  "BOP/ PKG*",
+  "JUST RIGHT",
+  []
+ ],
+ [
+  12,
+  "Painters - Painting or Wallpaper Hanging Interior",
+  "COMM AUTO",
+  "JUST RIGHT",
+  []
+ ],
+ [
+  12,
+  "Painters - Painting or Wallpaper Hanging Interior",
+  "UMB",
+  "JUST RIGHT",
+  []
+ ],
+ [
+  12,
+  "Painters - Painting or Wallpaper Hanging Interior",
+  "WC",
+  "JUST RIGHT",
+  []
+ ],
+ [
+  12,
+  "Plastering or Stucco - Exterior",
+  "BOP/ PKG*",
+  "DEFINITELY MAYBE",
+  []
+ ],
+ [
+  12,
+  "Plastering or Stucco - Exterior",
+  "COMM AUTO",
+  "JUST RIGHT",
+  []
+ ],
+ [
+  12,
+  "Plastering or Stucco - Exterior",
+  "UMB",
+  "DEFINITELY MAYBE",
+  []
+ ],
+ [
+  12,
+  "Plastering or Stucco - Exterior",
+  "WC",
+  "IT'S NOT YOU; IT'S US",
+  []
+ ],
+ [
+  12,
+  "Plumbers - Plumbing",
+  "BOP/ PKG*",
+  "JUST RIGHT",
+  []
+ ],
+ [
+  12,
+  "Plumbers - Plumbing",
+  "COMM AUTO",
+  "JUST RIGHT",
+  []
+ ],
+ [
+  12,
+  "Plumbers - Plumbing",
+  "UMB",
+  "JUST RIGHT",
+  []
+ ],
+ [
+  12,
+  "Plumbers - Plumbing",
+  "WC",
+  "JUST RIGHT",
+  []
+ ],
+ [
+  12,
+  "Power Washing",
+  "BOP/ PKG*",
+  "DEFINITELY MAYBE",
+  []
+ ],
+ [
+  12,
+  "Power Washing",
+  "COMM AUTO",
+  "JUST RIGHT",
+  []
+ ],
+ [
+  12,
+  "Power Washing",
+  "UMB",
+  "DEFINITELY MAYBE",
+  []
+ ],
+ [
+  12,
+  "Power Washing",
+  "WC",
+  "DEFINITELY MAYBE",
+  []
+ ],
+ [
+  12,
+  "Refrigeration",
+  "BOP/ PKG*",
+  "JUST RIGHT",
+  []
+ ],
+ [
+  12,
+  "Refrigeration",
+  "COMM AUTO",
+  "JUST RIGHT",
+  []
+ ],
+ [
+  12,
+  "Refrigeration",
+  "UMB",
+  "JUST RIGHT",
+  []
+ ],
+ [
+  12,
+  "Refrigeration",
+  "WC",
+  "JUST RIGHT",
+  []
+ ],
+ [
+  12,
+  "Roofers",
+  "BOP/ PKG*",
+  "IT'S NOT YOU; IT'S US",
+  []
+ ],
+ [
+  12,
+  "Roofers",
+  "COMM AUTO",
+  "JUST RIGHT",
+  []
+ ],
+ [
+  12,
+  "Roofers",
+  "UMB",
+  "IT'S NOT YOU; IT'S US",
+  []
+ ],
+ [
+  12,
+  "Roofers",
+  "WC",
+  "IT'S NOT YOU; IT'S US",
+  []
+ ],
+ [
+  12,
+  "Septic Tank Installation, Service and Repair",
+  "BOP/ PKG*",
+  "DEFINITELY MAYBE",
+  []
+ ],
+ [
+  12,
+  "Septic Tank Installation, Service and Repair",
+  "COMM AUTO",
+  "DEFINITELY MAYBE",
+  []
+ ],
+ [
+  12,
+  "Septic Tank Installation, Service and Repair",
+  "UMB",
+  "DEFINITELY MAYBE",
+  []
+ ],
+ [
+  12,
+  "Septic Tank Installation, Service and Repair",
+  "WC",
+  "DEFINITELY MAYBE",
+  []
+ ],
+ [
+  12,
+  "Sheet Metal Work",
+  "BOP/ PKG*",
+  "DEFINITELY MAYBE",
+  []
+ ],
+ [
+  12,
+  "Sheet Metal Work",
+  "COMM AUTO",
+  "JUST RIGHT",
+  []
+ ],
+ [
+  12,
+  "Sheet Metal Work",
+  "UMB",
+  "DEFINITELY MAYBE",
+  []
+ ],
+ [
+  12,
+  "Sheet Metal Work",
+  "WC",
+  "DEFINITELY MAYBE",
+  []
+ ],
+ [
+  12,
+  "Siding, Gutter and Downspout Installation",
+  "BOP/ PKG*",
+  "IT'S NOT YOU; IT'S US",
+  []
+ ],
+ [
+  12,
+  "Siding, Gutter and Downspout Installation",
+  "COMM AUTO",
+  "JUST RIGHT",
+  []
+ ],
+ [
+  12,
+  "Siding, Gutter and Downspout Installation",
+  "UMB",
+  "IT'S NOT YOU; IT'S US",
+  []
+ ],
+ [
+  12,
+  "Siding, Gutter and Downspout Installation",
+  "WC",
+  "DEFINITELY MAYBE",
+  []
+ ],
+ [
+  12,
+  "Sign Installation and Repair",
+  "BOP/ PKG*",
+  "DEFINITELY MAYBE",
+  []
+ ],
+ [
+  12,
+  "Sign Installation and Repair",
+  "COMM AUTO",
+  "DEFINITELY MAYBE",
+  []
+ ],
+ [
+  12,
+  "Sign Installation and Repair",
+  "UMB",
+  "DEFINITELY MAYBE",
+  []
+ ],
+ [
+  12,
+  "Sign Installation and Repair",
+  "WC",
+  "DEFINITELY MAYBE",
+  []
+ ],
+ [
+  12,
+  "Sign Painting and Lettering",
+  "BOP/ PKG*",
+  "JUST RIGHT",
+  []
+ ],
+ [
+  12,
+  "Sign Painting and Lettering",
+  "COMM AUTO",
+  "JUST RIGHT",
+  []
+ ],
+ [
+  12,
+  "Sign Painting and Lettering",
+  "UMB",
+  "JUST RIGHT",
+  []
+ ],
+ [
+  12,
+  "Sign Painting and Lettering",
+  "WC",
+  "JUST RIGHT",
+  []
+ ],
+ [
+  12,
+  "Street or Road Construction, Paving or Repaving, Surfacing, Cleaning",
+  "BOP/ PKG*",
+  "IT'S NOT YOU; IT'S US",
+  []
+ ],
+ [
+  12,
+  "Street or Road Construction, Paving or Repaving, Surfacing, Cleaning",
+  "COMM AUTO",
+  "IT'S NOT YOU; IT'S US",
+  []
+ ],
+ [
+  12,
+  "Street or Road Construction, Paving or Repaving, Surfacing, Cleaning",
+  "UMB",
+  "IT'S NOT YOU; IT'S US",
+  []
+ ],
+ [
+  12,
+  "Street or Road Construction, Paving or Repaving, Surfacing, Cleaning",
+  "WC",
+  "IT'S NOT YOU; IT'S US",
+  []
+ ],
+ [
+  12,
+  "Tile and Stone Work - Interior",
+  "BOP/ PKG*",
+  "JUST RIGHT",
+  []
+ ],
+ [
+  12,
+  "Tile and Stone Work - Interior",
+  "COMM AUTO",
+  "JUST RIGHT",
+  []
+ ],
+ [
+  12,
+  "Tile and Stone Work - Interior",
+  "UMB",
+  "JUST RIGHT",
+  []
+ ],
+ [
+  12,
+  "Tile and Stone Work - Interior",
+  "WC",
+  "JUST RIGHT",
+  []
+ ],
+ [
+  12,
+  "Water Softening Equipment Installation, Service and Repair",
+  "BOP/ PKG*",
+  "JUST RIGHT",
+  []
+ ],
+ [
+  12,
+  "Water Softening Equipment Installation, Service and Repair",
+  "COMM AUTO",
+  "JUST RIGHT",
+  []
+ ],
+ [
+  12,
+  "Water Softening Equipment Installation, Service and Repair",
+  "UMB",
+  "JUST RIGHT",
+  []
+ ],
+ [
+  12,
+  "Water Softening Equipment Installation, Service and Repair",
+  "WC",
+  "JUST RIGHT",
+  []
+ ],
+ [
+  12,
+  "Water Well Drilling",
+  "BOP/ PKG*",
+  "DEFINITELY MAYBE",
+  []
+ ],
+ [
+  12,
+  "Water Well Drilling",
+  "COMM AUTO",
+  "DEFINITELY MAYBE",
+  []
+ ],
+ [
+  12,
+  "Water Well Drilling",
+  "UMB",
+  "DEFINITELY MAYBE",
+  []
+ ],
+ [
+  12,
+  "Water Well Drilling",
+  "WC",
+  "DEFINITELY MAYBE",
+  []
+ ],
+ [
+  12,
+  "Welding or Cutting",
+  "BOP/ PKG*",
+  "IT'S NOT YOU; IT'S US",
+  []
+ ],
+ [
+  12,
+  "Welding or Cutting",
+  "COMM AUTO",
+  "IT'S NOT YOU; IT'S US",
+  []
+ ],
+ [
+  12,
+  "Welding or Cutting",
+  "UMB",
+  "IT'S NOT YOU; IT'S US",
+  []
+ ],
+ [
+  12,
+  "Welding or Cutting",
+  "WC",
+  "IT'S NOT YOU; IT'S US",
+  []
+ ]
+]
