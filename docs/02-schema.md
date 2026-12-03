@@ -73,6 +73,12 @@ single rank sort would otherwise let it beat level 2 on the fact (ADR 0010 C1).
 jurisdiction × `appetite` (target/acceptable/restricted/declined/unknown) ×
 revenue and TIV bands × `source_chunk_id` × `confidence` × validity dates.
 
+`jurisdiction_code` is NULLABLE and `jurisdiction_mode` says why (migration 0022, ADR 0027):
+`explicit_inclusion` names a state; `unknown` and `varies_unspecified` carry no state and never get
+one (invariant 2, enforced by a CHECK). A guide that names no state still produces rows, which a state
+filter never matches and which surface as a coverage gap. The class is named by `class_label` (the
+guide's own words) and, when a verified crosswalk exists, `class_code`; a row needs one of them.
+
 Plus `tenant_id NOT NULL`, `authority_type` and `authority_rank`, under the
 same constraints as everywhere else, and RLS. Without them the structured
 path reads a GLOBAL-only grid and silently ignores every carrier-to-agency

@@ -1,0 +1,89 @@
+# ADR 0027: appetite wording table (DRAFT: owner to confirm every row)
+
+Status: **proposed**. Nothing in code reads this table until the owner confirms it. Until then
+every label below maps to `unknown`, which is a coverage gap and never a guess.
+
+## Why this exists
+
+`appetite_rows.appetite` has five values (`target`, `acceptable`, `restricted`, `declined`,
+`unknown`). `docs/07-resolution.md` orders them (`target < acceptable < restricted < declined`) but
+no document defines them, and each carrier uses its own words. None of the five guides explains its
+labels beyond the label itself (checked 2026-12-04 in every legend and every prose chunk of pages
+1 to 9). So the mapping is **an interpretation of the carrier's words**, and a wrong one becomes an
+answer. The carrier's own label is always kept in the row's `provenance` (`raw_label`), so a mapping
+can be corrected later without re-reading the document.
+
+## The five levels, as proposed (the owner confirms these first)
+
+| Level | Meaning used here |
+|---|---|
+| `target` | the carrier says it actively wants this class or line |
+| `acceptable` | the carrier writes it in the ordinary course, with no stated preference |
+| `restricted` | the carrier writes it only selectively, case by case, or under stated limits |
+| `declined` | the carrier says it does not write it |
+| `unknown` | the label does not say, or says two things, or says "ask us": reported as a gap |
+
+## Per carrier
+
+Counts are the number of cells read from the real guide (golden fixtures, 2026-12-03).
+
+| Carrier | Carrier's own label | Cells | Proposed level | Basis | Doubt |
+|---|---|---|---|---|---|
+| AmTrust (MKT6404) | Preferred | 348 | `target` | "Preferred" is the top legend entry | low |
+| AmTrust | Eligible | 142 | `acceptable` | written, not marked preferred | medium: could be `restricted` |
+| AmTrust | Ineligible or Not Available at this time | 14 | `declined` | the carrier's words say not written; "at this time" means it may change | low |
+| Chubb (2024) | Strong Appetite | 457 | `target` | | low |
+| Chubb | Qualified - Each Risk Considered On its Merits | 41 | `restricted` | case by case | medium |
+| Chubb | Limited or No Appetite (printed "Limited or No App") | 88 | `restricted` | one label covers two levels ("limited" and "no"): the lower reading would be `declined`, so a producer reading `restricted` may over-place | **high: owner decides** |
+| Chubb | Contact your underwriter | 8 | `unknown` | the carrier defers | low |
+| CNA (2026) | Actively written - within appetite | 243 | `target` | | medium: could be `acceptable` |
+| CNA | Potential P&C program capability - subject to underwriting criteria | 6 | `restricted` | conditional | medium |
+| CNA | Selectively or not written | 22 | `restricted` | one label covers two levels, as Chubb's | **high: owner decides** |
+| CNA | both marks on one cell (Potential capability and Actively written) | 1 | `unknown` | the guide shows two meanings and resolves neither; a pick would be a guess (invariant 17) | low |
+| biBERK (2021) | Yes | 932 | `acceptable` | writes it; no preference is stated | medium |
+| biBERK | No | 297 | `declined` | | low |
+| biBERK | Maybe | 42 | `restricted` | case by case, often with a state list in the note | medium |
+| biBERK | Not Applicable to Industry | 332 | `unknown` | not an appetite statement: the line does not apply to the class | low |
+| Travelers (select accounts) | JUST RIGHT | 1062 | `target` | the carrier's own best category | medium |
+| Travelers | DEFINITELY MAYBE | 344 | `restricted` | case by case | medium |
+| Travelers | IT'S NOT YOU; IT'S US | 324 | `declined` | | low |
+| Travelers | "Wholesalers and Distributors Northfield Excess & Surplus" (a swatch on pages 56 and 57) | 158 | `unknown` | written through a different company (Northfield E&S), not Travelers' admitted paper: it needs its own program, which does not exist yet | **high: owner decides** |
+
+The Hartford state guides give no grid: they list classes the carrier writes. They produce no
+`appetite_rows` until the owner decides what that wording means (`docs/verify.md`).
+
+## Lines of business: column label to `lob_code`
+
+`lines_of_business` is empty (migration 0003: "taxonomy not specified yet"). Proposed codes, one
+per label printed in a guide:
+
+| Code | Labels that map to it (carrier) |
+|---|---|
+| `BOP` | BOP (AmTrust, biBERK, CNA); BOP/PKG (Travelers); Chubb BOP & GL |
+| `PKG` | PKG (AmTrust); BOP/PKG (Travelers) |
+| `GL` | General Liability (biBERK); Chubb BOP & GL |
+| `WC` | WC (AmTrust, Travelers); Workers' Comp (biBERK, Chubb, CNA) |
+| `UMB` | UMB (AmTrust, Travelers); Umbrella (Chubb); UMBRELLA (CNA) |
+| `AUTO` | Auto (AmTrust, Chubb); COMM AUTO (Travelers); AUTO+ (CNA) |
+| `IM` | IM (AmTrust) |
+| `CYBER` | Cyber (AmTrust, Chubb) |
+| `EPLI` | EPLI (AmTrust); Employment Practices (Chubb) |
+| `EO` | Professional Liability- E/O (biBERK); the "+" in Chubb's "Cyber; E&O indicated with +" |
+| `FIDUCIARY` | Fiduciary Liability (Chubb) |
+| `DO` | Directors & Officers (Chubb) |
+| `CRIME` | Crime (Chubb) |
+
+Open questions for the owner:
+1. A combined column ("Chubb BOP & GL", "BOP/PKG*") would write **one row per line, with the same
+   appetite**, and say so in `provenance`. The alternative is a combined code. Which?
+2. CNA's "AUTO+": the guide does not say what the "+" adds. Mapped to `AUTO`, flagged.
+3. Chubb's "+" on the Cyber column marks E&O. A "+" row becomes an `EO` row; a row without it
+   produces no `EO` row (absence of a "+" is not a decline).
+4. A footnote star ("BOP/PKG*", "Engineers or Architects*") is not a level; it goes to
+   `provenance.footnote` and lowers `confidence`, never changes the level.
+
+## What is still not decided
+
+- Whether `target` should ever be assigned from one carrier's superlative ("Actively written").
+- The class system: the guides name classes in words only, so `class_label` carries the name and
+  `class_code` stays NULL until a code crosswalk exists (`docs/verify.md`).
