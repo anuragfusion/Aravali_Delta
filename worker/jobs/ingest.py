@@ -7,9 +7,13 @@ from arq import Retry
 
 from core.hashing.apply import SourceBusyError
 from core.ingest import IngestDeps, run_ingest
+from core.llm.errors import GatewayError
 from worker.resources import WorkerResources
 
 BUSY_RETRY_SECONDS = 60
+GATEWAY_RETRY_SECONDS = (
+    120  # arq stops after its max_tries; the run is already recorded as an error
+)
 
 
 async def ingest_job(ctx: dict[str, Any], run_id: str) -> str:
@@ -21,4 +25,6 @@ async def ingest_job(ctx: dict[str, Any], run_id: str) -> str:
         result = await run_ingest(deps, UUID(run_id))
     except SourceBusyError as busy:
         raise Retry(defer=BUSY_RETRY_SECONDS) from busy
+    except GatewayError as down:  # the provider dropped a call even after the gateway's retries
+        raise Retry(defer=GATEWAY_RETRY_SECONDS) from down
     return result.outcome
