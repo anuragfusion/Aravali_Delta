@@ -8,11 +8,13 @@ from core.chunking.vision import (
     ReadList,
     ReadRow,
     ReadTable,
+    VisionResult,
     check_reading,
     norm,
     read_page,
 )
 from core.llm.client import CallScope
+from core.models.blocks import Page
 from tests.unit.pdf_builders import key_line, text_page, word
 
 pytestmark = pytest.mark.unit
@@ -193,3 +195,97 @@ def test_a_label_listed_as_a_column_is_dropped_and_a_key_letter_is_a_value() -> 
         PAGE,
     )
     assert {(s.column, s.value) for s in r.statements} == {("Column A", "Yes"), ("Column B", "No")}
+
+
+def words_page(*texts: str) -> Page:
+    """A page whose words are exactly `texts`, one per line, in this order."""
+    return Page(
+        1, 600.0, 800.0, tuple(word(t, 60.0, 50.0 + 20.0 * i) for i, t in enumerate(texts)), ()
+    )
+
+
+def one_row(value: str, legend: list[LegendItem], page: Page) -> VisionResult:
+    rd = PageReading(
+        legend=legend,
+        tables=[ReadTable(columns=["Col"], rows=[ReadRow(label="Roofing", values=[value])])],
+    )
+    return check_reading(rd, page)
+
+
+FOOT = [LegendItem(key="Y", meaning="Yes"), LegendItem(key="**", meaning="pre-survey required")]
+
+
+def test_a_footnote_marker_stays_with_the_value_and_is_explained_by_its_legend() -> None:
+    page = words_page("Roofing", "Col", "Yes", "pre-survey", "required")
+    (s,) = one_row("Y**", FOOT, page).statements
+    assert s.value == "Yes (pre-survey required)" and s.text.endswith(
+        "Col: Yes (pre-survey required)."
+    )
+    (plain,) = one_row("Y", FOOT, page).statements
+    assert plain.value == "Yes"  # "Y" and "Y**" are different statements
+
+
+def test_a_marker_the_legend_does_not_define_is_kept_as_printed_never_dropped() -> None:
+    page = words_page("Roofing", "Col", "Yes")
+    (s,) = one_row("Y*", [LegendItem(key="Y", meaning="Yes")], page).statements
+    assert s.value == "Yes (*)"
+
+
+def test_a_legend_name_two_entries_claim_is_refused_but_an_exact_key_still_wins() -> None:
+    page = words_page("Roofing", "Col", "No", "Not available", "Maybe", "Quoted")
+    legend = [
+        LegendItem(key="N", meaning="No"),
+        LegendItem(key="N/A", meaning="Not available"),
+        LegendItem(key="green with Q", meaning="Maybe"),
+        LegendItem(key="red with Q", meaning="Quoted"),
+    ]
+    assert [s.value for s in one_row("N", legend, page).statements] == ["No"]
+    assert [s.value for s in one_row("N/A", legend, page).statements] == ["Not available"]
+    refused = one_row("Q", legend, page)  # two entries claim "q": neither is guessed
+    assert not refused.statements and refused.rejected
+
+
+def test_a_label_must_be_whole_words_on_the_page() -> None:
+    page = words_page("Carpentry", "Col", "Yes")
+    legend = [LegendItem(key="Y", meaning="Yes")]
+    rd = PageReading(
+        legend=legend,
+        tables=[ReadTable(columns=["Col"], rows=[ReadRow(label="Car", values=["Y"])])],
+    )
+    assert not check_reading(rd, page).statements  # "car" is inside "carpentry", not on the page
+
+
+def test_words_from_different_rows_do_not_make_a_label_but_a_wrapped_label_does() -> None:
+    far = ["Roofing", *[f"filler{i}" for i in range(60)], "Residential"]
+    page = words_page(*far, "Col", "Yes")
+    assert not check_reading(
+        PageReading(
+            legend=[LegendItem(key="Y", meaning="Yes")],
+            tables=[
+                ReadTable(
+                    columns=["Col"], rows=[ReadRow(label="Roofing Residential", values=["Y"])]
+                )
+            ],
+        ),
+        page,
+    ).statements
+    wrapped = words_page("Air", "Conditioning", "P", "Servicing", "or", "Repair", "Col", "Yes")
+    ok = PageReading(
+        legend=[LegendItem(key="Y", meaning="Yes")],
+        tables=[
+            ReadTable(
+                columns=["Col"],
+                rows=[ReadRow(label="Air Conditioning Servicing or Repair", values=["Y"])],
+            )
+        ],
+    )
+    (s,) = check_reading(ok, wrapped).statements
+    assert s.basis == "tokens"
+    reversed_ = words_page("Residential", "Roofing", "Col", "Yes")
+    bad = PageReading(
+        legend=[LegendItem(key="Y", meaning="Yes")],
+        tables=[
+            ReadTable(columns=["Col"], rows=[ReadRow(label="Roofing Residential", values=["Y"])])
+        ],
+    )
+    assert not check_reading(bad, reversed_).statements

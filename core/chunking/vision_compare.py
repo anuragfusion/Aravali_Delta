@@ -7,6 +7,7 @@ both values; one only a single read gave is `single`. Nothing here makes a state
 """
 
 import asyncio
+from collections import Counter
 from dataclasses import dataclass
 from typing import Any
 
@@ -15,9 +16,17 @@ from core.models.blocks import Page
 from core.models.tables import Finding
 
 
-def _key(s: ReadStatement) -> tuple[str, str]:
-    """The same row and column. The title is left out: two reads word it differently."""
-    return norm(s.row), norm(s.column)
+def _keyed(statements: tuple[ReadStatement, ...]) -> dict[tuple[str, str, int], ReadStatement]:
+    """Row and column, plus which time that pair has appeared: a label that repeats (in another
+    group or table) is matched in page order, never merged. The title is left out: two reads word
+    it differently."""
+    seen: Counter[tuple[str, str]] = Counter()
+    out = {}
+    for s in statements:
+        pair = (norm(s.row), norm(s.column))
+        out[(*pair, seen[pair])] = s
+        seen[pair] += 1
+    return out
 
 
 @dataclass(frozen=True)
@@ -30,8 +39,8 @@ class Comparison:
 
 
 def compare(first: VisionResult, second: VisionResult, page_no: int) -> Comparison:
-    a = {_key(s): s for s in first.statements}
-    b = {_key(s): s for s in second.statements}
+    a = _keyed(first.statements)
+    b = _keyed(second.statements)
     agreed = tuple(s for k, s in a.items() if k in b and b[k].value == s.value)
     disputed = tuple((s, b[k]) for k, s in a.items() if k in b and b[k].value != s.value)
     single = tuple(s for k, s in a.items() if k not in b) + tuple(
