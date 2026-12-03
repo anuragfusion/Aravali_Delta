@@ -4,6 +4,7 @@ from uuid import UUID
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from core.models.ids import uuid7
 from core.models.reference import Jur, Reference
 
 # regulator_name is deliberately never written here: it ships NULL until verified (docs/verify.md).
@@ -39,3 +40,19 @@ async def fetch_carrier_country(session: AsyncSession, carrier_id: UUID) -> str 
         )
     ).first()
     return None if row is None else str(row[0])
+
+
+async def upsert_carrier(session: AsyncSession, name: str, country: str) -> UUID:
+    """One carrier per (name, country): found if it exists, created if not."""
+    found = await session.scalar(
+        text("SELECT carrier_id FROM carriers WHERE name = :n AND country = :c"),
+        {"n": name, "c": country},
+    )
+    if found is not None:
+        return UUID(str(found))
+    carrier_id = uuid7()
+    await session.execute(
+        text("INSERT INTO carriers (carrier_id, name, country) VALUES (:i, :n, :c)"),
+        {"i": carrier_id, "n": name, "c": country},
+    )
+    return carrier_id
