@@ -82,6 +82,11 @@ class Settings(BaseSettings):
     embedding_model: str = ""
     embedding_version: str = "e1"
     embed_batch_size: int = 64
+    # Retrieval (docs/06). Candidates per arm, the fusion constant, and the scope size under which an
+    # exact scan beats the HNSW index (measure, do not assume: docs/12 spike).
+    retrieval_candidates: int = 50
+    rrf_k: int = 60
+    exact_scan_below: int = 10_000
 
     # Delta engine (docs/04). These are the only place the thresholds live.
     classify_batch_size: int = 20  # chunks per classify call (docs/05, tier 3)

@@ -16,8 +16,8 @@ from core.db.repositories.spend import insert_spend
 from core.db.repositories.vectors import vector_literal
 from core.enrichment.embed import embedding_identity, embedding_text
 from core.enrichment.tier1_structural import lexical_text
-from core.llm.client import CallScope, LlmGateway
-from core.models.context import TenantContext
+from core.llm.client import LlmGateway
+from core.models.context import CallScope, TenantContext
 from core.models.review import ReviewItem, ReviewRefused
 from core.models.spend import SpendRecord
 

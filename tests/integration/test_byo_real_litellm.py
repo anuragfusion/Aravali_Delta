@@ -92,7 +92,8 @@ async def test_a_real_embedding_survives_the_text_literal_into_a_halfvec(
     from sqlalchemy import text
 
     from core.db.repositories.vectors import vector_literal
-    from core.llm.client import CallScope, LlmGateway
+    from core.llm.client import LlmGateway
+    from core.models.context import CallScope
     from core.models.ids import uuid7
 
     async def drop(_: object) -> None:
@@ -109,3 +110,43 @@ async def test_a_real_embedding_survives_the_text_literal_into_a_halfvec(
             text("SELECT vector_dims(CAST(:v AS halfvec))"), {"v": vector_literal(vec)}
         )
     assert dims == settings.embed_dim
+
+
+async def test_a_real_embedding_model_finds_a_paraphrase_in_the_top_three(
+    settings: Settings, engines: Any
+) -> None:
+    """The one retrieval test that depends on model quality: skipped when the gateway is down. The
+    chunks and the question share no content word, so only the embedding can connect them."""
+    if not await proxy_up(settings):
+        pytest.skip("LiteLLM proxy is not running")
+    from core.db.repositories.vectors import vector_literal
+    from core.llm.client import LlmGateway
+    from core.models.context import CallScope, TenantContext
+    from core.models.ids import uuid7
+    from core.retrieval.scope import RetrievalDeps, search_scopes
+    from tests.search_helpers import World
+
+    async def drop(_: object) -> None:
+        return None
+
+    rows = {
+        "decline": "We do not write apartment complexes or other habitational risks.",
+        "auto": "Commercial auto is available for fleets of up to twenty vehicles.",
+        "wc": "Workers compensation requires a three year loss history.",
+        "cyber": "Cyber liability limits are capped at one million dollars.",
+        "bop": "A businessowners policy is offered to small retail shops.",
+    }
+    w = await World(engines, settings).build()
+    async with httpx.AsyncClient(timeout=120) as http:
+        gateway = LlmGateway(settings, http, drop)  # type: ignore[arg-type]
+        scope = CallScope("GLOBAL", str(uuid7()))
+        vectors = await gateway.llm_embed(list(rows.values()), scope)
+        (q,) = await gateway.llm_embed(["Will the carrier insure multi-family housing?"], scope)
+    chunk = {}
+    for (key, body), v in zip(rows.items(), vectors, strict=True):
+        chunk[key] = await w.add("g", body, vector_literal(v), jurisdictions=())
+    deps = RetrievalDeps(engines[DbRole.API], None, w.settings)
+    result = await search_scopes(
+        deps, TenantContext(w.t["a"]), w.probe("x", vector_literal(q)), k=3
+    )
+    assert chunk["decline"] in [h.chunk_id for h in result.hits]
