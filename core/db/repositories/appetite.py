@@ -1,0 +1,66 @@
+"""appetite_rows: written with the chunk they came from, in the same transaction (ADR 0027).
+
+A row follows its chunk: it has no retired state, so every read joins `chunk_ledger` on `live`.
+"""
+
+import json
+from typing import Any
+from uuid import UUID
+
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from core.enrichment.appetite_rows import scopes
+from core.models.ids import uuid7
+from core.models.ingest import AUTHORITY_RANK, NewChunk
+
+_INSERT = text(
+    """
+    INSERT INTO appetite_rows (appetite_row_id, tenant_id, carrier_id, lob_code, class_label,
+      jurisdiction_code, jurisdiction_mode, appetite, source_chunk_id, confidence, page_start,
+      effective_date, effective_date_is_inferred, authority_type, authority_rank, state,
+      source_confirmed, provenance)
+    VALUES (:id, :t, :carrier, :lob, :label, :jur, :mode, :appetite, :chunk, :conf, :page, :eff,
+      :eff_inf, :auth, :rank, :state, false, CAST(:prov AS jsonb))
+    """
+)
+
+
+async def insert_appetite_rows(session: AsyncSession, new: NewChunk, carrier_id: UUID) -> int:
+    """One row per (draft, state). The row's state is its chunk's: a quarantined chunk's rows are
+    quarantined, and nothing here confirms them (invariants 6, 19)."""
+    c = new.chunk
+    params: list[dict[str, Any]] = []
+    for d in c.appetite:
+        prov = {"raw_label": d.raw_label, "evidence": d.evidence, "footnote": d.footnote}
+        for jur, mode in scopes(c):
+            params.append(
+                {
+                    "id": uuid7(), "t": new.tenant_id, "carrier": carrier_id, "lob": d.lob_code,
+                    "label": d.class_label, "jur": jur, "mode": mode, "appetite": d.appetite,
+                    "chunk": new.chunk_id, "conf": d.confidence, "page": d.page,
+                    "eff": c.effective_date, "eff_inf": c.effective_date_is_inferred,
+                    "auth": c.authority_type, "rank": AUTHORITY_RANK[c.authority_type],
+                    "state": new.state, "prov": json.dumps(prov, sort_keys=True),
+                }
+            )  # fmt: skip
+    if params:
+        await session.execute(_INSERT, params)
+    return len(params)
+
+
+async def fetch_live_appetite(
+    session: AsyncSession, carrier_id: UUID, lob_code: str | None = None
+) -> list[dict[str, Any]]:
+    """Live rows only: the chunk is live AND the row is not quarantined."""
+    rows = await session.execute(
+        text(
+            "SELECT a.class_label, a.lob_code, a.appetite, a.jurisdiction_code, a.jurisdiction_mode, "
+            "a.confidence, a.page_start, a.provenance, a.source_chunk_id "
+            "FROM appetite_rows a JOIN chunk_ledger c ON c.chunk_id = a.source_chunk_id "
+            "WHERE a.carrier_id = :car AND a.state = 'live' AND c.state = 'live' "
+            "AND (CAST(:lob AS text) IS NULL OR a.lob_code = :lob) ORDER BY a.class_label, a.lob_code"
+        ),
+        {"car": carrier_id, "lob": lob_code},
+    )
+    return [dict(r._mapping) for r in rows]
