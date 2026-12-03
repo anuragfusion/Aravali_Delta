@@ -36,3 +36,21 @@ def test_a_statement_in_one_read_only_is_single_from_either_side() -> None:
 
 def test_nothing_is_ever_live() -> None:
     assert compare(result(), result(), 1).needs_review
+
+
+def test_a_repeated_row_label_is_matched_in_page_order_not_merged() -> None:
+    one = result(st("Roofing", "Preferred"), st("Roofing", "Undesirable"))
+    two = result(st("Roofing", "Preferred"), st("Roofing", "Considered"))
+    c = compare(one, two, 1)
+    assert [s.value for s in c.agreed] == ["Preferred"]
+    ((x, y),) = c.disputed
+    assert (x.value, y.value) == ("Undesirable", "Considered") and not c.single
+
+
+def test_titles_are_ignored_but_a_repeat_in_one_read_only_is_single() -> None:
+    a = ReadStatement(
+        "Table A - Roofing - GL: Preferred.", "Roofing", "GL", "Preferred", "verbatim"
+    )
+    b = ReadStatement("Roofing - GL: Preferred.", "Roofing", "GL", "Preferred", "verbatim")
+    c = compare(result(a, a), result(b), 1)
+    assert len(c.agreed) == 1 and len(c.single) == 1

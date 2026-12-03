@@ -14,7 +14,7 @@ prove a label is real, not that a symbol was read correctly. So every statement 
 
 import re
 import unicodedata
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any, Protocol
 
 from pydantic import BaseModel, Field
@@ -96,10 +96,14 @@ def norm(text: str) -> str:
     return " ".join(_KEEP.sub(" ", t).split())
 
 
+# a wrapped label can have a few other cells between its lines, not a page of them
+_WRAP_GAP = 40  # VERIFY: wrapped labels fit in 40 words of reading order (docs/verify.md)
+
+
 @dataclass(frozen=True)
 class PageText:
     text: str
-    tokens: frozenset[str]
+    seq: tuple[str, ...]  # the page's words in reading order
 
     @classmethod
     def of(cls, page: Page) -> "PageText":
@@ -107,19 +111,41 @@ class PageText:
             (w for w in page.words if w.rotation == 0.0),
             key=lambda w: (round(w.box.y0 / 4), w.box.x0),
         )
-        text = norm(" ".join(w.text for w in words))
-        rotated = norm(" ".join(w.text for w in page.words if w.rotation != 0.0))
-        return cls(text + " " + rotated, frozenset((text + " " + rotated).split()))
+        rotated = [w for w in page.words if w.rotation != 0.0]
+        text = norm(" ".join(w.text for w in words) + " " + " ".join(w.text for w in rotated))
+        return cls(text, tuple(text.split()))
 
     def support(self, s: str) -> str:
-        """'verbatim' if the string is on the page as printed, 'tokens' if every word of it is on the
-        page but not together (a label that wraps across lines), '' if any word is not."""
+        """'verbatim' if the string is on the page as printed (whole words), 'tokens' if its words
+        appear in the same order within a short span (a label that wraps across lines), '' if not.
+        A string whose words are scattered or reversed is not on the page."""
         n = norm(s)
         if not n:
             return ""
-        if n in self.text:
+        if f" {n} " in f" {self.text} ":
             return "verbatim"
-        return "tokens" if all(t in self.tokens for t in n.split()) else ""
+        return "tokens" if self._in_order(n.split()) else ""
+
+    def _in_order(self, tokens: list[str]) -> bool:
+        for start, word in enumerate(self.seq):
+            if word != tokens[0]:
+                continue
+            at = start
+            for token in tokens[1:]:
+                nxt = next(
+                    (
+                        i
+                        for i in range(at + 1, min(at + 1 + _WRAP_GAP, len(self.seq)))
+                        if self.seq[i] == token
+                    ),
+                    None,
+                )
+                if nxt is None:
+                    break
+                at = nxt
+            else:
+                return True
+        return False
 
 
 @dataclass(frozen=True)
@@ -156,23 +182,54 @@ def _weaker(*basis: str) -> str:
     return "tokens" if "tokens" in basis else "verbatim"
 
 
-def _legend(reading: PageReading, pt: PageText, acc: _Acc) -> dict[str, str]:
-    """normalised meaning or key -> the meaning as printed, only for meanings that really are on the page."""
-    ok: dict[str, str] = {}
+@dataclass
+class _Legend:
+    values: dict[str, str] = field(default_factory=dict)  # normalised key or meaning -> meaning
+    marks: dict[str, str] = field(default_factory=dict)  # "**" -> what the footnote says
+
+
+_STARS = re.compile(r"^(.*?)\s*(\*+)$")
+
+
+def _legend(reading: PageReading, pt: PageText, acc: _Acc) -> _Legend:
+    """Only meanings that are really on the page. A value may be written as the meaning, the whole
+    key, or (for a descriptive key such as "green square with P") its single character. A name
+    that two entries would claim is dropped, so such a value is rejected rather than guessed."""
+    out = _Legend()
+    whole: dict[str, set[str]] = {}
+    token: dict[str, set[str]] = {}
     for item in reading.legend:
-        if pt.support(item.meaning):
-            ok[norm(item.meaning)] = item.meaning
-            # VERIFY: a value may be a single-character token of the key (docs/verify.md)
-            words = norm(item.key).split()  # a value may be the key: "green square with P" -> "p"
-            for alias in {norm(item.key), *words[:1], *(w for w in words if len(w) == 1)}:
-                if alias:
-                    ok.setdefault(alias, item.meaning)
-        else:
+        if not pt.support(item.meaning):
             acc.bad.append(Rejected(f"legend: {item.meaning}", "meaning is not on the page"))
-    return ok
+        elif item.key.strip() and set(item.key.strip()) == {"*"}:
+            out.marks[item.key.strip()] = item.meaning  # VERIFY: a key of only stars is a footnote
+        else:
+            out.values[norm(item.meaning)] = item.meaning
+            whole.setdefault(norm(item.key), set()).add(item.meaning)
+            # VERIFY: a value may be a single-character token of the key (docs/verify.md)
+            for w in (w for w in norm(item.key).split() if len(w) == 1):
+                token.setdefault(w, set()).add(item.meaning)
+    for claims in (whole, {k: v for k, v in token.items() if k not in whole}):
+        for alias, meanings in claims.items():  # a whole key outranks a token of another key
+            if alias and alias not in out.values and len(meanings) == 1:
+                out.values[alias] = next(iter(meanings))
+    return out
 
 
-def _table(t: ReadTable, pt: PageText, legend: dict[str, str], acc: _Acc) -> None:
+def _cell(t: ReadTable, row: ReadRow, col: str, val: str, legend: _Legend) -> ReadStatement | None:
+    """One non-blank cell as a statement, or None if its value is not a legend entry. A footnote
+    marker stays with the value: "C**" is not the same statement as "C"."""
+    found = _STARS.match(val.strip())
+    base, stars = (found.group(1), found.group(2)) if found else (val, "")
+    meaning = legend.values.get(norm(base))
+    if meaning is None:
+        return None
+    value = f"{meaning} ({legend.marks.get(stars, stars)})" if stars else meaning
+    head = f"{t.title} - " if t.title else ""
+    return ReadStatement(f"{head}{row.label} - {col}: {value}.", row.label, col, value, "")
+
+
+def _table(t: ReadTable, pt: PageText, legend: _Legend, acc: _Acc) -> None:
     cols = [(c, pt.support(c)) for c in t.columns]
     for c, s in cols:
         if not s:
@@ -192,24 +249,12 @@ def _table(t: ReadTable, pt: PageText, legend: dict[str, str], acc: _Acc) -> Non
         for (col, cs), val in zip(use, row.values, strict=True):
             if val is None or not val.strip() or not cs:
                 continue
-            meaning = legend.get(norm(val))
-            if meaning is None:
-                acc.bad.append(
-                    Rejected(
-                        f"{row.label} / {col}", f"value {val!r} is not a legend meaning on the page"
-                    )
-                )
-                continue
-            head = f"{t.title} - " if t.title else ""
-            acc.out.append(
-                ReadStatement(
-                    f"{head}{row.label} - {col}: {meaning}.",
-                    row.label,
-                    col,
-                    meaning,
-                    _weaker(rs, cs),
-                )
-            )
+            st = _cell(t, row, col, val, legend)
+            if st is None:
+                msg = f"value {val!r} is not a legend meaning on the page"
+                acc.bad.append(Rejected(f"{row.label} / {col}", msg))
+            else:
+                acc.out.append(replace(st, basis=_weaker(rs, cs)))
 
 
 def _list(lst: ReadList, pt: PageText, acc: _Acc) -> None:
