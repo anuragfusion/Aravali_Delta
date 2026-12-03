@@ -14,6 +14,7 @@ prove a label is real, not that a symbol was read correctly. So every statement 
 
 import re
 import unicodedata
+from collections import Counter
 from dataclasses import dataclass, field, replace
 from typing import Any, Protocol
 
@@ -229,19 +230,29 @@ def _cell(t: ReadTable, row: ReadRow, col: str, val: str, legend: _Legend) -> Re
     return ReadStatement(f"{head}{row.label} - {col}: {value}.", row.label, col, value, "")
 
 
+def _labels_are_columns(t: ReadTable) -> bool:
+    """True if the model listed the label as the first column, decided by the TABLE: more rows are
+    one value short than are full width. Then a short row maps to the columns after the first. In
+    any other table one short row is a dropped cell and is rejected, never shifted onto the wrong
+    columns. A tie is not a shape."""
+    # VERIFY: a table where most rows are one value short lists its label as a column (docs/verify.md)
+    shapes = Counter(len(r.values) for r in t.rows)
+    return shapes[len(t.columns) - 1] > shapes[len(t.columns)]
+
+
 def _table(t: ReadTable, pt: PageText, legend: _Legend, acc: _Acc) -> None:
     cols = [(c, pt.support(c)) for c in t.columns]
     for c, s in cols:
         if not s:
             acc.bad.append(Rejected(f"column: {c}", "header is not on the page"))
+    short = cols[1:] if _labels_are_columns(t) else None  # what a one-short row maps to
     for row in t.rows:
         rs = pt.support(row.label)
         if not rs:
             acc.bad.append(Rejected(f"row: {row.label}", "label is not on the page"))
             continue
-        # VERIFY: one value fewer than columns means the label was listed as a column (docs/verify.md)
-        use = cols[1:] if len(row.values) == len(cols) - 1 else cols  # label listed as a column
-        if len(row.values) != len(use):
+        use = cols if len(row.values) == len(cols) else short
+        if use is None or len(row.values) != len(use):
             acc.bad.append(
                 Rejected(f"row: {row.label}", f"{len(row.values)} values for {len(cols)} columns")
             )
