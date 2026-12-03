@@ -258,6 +258,10 @@ def _context(
     return _Context(caption, hnotes + foot, cap_words + foot_words + hwords)
 
 
+# VERIFY: rules that stop within 40pt of the last mark column mean there is no notes column (docs/verify.md)
+MIN_NOTES_ROOM = 40.0
+
+
 def _notes_zone(
     page: Page, grid: Grid, top: float, spacing: float, sep_x: float
 ) -> tuple[float, float, list[Word]]:
@@ -265,6 +269,11 @@ def _notes_zone(
     column exists and runs to the page edge (the rules often stop short of it). Without such a header
     it ends at the ruled edge, if any. Returns (left, right, header words); (0, 0, []) is none."""
     lo = grid.cols[-1] + spacing / 2
+    if sep_x and sep_x - lo < MIN_NOTES_ROOM:
+        # The row rules stop at the marks. Text beyond them is a side panel (AmTrust's and Chubb's
+        # marketing columns), not a notes column: a real notes column sits under the same rules
+        # (biBERK 256pt, Travelers 304pt of them past the last mark).
+        return 0.0, 0.0, []
     title = [
         w
         for w in page.words

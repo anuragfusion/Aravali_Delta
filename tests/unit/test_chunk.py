@@ -67,3 +67,47 @@ def test_table_chunks_are_not_given_an_authority_or_a_jurisdiction_by_the_parser
 
 def test_the_same_document_chunks_to_the_same_hashes() -> None:
     assert [c.chunk_hash for c in chunks(["A", "B"])] == [c.chunk_hash for c in chunks(["A", "B"])]
+
+
+# ---- text that repeats on every page is kept once, not dropped --------------------------------
+
+
+REPEATED = "BOP Available: AZ, CA, CO, TX, WA"
+
+
+def repeating(pages: int, unique_on: dict[int, str] | None = None):  # type: ignore[no-untyped-def]
+    from tests.unit.pdf_builders import word
+
+    unique_on = unique_on or {}
+    built = []
+    for n in range(1, pages + 1):
+        extra = [word(REPEATED, 40.0, 20.0, 300.0)]
+        if n in unique_on:
+            extra.append(word(unique_on[n], 40.0, 700.0, 300.0))
+        marks = {(r, c): GREEN for r in range(2) for c in range(len(COLS))}
+        built.append(page(n, Spec(["Row 1", "Row 2"], COLS, marks, extra_words=extra)))
+    d = doc(*built)
+    from core.chunking.document import boilerplate
+
+    return chunk_document(d, analyse(d), CFG, boilerplate(d))
+
+
+def test_a_header_repeated_on_every_page_is_kept_once_with_its_first_page() -> None:
+    """Real: biBERK repeats "BOP Available: <29 states>" on all 15 pages. Dropping it as page
+    furniture lost the only statement of where the product is sold."""
+    holding = [c for c in repeating(4) if REPEATED in c.text]
+    assert len(holding) == 1 and holding[0].page_start == 1 and holding[0].chunk_kind == "prose"
+
+
+def test_repeated_text_is_one_chunk_however_many_pages_repeat_it() -> None:
+    assert len([c for c in repeating(12) if REPEATED in c.text]) == 1
+
+
+def test_text_that_appears_on_one_page_only_stays_with_its_own_page() -> None:
+    cs = repeating(4, {2: "A note printed on page two only"})
+    own = [c for c in cs if "page two only" in c.text]
+    assert len(own) == 1 and own[0].page_start == 2 and REPEATED not in own[0].text
+
+
+def test_the_repeated_chunk_is_stable_across_runs() -> None:
+    assert [c.chunk_hash for c in repeating(4)] == [c.chunk_hash for c in repeating(4)]

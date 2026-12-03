@@ -299,21 +299,27 @@ def test_amtrust_rows_match_the_rendered_page(amtrust) -> None:  # type: ignore[
 
 
 # ---- CNA: a font check-mark glyph, a text key, rotated headers ---------------------------------
-def test_cna_all_271_cells_are_read_with_the_meaning_from_the_text_key(cna) -> None:  # type: ignore[no-untyped-def]
+def test_cna_all_272_cells_are_read_with_the_meaning_from_the_text_key(cna) -> None:  # type: ignore[no-untyped-def]
     _, a = cna
     r = a.report
-    assert (r.pages, r.tables, r.quarantined, r.statements) == (
-        3,
-        3,
-        0,
-        271,
-    )  # 243 check marks + 22 X + 6 *
+    assert (
+        (r.pages, r.tables, r.quarantined, r.statements)
+        == (
+            3,
+            3,
+            0,
+            272,
+        )
+    )  # 243 check marks + 22 X + 6 * + 1 cell marked both * and a check; and 272 = 68 rows x 4 columns
     assert r.codes("error") == []
     meanings = {s.meaning for _, ss in a.statements for s in ss}
     assert meanings == {
         "Actively written - within appetite",
         "Potential P&C program capability - subject to underwriting criteria",
         "Selectively or not written",
+        # the one cell the guide marks twice: both are reported, neither is chosen
+        "Both marks are shown: Potential P&C program capability - subject to underwriting criteria; "
+        "Actively written - within appetite",
     }
     assert a.matrices[0].columns == ("BOP", "AUTO+", "WORKERS' COMP", "UMBRELLA")
     check_golden("cna", statements(a))

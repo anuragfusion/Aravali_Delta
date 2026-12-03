@@ -168,3 +168,101 @@ def test_a_document_with_text_and_no_statements_says_so() -> None:
     prose = tuple(word(f"sentence {i}", 60.0, 100.0 + 14 * i, 50.0) for i in range(8))
     a = analyse(doc(Page(1, 700.0, 800.0, prose, (), ())))
     assert a.report.statements == 0 and "no_statements" in a.report.codes("warn")
+
+
+# ---- a side panel is not a notes column (real: AmTrust and Chubb's marketing panels) -------------
+
+
+def ruled(p, end_x: float):  # type: ignore[no-untyped-def]
+    """The page with a rule under every row, ending at `end_x`."""
+    from dataclasses import replace
+
+    from core.models.blocks import Line
+    from tests.unit.pdf_builders import LABEL_X, ROW_DY, ROW_Y0
+
+    lines = tuple(
+        Line(LABEL_X - 5, ROW_Y0 + ROW_DY * r + ROW_DY / 2, end_x, ROW_Y0 + ROW_DY * r + ROW_DY / 2)
+        for r in range(len(ROWS))
+    )
+    return replace(p, lines=lines)
+
+
+def panel(p):  # type: ignore[no-untyped-def]
+    """A marketing panel beside the table: a heading at header height and bullets that do not line
+    up with the rows. Its text is never about a row."""
+    from dataclasses import replace
+
+    from tests.unit.pdf_builders import COL_DX, COL_X0, ROW_Y0, word
+
+    x = COL_X0 + COL_DX * len(COLS) + 40
+    extra = (
+        word("Enjoy the backing of a leading insurer", x, ROW_Y0 - 38, 150.0),
+        word("Competitive rates and a digital platform", x, ROW_Y0 + 5, 150.0),
+        word("Quotes in about four minutes", x, ROW_Y0 + 47, 150.0),
+    )
+    return replace(p, words=(*p.words, *extra))
+
+
+def test_a_side_panel_whose_rules_stop_at_the_marks_is_not_read_as_row_notes() -> None:
+    from core.chunking.chunk import ChunkConfig, chunk_document
+    from tests.unit.pdf_builders import COL_DX, COL_X0
+
+    key = [key_line("Key: Y=Yes N=No")]
+    p = panel(ruled(text_page(1, ROWS, COLS, full("Y"), key=key), COL_X0 + COL_DX * len(COLS) - 20))
+    d = doc(p)
+    a = analyse(d)
+    got = by_cell(a)
+    assert got and all("Row note" not in s.text for s in got.values())
+    assert all("Enjoy the backing" not in s.text for s in got.values())
+    prose = [
+        c.text
+        for c in chunk_document(d, a, ChunkConfig("carrier_published"))
+        if c.chunk_kind == "prose"
+    ]
+    assert any("Enjoy the backing" in t for t in prose)  # kept as text of its own, not lost
+
+
+def test_rules_that_run_through_the_notes_column_make_it_a_notes_column() -> None:
+    """The control: the same panel text IS a note when the row rules extend under it."""
+    from tests.unit.pdf_builders import COL_DX, COL_X0
+
+    key = [key_line("Key: Y=Yes N=No")]
+    base = text_page(
+        1,
+        ROWS,
+        COLS,
+        full("Y"),
+        key=key,
+        notes={1: "Not eligible in some places"},
+        notes_header="Guidelines",
+    )
+    got = by_cell(run(ruled(base, COL_X0 + COL_DX * len(COLS) + 160)))
+    assert "Not eligible in some places" in got[(1, 0)].text
+
+
+# ---- one cell, two marks ("*/✓"): both are reported, neither is picked ---------------------------
+
+
+def test_a_cell_with_two_key_symbols_reports_both_meanings_and_is_not_quarantined() -> None:
+    key = [key_line("Key: Y=Yes N=No")]
+    cells = full("Y") | {(1, 2): "Y/N"}
+    a = run(text_page(1, ROWS, COLS, cells, key=key))
+    both = by_cell(a)[(1, 2)]
+    assert both.meaning == "Both marks are shown: Yes; No"
+    assert both.text.endswith("Column C: Both marks are shown: Yes; No.")
+    assert (
+        not a.matrices[0].is_quarantined and len(by_cell(a)) == 12
+    )  # every cell has its statement
+
+
+def test_a_slash_word_with_a_part_that_is_not_a_key_symbol_is_not_a_mark() -> None:
+    key = [key_line("Key: Y=Yes N=No")]
+    a = run(text_page(1, ROWS, COLS, full("Y") | {(1, 2): "Y/Q"}, key=key))
+    assert (1, 2) not in by_cell(a)  # unchanged behaviour: nothing is guessed
+
+
+def test_a_symbol_that_contains_a_slash_still_matches_directly() -> None:
+    """biBERK's "N/A" is one key symbol: it must not be split into "N" and "A"."""
+    key = [key_line("Key: Y=Yes N=No N/A=Not Applicable")]
+    got = by_cell(run(text_page(1, ROWS, COLS, full("Y") | {(1, 2): "N/A"}, key=key)))
+    assert got[(1, 2)].meaning == "Not Applicable"
