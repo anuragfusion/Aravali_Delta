@@ -4,6 +4,9 @@ A colour means nothing by itself (its meaning is in that document's legend), so 
 FINDS marks and groups the several shapes one icon is drawn from. It never interprets a colour.
 """
 
+import unicodedata
+from collections.abc import Collection
+
 from core.models.blocks import BBox, Page, Shape
 from core.models.tables import Mark
 
@@ -87,3 +90,34 @@ def cluster_1d(values: list[float], gap: float) -> list[list[int]]:
         else:
             groups.append([i])
     return groups
+
+
+# VERIFY: that Unicode "other symbol" and private-use characters are table symbols (AmTrust "\u25a0", CNA
+# Wingdings check mark at U+F050). Bullets and dingbats may need excluding on other guides (docs/verify.md).
+def is_symbol_char(ch: str) -> bool:
+    """A symbol, not a letter or punctuation: a square, a check mark, or a private-use font glyph
+    (Wingdings and the like, which mean nothing as text and everything in the guide's key)."""
+    return len(ch) == 1 and unicodedata.category(ch) in ("So", "Co", "Sk")
+
+
+def glyph_marks(page: Page) -> list[Mark]:
+    """A coloured symbol character is a mark whose colour is the appetite (AmTrust's "\u25a0")."""
+    return [
+        Mark(w.box, w.colour, page.number, w.text.strip())
+        for w in page.words
+        if w.rotation == 0.0
+        and w.colour
+        and is_chromatic(w.colour)
+        and is_symbol_char(w.text.strip())
+    ]
+
+
+def symbol_marks(page: Page, symbols: Collection[str], skip: Collection[BBox] = ()) -> list[Mark]:
+    """Words that are exactly one of the guide's key symbols (a check mark, "X", "Y", "N/A").
+    Key lines themselves are skipped. The grid logic then decides whether they form a table."""
+    out = []
+    for w in page.words:
+        t = w.text.strip()
+        if w.rotation == 0.0 and t in symbols and not any(w.box.overlaps(b) for b in skip):
+            out.append(Mark(w.box, "", page.number, t))
+    return out

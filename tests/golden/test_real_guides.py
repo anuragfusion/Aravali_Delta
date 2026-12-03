@@ -29,6 +29,11 @@ CHUBB, TRAVELERS = (
     "chubb-small-business-appetite-guide-2024.pdf",
     "travelers-select-accounts-appetite-guide.pdf",
 )
+CNA, AMTRUST, BIBERK = (
+    "cna-small-business-2026-appetite-guide.pdf",
+    "amtrust-small-business-appetite-guide-mkt6404.pdf",
+    "biberk-appetite-guide-commercial-lines-2021.pdf",
+)
 
 
 def sample(name: str) -> bytes:
@@ -218,15 +223,12 @@ def test_travelers_row_notes_and_the_table_caveat_are_kept(travelers) -> None:  
 def test_travelers_whole_guide_report_is_pinned(travelers) -> None:  # type: ignore[no-untyped-def]
     _, a = travelers
     r = a.report
-    assert (r.pages, r.tables, r.quarantined, r.statements) == (60, 38, 2, 1888)
+    assert (r.pages, r.tables, r.quarantined, r.statements) == (60, 36, 0, 1888)
     trusted = {m.page for m in a.matrices if not m.is_quarantined}
     # where a table is trusted, the rendered page agrees with the vector data everywhere
     assert not [f for f in r.findings if f.code == "render_override" and f.page in trusted]
-    assert {m.page for m in a.matrices if m.is_quarantined} == {
-        1,
-        4,
-    }  # a cover picture and an icon index
     assert "mark_accounting" not in r.codes("error") and r.coverage >= 0.9
+    assert 1 not in trusted and 4 not in trusted  # a cover picture and an icon index are not tables
     assert "page_without_text" in r.codes(
         "warn"
     )  # the cover is an image: this parser cannot read it
@@ -257,3 +259,107 @@ def test_travelers_continued_pages_keep_the_same_section_key(travelers) -> None:
         if c.chunk_kind == "table_row"
     }
     assert not any("continued" in p.lower() for p in paths)
+
+
+# ---- AmTrust: coloured "■" TEXT glyphs, a swatch legend ----------------------------------------
+@pytest.fixture(scope="module")
+def amtrust() -> tuple[ParsedDocument, Analysis]:
+    return read_pdf(sample(AMTRUST))
+
+
+@pytest.fixture(scope="module")
+def cna() -> tuple[ParsedDocument, Analysis]:
+    return read_pdf(sample(CNA))
+
+
+@pytest.fixture(scope="module")
+def biberk() -> tuple[ParsedDocument, Analysis]:
+    return read_pdf(sample(BIBERK))
+
+
+def test_amtrust_every_one_of_the_504_glyph_cells_is_a_statement(amtrust) -> None:  # type: ignore[no-untyped-def]
+    _, a = amtrust
+    r = a.report
+    assert (r.pages, r.tables, r.quarantined, r.statements) == (
+        4,
+        4,
+        0,
+        504,
+    )  # 504 counted from the raw glyphs
+    assert r.codes("error") == [] and r.coverage == pytest.approx(1.0)
+    check_golden("amtrust", statements(a))
+
+
+def test_amtrust_rows_match_the_rendered_page(amtrust) -> None:  # type: ignore[no-untyped-def]
+    _, a = amtrust
+    by = {(s.page, s.row_label, s.column_label): s.meaning for _, ss in a.statements for s in ss}
+    assert by[(1, "Lawyers Office", "EPLI")] == "Ineligible or Not Available at this time"
+    assert by[(1, "Lawyers Office", "BOP")] == "Preferred"
+    assert by[(1, "Engineers or Architects*", "WC")] == "Eligible"
+
+
+# ---- CNA: a font check-mark glyph, a text key, rotated headers ---------------------------------
+def test_cna_all_271_cells_are_read_with_the_meaning_from_the_text_key(cna) -> None:  # type: ignore[no-untyped-def]
+    _, a = cna
+    r = a.report
+    assert (r.pages, r.tables, r.quarantined, r.statements) == (
+        3,
+        3,
+        0,
+        271,
+    )  # 243 check marks + 22 X + 6 *
+    assert r.codes("error") == []
+    meanings = {s.meaning for _, ss in a.statements for s in ss}
+    assert meanings == {
+        "Actively written - within appetite",
+        "Potential P&C program capability - subject to underwriting criteria",
+        "Selectively or not written",
+    }
+    assert a.matrices[0].columns == ("BOP", "AUTO+", "WORKERS' COMP", "UMBRELLA")
+    check_golden("cna", statements(a))
+
+
+def test_cna_a_key_on_page_one_governs_pages_two_and_three(cna) -> None:  # type: ignore[no-untyped-def]
+    _, a = cna
+    assert [m.legend_page for m in a.matrices] == [1, 1, 1]
+    assert sum(f.code == "legend_from_other_page" for f in a.report.findings) == 2
+
+
+# ---- biBERK: letters, a one-line key, group headings, a notes column ---------------------------
+def test_biberk_all_1603_letter_cells_are_read(biberk) -> None:  # type: ignore[no-untyped-def]
+    _, a = biberk
+    r = a.report
+    assert (r.pages, r.tables, r.quarantined, r.statements) == (
+        15,
+        15,
+        0,
+        1603,
+    )  # counted from the raw letters
+    assert r.codes("error") == [] and r.coverage >= 0.99
+    assert {s.meaning for _, ss in a.statements for s in ss} == {
+        "Yes",
+        "No",
+        "Maybe",
+        "Not Applicable to Industry",
+    }
+    check_golden("biberk", statements(a))
+
+
+def test_biberk_rows_notes_and_sections_match_the_page(biberk) -> None:  # type: ignore[no-untyped-def]
+    _, a = biberk
+    m, st = next((m, ss) for m, ss in a.statements if m.page == 3)
+    row = {r.label: r for r in m.rows}
+    cells = {(s.row_label, s.column_label[:8]): s.meaning for s in st}
+    assert cells[("Roofing", "Workers'")] == "Maybe" and cells[("Roofing", "General ")] == "Yes"
+    assert (
+        cells[("Colleges/Schools", "Professi")] == "Maybe"
+        and cells[("After School Enrichment", "General ")] == "No"
+    )
+    assert row["Colleges/Schools"].note == "PL-Referrals"
+    assert (
+        "WC available: AZ, ND, NV, OH, WA, WY only" in row["Roofing"].note
+    )  # this row's own state note
+    assert row["After School Enrichment"].section.startswith(
+        "EDUCATION & PUBLIC WORKS/ORGANIZATIONS"
+    )
+    assert not m.footnotes  # a row's note is never applied to the whole table
