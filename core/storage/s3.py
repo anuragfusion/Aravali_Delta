@@ -33,15 +33,43 @@ def object_key(tenant_id: str, key: str) -> str:
 
 class S3Store:
     def __init__(self, settings: Settings, client: Any | None = None) -> None:
+        """No endpoint means AWS S3 itself: https, virtual-host addressing, credentials from the
+        instance or task role (leave the key settings unset). An endpoint means a local S3-compatible
+        store (MinIO): path-style addressing and the static dev keys."""
+        # VERIFY: AWS S3 in staging and production has not been run against (docs/verify.md)
+        endpoint = settings.s3_endpoint_url
+        if endpoint and settings.env != "dev" and not endpoint.startswith("https://"):
+            raise ValueError("outside dev the object store endpoint must be https")
         self._bucket = settings.s3_bucket
+        self._local = endpoint is not None
         self._client = client or boto3.client(
             "s3",
-            endpoint_url=settings.s3_endpoint_url,
+            endpoint_url=endpoint,
             region_name=settings.s3_region,
             aws_access_key_id=_secret(settings.s3_access_key),
             aws_secret_access_key=_secret(settings.s3_secret_key),
-            config=Config(retries={"max_attempts": 3}, s3={"addressing_style": "path"}),
+            config=Config(
+                retries={"max_attempts": 3}, s3={"addressing_style": "path"} if endpoint else {}
+            ),
         )
+
+    async def ensure_bucket(self) -> None:
+        """Create the bucket if it is missing. Local endpoints only: a production bucket belongs to
+        the infrastructure (encryption, versioning, policy), never to the application."""
+        if not self._local:
+            raise RuntimeError(
+                "buckets are created by infrastructure; this runs only against a local endpoint"
+            )
+        await asyncio.to_thread(self._ensure_bucket)
+
+    def _ensure_bucket(self) -> None:
+        try:
+            self._client.head_bucket(Bucket=self._bucket)
+        except Exception as exc:  # botocore's ClientError: the code says whether it is just absent
+            code = getattr(exc, "response", {}).get("Error", {}).get("Code")
+            if code not in {"404", "NoSuchBucket", "NotFound"}:
+                raise
+            self._client.create_bucket(Bucket=self._bucket)
 
     async def put(self, tenant_id: str, key: str, data: bytes) -> None:
         k = object_key(tenant_id, key)
