@@ -5,12 +5,13 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.models.ingest import RunResult
-from core.models.runs import Queue, RunScope
+from core.models.runs import Queue, RunInput, RunScope
 
 _INSERT = text(
     """
-    INSERT INTO ingestion_runs (run_id, tenant_id, queue, trace_id, outcome, created_at)
-    VALUES (:run_id, :tenant_id, :queue, :trace_id, 'pending', now())
+    INSERT INTO ingestion_runs (run_id, tenant_id, queue, trace_id, source_id, source_object_key,
+      outcome, created_at)
+    VALUES (:run_id, :tenant_id, :queue, :trace_id, :source_id, :key, 'pending', now())
     """
 )
 # SECURITY DEFINER function (migration 0011): a worker must read its scope BEFORE it can set a
@@ -21,13 +22,38 @@ _OUTCOME = text(
 )
 
 
-async def insert_run(
-    session: AsyncSession, *, run_id: UUID, tenant_id: str, queue: Queue, trace_id: UUID
+async def insert_run(  # noqa: PLR0913 - one row, every column required by name
+    session: AsyncSession,
+    *,
+    run_id: UUID,
+    tenant_id: str,
+    queue: Queue,
+    trace_id: UUID,
+    source_object_key: str,
+    source_id: UUID | None = None,
 ) -> None:
     await session.execute(
         _INSERT,
-        {"run_id": run_id, "tenant_id": tenant_id, "queue": queue.value, "trace_id": trace_id},
+        {
+            "run_id": run_id,
+            "tenant_id": tenant_id,
+            "queue": queue.value,
+            "trace_id": trace_id,
+            "source_id": source_id,
+            "key": source_object_key,
+        },
     )
+
+
+async def fetch_run_input(session: AsyncSession, run_id: UUID) -> RunInput | None:
+    """What a run says about its own input. Read under the run's scope, after the scope check."""
+    row = (
+        await session.execute(
+            text("SELECT source_id, source_object_key, mode FROM ingestion_runs WHERE run_id = :r"),
+            {"r": run_id},
+        )
+    ).first()
+    return None if row is None else RunInput(row.source_id, row.source_object_key, row.mode)
 
 
 async def fetch_run_scope(session: AsyncSession, run_id: UUID) -> RunScope | None:
@@ -63,3 +89,14 @@ async def touch_run_result(session: AsyncSession, res: RunResult) -> None:
     )
     if result.rowcount != 1:  # type: ignore[attr-defined]
         raise LookupError(f"ingestion run {res.run_id} not found: every run must be recorded")
+
+
+async def touch_run_error(session: AsyncSession, run_id: UUID, reason: str) -> None:
+    """A run that could not be applied says why, as a reason CODE (never document text)."""
+    await session.execute(
+        text(
+            "UPDATE ingestion_runs SET outcome = 'error', halt_reason = :r, finished_at = now() "
+            "WHERE run_id = :id"
+        ),
+        {"id": run_id, "r": reason},
+    )

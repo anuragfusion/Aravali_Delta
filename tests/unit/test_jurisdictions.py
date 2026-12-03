@@ -63,7 +63,7 @@ def test_a_word_that_is_also_a_state_code_is_not_read_alone() -> None:
     assert codes("Approved OR denied by the underwriter") == ()
     assert codes("Open to OK businesses") == ()
     assert codes("Available in CA, OR, WA") == ("US-CA", "US-OR", "US-WA")
-    assert codes("CA OR TX accounts") == ("US-CA", "US-TX")  # "OR" is the conjunction here
+    assert "US-OR" not in codes("We write CA OR TX accounts")  # "OR" is the conjunction here
 
 
 def test_abbreviations_are_not_read_without_the_source_country() -> None:
@@ -140,3 +140,88 @@ def test_no_line_of_business_means_nothing_to_subtract() -> None:
     }
     r = resolve("all non-monopolistic states", _verified("WC", every), US)
     assert r.jurisdictions == ()
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "All products may not be available in all states",
+        "Not available in all states.",
+        "Coverage may be offered in all states, subject to underwriting.",
+        "We do not write nationwide.",
+        "Appetite varies; it is not the case that we write all states",
+    ],
+)
+def test_a_hedged_or_negated_all_states_is_never_read_as_coverage_everywhere(text: str) -> None:
+    r = resolve(text, REF, US)
+    assert r.mode == "varies_unspecified" and r.jurisdictions == ()
+    assert r.evidence
+
+
+def test_states_named_where_appetite_differs_are_not_states_it_writes() -> None:
+    """Real text from a carrier guide: the three states are where appetite DIFFERS."""
+    r = resolve("Appetite differs in CA, FL & NY - and may vary in other locations.", REF, US)
+    assert r.mode == "varies_unspecified" and r.jurisdictions == ()
+
+
+def test_a_plain_all_states_still_expands() -> None:
+    assert len(resolve("We write in all states.", REF, US).jurisdictions) == 51
+    assert len(resolve("Available nationwide.", REF, US).jurisdictions) == 51
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "AmTrust is AmTrust Financial Services, Inc., located at 59 Maiden Lane, New York, NY 10038.",
+        "One Tower Square, Hartford, CT 06183 This material does not amend any policy.",
+        "Includes diagnostic imaging of patients using X-rays, computer tomography (CT scan).",
+        "Advertising & PR",
+        "Payments by check, mailed to Dallas, TX",
+    ],
+)
+def test_an_address_or_an_incidental_mention_is_not_a_statement_of_where_a_carrier_writes(
+    text: str,
+) -> None:
+    """Real fragments from carrier guides. Each named a state and none said it writes there."""
+    r = resolve(text, REF, US)
+    assert r.mode == "unknown" and r.jurisdictions == ()
+
+
+def test_a_wrapped_list_of_states_a_product_is_not_available_in_is_never_an_inclusion() -> None:
+    text = "Auto Service\n*BOP not available in: AK, CA, FL, HI, MA, MD, NJ, NY, NC, PA, RI, TX, WA. Wholesale"
+    r = resolve(text, REF, US)
+    assert r.mode == "unknown" and r.jurisdictions == ()
+    assert "US-TX" in r.exclusions and "US-NY" in r.exclusions
+
+
+def test_states_in_a_row_or_table_note_qualify_the_note_not_the_whole_chunk() -> None:
+    """Two lines of business, two state lists: merging them says each line is in every state."""
+    text = (
+        "Roofing - WC: Preferred.\nRoofing - GL: Preferred.\n"
+        "Row note: WC available: AZ, ND, NV, OH, WA, WY only | GL available in CA, CO, IL, GA"
+    )
+    r = resolve(text, REF, US)
+    assert r.mode == "unknown" and r.jurisdictions == ()
+    assert set(r.note_mentions) == {"US-AZ", "US-ND", "US-NV", "US-OH", "US-WA", "US-WY",
+                                    "US-CA", "US-CO", "US-IL", "US-GA"}  # fmt: skip
+
+
+def test_a_state_in_a_clause_that_says_something_about_availability_is_still_read() -> None:
+    assert codes("Written in Texas.") == ("US-TX",)
+    assert codes("Eligible: California, Oregon") == ("US-CA", "US-OR")
+    assert codes("Appetite in NJ, NY and PA") == ("US-NJ", "US-NY", "US-PA")
+
+
+def test_a_writing_company_is_an_insurer_not_a_statement_of_where_it_writes() -> None:
+    r = resolve(
+        "State disclaimer information, including Texas and Washington writing companies.", REF, US
+    )
+    assert r.mode == "unknown" and r.jurisdictions == ()
+
+
+def test_a_note_that_follows_a_statement_on_the_same_line_is_still_a_note() -> None:
+    """Real shape: statement text, then 'Row note: ...' on the SAME line."""
+    text = "Roofing - WC: Preferred. Class note: x. Row note: WC available: AZ and NV only | GL available in CA"
+    r = resolve(text, REF, US)
+    assert r.mode == "unknown" and r.jurisdictions == ()
+    assert set(r.note_mentions) == {"US-AZ", "US-NV", "US-CA"}

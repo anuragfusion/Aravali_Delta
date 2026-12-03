@@ -28,7 +28,7 @@ lint:
 
 test: infra
 	$(RUN) pytest tests/unit tests/integration tests/isolation \
-		--cov --cov-report=
+		--junitxml=.test-results/junit.xml --tb=long --cov --cov-report=
 	$(RUN) coverage report --include='core/*' --fail-under=90
 	$(RUN) coverage report --include='api/*,worker/*' --fail-under=70
 

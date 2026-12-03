@@ -6,6 +6,7 @@ from arq.connections import RedisSettings
 
 from core.config.settings import get_settings
 from core.models.runs import Queue
+from worker.jobs.ingest import ingest_job
 from worker.jobs.noop import noop_job
 from worker.resources import build_resources
 
@@ -28,7 +29,7 @@ async def _global_startup(ctx: dict[str, Any]) -> None:
 
 
 class TenantWorkerSettings:
-    functions = [noop_job]
+    functions = [noop_job, ingest_job]
     queue_name = Queue.TENANT.value
     on_startup = _tenant_startup
     on_shutdown = _shutdown
@@ -36,7 +37,7 @@ class TenantWorkerSettings:
 
 
 class GlobalWorkerSettings:
-    functions = [noop_job]
+    functions = [noop_job, ingest_job]
     queue_name = Queue.GLOBAL.value
     on_startup = _global_startup
     on_shutdown = _shutdown

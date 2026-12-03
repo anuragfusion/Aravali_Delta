@@ -1,0 +1,24 @@
+"""The ingestion job. Thin: everything it does is in core/ingest.py."""
+
+from typing import Any
+from uuid import UUID
+
+from arq import Retry
+
+from core.hashing.apply import SourceBusyError
+from core.ingest import IngestDeps, run_ingest
+from worker.resources import WorkerResources
+
+BUSY_RETRY_SECONDS = 60
+
+
+async def ingest_job(ctx: dict[str, Any], run_id: str) -> str:
+    """The payload is the run id and nothing else. A refusal returns "error" (retrying cannot
+    help); a busy source is retried later; anything unexpected is raised after it is recorded."""
+    res: WorkerResources = ctx["res"]
+    deps = IngestDeps(res.queue, res.engine, res.gateway, res.store, res.settings)
+    try:
+        result = await run_ingest(deps, UUID(run_id))
+    except SourceBusyError as busy:
+        raise Retry(defer=BUSY_RETRY_SECONDS) from busy
+    return result.outcome

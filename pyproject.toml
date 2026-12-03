@@ -3,7 +3,9 @@ name = "aravali"
 version = "0.1.0"
 description = "Carrier appetite retrieval service"
 requires-python = ">=3.12,<3.13"
-dependencies = []
+dependencies = [
+    "boto3>=1.44.18",
+]
 
 # core must not depend on fastapi, arq or boto3 (enforced by import-linter).
 [dependency-groups]
@@ -98,7 +100,14 @@ name = "core imports no framework, queue or cloud SDK"
 type = "forbidden"
 source_modules = ["core"]
 forbidden_modules = ["fastapi", "arq", "boto3"]
-# boto3 is allowed only inside core.storage (Phase G); add an ignore_imports line then.
+ignore_imports = ["core.storage.s3 -> boto3"]  # the one place boto3 may be imported
+
+[[tool.importlinter.contracts]]
+name = "boto3 is imported only by core.storage.s3"
+type = "forbidden"
+source_modules = ["api", "worker", "core"]
+forbidden_modules = ["boto3", "botocore"]
+ignore_imports = ["core.storage.s3 -> boto3", "core.storage.s3 -> botocore"]
 
 [[tool.importlinter.contracts]]
 name = "resolution is pure: no IO, no database, no model"

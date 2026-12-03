@@ -84,6 +84,15 @@ class Settings(BaseSettings):
     vision_max_tokens: int = 16000  # output room for a page-sized table read by a model
     cache_ttl_seconds: int = 3600  # a backstop only; correctness comes from the key
 
+    # Object storage (S3 or any S3-compatible store). Unset endpoint means AWS itself.
+    s3_endpoint_url: str | None = None
+    s3_bucket: str = "aravali"
+    s3_region: str = "us-east-1"
+    s3_access_key: SecretStr | None = None
+    s3_secret_key: SecretStr | None = None
+    max_pdf_bytes: int = 50 * 1024 * 1024  # an untrusted upload is refused above this, unread
+    max_pdf_pages: int = 400
+
     otel_endpoint: str | None = None
 
     task_models: dict[Task, TaskConfig] = Field(default_factory=_default_task_models)
