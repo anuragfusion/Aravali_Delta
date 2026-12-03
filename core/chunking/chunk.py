@@ -8,7 +8,7 @@ repeated key gets an occurrence counter in `slot_key` only.
 
 import re
 from collections import Counter
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from core.chunking.document import Analysis
 from core.chunking.split import split_prose
@@ -84,7 +84,7 @@ def table_chunks(
     m: Matrix, stmts: tuple[Statement, ...], cfg: ChunkConfig, seen: Counter[str]
 ) -> list[IncomingChunk]:
     if m.is_quarantined:
-        return [_quarantined_table(m, cfg, seen)]
+        return [replace(_quarantined_table(m, cfg, seen), page_start=m.page)]
     out = [_block(m, cfg, seen)]
     by_row: dict[int, list[Statement]] = {}
     for s in stmts:
@@ -97,7 +97,7 @@ def table_chunks(
         notes = [f"Table note: {f}" for f in m.footnotes]  # once per row chunk, not per cell
         text = "\n".join([*(s.text for s in row_stmts), *notes])
         out.append(_chunk((path, f"{path}|{seen[path]}", display), text, "table_row", cfg))
-    return out
+    return [replace(c, page_start=m.page) for c in out]
 
 
 @dataclass
@@ -143,6 +143,7 @@ def prose_chunks(
     """Text outside every table, as paragraphs under the heading above them."""
     out: list[IncomingChunk] = []
     heading, paras = "Document", []  # type: str, list[str]
+    start = 1  # the page the current heading's text began on (the citation page)
     for page in doc.pages:
         boxes = [m.box for m in a.matrices if m.page == page.number] + [
             b for m in a.matrices if m.page == page.number and m.legend for b in m.legend.text_boxes
@@ -154,24 +155,27 @@ def prose_chunks(
         prev_bottom = lines[0].top
         for ln in lines:
             if ln.height >= _BODY * body and len(ln.text) < 120:
-                out += _flush(heading, paras, cfg, seen)
-                heading, paras = ln.text, []
+                out += _flush(heading, paras, cfg, seen, start)
+                heading, paras, start = ln.text, [], page.number
             elif paras and ln.top - prev_bottom <= 0.6 * ln.height:
                 paras[-1] += " " + ln.text
             else:
+                if not paras:
+                    start = page.number
                 paras.append(ln.text)
             prev_bottom = ln.top + ln.height
-    return out + _flush(heading, paras, cfg, seen)
+    return out + _flush(heading, paras, cfg, seen, start)
 
 
 def _flush(
-    heading: str, paras: list[str], cfg: ChunkConfig, seen: Counter[str]
+    heading: str, paras: list[str], cfg: ChunkConfig, seen: Counter[str], page: int
 ) -> list[IncomingChunk]:
     out = []
     for text in split_prose(paras, cfg.chunk_tokens, cfg.overlap):
         path = f"{heading} > Text"
         seen[path] += 1
-        out.append(_chunk((path, f"{path}|{seen[path]}", heading), text, "prose", cfg))
+        chunk = _chunk((path, f"{path}|{seen[path]}", heading), text, "prose", cfg)
+        out.append(replace(chunk, page_start=page))
     return out
 
 
