@@ -1,0 +1,118 @@
+{
+ "AmTrust": {
+  "rows": 504,
+  "skipped": [],
+  "by_lob_and_level": {
+   "AUTO:acceptable": 39,
+   "AUTO:declined": 1,
+   "AUTO:target": 23,
+   "BOP:acceptable": 11,
+   "BOP:declined": 8,
+   "BOP:target": 44,
+   "CYBER:target": 63,
+   "EPLI:acceptable": 28,
+   "EPLI:declined": 1,
+   "EPLI:target": 34,
+   "IM:acceptable": 11,
+   "IM:declined": 4,
+   "IM:target": 48,
+   "PKG:acceptable": 18,
+   "PKG:target": 45,
+   "UMB:acceptable": 27,
+   "UMB:target": 36,
+   "WC:acceptable": 8,
+   "WC:target": 55
+  }
+ },
+ "biBERK": {
+  "rows": 1603,
+  "skipped": [],
+  "by_lob_and_level": {
+   "BOP:acceptable": 261,
+   "BOP:declined": 138,
+   "BOP:restricted": 2,
+   "EO:acceptable": 45,
+   "EO:declined": 17,
+   "EO:restricted": 7,
+   "EO:unknown": 332,
+   "GL:acceptable": 261,
+   "GL:declined": 139,
+   "GL:restricted": 1,
+   "WC:acceptable": 365,
+   "WC:declined": 3,
+   "WC:restricted": 32
+  }
+ },
+ "Chubb": {
+  "rows": 669,
+  "skipped": [],
+  "by_lob_and_level": {
+   "AUTO:restricted": 15,
+   "AUTO:target": 51,
+   "BOP:restricted": 33,
+   "BOP:target": 33,
+   "CRIME:restricted": 4,
+   "CRIME:target": 60,
+   "CRIME:unknown": 2,
+   "CYBER:restricted": 3,
+   "CYBER:target": 63,
+   "DO:restricted": 12,
+   "DO:target": 52,
+   "DO:unknown": 2,
+   "EO:target": 9,
+   "EPLI:restricted": 9,
+   "EPLI:target": 55,
+   "EPLI:unknown": 2,
+   "FIDUCIARY:restricted": 2,
+   "FIDUCIARY:target": 62,
+   "FIDUCIARY:unknown": 2,
+   "GL:restricted": 33,
+   "GL:target": 33,
+   "UMB:restricted": 22,
+   "UMB:target": 44,
+   "WC:restricted": 29,
+   "WC:target": 37
+  }
+ },
+ "CNA": {
+  "rows": 272,
+  "skipped": [],
+  "by_lob_and_level": {
+   "AUTO:restricted": 21,
+   "AUTO:target": 47,
+   "BOP:restricted": 1,
+   "BOP:target": 67,
+   "UMB:restricted": 2,
+   "UMB:target": 66,
+   "WC:restricted": 4,
+   "WC:target": 63,
+   "WC:unknown": 1
+  }
+ },
+ "Travelers": {
+  "rows": 2360,
+  "skipped": [],
+  "by_lob_and_level": {
+   "AUTO:declined": 69,
+   "AUTO:restricted": 57,
+   "AUTO:target": 306,
+   "AUTO:unknown": 40,
+   "BOP:declined": 94,
+   "BOP:restricted": 88,
+   "BOP:target": 251,
+   "BOP:unknown": 39,
+   "PKG:declined": 94,
+   "PKG:restricted": 88,
+   "PKG:target": 251,
+   "PKG:unknown": 39,
+   "UMB:declined": 93,
+   "UMB:restricted": 88,
+   "UMB:target": 252,
+   "UMB:unknown": 39,
+   "WC:declined": 68,
+   "WC:restricted": 111,
+   "WC:target": 253,
+   "WC:unknown": 40
+  }
+ }
+}

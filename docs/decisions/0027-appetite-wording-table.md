@@ -1,7 +1,11 @@
-# ADR 0027: appetite wording table (DRAFT: owner to confirm every row)
+# ADR 0027: appetite wording table
 
-Status: **proposed**. Nothing in code reads this table until the owner confirms it. Until then
-every label below maps to `unknown`, which is a coverage gap and never a guess.
+Status: **accepted as a working default, 2026-12-04** (owner: "use your proposed table"). The owner
+confirmed the table as proposed, not the carriers: every row is still an interpretation and stays in
+`docs/verify.md`. A label not in the table maps to `unknown`, a coverage gap and never a guess. Code:
+`core/enrichment/wording.py` (the table), `appetite_rows.py` (the mapper), `core/db/repositories/appetite.py`
+(writes with the chunk, same transaction; rows follow the chunk's state; reads join live chunks).
+A star footnote is the page's own `*...` line, else the table's notes.
 
 ## Why this exists
 

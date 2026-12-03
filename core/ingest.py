@@ -22,9 +22,14 @@ from core.chunking.version import versions_for
 from core.config.settings import Settings
 from core.db import AsyncEngine, plain_session
 from core.db.repositories import ledger, runs
-from core.db.repositories.reference import fetch_carrier_country, fetch_reference
+from core.db.repositories.reference import (
+    fetch_carrier_country,
+    fetch_carrier_name,
+    fetch_reference,
+)
 from core.db.repositories.sources import fetch_source
 from core.db.session import queue_session
+from core.enrichment.appetite_rows import attach_appetite
 from core.enrichment.embed import embed_new, embedding_identity
 from core.enrichment.reference import Context
 from core.enrichment.run import Env, KnownHashes, enrich_all
@@ -70,6 +75,7 @@ class Inputs:
     ref: Reference
     country: str | None
     known: KnownHashes
+    carrier_name: str | None = None
 
 
 # VERIFY: a tenant upload gets no authority; email is carrier_to_agency (docs/verify.md)
@@ -95,10 +101,11 @@ async def _load(deps: IngestDeps, run: RunScope) -> Inputs:
             raise IngestRefused("source_not_found")
         authority = authority_for(run.tenant_id, source.source_type)
         country = await fetch_carrier_country(s, source.carrier_id) if source.carrier_id else None
+        name = await fetch_carrier_name(s, source.carrier_id) if source.carrier_id else None
         live = frozenset(c.chunk_hash for c in await ledger.fetch_live_chunks(s, source.source_id))
         stuck = frozenset(await ledger.fetch_quarantined_hashes(s, source.source_id))
         ref = await fetch_reference(s)
-    return Inputs(run, given, source, authority, ref, country, KnownHashes(live, stuck))
+    return Inputs(run, given, source, authority, ref, country, KnownHashes(live, stuck), name)
 
 
 async def _read(deps: IngestDeps, run: RunScope, given: RunInput) -> bytes:
@@ -136,6 +143,9 @@ async def _prepare(deps: IngestDeps, data: bytes, inputs: Inputs) -> Prepared:
         deps.settings.classify_batch_size,
     )
     enriched = await enrich_all(chunks, inputs.known, env)
+    enriched, _ = attach_appetite(
+        enriched, inputs.carrier_name
+    )  # skipped cells: nothing is written
     # An embedding outage raises here, before the transaction: nothing is written (ADR 0003).
     vectors = await embed_new(
         deps.gateway, enriched, inputs.known, scope, deps.settings.embed_batch_size

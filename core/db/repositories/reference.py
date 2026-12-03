@@ -42,6 +42,23 @@ async def fetch_carrier_country(session: AsyncSession, carrier_id: UUID) -> str 
     return None if row is None else str(row[0])
 
 
+async def fetch_carrier_name(session: AsyncSession, carrier_id: UUID) -> str | None:
+    name = await session.scalar(
+        text("SELECT name FROM carriers WHERE carrier_id = :c"), {"c": carrier_id}
+    )
+    return None if name is None else str(name)
+
+
+async def upsert_lob(session: AsyncSession, rows: Sequence[dict[str, str]]) -> None:
+    await session.execute(
+        text(
+            "INSERT INTO lines_of_business (lob_code, name) VALUES (:code, :name) "
+            "ON CONFLICT (lob_code) DO UPDATE SET name = EXCLUDED.name"
+        ),
+        list(rows),
+    )
+
+
 async def upsert_carrier(session: AsyncSession, name: str, country: str) -> UUID:
     """One carrier per (name, country): found if it exists, created if not."""
     found = await session.scalar(
