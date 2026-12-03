@@ -11,15 +11,16 @@ from sqlalchemy.exc import IntegrityError
 from core.config.settings import DbRole, Settings
 from core.db import plain_session
 from tests.factories import make_chunk, make_document, make_source, make_tenant
+from tests.vectors import DECIDED, EMB, vectors_for
 
 pytestmark = pytest.mark.isolation
 
 VECTOR = """
 INSERT INTO vector_store (chunk_id, embedding_version, embedding_model, embedding, tenant_id,
   jurisdictions, jurisdiction_mode, authority_type, authority_rank, corpus_epoch,
-  is_expandable_scope, chunk_state, source_confirmed)
+  scope_resolution, chunk_state, source_confirmed)
 VALUES (:c, 'v1', 'model-x', '[0.1,0.2,0.3]'::halfvec, :t, ARRAY['US-TX'], 'explicit_inclusion',
-  :auth, :rank, 1, false, :state, :conf)
+  :auth, :rank, 1, 'expanded', :state, :conf)
 """
 
 
@@ -141,8 +142,20 @@ async def test_retiring_through_the_engine_removes_the_vector_first(
         "prose",
         "agency_sop",
         "unknown",
+        provenance=DECIDED,
     )
-    req = IngestRequest(run, src, "r2", "c2", (new,), "p1", "n1", datetime(2026, 1, 1, tzinfo=UTC))
+    req = IngestRequest(
+        run,
+        src,
+        "r2",
+        "c2",
+        (new,),
+        "p1",
+        "n1",
+        datetime(2026, 1, 1, tzinfo=UTC),
+        vectors=vectors_for([new]),
+        embedding=EMB,
+    )
     async with tenant_session(w["engines"][DbRole.TENANT], TenantContext(w["t"])) as s:
         res = await ingest(s, req, settings)
     assert (res.outcome, res.retired) == ("ok", 1)

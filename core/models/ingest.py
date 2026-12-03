@@ -1,5 +1,6 @@
 """Delta-engine types. Pure data: no ORM, no IO."""
 
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
 from typing import Any
@@ -116,6 +117,22 @@ class DocumentRow:
 
 
 @dataclass(frozen=True)
+class Embedding:
+    """What vector_store records for every vector: the model and OUR corpus generation."""
+
+    model: str
+    version: str
+
+
+@dataclass(frozen=True)
+class VectorInput:
+    """A chunk's vector and its lexical text, both made before the transaction opened."""
+
+    embedding: tuple[float, ...]
+    lexical: str
+
+
+@dataclass(frozen=True)
 class IngestRequest:
     """One crawl or upload, fully prepared. Parsing, enrichment and embedding happened BEFORE
     the transaction opened; nothing in the apply step calls a model."""
@@ -131,6 +148,11 @@ class IngestRequest:
     not_modified: bool = False  # Gate 0: a 304 is positive evidence the document is unchanged
     etag: str | None = None
     last_modified: str | None = None
+    # chunk_hash -> vector. A chunk that would go live without one is quarantined, so "live" always
+    # means "has a vector" (docs/decisions/0022). Defaults are empty on purpose: forgetting them fails
+    # closed instead of writing live chunks nobody can find.
+    vectors: Mapping[str, VectorInput] = field(default_factory=dict)
+    embedding: Embedding | None = None
 
 
 @dataclass(frozen=True)
@@ -190,3 +212,31 @@ class NewDocument:
     content_hash: str
     revision: int
     now: datetime
+
+
+SCOPES = frozenset({"expanded", "blocked_on_reference", "unknown"})
+
+
+def initial_state(chunk: IncomingChunk, has_vector: bool) -> tuple[str, str | None]:
+    """Invariant 6: a chunk that cannot be live is quarantined WITH a reason, never written with
+    nulls. Level-2 content stays quarantined until a human confirms it (invariant 19). A chunk that
+    would be live but has no vector is quarantined too: live means searchable."""
+    if chunk.is_quarantined:
+        return "quarantined", chunk.quarantine_reason or "enrichment_failed"
+    if chunk.authority_type == "carrier_to_agency":
+        return "quarantined", "awaiting_human_confirmation"
+    if chunk.jurisdiction_mode is None:
+        return "quarantined", "enrichment_missing"
+    scope = (chunk.provenance.get("scope_resolution") or {}).get("value")
+    if scope not in SCOPES:
+        return "quarantined", "enrichment_missing: scope_resolution"
+    if (scope == "expanded") != bool(chunk.jurisdictions):  # the database would refuse it (0021)
+        return "quarantined", "enrichment_failed: scope_mismatch"
+    if not has_vector:
+        return "quarantined", "enrichment_missing: embedding"
+    return "live", None
+
+
+def will_be_live(chunk: IncomingChunk) -> bool:
+    """True if the chunk would go live once it has a vector: the ones worth embedding."""
+    return initial_state(chunk, True)[0] == "live"

@@ -22,6 +22,9 @@ class FakeLitellm:
         self.fail_delete = False
         self.fail_register = False
         self.calls: list[tuple[str, str]] = []
+        self.embed_calls: list[int] = []
+        self.fail_embed = False
+        self.embed_dim = 1024
 
     def client(self) -> httpx.AsyncClient:
         return httpx.AsyncClient(transport=httpx.MockTransport(self.handler))
@@ -39,6 +42,8 @@ class FakeLitellm:
             return self._delete(body)
         if path == "/v1/chat/completions":
             return self._chat(body)
+        if path == "/v1/embeddings":
+            return self._embed(body)
         return httpx.Response(404, json={"error": "unknown"})
 
     def _new(self, body: dict[str, Any]) -> httpx.Response:
@@ -54,6 +59,17 @@ class FakeLitellm:
         if self.models.pop(body["id"], None) is None:
             return httpx.Response(400, json={"error": "Model not found"})
         return httpx.Response(200, json={"message": "deleted"})
+
+    def _embed(self, body: dict[str, Any]) -> httpx.Response:
+        """One vector per input, as many dimensions as the settings say (the gateway checks)."""
+        self.embed_calls.append(len(body["input"]))
+        if self.fail_embed:
+            return httpx.Response(500, text="embedding provider down")
+        dim = self.embed_dim
+        data = [{"embedding": [0.01 * (i + 1)] * dim} for i, _ in enumerate(body["input"])]
+        return httpx.Response(
+            200, json={"data": data, "model": "embed", "usage": {"prompt_tokens": 3}}
+        )
 
     def _chat(self, body: dict[str, Any]) -> httpx.Response:
         for params in self.models.values():

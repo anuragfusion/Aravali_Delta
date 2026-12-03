@@ -33,6 +33,8 @@ _REVIEW = {
     "wrong_state": (409, "this item is not waiting for review"),
     "no_mode": (409, "this item has no jurisdiction yet, so it cannot go live"),
     "no_reviewer": (403, "the reviewer is not identified"),
+    "no_scope": (409, "this item has no scope decision yet, so it cannot go live"),
+    "no_vector": (503, "no embedding was produced, so nothing was confirmed"),
 }
 
 

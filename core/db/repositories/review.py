@@ -1,6 +1,7 @@
 """The reviewer path's database side. Every transition goes through a SECURITY DEFINER function
 (migration 0019); there is deliberately no UPDATE of the confirmation columns anywhere else."""
 
+from dataclasses import dataclass
 from uuid import UUID
 
 from sqlalchemy import text
@@ -46,8 +47,49 @@ async def _call(session: AsyncSession, fn: str, target: UUID, reviewer: str) -> 
     return str(row)
 
 
-async def touch_confirm_chunk(session: AsyncSession, chunk_id: UUID, reviewer: str) -> str:
-    return await _call(session, "review_confirm_chunk", chunk_id, reviewer)
+@dataclass(frozen=True)
+class ConfirmVector:
+    """A confirmed level-2 chunk becomes live TOGETHER with this vector, or not at all."""
+
+    literal: str  # "[0.1,0.2,...]"
+    model: str
+    version: str
+    lexical: str
+
+
+async def fetch_confirm_input(
+    session: AsyncSession, chunk_id: UUID
+) -> tuple[str, str, bool] | None:
+    """(stable_path, text, awaiting) of a chunk this tenant can see: what has to be embedded first,
+    and whether it is waiting for review at all (so a rejected one is not embedded for nothing)."""
+    row = (
+        await session.execute(
+            text(
+                "SELECT stable_path, text, (state = 'quarantined' AND quarantine_reason = "
+                "'awaiting_human_confirmation') FROM chunk_ledger WHERE chunk_id = :c"
+            ),
+            {"c": chunk_id},
+        )
+    ).first()
+    return None if row is None else (row[0], row[1], bool(row[2]))
+
+
+async def touch_confirm_chunk(
+    session: AsyncSession, chunk_id: UUID, reviewer: str, vec: ConfirmVector | None
+) -> str:
+    """Without a vector the database answers 'no_vector' and changes nothing."""
+    row = await session.scalar(
+        text("SELECT review_confirm_chunk(:c, :r, :v, :m, :ver, :lex)"),
+        {
+            "c": chunk_id,
+            "r": reviewer,
+            "v": vec.literal if vec else None,
+            "m": vec.model if vec else None,
+            "ver": vec.version if vec else None,
+            "lex": vec.lexical if vec else None,
+        },
+    )
+    return str(row)
 
 
 async def touch_reject_chunk(session: AsyncSession, chunk_id: UUID, reviewer: str) -> str:

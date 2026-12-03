@@ -25,13 +25,20 @@ from core.db.repositories import ledger, runs
 from core.db.repositories.reference import fetch_carrier_country, fetch_reference
 from core.db.repositories.sources import fetch_source
 from core.db.session import queue_session
+from core.enrichment.embed import embed_new, embedding_identity
 from core.enrichment.reference import Context
 from core.enrichment.run import Env, KnownHashes, enrich_all
 from core.hashing.apply import SourceBusyError, ingest
 from core.hashing.hashes import content_hash, raw_hash
 from core.llm.client import CallScope
 from core.models.context import GLOBAL
-from core.models.ingest import IncomingChunk, IngestRequest, IngestResult, SourceRow
+from core.models.ingest import (
+    IncomingChunk,
+    IngestRequest,
+    IngestResult,
+    SourceRow,
+    VectorInput,
+)
 from core.models.reference import Reference
 from core.models.runs import Queue, RunInput, RunScope, ScopeError, check_run_scope
 from core.observability.trace import bind_trace
@@ -106,9 +113,14 @@ async def _read(deps: IngestDeps, run: RunScope, given: RunInput) -> bytes:
     return data
 
 
-async def _prepare(
-    deps: IngestDeps, data: bytes, inputs: Inputs
-) -> tuple[Any, list[IncomingChunk]]:
+@dataclass(frozen=True)
+class Prepared:
+    doc: Any
+    chunks: list[IncomingChunk]
+    vectors: dict[str, VectorInput]
+
+
+async def _prepare(deps: IngestDeps, data: bytes, inputs: Inputs) -> Prepared:
     doc, analysis = await asyncio.to_thread(read_pdf, data)  # blocking: LiteParse and a render
     # VERIFY: the page limit is checked after parsing, the byte limit before (docs/verify.md)
     if len(doc.pages) > deps.settings.max_pdf_pages:
@@ -116,30 +128,38 @@ async def _prepare(
     chunks = chunk_document(doc, analysis, ChunkConfig(inputs.authority), boilerplate(doc))
     if not chunks:
         raise IngestRefused("no_chunks")
+    scope = CallScope(inputs.run.tenant_id, str(inputs.run.trace_id))
     env = Env(
         deps.gateway,
         inputs.ref,
         Context(country=inputs.country),
-        CallScope(inputs.run.tenant_id, str(inputs.run.trace_id)),
+        scope,
         deps.settings.classify_batch_size,
     )
-    return doc, await enrich_all(chunks, inputs.known, env)
+    enriched = await enrich_all(chunks, inputs.known, env)
+    # An embedding outage raises here, before the transaction: nothing is written (ADR 0003).
+    vectors = await embed_new(
+        deps.gateway, enriched, inputs.known, scope, deps.settings.embed_batch_size
+    )
+    return Prepared(doc, enriched, vectors)
 
 
 def _request(
-    data: bytes, doc: Any, chunks: list[IncomingChunk], inputs: Inputs, now: datetime
+    data: bytes, prepared: Prepared, inputs: Inputs, deps: IngestDeps, now: datetime
 ) -> IngestRequest:
-    v = versions_for(doc)
-    body = "|".join(c.chunk_hash for c in chunks)  # boilerplate never counts as a change
+    v = versions_for(prepared.doc)
+    body = "|".join(c.chunk_hash for c in prepared.chunks)  # boilerplate never counts as a change
     return IngestRequest(
         inputs.run.run_id,
         inputs.source.source_id,
         raw_hash(data),
         content_hash(body),
-        tuple(chunks),
+        tuple(prepared.chunks),
         v.parser,
         v.normaliser,
         now,
+        vectors=prepared.vectors,
+        embedding=embedding_identity(deps.settings),
     )
 
 
@@ -162,8 +182,8 @@ async def run_ingest(deps: IngestDeps, run_id: UUID, now: datetime | None = None
     try:
         inputs = await _load(deps, run)
         data = await _read(deps, run, inputs.given)
-        doc, chunks = await _prepare(deps, data, inputs)
-        request = _request(data, doc, chunks, inputs, now or datetime.now(UTC))
+        prepared = await _prepare(deps, data, inputs)
+        request = _request(data, prepared, inputs, deps, now or datetime.now(UTC))
         async with queue_session(deps.engine, deps.queue, run.tenant_id) as s:
             return await ingest(s, request, deps.settings)
     except IngestRefused as refusal:
