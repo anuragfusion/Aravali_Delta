@@ -1,0 +1,37 @@
+"""The ingest job turns a transient gateway failure into an arq Retry, not a dead run."""
+
+from typing import Any
+from uuid import uuid4
+
+import pytest
+from arq import Retry
+
+import worker.jobs.ingest as job
+from core.llm.errors import GatewayError
+from core.models.ingest import IngestResult
+
+pytestmark = pytest.mark.unit
+
+
+class Res:
+    queue, engine, gateway, store, settings = None, None, None, None, None
+
+
+async def test_a_gateway_failure_is_retried_later_not_left_as_a_failed_run(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    async def down(*_: Any, **__: Any) -> IngestResult:
+        raise GatewayError("classify call failed: HTTPStatusError")
+
+    monkeypatch.setattr(job, "run_ingest", down)
+    with pytest.raises(Retry) as err:
+        await job.ingest_job({"res": Res()}, str(uuid4()))
+    assert err.value.defer_score == job.GATEWAY_RETRY_SECONDS * 1000
+
+
+async def test_a_finished_run_returns_its_outcome(monkeypatch: pytest.MonkeyPatch) -> None:
+    async def ok(*_: Any, **__: Any) -> IngestResult:
+        return IngestResult("ok")
+
+    monkeypatch.setattr(job, "run_ingest", ok)
+    assert await job.ingest_job({"res": Res()}, str(uuid4())) == "ok"

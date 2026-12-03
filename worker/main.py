@@ -36,6 +36,7 @@ class TenantWorkerSettings:
     functions = [noop_job, ingest_job]
     queue_name = Queue.TENANT.value
     job_timeout = get_settings().ingest_job_timeout_seconds
+    max_jobs = get_settings().ingest_max_jobs
     on_startup = _tenant_startup
     on_shutdown = _shutdown
     redis_settings = RedisSettings.from_dsn(get_settings().redis_queue_url)
@@ -45,6 +46,7 @@ class GlobalWorkerSettings:
     functions = [noop_job, ingest_job]
     queue_name = Queue.GLOBAL.value
     job_timeout = get_settings().ingest_job_timeout_seconds
+    max_jobs = get_settings().ingest_max_jobs
     on_startup = _global_startup
     on_shutdown = _shutdown
     redis_settings = RedisSettings.from_dsn(get_settings().redis_queue_url)

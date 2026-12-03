@@ -64,6 +64,8 @@ class Settings(BaseSettings):
     litellm_url: str
     litellm_master_key: SecretStr
     llm_timeout_seconds: float = 60.0
+    llm_attempts: int = 3  # tries per gateway call; the provider drops a connection now and then
+    llm_retry_backoff_seconds: float = 2.0  # waits 2 s, then 4 s
     key_rpm_limit: int = 60
     key_daily_budget_usd: Decimal = Decimal("5.00")
 
@@ -82,6 +84,9 @@ class Settings(BaseSettings):
     embedding_model: str = ""
     embedding_version: str = "e1"
     embed_batch_size: int = 64
+    ingest_max_jobs: int = (
+        3  # arq's 10 at once makes the provider drop connections under the classifiers
+    )
     ingest_job_timeout_seconds: int = (
         1800  # arq's default 300 s cancels a big guide embedding on CPU
     )
@@ -97,6 +102,9 @@ class Settings(BaseSettings):
     halt_min_live_chunks: int = 20
     retire_confirmations: int = 2
     crawl_interval_seconds: int = 21600
+    classify_max_tokens: int = (
+        2000  # a 20-row tag batch needs ~200; a runaway reply must be cut off
+    )
     vision_max_tokens: int = 16000  # output room for a page-sized table read by a model
     cache_ttl_seconds: int = 3600  # a backstop only; correctness comes from the key
 
