@@ -1,7 +1,8 @@
 """Delta-engine types. Pure data: no ORM, no IO."""
 
 from dataclasses import dataclass, field
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
+from typing import Any
 from uuid import UUID
 
 
@@ -45,6 +46,15 @@ class IncomingChunk:
     jurisdictions: tuple[str, ...] = ()
     is_quarantined: bool = False
     quarantine_reason: str | None = None
+    # what enrichment determined (docs/05). `provenance` is {field: {value, method, confidence,
+    # evidence_span}}; page_start is the citation page (invariant 11).
+    page_start: int | None = None
+    effective_date: date | None = None
+    effective_date_is_inferred: bool = False
+    jurisdiction_expression: str | None = None
+    jurisdiction_exclusions: tuple[str, ...] = ()
+    mode_inherited: bool = False
+    provenance: dict[str, Any] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)

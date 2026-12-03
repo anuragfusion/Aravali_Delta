@@ -1,5 +1,6 @@
 """chunk_ledger writes for the delta engine. Nothing here deletes: retire and supersede only."""
 
+import json
 from datetime import datetime
 from uuid import UUID
 
@@ -41,9 +42,12 @@ async def insert_chunk(session: AsyncSession, new: NewChunk) -> None:
               first_document_id, last_seen_document_id, chunk_hash, stable_path, display_path,
               ordinal, slot_key, text, token_count, chunk_kind, jurisdictions, jurisdiction_mode,
               authority_type, authority_rank, state, quarantine_reason, parser_version,
-              normaliser_version, revision, first_seen_at, last_seen_at)
+              normaliser_version, revision, first_seen_at, last_seen_at, page_start, effective_date,
+              effective_date_is_inferred, jurisdiction_expression, jurisdiction_exclusions,
+              mode_inherited, provenance)
             VALUES (:id, :t, :lin, :s, :d, :d, :h, :sp, :dp, :o, :slot, :txt, :tok, :kind,
-              CAST(:jur AS text[]), :mode, :auth, :rank, :state, :reason, :pv, :nv, :rev, :n, :n)
+              CAST(:jur AS text[]), :mode, :auth, :rank, :state, :reason, :pv, :nv, :rev, :n, :n, :page,
+              :eff, :eff_inf, :expr, CAST(:excl AS text[]), :inh, CAST(:prov AS jsonb))
             """
         ),
         {
@@ -70,6 +74,13 @@ async def insert_chunk(session: AsyncSession, new: NewChunk) -> None:
             "nv": new.versions.normaliser,
             "rev": new.revision,
             "n": new.now,
+            "page": c.page_start,
+            "eff": c.effective_date,
+            "eff_inf": c.effective_date_is_inferred,
+            "expr": c.jurisdiction_expression,
+            "excl": list(c.jurisdiction_exclusions) or None,
+            "inh": c.mode_inherited,
+            "prov": json.dumps(c.provenance, sort_keys=True, default=str),
         },
     )
 

@@ -1,0 +1,55 @@
+"""Tiers 1 and 2 applied to one chunk. No model, no IO: the same text always gives the same chunk."""
+
+from dataclasses import replace
+
+from core.enrichment.jurisdictions import Resolved, resolve
+from core.enrichment.provenance import Prov, to_json
+from core.enrichment.reference import Context, Reference
+from core.enrichment.required import missing_fields
+from core.enrichment.tier1_structural import structural
+from core.enrichment.tier2_dictionary import find_class_codes, find_effective_date
+from core.models.ingest import IncomingChunk
+
+
+def _mode_prov(r: Resolved) -> dict[str, Prov]:
+    """Mode and array are determined by rule, so confidence is 1.0 for the rule, not the reading:
+    the span is what lets a person check it."""
+    out = {"jurisdiction_mode": Prov(r.mode, "pattern", 1.0, r.evidence)}
+    out["jurisdictions"] = Prov(list(r.jurisdictions), "pattern", 1.0, r.evidence)
+    if r.note:
+        out["jurisdiction_expansion"] = Prov(f"not expanded: {r.note}", "pattern", 1.0, r.evidence)
+    return out
+
+
+def enrich(chunk: IncomingChunk, ref: Reference, ctx: Context) -> IncomingChunk:
+    """Fill what tiers 1 and 2 can determine. A chunk already quarantined stays as it is; a chunk
+    still missing a required value is quarantined with the names of what is missing."""
+    if chunk.is_quarantined:
+        return chunk
+    r = resolve(chunk.text, ref, ctx)
+    prov = structural(chunk, ctx) | _mode_prov(r)
+    found = find_effective_date(chunk.text)
+    inferred = found is None and ctx.document_date is not None
+    when = found or ctx.document_date
+    if when:
+        prov["effective_date"] = Prov(
+            when[0].isoformat(), "pattern", 1.0 if found else 0.6, when[1]
+        )
+    if codes := find_class_codes(chunk.text):
+        prov["class_codes"] = Prov(codes, "pattern", 1.0)
+    done = replace(
+        chunk,
+        jurisdictions=r.jurisdictions,
+        jurisdiction_mode=r.mode,
+        jurisdiction_expression=r.expression,
+        jurisdiction_exclusions=r.exclusions,
+        effective_date=when[0] if when else None,
+        effective_date_is_inferred=inferred,
+        provenance=to_json(prov),
+    )
+    missing = missing_fields(done)
+    if missing:
+        return replace(
+            done, is_quarantined=True, quarantine_reason=f"enrichment_failed: {', '.join(missing)}"
+        )
+    return done
