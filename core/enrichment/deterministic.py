@@ -2,7 +2,7 @@
 
 from dataclasses import replace
 
-from core.enrichment.jurisdictions import Resolved, resolve
+from core.enrichment.jurisdictions import NOT_VERIFIED, Resolved, resolve
 from core.enrichment.provenance import Prov, to_json
 from core.enrichment.reference import Context, Reference
 from core.enrichment.required import missing_fields
@@ -11,11 +11,22 @@ from core.enrichment.tier2_dictionary import find_class_codes, find_effective_da
 from core.models.ingest import IncomingChunk
 
 
+# VERIFY: only an unverified reference value is "blocked_on_reference" (docs/verify.md)
+def scope_resolution(r: Resolved) -> str:
+    """expanded: the array is filled. blocked_on_reference: empty ONLY because a reference value is
+    NULL, so it can be run again the day it is verified: that list is the work queue. unknown: empty
+    and nothing a reference value can change (varies, unstated, an unreadable exception, no line)."""
+    if r.jurisdictions:
+        return "expanded"
+    return "blocked_on_reference" if r.note == NOT_VERIFIED else "unknown"
+
+
 def _mode_prov(r: Resolved) -> dict[str, Prov]:
     """Mode and array are determined by rule, so confidence is 1.0 for the rule, not the reading:
     the span is what lets a person check it."""
     out = {"jurisdiction_mode": Prov(r.mode, "pattern", 1.0, r.evidence)}
     out["jurisdictions"] = Prov(list(r.jurisdictions), "pattern", 1.0, r.evidence)
+    out["scope_resolution"] = Prov(scope_resolution(r), "pattern", 1.0, r.evidence)
     if r.note_mentions:  # kept for whoever reads the note's own line of business later
         out["jurisdiction_note_mentions"] = Prov(list(r.note_mentions), "pattern", 1.0, None)
     if r.note:

@@ -2,6 +2,8 @@
 provider is billed: the point is that a bad key is refused with a safe reason and leaves nothing
 behind in the proxy or the database."""
 
+from typing import Any
+
 import httpx
 import pytest
 import pytest_asyncio
@@ -67,3 +69,43 @@ async def test_an_invalid_openai_key_is_refused_safely_and_leaves_nothing(
         "/v1/tenant/models", headers={"Authorization": "Bearer " + token_for(settings, tenant)}
     )
     assert rows.json() == []
+
+
+async def test_the_configured_embedding_model_is_what_the_real_gateway_runs(
+    settings: Settings,
+) -> None:
+    """The one check that can fail for a real reason: settings and ops/litellm/config.yaml agree."""
+    if not await proxy_up(settings):
+        pytest.skip("LiteLLM proxy is not running")
+    from core.llm.embedding_check import assert_embedding_model
+
+    async with httpx.AsyncClient() as http:
+        await assert_embedding_model(http, settings)
+
+
+async def test_a_real_embedding_survives_the_text_literal_into_a_halfvec(
+    settings: Settings, engines: Any
+) -> None:
+    """Real model output has tiny values (1e-05) and 1024 dimensions: the literal must round-trip."""
+    if not await proxy_up(settings):
+        pytest.skip("LiteLLM proxy is not running")
+    from sqlalchemy import text
+
+    from core.db.repositories.vectors import vector_literal
+    from core.llm.client import CallScope, LlmGateway
+    from core.models.ids import uuid7
+
+    async def drop(_: object) -> None:
+        return None
+
+    async with httpx.AsyncClient() as http:
+        gateway = LlmGateway(settings, http, drop)  # type: ignore[arg-type]
+        (vec,) = await gateway.llm_embed(
+            ["roofing contractors general liability"], CallScope("GLOBAL", str(uuid7()))
+        )
+    assert len(vec) == settings.embed_dim
+    async with plain_session(engines[DbRole.SERVICE]) as s:
+        dims = await s.scalar(
+            text("SELECT vector_dims(CAST(:v AS halfvec))"), {"v": vector_literal(vec)}
+        )
+    assert dims == settings.embed_dim

@@ -33,7 +33,9 @@ from core.models.ingest import (
     NewDocument,
     RunResult,
     SourceRow,
+    VectorInput,
     Versions,
+    initial_state,
 )
 
 
@@ -53,25 +55,20 @@ class _Run:
     inserted: int = 0
     retired: int = 0
     touched: int = 0
+    live_new: list[tuple[UUID, VectorInput]] = field(default_factory=list)
 
     def __post_init__(self) -> None:
         self.versions = Versions(self.req.parser_version, self.req.normaliser_version)
 
 
-def _initial_state(chunk: IncomingChunk) -> tuple[str, str | None]:
-    """Invariant 6: a chunk that cannot be live is quarantined WITH a reason, never written with
-    nulls. Level-2 content stays quarantined until a human confirms it (invariant 19)."""
-    if chunk.is_quarantined:
-        return "quarantined", chunk.quarantine_reason or "enrichment_failed"
-    if chunk.authority_type == "carrier_to_agency":
-        return "quarantined", "awaiting_human_confirmation"
-    if chunk.jurisdiction_mode is None:
-        return "quarantined", "enrichment_missing"
-    return "live", None
+def _state(r: "_Run", chunk: IncomingChunk) -> tuple[str, str | None]:
+    """The state this chunk will be written in. Live needs a vector AND the embedding that made it."""
+    has_vector = r.req.embedding is not None and chunk.chunk_hash in r.req.vectors
+    return initial_state(chunk, has_vector)
 
 
 async def _insert(r: _Run, chunk: IncomingChunk, lineage: UUID, revision: int) -> tuple[UUID, str]:
-    state, reason = _initial_state(chunk)
+    state, reason = _state(r, chunk)
     if state == "quarantined" and chunk.chunk_hash in r.quarantined:
         return uuid7(), "skipped"  # already quarantined by an earlier crawl: no duplicate row
     chunk_id = uuid7()
@@ -90,6 +87,8 @@ async def _insert(r: _Run, chunk: IncomingChunk, lineage: UUID, revision: int) -
     )
     await ledger.insert_chunk(r.session, new)
     await ledger.touch_retire_failed_attempts(r.session, new)
+    if state == "live":
+        r.live_new.append((chunk_id, r.req.vectors[chunk.chunk_hash]))
     if state == "quarantined" and not (reason or "").startswith("enrichment_"):
         r.quarantined.add(chunk.chunk_hash)
     r.inserted += 1
@@ -97,7 +96,7 @@ async def _insert(r: _Run, chunk: IncomingChunk, lineage: UUID, revision: int) -
 
 
 async def _replace(r: _Run, old: LiveChunk, new: IncomingChunk) -> None:
-    if _initial_state(new)[0] == "quarantined":  # never retire on a quarantined replacement
+    if _state(r, new)[0] == "quarantined":  # never retire on a quarantined replacement
         await _insert(r, new, old.lineage_id, old.revision + 1)
         await ledger.touch_stale(r.session, [old.chunk_id])
         return
@@ -181,7 +180,13 @@ async def _changed(r: _Run, live: list[LiveChunk], latest: DocumentRow | None) -
     for gone in delta.absent:
         await _absence(r, gone)
     if r.inserted or r.retired:
-        await ledger.touch_corpus_epoch(r.session, _epoch_scope(r.source), r.source.tenant_id)
+        epoch = await ledger.touch_corpus_epoch(
+            r.session, _epoch_scope(r.source), r.source.tenant_id
+        )
+        if (
+            r.live_new and r.req.embedding is not None
+        ):  # every live chunk written here is searchable
+            await vectors.insert_vectors(r.session, r.live_new, r.req.embedding, epoch)
     await src.touch_source_changed(
         r.session, r.source.source_id, r.req.now, r.req.etag, r.req.last_modified
     )

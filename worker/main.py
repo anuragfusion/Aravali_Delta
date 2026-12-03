@@ -5,6 +5,7 @@ from typing import Any
 from arq.connections import RedisSettings
 
 from core.config.settings import get_settings
+from core.llm.embedding_check import wait_for_embedding_model
 from core.models.runs import Queue
 from worker.jobs.ingest import ingest_job
 from worker.jobs.noop import noop_job
@@ -12,7 +13,10 @@ from worker.resources import build_resources
 
 
 async def _startup(queue: Queue, ctx: dict[str, Any]) -> None:
-    ctx["res"] = build_resources(get_settings(), queue)
+    settings = get_settings()
+    ctx["res"] = build_resources(settings, queue)
+    # Fails the worker (loudly, before any job) if the gateway runs another embedding model.
+    await wait_for_embedding_model(ctx["res"].http, settings)
 
 
 async def _shutdown(ctx: dict[str, Any]) -> None:

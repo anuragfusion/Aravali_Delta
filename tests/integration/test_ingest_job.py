@@ -201,3 +201,127 @@ async def test_a_run_with_no_source_is_refused_with_its_reason(
     run = await start_run(engines, store, tenant=GLOBAL, queue=Queue.GLOBAL, source=None)
     result = await run_ingest(deps(engines, settings, Queue.GLOBAL, store, gw), run)
     assert result.halt_reason == "run_has_no_source"
+
+
+async def vectors_of(engines: Any, source: Any) -> list[Any]:
+    return await q(
+        engines,
+        "SELECT count(*), count(DISTINCT embedding_version), min(embedding_model), min(scope_resolution)"
+        " FROM vector_store WHERE chunk_id IN (SELECT chunk_id FROM chunk_ledger WHERE source_id = :s)",
+        s=source,
+    )
+
+
+async def test_editing_one_row_makes_one_classify_call_and_one_embed_call(
+    engines: Any, settings: Settings, docs: dict[bytes, Any]
+) -> None:
+    """The Phase D criterion, complete: calls follow what changed, not the size of the document."""
+    docs[b"v1"], docs[b"v2"] = table_document(), table_document(edit=7)
+    tenant, source = await world(engines)
+    store, gw = MemStore(), CountingClassifier()
+    d = deps(engines, settings, Queue.GLOBAL, store, gw)
+    await run_ingest(
+        d, await start_run(engines, store, tenant=tenant, queue=Queue.GLOBAL, source=source)
+    )
+    first = await q(
+        engines,
+        "SELECT count(*) FROM chunk_ledger WHERE source_id = :s AND state = 'live'",
+        s=source,
+    )
+    assert sum(gw.embed_calls) == first[0][0] and max(gw.embed_calls) <= settings.embed_batch_size
+    gw.calls.clear()
+    gw.embed_calls.clear()
+    await run_ingest(
+        d,
+        await start_run(
+            engines, store, tenant=tenant, queue=Queue.GLOBAL, source=source, data=b"v2"
+        ),
+    )
+    assert (gw.calls, gw.embed_calls) == ([1], [1])
+    live = await q(
+        engines,
+        "SELECT count(*) FROM chunk_ledger WHERE source_id = :s AND state = 'live'",
+        s=source,
+    )
+    assert (await vectors_of(engines, source))[0][0] == live[0][
+        0
+    ]  # one vector per live chunk, no orphan
+
+
+async def test_a_second_identical_run_embeds_nothing(
+    engines: Any, settings: Settings, docs: dict[bytes, Any]
+) -> None:
+    docs[b"v1"] = table_document(5)
+    tenant, source = await world(engines)
+    store, gw = MemStore(), CountingClassifier()
+    d = deps(engines, settings, Queue.GLOBAL, store, gw)
+    await run_ingest(
+        d, await start_run(engines, store, tenant=tenant, queue=Queue.GLOBAL, source=source)
+    )
+    gw.embed_calls.clear()
+    await run_ingest(
+        d, await start_run(engines, store, tenant=tenant, queue=Queue.GLOBAL, source=source)
+    )
+    assert gw.embed_calls == []
+
+
+async def test_every_vector_names_the_configured_model_and_version(
+    engines: Any, settings: Settings, docs: dict[bytes, Any]
+) -> None:
+    docs[b"v1"] = table_document(3)
+    tenant, source = await world(engines)
+    store, gw = MemStore(), CountingClassifier()
+    await run_ingest(
+        deps(engines, settings, Queue.GLOBAL, store, gw),
+        await start_run(engines, store, tenant=tenant, queue=Queue.GLOBAL, source=source),
+    )
+    count, versions, model, scope = (await vectors_of(engines, source))[0]
+    assert count > 3 and versions == 1 and model == settings.embedding_model and scope == "unknown"
+
+
+async def test_an_embedding_outage_writes_nothing_and_the_run_says_why(
+    engines: Any, settings: Settings, docs: dict[bytes, Any]
+) -> None:
+    """`embed` has no fallback: the job fails before the transaction and the queue retries it."""
+    from core.llm.errors import GatewayError
+
+    docs[b"v1"] = table_document(3)
+    tenant, source = await world(engines)
+    store, gw = MemStore(), CountingClassifier()
+    gw.embed_fails = True
+    run = await start_run(engines, store, tenant=tenant, queue=Queue.GLOBAL, source=source)
+    with pytest.raises(GatewayError):
+        await run_ingest(deps(engines, settings, Queue.GLOBAL, store, gw), run)
+    assert await q(engines, "SELECT count(*) FROM chunk_ledger WHERE source_id = :s", s=source) == [
+        (0,)
+    ]
+    (row,) = await q(
+        engines, "SELECT outcome, halt_reason FROM ingestion_runs WHERE run_id = :r", r=run
+    )
+    assert row == ("error", "unexpected: GatewayError")
+
+
+async def test_a_blank_embedding_model_refuses_to_write_a_vector_that_names_nothing(
+    engines: Any, settings: Settings, docs: dict[bytes, Any]
+) -> None:
+    docs[b"v1"] = table_document(3)
+    tenant, source = await world(engines)
+    store, gw = MemStore(), CountingClassifier()
+    run = await start_run(engines, store, tenant=tenant, queue=Queue.GLOBAL, source=source)
+    blank = settings.model_copy(update={"embedding_model": ""})
+    with pytest.raises(ValueError, match="EMBEDDING_MODEL"):
+        await run_ingest(deps(engines, blank, Queue.GLOBAL, store, gw), run)
+    assert await q(engines, "SELECT count(*) FROM chunk_ledger WHERE source_id = :s", s=source) == [
+        (0,)
+    ]
+
+
+async def test_a_level_two_email_run_embeds_nothing_until_a_human_confirms(
+    engines: Any, settings: Settings, docs: dict[bytes, Any]
+) -> None:
+    docs[b"v1"] = table_document(3)
+    tenant, source = await world(engines, "email", scope="tenant")
+    store, gw = MemStore(), CountingClassifier()
+    run = await start_run(engines, store, tenant=tenant, queue=Queue.TENANT, source=source)
+    await run_ingest(deps(engines, settings, Queue.TENANT, store, gw), run)
+    assert gw.embed_calls == [] and (await vectors_of(engines, source))[0][0] == 0

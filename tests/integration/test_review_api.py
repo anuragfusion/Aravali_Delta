@@ -5,6 +5,7 @@ from typing import Any
 import httpx
 import pytest
 import pytest_asyncio
+from sqlalchemy import text
 
 from core.config.settings import DbRole, Settings
 from core.db import plain_session
@@ -12,7 +13,11 @@ from tests.factories import make_chunk, make_document, make_source, make_tenant
 from tests.fakes import FakeLitellm, make_app, token_for
 
 pytestmark = pytest.mark.integration
-PENDING = {"state": "quarantined", "quarantine_reason": "awaiting_human_confirmation"}
+PENDING = {
+    "state": "quarantined",
+    "quarantine_reason": "awaiting_human_confirmation",
+    "provenance": {"scope_resolution": {"value": "expanded"}},
+}
 
 
 @pytest_asyncio.fixture
@@ -21,9 +26,17 @@ async def env(settings: Settings, engines: Any) -> Any:
         tenant = await make_tenant(s)
         src = await make_source(s, tenant)
         chunk = await make_chunk(s, tenant, src, await make_document(s, tenant, src), **PENDING)
-    app = make_app(settings, FakeLitellm())
+    fake = FakeLitellm()
+    app = make_app(settings, fake)
     http = httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://t")
-    yield {"http": http, "tenant": tenant, "chunk": chunk, "settings": settings}
+    yield {
+        "http": http,
+        "tenant": tenant,
+        "chunk": chunk,
+        "settings": settings,
+        "fake": fake,
+        "engines": engines,
+    }
     await http.aclose()
     await app.state.engine.dispose()
 
@@ -124,3 +137,58 @@ async def test_the_staff_command_curates_an_edge_and_refuses_a_second_time(engin
     assert await _run(ns) == 0
     assert await _run(ns) == 2  # no longer proposed: refused, exit code 2
     assert await _run(Namespace(action="list", edge_id=None, by=None)) == 0
+
+
+async def vectors(env: Any) -> list[Any]:
+    async with plain_session(env["engines"][DbRole.SERVICE]) as s:
+        return list(
+            (
+                await s.execute(
+                    text(
+                        "SELECT embedding_model, embedding_version, chunk_state FROM vector_store WHERE chunk_id = :c"
+                    ),
+                    {"c": env["chunk"]},
+                )
+            ).all()
+        )
+
+
+async def test_confirming_embeds_the_chunk_and_makes_it_live_with_its_vector(env: Any) -> None:
+    res = await env["http"].post(f"/v1/review/chunks/{env['chunk']}/confirm", headers=hdr(env))
+    assert res.status_code == 204
+    s = env["settings"]
+    assert await vectors(env) == [(s.embedding_model, s.embedding_version, "live")]
+    assert env["fake"].embed_calls == [1]  # one chunk, one text
+
+
+async def test_if_the_embedding_service_is_down_nothing_is_confirmed(env: Any) -> None:
+    """A confirmed chunk with no vector would be live and invisible, and the answer would quietly fall
+    back to a published guide. So the chunk stays exactly as it was."""
+    env["fake"].fail_embed = True
+    res = await env["http"].post(f"/v1/review/chunks/{env['chunk']}/confirm", headers=hdr(env))
+    assert res.status_code == 502
+    assert await vectors(env) == []
+    queue = (await env["http"].get("/v1/review/chunks", headers=hdr(env))).json()
+    assert [item["id"] for item in queue] == [str(env["chunk"])]  # still waiting for review
+
+
+async def test_a_chunk_that_is_not_waiting_is_refused_without_paying_for_an_embedding(
+    env: Any,
+) -> None:
+    http = env["http"]
+    await http.post(f"/v1/review/chunks/{env['chunk']}/reject", headers=hdr(env))
+    res = await http.post(f"/v1/review/chunks/{env['chunk']}/confirm", headers=hdr(env))
+    assert res.status_code == 409 and env["fake"].embed_calls == []
+
+
+async def test_a_chunk_whose_scope_was_never_decided_cannot_be_confirmed(
+    env: Any, engines: Any
+) -> None:
+    async with plain_session(engines[DbRole.SERVICE]) as s:
+        await s.execute(
+            text("UPDATE chunk_ledger SET provenance = '{}' WHERE chunk_id = :c"),
+            {"c": env["chunk"]},
+        )
+    res = await env["http"].post(f"/v1/review/chunks/{env['chunk']}/confirm", headers=hdr(env))
+    assert res.status_code == 409 and "scope" in res.json()["detail"]
+    assert await vectors(env) == []

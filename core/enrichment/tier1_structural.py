@@ -16,8 +16,11 @@ def structural(chunk: IncomingChunk, ctx: Context) -> dict[str, Prov]:
     return out
 
 
+def lexical_text(stable_path: str, text: str) -> str:
+    """The lexical field, lower-cased with punctuation removed. Built here, never by a model."""
+    return " ".join(re.sub(r"[^\w]+", " ", f"{stable_path} {text}".lower()).split())
+
+
 def bm25_text(chunk: IncomingChunk) -> str:
-    """The lexical field: the heading chain and the text, lower-cased with punctuation removed.
-    Built here, never by a model."""
-    raw = f"{chunk.stable_path} {chunk.text}".lower()
-    return " ".join(re.sub(r"[^\w]+", " ", raw).split())
+    """The lexical field for a chunk (see embed.lexical_text)."""
+    return lexical_text(chunk.stable_path, chunk.text)
