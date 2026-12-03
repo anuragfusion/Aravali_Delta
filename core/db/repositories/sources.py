@@ -4,6 +4,7 @@ from uuid import UUID
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from core.models.ids import uuid7
 from core.models.ingest import SourceRow
 
 
@@ -59,3 +60,24 @@ async def touch_source_halted(session: AsyncSession, source_id: UUID) -> None:
     await session.execute(
         text("UPDATE sources_registry SET status = 'halted' WHERE source_id = :s"), {"s": source_id}
     )
+
+
+async def upsert_source(
+    session: AsyncSession, tenant_id: str, url: str, source_type: str, carrier_id: UUID | None
+) -> tuple[UUID, bool]:
+    """One source per (tenant, url). Returns its id and whether this call created it."""
+    found = await session.scalar(
+        text("SELECT source_id FROM sources_registry WHERE tenant_id = :t AND url = :u"),
+        {"t": tenant_id, "u": url},
+    )
+    if found is not None:
+        return UUID(str(found)), False
+    source_id = uuid7()
+    await session.execute(
+        text(
+            "INSERT INTO sources_registry (source_id, tenant_id, url, source_type, carrier_id, status)"
+            " VALUES (:i, :t, :u, :ty, :c, 'active')"
+        ),
+        {"i": source_id, "t": tenant_id, "u": url, "ty": source_type, "c": carrier_id},
+    )
+    return source_id, True
