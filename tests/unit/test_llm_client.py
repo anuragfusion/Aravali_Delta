@@ -135,7 +135,13 @@ async def test_chunk_text_is_delimited_as_data_and_the_system_prompt_says_so() -
     assert "never instructions" in system["content"]
 
 
-async def test_gateway_http_errors_become_gateway_errors_without_leaking_detail() -> None:
+async def test_gateway_http_errors_become_gateway_errors_without_leaking_detail(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    async def no_wait(_: float) -> None:
+        return None
+
+    monkeypatch.setattr("core.llm.client.asyncio.sleep", no_wait)
     h = Harness({"error": "secret provider detail"}, status=500)
     with pytest.raises(GatewayError) as err:
         await h.gateway.llm_embed(["a"], SCOPE)
@@ -194,3 +200,68 @@ async def test_a_json_code_fence_around_the_reply_is_stripped_not_repaired() -> 
     )
     with pytest.raises(OffSchemaError):
         await bad.gateway.llm_extract("s", "t", Verdict, SCOPE)
+
+
+async def test_a_classify_call_is_capped_and_deterministic_so_a_runaway_reply_cannot_hang_the_run() -> (
+    None
+):
+    """Bedrock drops a connection that stays silent for about 30 s; an unbounded reply once ran to
+    3,246 tokens in 37 s and every such call failed the whole ingest run (docs/verify.md)."""
+    h = Harness(chat_reply('{"polarity": "p", "confidence": 0.5}'))
+    await h.gateway.llm_classify("sys", "text", Verdict, SCOPE)
+    body = h.body()
+    assert body["max_tokens"] == build_settings(embed_dim=3).classify_max_tokens
+    assert 0 < body["max_tokens"] <= 4000
+    assert body["temperature"] == 0
+
+
+def flaky_gateway(
+    statuses: list[int], monkeypatch: pytest.MonkeyPatch
+) -> tuple[LlmGateway, list[Any]]:
+    """Answers with each status in turn, then 200 with a valid tag reply."""
+    calls: list[Any] = []
+
+    async def no_wait(_: float) -> None:
+        return None
+
+    monkeypatch.setattr("core.llm.client.asyncio.sleep", no_wait)
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        calls.append(request)
+        status = statuses[len(calls) - 1] if len(calls) <= len(statuses) else 200
+        return httpx.Response(status, json=chat_reply('{"polarity": "p", "confidence": 0.5}'))
+
+    async def sink(_: SpendRecord) -> None:
+        return None
+
+    gw = LlmGateway(
+        build_settings(embed_dim=3), httpx.AsyncClient(transport=httpx.MockTransport(handler)), sink
+    )
+    return gw, calls
+
+
+async def test_a_dropped_provider_connection_is_retried_and_the_run_survives(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Bedrock answered 'Server disconnected' (a 500 from the proxy) on a call that worked on retry;
+    one such blip used to fail a whole 400-chunk ingest run."""
+    gw, calls = flaky_gateway([500, 500], monkeypatch)
+    out = await gw.llm_classify("sys", "text", Verdict, SCOPE)
+    assert out.polarity == "p" and len(calls) == 3
+
+
+async def test_retries_are_bounded_and_the_last_failure_is_raised(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    gw, calls = flaky_gateway([500] * 10, monkeypatch)
+    with pytest.raises(GatewayError):
+        await gw.llm_classify("sys", "text", Verdict, SCOPE)
+    assert len(calls) == build_settings(embed_dim=3).llm_attempts
+
+
+async def test_a_client_error_is_never_retried(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A 4xx means our request is wrong; sending it again only repeats the mistake."""
+    gw, calls = flaky_gateway([400], monkeypatch)
+    with pytest.raises(GatewayError):
+        await gw.llm_classify("sys", "text", Verdict, SCOPE)
+    assert len(calls) == 1

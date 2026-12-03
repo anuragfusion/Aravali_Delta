@@ -10,5 +10,6 @@ __pycache__/
 *.egg-info/
 .coverage
 tests/fixtures/samples/
+.import_linter_cache/
 
 .test-results/

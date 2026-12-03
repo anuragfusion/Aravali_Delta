@@ -32,16 +32,30 @@ class Env:
     batch_size: int = 20
 
 
-async def _classify(env: Env, chunks: list[IncomingChunk]) -> list[Tagged | None]:
+ASK_AGAIN = (
+    2  # extra asks for rows the model skipped; a row it still will not answer is quarantined
+)
+
+
+async def _classify(
+    env: Env, chunks: list[IncomingChunk], again: int = ASK_AGAIN
+) -> list[Tagged | None]:
     """A batch the model answered off-schema is retried once in halves; a single row that still
-    fails is undetermined. A gateway or network error is NOT caught: the job fails and retries."""
+    fails is undetermined. A row the model skipped is asked again on its own, up to ASK_AGAIN times.
+    A gateway or network error is NOT caught: the job fails and the worker retries it."""
     try:
-        return await classify_batch(env.gateway, chunks, env.scope)
+        tags = await classify_batch(env.gateway, chunks, env.scope)
     except OffSchemaError:
         if len(chunks) == 1:
             return [None]
         mid = len(chunks) // 2
-        return await _classify(env, chunks[:mid]) + await _classify(env, chunks[mid:])
+        return await _classify(env, chunks[:mid], again) + await _classify(env, chunks[mid:], again)
+    missing = [i for i, t in enumerate(tags) if t is None]
+    if missing and again:
+        redo = await _classify(env, [chunks[i] for i in missing], again - 1)
+        for i, t in zip(missing, redo, strict=True):
+            tags[i] = t
+    return tags
 
 
 def _apply(chunk: IncomingChunk, tag: Tagged | None) -> IncomingChunk:

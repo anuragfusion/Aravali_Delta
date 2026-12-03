@@ -8,6 +8,7 @@ ponytail: calls authenticate with the master key. Per-tenant virtual keys are pr
 keys.py, but a secret store to hand them back does not exist until tenant onboarding (Phase G).
 """
 
+import asyncio
 import base64
 from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass
@@ -49,6 +50,13 @@ class Prompt:
 class RerankHit:
     index: int
     score: float
+
+
+def _transient(exc: httpx.HTTPError) -> bool:
+    """A dropped connection, a timeout or a 5xx may work on the next try; a 4xx will not."""
+    if isinstance(exc, httpx.HTTPStatusError):
+        return exc.response.status_code >= 500
+    return isinstance(exc, httpx.TransportError)
 
 
 class LlmGateway:
@@ -125,6 +133,11 @@ class LlmGateway:
             {"role": "user", "content": content},
         ]
         body: dict[str, Any] = {"messages": messages}
+        if (
+            task is Task.CLASSIFY
+        ):  # bounded and deterministic: a runaway reply outlives the connection
+            body["max_tokens"] = self._s.classify_max_tokens
+            body["temperature"] = 0
         if images:  # a page of table cells is long: do not let a provider default cut it off
             body["max_tokens"] = self._s.vision_max_tokens
         data, resp = await self._post(task, "/v1/chat/completions", body, scope)
@@ -147,16 +160,18 @@ class LlmGateway:
             },
         }
         headers = {"Authorization": f"Bearer {self._s.litellm_master_key.get_secret_value()}"}
-        try:
-            resp = await self._http.post(
-                f"{self._s.litellm_url}{path}",
-                json=payload,
-                headers=headers,
-                timeout=self._s.llm_timeout_seconds,
-            )
-            resp.raise_for_status()
-        except httpx.HTTPError as exc:
-            raise GatewayError(f"{task} call failed: {exc.__class__.__name__}") from exc
+        url = f"{self._s.litellm_url}{path}"
+        for attempt in range(1, self._s.llm_attempts + 1):
+            try:
+                resp = await self._http.post(
+                    url, json=payload, headers=headers, timeout=self._s.llm_timeout_seconds
+                )
+                resp.raise_for_status()
+                break
+            except httpx.HTTPError as exc:
+                if attempt == self._s.llm_attempts or not _transient(exc):
+                    raise GatewayError(f"{task} call failed: {exc.__class__.__name__}") from exc
+                await asyncio.sleep(self._s.llm_retry_backoff_seconds * attempt)
         return resp.json(), resp
 
     async def _record(
