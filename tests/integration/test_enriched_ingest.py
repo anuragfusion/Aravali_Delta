@@ -3,6 +3,7 @@
 Chunk text is obviously synthetic: these tests check that columns are written, not appetite.
 """
 
+from datetime import timedelta
 from typing import Any
 
 import pytest
@@ -10,11 +11,12 @@ import pytest
 from core.config.settings import Settings
 from core.enrichment.deterministic import enrich
 from core.enrichment.reference import Context, Reference
-from tests.integration.test_ingest_delta import chunk, crawler
+from tests.integration.test_ingest_delta import T0, chunk, crawler
 from tests.unit.test_jurisdictions import JURS
 
 pytestmark = pytest.mark.integration
 REF = Reference(JURS)
+T1, T2 = T0 + timedelta(hours=1), T0 + timedelta(hours=2)
 
 
 async def test_the_enriched_columns_are_written_and_read_back(
@@ -62,3 +64,67 @@ async def test_a_chunk_enrichment_could_not_complete_is_quarantined_never_live(
     await c.run([broken])
     (row,) = await c.rows("SELECT state, quarantine_reason FROM chunk_ledger WHERE source_id = :s")
     assert row == ("quarantined", "enrichment_failed: page_start")
+
+
+async def test_document_kind_and_conditionality_are_written(
+    engines: Any, settings: Settings
+) -> None:
+    c = await crawler(engines, settings)
+    await c.run(
+        [
+            chunk(
+                4,
+                "Roofing: Preferred.",
+                page_start=1,
+                document_kind="appetite",
+                conditionality=True,
+            )
+        ]
+    )
+    (row,) = await c.rows(
+        "SELECT document_kind, conditionality FROM chunk_ledger WHERE source_id = :s"
+    )
+    assert row == ("appetite", True)
+
+
+async def test_a_chunk_that_failed_to_enrich_is_tried_again_when_the_document_changes(
+    engines: Any, settings: Settings
+) -> None:
+    c = await crawler(engines, settings)
+    failed = chunk(5, "Roofing: Preferred.", page_start=1, jurisdiction_mode=None,
+                   is_quarantined=True, quarantine_reason="enrichment_failed: classifier")  # fmt: skip
+    await c.run([failed])
+    assert await c.count("state = 'quarantined'") == 1
+    fixed = chunk(5, "Roofing: Preferred.", page_start=1, document_kind="appetite")
+    other = chunk(6, "Siding: Preferred.", page_start=1)
+    result, _ = await c.run([fixed, other], T1)
+    assert result.outcome == "ok"
+    assert await c.count("state = 'live'") == 2 and await c.count("state = 'quarantined'") == 0
+    (old,) = await c.rows(
+        "SELECT state, superseded_by IS NOT NULL FROM chunk_ledger WHERE source_id = :s"
+        " AND state = 'retired'"
+    )
+    assert old == ("retired", True)  # the failed attempt is superseded, never deleted
+
+
+async def test_a_chunk_quarantined_for_another_reason_is_still_not_inserted_again(
+    engines: Any, settings: Settings
+) -> None:
+    c = await crawler(engines, settings)
+    unreadable = chunk(7, "A table could not be read.", page_start=1, jurisdiction_mode=None,
+                       is_quarantined=True, quarantine_reason="unreadable_table: no_legend")  # fmt: skip
+    await c.run([unreadable])
+    await c.run([unreadable, chunk(8, "Siding: Preferred.", page_start=1)], T1)
+    assert await c.count("quarantine_reason LIKE 'unreadable%'") == 1
+
+
+async def test_a_failure_that_keeps_failing_leaves_one_current_attempt_not_a_pile(
+    engines: Any, settings: Settings
+) -> None:
+    c = await crawler(engines, settings)
+    failed = chunk(9, "Roofing: Preferred.", page_start=1, jurisdiction_mode=None,
+                   is_quarantined=True, quarantine_reason="enrichment_failed: classifier")  # fmt: skip
+    await c.run([failed])
+    await c.run([failed, chunk(10, "a", page_start=1)], T1)
+    await c.run([failed, chunk(10, "a", page_start=1), chunk(11, "b", page_start=1)], T2)
+    assert await c.count("state = 'quarantined' AND quarantine_reason LIKE 'enrichment%'") == 1

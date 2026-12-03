@@ -2,12 +2,19 @@
 
 import json
 from datetime import datetime
+from typing import Any
 from uuid import UUID
 
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from core.models.ingest import AUTHORITY_RANK, AbsenceDecision, LiveChunk, NewChunk
+from core.models.ingest import (
+    AUTHORITY_RANK,
+    AbsenceDecision,
+    IncomingChunk,
+    LiveChunk,
+    NewChunk,
+)
 
 _IDS = "CAST(:ids AS uuid[])"
 
@@ -25,12 +32,30 @@ async def fetch_live_chunks(session: AsyncSession, source_id: UUID) -> list[Live
 
 
 async def fetch_quarantined_hashes(session: AsyncSession, source_id: UUID) -> set[str]:
-    """So a quarantined chunk that keeps arriving is not inserted again on every crawl."""
+    """So a quarantined chunk that keeps arriving is not inserted again on every crawl. A chunk
+    quarantined because ENRICHMENT failed is not in this set: the next crawl must try it again."""
     rows = await session.execute(
-        text("SELECT chunk_hash FROM chunk_ledger WHERE source_id = :s AND state = 'quarantined'"),
+        text(
+            "SELECT chunk_hash FROM chunk_ledger WHERE source_id = :s AND state = 'quarantined' "
+            "AND quarantine_reason NOT LIKE 'enrichment\\_%'"
+        ),
         {"s": source_id},
     )
     return {r[0] for r in rows}
+
+
+def _enrichment_params(c: IncomingChunk) -> dict[str, Any]:
+    return {
+        "page": c.page_start,
+        "eff": c.effective_date,
+        "eff_inf": c.effective_date_is_inferred,
+        "expr": c.jurisdiction_expression,
+        "excl": list(c.jurisdiction_exclusions) or None,
+        "inh": c.mode_inherited,
+        "prov": json.dumps(c.provenance, sort_keys=True, default=str),
+        "dk": c.document_kind,
+        "cond": c.conditionality,
+    }
 
 
 async def insert_chunk(session: AsyncSession, new: NewChunk) -> None:
@@ -44,10 +69,10 @@ async def insert_chunk(session: AsyncSession, new: NewChunk) -> None:
               authority_type, authority_rank, state, quarantine_reason, parser_version,
               normaliser_version, revision, first_seen_at, last_seen_at, page_start, effective_date,
               effective_date_is_inferred, jurisdiction_expression, jurisdiction_exclusions,
-              mode_inherited, provenance)
+              mode_inherited, provenance, document_kind, conditionality)
             VALUES (:id, :t, :lin, :s, :d, :d, :h, :sp, :dp, :o, :slot, :txt, :tok, :kind,
               CAST(:jur AS text[]), :mode, :auth, :rank, :state, :reason, :pv, :nv, :rev, :n, :n, :page,
-              :eff, :eff_inf, :expr, CAST(:excl AS text[]), :inh, CAST(:prov AS jsonb))
+              :eff, :eff_inf, :expr, CAST(:excl AS text[]), :inh, CAST(:prov AS jsonb), :dk, :cond)
             """
         ),
         {
@@ -74,14 +99,8 @@ async def insert_chunk(session: AsyncSession, new: NewChunk) -> None:
             "nv": new.versions.normaliser,
             "rev": new.revision,
             "n": new.now,
-            "page": c.page_start,
-            "eff": c.effective_date,
-            "eff_inf": c.effective_date_is_inferred,
-            "expr": c.jurisdiction_expression,
-            "excl": list(c.jurisdiction_exclusions) or None,
-            "inh": c.mode_inherited,
-            "prov": json.dumps(c.provenance, sort_keys=True, default=str),
-        },
+        }
+        | _enrichment_params(c),
     )
 
 
@@ -149,4 +168,23 @@ async def touch_corpus_epoch(session: AsyncSession, scope_key: str, tenant_id: s
             "ON CONFLICT (scope_key) DO UPDATE SET epoch = corpus_epochs.epoch + 1"
         ),
         {"k": scope_key, "t": tenant_id},
+    )
+
+
+async def touch_retire_failed_attempts(session: AsyncSession, new: NewChunk) -> None:
+    """A new attempt at the same chunk replaces earlier attempts that failed to enrich. Only
+    quarantined rows are touched, so nothing that was ever live or indexed changes."""
+    await session.execute(
+        text(
+            "UPDATE chunk_ledger SET state = 'retired', retired_at = :n, superseded_by = :new "
+            "WHERE source_id = :s AND slot_key = :slot AND chunk_hash = :h AND chunk_id <> :new "
+            "AND state = 'quarantined' AND quarantine_reason LIKE 'enrichment\\_%'"
+        ),
+        {
+            "s": new.source_id,
+            "slot": new.chunk.slot_key,
+            "h": new.chunk.chunk_hash,
+            "new": new.chunk_id,
+            "n": new.now,
+        },
     )

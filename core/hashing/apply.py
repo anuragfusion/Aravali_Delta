@@ -75,23 +75,22 @@ async def _insert(r: _Run, chunk: IncomingChunk, lineage: UUID, revision: int) -
     if state == "quarantined" and chunk.chunk_hash in r.quarantined:
         return uuid7(), "skipped"  # already quarantined by an earlier crawl: no duplicate row
     chunk_id = uuid7()
-    await ledger.insert_chunk(
-        r.session,
-        NewChunk(
-            r.source.tenant_id,
-            r.source.source_id,
-            r.document_id,
-            chunk_id,
-            lineage,
-            revision,
-            chunk,
-            state,
-            reason,
-            r.versions,
-            r.req.now,
-        ),
+    new = NewChunk(
+        r.source.tenant_id,
+        r.source.source_id,
+        r.document_id,
+        chunk_id,
+        lineage,
+        revision,
+        chunk,
+        state,
+        reason,
+        r.versions,
+        r.req.now,
     )
-    if state == "quarantined":
+    await ledger.insert_chunk(r.session, new)
+    await ledger.touch_retire_failed_attempts(r.session, new)
+    if state == "quarantined" and not (reason or "").startswith("enrichment_"):
         r.quarantined.add(chunk.chunk_hash)
     r.inserted += 1
     return chunk_id, state

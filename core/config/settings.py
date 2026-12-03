@@ -76,6 +76,7 @@ class Settings(BaseSettings):
     embed_dim: int = 1024
 
     # Delta engine (docs/04). These are the only place the thresholds live.
+    classify_batch_size: int = 20  # chunks per classify call (docs/05, tier 3)
     halt_fraction: float = 0.30
     halt_min_live_chunks: int = 20
     retire_confirmations: int = 2
