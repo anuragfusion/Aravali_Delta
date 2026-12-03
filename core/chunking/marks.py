@@ -118,6 +118,20 @@ def symbol_marks(page: Page, symbols: Collection[str], skip: Collection[BBox] = 
     out = []
     for w in page.words:
         t = w.text.strip()
-        if w.rotation == 0.0 and t in symbols and not any(w.box.overlaps(b) for b in skip):
+        if (
+            w.rotation == 0.0
+            and _is_marking(t, symbols)
+            and not any(w.box.overlaps(b) for b in skip)
+        ):
             out.append(Mark(w.box, "", page.number, t))
     return out
+
+
+# VERIFY: "*/check" means a cell marked twice and both meanings are reported (docs/verify.md)
+def _is_marking(text: str, symbols: Collection[str]) -> bool:
+    """One key symbol, or several joined by "/" ("*/\u2713": a cell the guide marks twice). A symbol
+    that itself contains a slash ("N/A") matches directly and is never split."""
+    if text in symbols:
+        return True
+    parts = text.split("/")
+    return len(parts) > 1 and all(p in symbols for p in parts)

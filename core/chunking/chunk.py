@@ -145,9 +145,7 @@ def prose_chunks(
     heading, paras = "Document", []  # type: str, list[str]
     start = 1  # the page the current heading's text began on (the citation page)
     for page in doc.pages:
-        boxes = [m.box for m in a.matrices if m.page == page.number] + [
-            b for m in a.matrices if m.page == page.number and m.legend for b in m.legend.text_boxes
-        ]
+        boxes = _boxes(a, page.number)
         lines = _lines(_leftover(page, boxes, skip))
         if not lines:
             continue
@@ -164,7 +162,40 @@ def prose_chunks(
                     start = page.number
                 paras.append(ln.text)
             prev_bottom = ln.top + ln.height
-    return out + _flush(heading, paras, cfg, seen, start)
+    out += _flush(heading, paras, cfg, seen, start)
+    return out + _repeated(doc, a, cfg, skip, seen)
+
+
+def _boxes(a: Analysis, page_no: int) -> list[BBox]:
+    """Where tables and their legends sit: text inside is accounted for by them, not by prose."""
+    return [m.box for m in a.matrices if m.page == page_no] + [
+        b for m in a.matrices if m.page == page_no and m.legend for b in m.legend.text_boxes
+    ]
+
+
+# VERIFY: every line repeated on 40%+ of pages is kept once as one chunk, however much is furniture (docs/verify.md)
+def _repeated(
+    doc: ParsedDocument, a: Analysis, cfg: ChunkConfig, skip: frozenset[str], seen: Counter[str]
+) -> list[IncomingChunk]:
+    """Text that repeats on enough pages to count as page furniture is left out of every page's
+    prose, but it is not worthless: biBERK repeats "BOP Available: <29 states>" in its header and
+    AmTrust repeats "This is a small sample of total classes". Each distinct line is kept ONCE, cited
+    to the first page it appeared on."""
+    lines: dict[str, int] = {}
+    for page in doc.pages:
+        boxes = _boxes(a, page.number)
+        furniture = [
+            w
+            for w in page.words
+            if w.rotation == 0.0
+            and w.text.strip() in skip
+            and not any(b.x0 <= w.box.cx <= b.x1 and b.y0 <= w.box.cy <= b.y1 for b in boxes)
+        ]
+        for ln in _lines(furniture):
+            lines.setdefault(ln.text, page.number)
+    if not lines:
+        return []
+    return _flush("Repeated page text", list(lines), cfg, seen, min(lines.values()))
 
 
 def _flush(

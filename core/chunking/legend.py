@@ -162,7 +162,17 @@ def entry_for(legend: Legend | None, mark: Mark) -> LegendEntry | None:
         return next(
             (e for e in legend.entries if e.colour and same_colour(mark.colour, e.colour)), None
         )
-    return next((e for e in legend.entries if e.symbol and e.symbol == mark.symbol), None)
+    direct = next((e for e in legend.entries if e.symbol and e.symbol == mark.symbol), None)
+    if direct is not None or "/" not in mark.symbol:
+        return direct
+    parts = [
+        next((e for e in legend.entries if e.symbol == p), None) for p in mark.symbol.split("/")
+    ]
+    if not parts or any(p is None for p in parts):
+        return None
+    # A cell marked twice: report BOTH meanings and choose neither (invariant 17: do not resolve it)
+    label = "Both marks are shown: " + "; ".join(p.label for p in parts if p)
+    return LegendEntry("", label, parts[0].box if parts[0] else BBox(0, 0, 0, 0), mark.symbol)
 
 
 def find_marks_and_legend(page: Page) -> tuple[Legend | None, list[Mark]]:
