@@ -80,6 +80,7 @@ class Settings(BaseSettings):
     halt_min_live_chunks: int = 20
     retire_confirmations: int = 2
     crawl_interval_seconds: int = 21600
+    vision_max_tokens: int = 16000  # output room for a page-sized table read by a model
     cache_ttl_seconds: int = 3600  # a backstop only; correctness comes from the key
 
     otel_endpoint: str | None = None
