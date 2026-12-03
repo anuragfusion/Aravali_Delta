@@ -47,6 +47,7 @@ def build_settings(**overrides: object) -> Settings:
         "redis_cache_url": "redis://localhost:1/1",
         "litellm_url": "http://litellm.test",
         "litellm_master_key": "sk-test",
+        "embedding_model": "test/embed-model",
     }
     return Settings(_env_file=None, **{**base, **overrides})  # type: ignore[arg-type]
 

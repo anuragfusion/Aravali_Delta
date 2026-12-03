@@ -73,12 +73,12 @@ _CODES = re.compile(
 
 
 def find_class_codes(text: str) -> list[str]:
-    """ "system:code", always with its system. A code with the wrong number of digits for its
-    system is dropped; no code is ever inferred from another system (docs/05)."""
+    """ "SYSTEM:code" (docs/02: NAICS:238160), always with its system. A code with the wrong number of
+    digits for its system is dropped; no code is ever inferred from another system (docs/05)."""
     out: list[str] = []
     for m in _CODES.finditer(text):
         system = m["sys"].lower()
         for code in re.findall(r"\d{4,6}", m["list"]):
-            if len(code) == _SYSTEMS[system] and f"{system}:{code}" not in out:
-                out.append(f"{system}:{code}")
+            if len(code) == _SYSTEMS[system] and f"{system.upper()}:{code}" not in out:
+                out.append(f"{system.upper()}:{code}")
     return out

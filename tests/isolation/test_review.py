@@ -15,12 +15,23 @@ from sqlalchemy.exc import DBAPIError
 from core.config.settings import DbRole
 from core.db import plain_session, tenant_session
 from core.db.repositories import review
+from core.db.repositories.review import ConfirmVector
 from core.models.context import TenantContext
 from core.models.ids import uuid7
 from tests.factories import make_chunk, make_document, make_source, make_tenant
 
 pytestmark = pytest.mark.isolation
-PENDING = {"state": "quarantined", "quarantine_reason": "awaiting_human_confirmation"}
+PENDING = {
+    "state": "quarantined",
+    "quarantine_reason": "awaiting_human_confirmation",
+    "provenance": {"scope_resolution": {"value": "expanded"}},  # enrichment decided the scope
+}
+CV = ConfirmVector("[0.1,0.2,0.3]", "test-model", "t1", "lexical text")
+
+
+async def confirm(session: Any, chunk_id: UUID, reviewer: str) -> str:
+    """Confirming now needs the chunk's vector (migration 0021), so the tests pass one."""
+    return await review.touch_confirm_chunk(session, chunk_id, reviewer, CV)
 
 
 @pytest_asyncio.fixture
@@ -54,7 +65,7 @@ async def one(w: dict[str, Any], sql: str, **p: Any) -> Any:
 
 
 async def test_confirming_makes_the_chunk_live_and_records_who_and_when(w: dict[str, Any]) -> None:
-    assert await run(w, w["a"], review.touch_confirm_chunk, w["pending"], "reviewer-1") == "ok"
+    assert await run(w, w["a"], confirm, w["pending"], "reviewer-1") == "ok"
     r = await one(
         w,
         "SELECT state, confirmed_by, confirmed_at, quarantine_reason, is_confirmed "
@@ -73,7 +84,7 @@ async def test_confirming_makes_the_chunk_live_and_records_who_and_when(w: dict[
 async def test_confirming_writes_one_audit_row_and_bumps_the_tenant_epoch_once(
     w: dict[str, Any],
 ) -> None:
-    await run(w, w["a"], review.touch_confirm_chunk, w["pending"], "reviewer-1")
+    await run(w, w["a"], confirm, w["pending"], "reviewer-1")
     audit = await one(
         w, "SELECT count(*), min(actor), min(action) FROM audit_log WHERE tenant_id = :t", t=w["a"]
     )
@@ -84,7 +95,7 @@ async def test_confirming_writes_one_audit_row_and_bumps_the_tenant_epoch_once(
 
 
 async def test_another_tenants_chunk_is_not_found_and_nothing_changes(w: dict[str, Any]) -> None:
-    for fn in (review.touch_confirm_chunk, review.touch_reject_chunk):
+    for fn in (confirm, review.touch_reject_chunk):
         assert await run(w, w["b"], fn, w["pending"], "reviewer-9") == "not_found"
     r = await one(
         w, "SELECT state, confirmed_by FROM chunk_ledger WHERE chunk_id = :c", c=w["pending"]
@@ -111,7 +122,7 @@ async def test_only_a_chunk_awaiting_confirmation_can_be_confirmed(
             s, w["a"], w["src"], w["doc"], authority_type="agency_sop", authority_rank=100
         )
     for chunk in (failed, live):
-        assert await run(w, w["a"], review.touch_confirm_chunk, chunk, "r") == "wrong_state"
+        assert await run(w, w["a"], confirm, chunk, "r") == "wrong_state"
 
 
 async def test_a_chunk_with_no_jurisdiction_mode_cannot_go_live(
@@ -119,22 +130,22 @@ async def test_a_chunk_with_no_jurisdiction_mode_cannot_go_live(
 ) -> None:
     async with plain_session(engines[DbRole.SERVICE]) as s:
         c = await make_chunk(s, w["a"], w["src"], w["doc"], mode=None, **PENDING)
-    assert await run(w, w["a"], review.touch_confirm_chunk, c, "r") == "no_mode"
+    assert await run(w, w["a"], confirm, c, "r") == "no_mode"
     assert (
         await one(w, "SELECT state FROM chunk_ledger WHERE chunk_id = :c", c=c)
     ).state == "quarantined"
 
 
 async def test_confirming_twice_is_refused_the_second_time(w: dict[str, Any]) -> None:
-    assert await run(w, w["a"], review.touch_confirm_chunk, w["pending"], "r") == "ok"
-    assert await run(w, w["a"], review.touch_confirm_chunk, w["pending"], "r") == "wrong_state"
+    assert await run(w, w["a"], confirm, w["pending"], "r") == "ok"
+    assert await run(w, w["a"], confirm, w["pending"], "r") == "wrong_state"
     assert (
         await one(w, "SELECT epoch FROM corpus_epochs WHERE scope_key = :t", t=w["a"])
     ).epoch == 1
 
 
 async def test_a_blank_reviewer_is_refused(w: dict[str, Any]) -> None:
-    assert await run(w, w["a"], review.touch_confirm_chunk, w["pending"], "  ") == "no_reviewer"
+    assert await run(w, w["a"], confirm, w["pending"], "  ") == "no_reviewer"
 
 
 async def test_confirming_a_replacement_retires_its_live_predecessor_in_the_same_step(
@@ -143,7 +154,7 @@ async def test_confirming_a_replacement_retires_its_live_predecessor_in_the_same
     async with plain_session(engines[DbRole.SERVICE]) as s:
         old = await make_chunk(s, w["a"], w["src"], w["doc"], slot_key="slot-9")
         new = await make_chunk(s, w["a"], w["src"], w["doc"], slot_key="slot-9", **PENDING)
-    assert await run(w, w["a"], review.touch_confirm_chunk, new, "r") == "ok"
+    assert await run(w, w["a"], confirm, new, "r") == "ok"
     rows = {
         r.chunk_id: r
         for r in (
@@ -174,7 +185,7 @@ async def test_rejecting_retires_it_and_never_makes_it_live(w: dict[str, Any]) -
         c=w["pending"],
     )
     assert (r.state, r.confirmed_by) == ("retired", None) and r.retired_at is not None
-    assert await run(w, w["a"], review.touch_confirm_chunk, w["pending"], "r") == "wrong_state"
+    assert await run(w, w["a"], confirm, w["pending"], "r") == "wrong_state"
 
 
 async def test_rejecting_clears_the_stale_flag_it_caused(w: dict[str, Any], engines: Any) -> None:
@@ -211,7 +222,7 @@ async def _direct(s: Any) -> None:
 async def test_a_function_called_without_a_tenant_context_fails_closed(w: dict[str, Any]) -> None:
     with pytest.raises(DBAPIError):
         async with plain_session(w["e"][DbRole.API]) as s:
-            await review.touch_confirm_chunk(s, w["pending"], "r")
+            await confirm(s, w["pending"], "r")
 
 
 @pytest.mark.parametrize("role", [DbRole.TENANT, DbRole.GLOBAL])
@@ -220,7 +231,7 @@ async def test_ingest_roles_cannot_call_the_chunk_review_functions(
 ) -> None:
     with pytest.raises(DBAPIError):
         async with tenant_session(w["e"][role], TenantContext(w["a"])) as s:
-            await review.touch_confirm_chunk(s, w["pending"], "r")
+            await confirm(s, w["pending"], "r")
 
 
 # ---- ontology edges (staff only, through the service role) -----------------------------------

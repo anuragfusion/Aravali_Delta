@@ -16,6 +16,7 @@ from core.models.ingest import IncomingChunk, IngestRequest
 from core.models.runs import Queue
 from tests.factories import GLOBAL, make_carrier, make_chain, make_source, make_tenant
 from tests.integration.test_ingest_delta import T0
+from tests.vectors import DECIDED, with_vectors
 
 pytestmark = pytest.mark.isolation
 
@@ -71,8 +72,22 @@ async def test_a_tenant_ingest_cannot_write_a_global_chunk(
             trace_id=uuid4(),
             source_object_key=f"runs/{run_id}",
         )
-    chunk = IncomingChunk("h", "slot", "p", "p", 0, "t", 1, "prose", "carrier_published", "unknown")
-    req = IngestRequest(run_id, global_source, "r", "c", (chunk,), "p1", "n1", T0)
+    chunk = IncomingChunk(
+        "h",
+        "slot",
+        "p",
+        "p",
+        0,
+        "t",
+        1,
+        "prose",
+        "carrier_published",
+        "unknown",
+        provenance=DECIDED,
+    )
+    req = IngestRequest(
+        run_id, global_source, "r", "c", (chunk,), "p1", "n1", T0, **with_vectors(chunk)
+    )
     with pytest.raises(LookupError):  # RLS hides the GLOBAL source from the tenant role
         async with tenant_session(engines[DbRole.TENANT], TenantContext(tenant)) as s:
             await ingest(s, req, settings)
@@ -101,9 +116,19 @@ async def test_global_ingest_writes_global_chunks_and_bumps_the_carriers_epoch(
             source_object_key=f"runs/{run_id}",
         )
     chunk = IncomingChunk(
-        "h1", "slot", "p", "p", 0, "t", 1, "prose", "carrier_published", "unknown"
+        "h1",
+        "slot",
+        "p",
+        "p",
+        0,
+        "t",
+        1,
+        "prose",
+        "carrier_published",
+        "unknown",
+        provenance=DECIDED,
     )
-    req = IngestRequest(run_id, source, "r", "c", (chunk,), "p1", "n1", T0)
+    req = IngestRequest(run_id, source, "r", "c", (chunk,), "p1", "n1", T0, **with_vectors(chunk))
     async with plain_session(engines[DbRole.GLOBAL]) as s:
         res = await ingest(s, req, settings)
     assert res.inserted == 1

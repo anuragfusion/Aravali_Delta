@@ -17,6 +17,7 @@ x-app-env: &app-env
   LITELLM_MASTER_KEY: ${LITELLM_MASTER_KEY}
   JWT_SECRET: ${JWT_SECRET:-}
   EMBED_DIM: ${EMBED_DIM:-1024}
+  EMBEDDING_MODEL: ${EMBEDDING_MODEL}
   OTEL_ENDPOINT: ${OTEL_ENDPOINT:-}
   # Dev object store: MinIO in this compose file (profile storage). Staging and production leave
   # S3_ENDPOINT_URL unset and use the official AWS S3 with the task or instance role (ADR 0021).

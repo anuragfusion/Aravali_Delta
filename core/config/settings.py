@@ -74,6 +74,14 @@ class Settings(BaseSettings):
     jwt_secret: SecretStr | None = None
 
     embed_dim: int = 1024
+    # What vector_store records. The model is checked against the gateway at startup (ADR 0022);
+    # the version is OUR corpus generation, bumped on a rebuild, and means nothing to the provider.
+    # Blank until configured. Model names live in ops/litellm/config.yaml and the environment, never
+    # in code. A blank value is refused wherever a vector would record it (core/enrichment/embed.py)
+    # and fails the worker's startup check, so migrations and other commands do not need it.
+    embedding_model: str = ""
+    embedding_version: str = "e1"
+    embed_batch_size: int = 64
 
     # Delta engine (docs/04). These are the only place the thresholds live.
     classify_batch_size: int = 20  # chunks per classify call (docs/05, tier 3)

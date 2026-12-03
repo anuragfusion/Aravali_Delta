@@ -44,6 +44,16 @@ class CountingClassifier:
 
     def __init__(self) -> None:
         self.calls: list[int] = []
+        self.embed_calls: list[int] = []
+        self.embed_fails = False
+
+    async def llm_embed(self, texts: list[str], scope: Any) -> list[list[float]]:
+        from core.llm.errors import GatewayError
+
+        if self.embed_fails:
+            raise GatewayError("embedding provider is down")
+        self.embed_calls.append(len(texts))
+        return [[0.1, 0.2, 0.3] for _ in texts]
 
     async def llm_classify(self, system: str, data: str, schema: Any, scope: Any) -> TagBatch:
         import json

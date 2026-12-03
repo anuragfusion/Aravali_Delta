@@ -19,6 +19,7 @@ from core.models.context import TenantContext
 from core.models.ingest import IncomingChunk, IngestRequest, IngestResult
 from core.models.runs import Queue
 from tests.factories import make_source, make_tenant
+from tests.vectors import EMB, vectors_for
 
 pytestmark = pytest.mark.integration
 T0 = datetime(2026, 1, 1, tzinfo=UTC)
@@ -38,6 +39,7 @@ def chunk(i: int, body: str | None = None, **over: Any) -> IncomingChunk:
         "chunk_kind": "prose",
         "authority_type": "agency_sop",
         "jurisdiction_mode": "unknown",
+        "provenance": {"scope_resolution": {"value": "unknown"}},
     }
     return IncomingChunk(**(kw | over))
 
@@ -75,6 +77,8 @@ class Crawler:
             now,
             not_modified=opts.get("not_modified", False),
             etag=f"e{now.timestamp()}",
+            vectors=opts.get("vectors", vectors_for(chunks)),
+            embedding=opts.get("embedding", EMB),
         )
         async with tenant_session(self.engines[DbRole.TENANT], TenantContext(self.tenant)) as s:
             return await ingest(s, req, self.settings), run_id

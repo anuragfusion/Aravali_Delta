@@ -85,11 +85,11 @@ def test_dates_are_read_only_when_the_order_is_not_in_doubt() -> None:
 
 def test_class_codes_always_carry_their_system_and_wrong_lengths_are_dropped() -> None:
     assert find_class_codes("NAICS 238160, 238220 and 238290") == [
-        "naics:238160",
-        "naics:238220",
-        "naics:238290",
+        "NAICS:238160",
+        "NAICS:238220",
+        "NAICS:238290",
     ]
-    assert find_class_codes("SIC 1731; NCCI class code 5645") == ["sic:1731", "ncci:5645"]
+    assert find_class_codes("SIC 1731; NCCI class code 5645") == ["SIC:1731", "NCCI:5645"]
     assert find_class_codes("NAICS 2381") == []  # not a six-digit NAICS code
     assert find_class_codes("class 5645") == []  # no system named: no system is assumed
 
@@ -102,3 +102,28 @@ def test_a_chunk_kind_with_no_rule_yet_is_never_waved_through() -> None:
 
 def test_the_lexical_text_is_the_path_and_text_without_punctuation() -> None:
     assert bm25_text(chunk("Roofing - GL: Preferred.")) == "guide table roofing gl preferred"
+
+
+def scope(text: str, **ctx: object) -> str:
+    c = enrich(chunk(text), REF, Context(country="US", **ctx))  # type: ignore[arg-type]
+    return str(c.provenance["scope_resolution"]["value"])
+
+
+def test_a_scope_is_expanded_blocked_on_a_reference_value_or_unknown() -> None:
+    """Three states, because only the middle one is work that can be redone: the chunks to
+    re-run the day someone verifies a private_market value."""
+    assert scope("We write in all states.") == "expanded"
+    assert scope("Written in CA, TX and FL.") == "expanded"
+    assert scope("All non-monopolistic states.", lob="WC") == "blocked_on_reference"
+    assert scope("Roofing - GL: Preferred.") == "unknown"
+    assert scope("Appetite varies by state.") == "unknown"
+    assert scope("All products may not be available in all states") == "unknown"
+
+
+def test_a_scope_blocked_for_want_of_a_line_of_business_is_not_a_reference_to_verify() -> None:
+    """Verifying private_market will not unblock it: the line of business is what is missing."""
+    assert scope("All non-monopolistic states.") == "unknown"
+
+
+def test_an_exception_that_cannot_be_read_is_unknown_not_waiting_on_a_reference() -> None:
+    assert scope("All states except those with coastal exposure.") == "unknown"

@@ -22,14 +22,19 @@ def _engine(request: Request) -> AsyncEngine:
 Eng = Annotated[AsyncEngine, Depends(_engine)]
 
 
+def _embedder(request: Request) -> review.Embedder:
+    st = request.app.state  # the app's one HTTP client: a test replaces it
+    return review.build_embedder(st.engine, st.settings, st.http)
+
+
 @router.get("/chunks")
 async def queue(engine: Eng, who: Rev) -> list[ReviewItemOut]:
     return [ReviewItemOut.of(i) for i in await review.review_queue(engine, who.ctx)]
 
 
 @router.post("/chunks/{chunk_id}/confirm", status_code=204)
-async def confirm(chunk_id: UUID, engine: Eng, who: Rev) -> Response:
-    await review.confirm_chunk(engine, who.ctx, chunk_id, who.name)
+async def confirm(chunk_id: UUID, request: Request, engine: Eng, who: Rev) -> Response:
+    await review.confirm_chunk(engine, who.ctx, chunk_id, who.name, _embedder(request))
     return Response(status_code=204)
 
 

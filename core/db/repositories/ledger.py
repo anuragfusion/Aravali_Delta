@@ -161,14 +161,16 @@ async def touch_link_successor(session: AsyncSession, old: UUID, new: UUID) -> N
     )
 
 
-async def touch_corpus_epoch(session: AsyncSession, scope_key: str, tenant_id: str) -> None:
-    await session.execute(
+async def touch_corpus_epoch(session: AsyncSession, scope_key: str, tenant_id: str) -> int:
+    """Bump the scope's epoch and return the new value (vectors written this run carry it)."""
+    epoch = await session.scalar(
         text(
             "INSERT INTO corpus_epochs (scope_key, tenant_id, epoch) VALUES (:k, :t, 1) "
-            "ON CONFLICT (scope_key) DO UPDATE SET epoch = corpus_epochs.epoch + 1"
+            "ON CONFLICT (scope_key) DO UPDATE SET epoch = corpus_epochs.epoch + 1 RETURNING epoch"
         ),
         {"k": scope_key, "t": tenant_id},
     )
+    return int(epoch)
 
 
 async def touch_retire_failed_attempts(session: AsyncSession, new: NewChunk) -> None:

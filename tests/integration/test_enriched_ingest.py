@@ -34,7 +34,7 @@ async def test_the_enriched_columns_are_written_and_read_back(
     )
     assert row[0] == "live" and row[1] == "explicit_inclusion" and row[2] == ["US-CA", "US-TX"]
     assert row[3] == 7 and str(row[4]) == "2024-01-01" and row[5] is False and row[6] is None
-    assert row[7]["class_codes"]["value"] == ["naics:238160"]
+    assert row[7]["class_codes"]["value"] == ["NAICS:238160"]
     assert "TX and CA" in row[7]["jurisdictions"]["evidence_span"]
 
 

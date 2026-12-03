@@ -185,14 +185,23 @@ def _blank(item: str, start: int, inside: list[Hit]) -> str:
     return "".join(out)
 
 
-def _by_reference(universe: list[str], ref: Reference, lob: str | None) -> list[str] | None:
+NOT_VERIFIED = "reference value not verified"  # the one reason that re-running can later fix
+NO_LINE = "no line of business"  # verifying a value will not fix this: the line is what is missing
+
+
+def _by_reference(
+    universe: list[str], ref: Reference, lob: str | None
+) -> tuple[list[str] | None, str]:
     """Subtract the monopolistic set, but only from VERIFIED values: one NULL and nothing expands."""
     if lob is None:
-        return None  # private_market is per line: with no line there is nothing to subtract
+        return (
+            None,
+            NO_LINE,
+        )  # private_market is per line: with no line there is nothing to subtract
     values = {c: ref.private_market.get((c, lob)) for c in universe}
     if any(v is None for v in values.values()):
-        return None
-    return sorted(c for c, v in values.items() if v)
+        return None, NOT_VERIFIED
+    return sorted(c for c, v in values.items() if v), ""
 
 
 def _all_states(text: str, all_: re.Match[str], ref: Reference, ctx: Context) -> Resolved:
@@ -217,15 +226,9 @@ def _all_states(text: str, all_: re.Match[str], ref: Reference, ctx: Context) ->
             mode, expression=ev, exclusions=tuple(named), evidence=ev, note="no country"
         )
     universe = ref.universe(country)
-    base = _by_reference(universe, ref, ctx.lob) if mono else universe
+    base, why = _by_reference(universe, ref, ctx.lob) if mono else (universe, "")
     if base is None:
-        return Resolved(
-            mode,
-            expression=ev,
-            exclusions=tuple(named),
-            evidence=ev,
-            note="reference value not verified",
-        )
+        return Resolved(mode, expression=ev, exclusions=tuple(named), evidence=ev, note=why)
     codes = tuple(c for c in base if c not in named)
     return Resolved(mode, codes, expression=ev, exclusions=tuple(named), evidence=ev)
 

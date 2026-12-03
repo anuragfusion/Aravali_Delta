@@ -218,7 +218,7 @@ a 200-row table produces exactly one new chunk.
 | `tsv` | tsvector | |
 | `tenant_id` | TEXT | `'GLOBAL'` or an agency |
 | `jurisdictions` | TEXT[] | resolved; **empty when the mode is unknown** |
-| `is_expandable_scope` | BOOLEAN | false when a NULL reference value blocked expansion |
+| `scope_resolution` | TEXT NOT NULL | `expanded` (the array is filled), `blocked_on_reference` (empty ONLY because a reference value is NULL: re-run when it is verified, so this is that work queue) or `unknown` (empty and no reference value can change that). A CHECK ties `expanded` to a non-empty array. Replaces the boolean `is_expandable_scope`, which could not tell the last two apart |
 | `jurisdiction_mode` | TEXT NOT NULL | see below |
 | `carrier_id` | UUID NULL | |
 | `lob_codes` | TEXT[] | |
@@ -226,7 +226,7 @@ a 200-row table produces exactly one new chunk.
 | `appetite` | TEXT | |
 | `authority_type` | TEXT NOT NULL | CHECK in the three values |
 | `authority_rank` | SMALLINT NOT NULL | 100 / 50 / 10, derived from `authority_type` |
-| `corpus_epoch` | BIGINT | |
+| `corpus_epoch` | BIGINT | the scope's epoch after the run (or the confirm) that wrote this row |
 
 Primary key `(chunk_id, embedding_version)`. One ledger row can carry several
 vector rows, one per generation, which is what makes "both live until cutover"

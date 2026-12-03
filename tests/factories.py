@@ -4,6 +4,7 @@ All text is obviously synthetic ("test chunk"). No carrier appetite content is i
 these rows exist to test the database's rules, not to look like a corpus (CLAUDE.md §8).
 """
 
+import json
 from datetime import UTC, datetime
 from typing import Any
 from uuid import UUID, uuid4
@@ -93,8 +94,10 @@ async def make_chunk(
         "quarantine_reason": None,
         "chunk_kind": "prose",
         "confirmed_by": None,
+        "provenance": {},
     }
     row.update(over)
+    row["provenance"] = json.dumps(row["provenance"])
     if row["authority_type"] == "carrier_to_agency" and row["state"] == "live":
         row.setdefault("confirmed_by", None)
         row["confirmed_by"] = (
@@ -107,12 +110,14 @@ async def make_chunk(
               first_document_id, last_seen_document_id, chunk_hash, stable_path, display_path,
               ordinal, slot_key, text, token_count, chunk_kind, jurisdictions, jurisdiction_mode,
               authority_type, authority_rank, state, quarantine_reason, retired_at,
-              parser_version, normaliser_version, first_seen_at, last_seen_at, confirmed_by, confirmed_at)
+              parser_version, normaliser_version, first_seen_at, last_seen_at, confirmed_by, confirmed_at,
+              provenance)
             VALUES (:chunk_id, :tenant_id, :lineage_id, :source_id, :doc, :doc, 'h', 'p', 'p', 0,
               :slot_key, 'test chunk', 2, :chunk_kind, CAST(:jurisdictions AS text[]), :mode,
               :authority_type, :authority_rank, :state, :quarantine_reason, :retired_at,
               'p1', 'n1', now(), now(), :confirmed_by,
-              CASE WHEN CAST(:confirmed_by AS text) IS NULL THEN NULL ELSE now() END)
+              CASE WHEN CAST(:confirmed_by AS text) IS NULL THEN NULL ELSE now() END,
+              CAST(:provenance AS jsonb))
             """
         ),
         row,
