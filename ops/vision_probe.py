@@ -15,7 +15,8 @@ import httpx
 from core.chunking.parse import parse_pdf, render_pages
 from core.chunking.vision import PageReading, VisionResult, check_reading, read_page
 from core.config.settings import get_settings
-from core.llm.client import CallScope, LlmGateway
+from core.llm.client import LlmGateway
+from core.models.context import CallScope
 from core.models.ids import uuid7
 from core.models.spend import SpendRecord
 

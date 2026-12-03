@@ -2,7 +2,7 @@
 name: test-writer
 description: Writes tests for Aravali before the implementation exists. Use when starting any work in core/resolution, core/enrichment or core/db, and when a phase names tests that do not exist yet.
 tools: Read, Grep, Glob, Edit, Write, Bash
-model: opus
+model: sonnet
 color: green
 ---
 

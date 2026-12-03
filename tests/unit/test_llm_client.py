@@ -7,8 +7,9 @@ import httpx
 import pytest
 from pydantic import BaseModel
 
-from core.llm.client import CallScope, LlmGateway
+from core.llm.client import LlmGateway
 from core.llm.errors import EmbeddingDimensionError, GatewayError, OffSchemaError
+from core.models.context import CallScope
 from core.models.spend import SpendRecord
 from tests.conftest import build_settings
 

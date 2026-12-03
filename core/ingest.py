@@ -30,8 +30,7 @@ from core.enrichment.reference import Context
 from core.enrichment.run import Env, KnownHashes, enrich_all
 from core.hashing.apply import SourceBusyError, ingest
 from core.hashing.hashes import content_hash, raw_hash
-from core.llm.client import CallScope
-from core.models.context import GLOBAL
+from core.models.context import GLOBAL, CallScope
 from core.models.ingest import (
     IncomingChunk,
     IngestRequest,

@@ -34,3 +34,12 @@ class TenantContext:
             raise TenantContextError("an agency context can never be GLOBAL")
         if not is_valid_tenant_id(self.tenant_id):
             raise TenantContextError(f"malformed tenant id: {self.tenant_id!r}")
+
+
+@dataclass(frozen=True)
+class CallScope:
+    """Whose call a model call is, for metadata and spend. Pure data, so retrieval and enrichment can
+    name it without importing the HTTP client."""
+
+    tenant_id: str  # 'GLOBAL' is valid here: global ingestion also spends
+    trace_id: str

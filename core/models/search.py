@@ -1,0 +1,60 @@
+"""Retrieval types: what is asked, and what comes back. Pure data."""
+
+import re
+from dataclasses import dataclass, field
+from uuid import UUID
+
+# A chunk in one of these modes names no jurisdiction we can match: it can never satisfy a
+# jurisdiction filter, whatever else about it fits (invariants 2 and 17).
+JURISDICTION_BLIND_MODES = ("unknown", "varies_unspecified")
+_JURISDICTION = re.compile(r"^[A-Z]{2}-[A-Z0-9]{2,3}$")
+_CLASS_CODE = re.compile(r"^[A-Z]+:[0-9A-Za-z.]+$")
+
+
+@dataclass(frozen=True)
+class Filters:
+    """RESOLVED filters: codes, never free text. Empty means "no restriction on this axis"."""
+
+    jurisdictions: tuple[str, ...] = ()
+    carrier_ids: tuple[UUID, ...] = ()
+    class_codes: tuple[str, ...] = ()  # "NAICS:238160": the system is always present
+
+    def __post_init__(self) -> None:
+        bad = [j for j in self.jurisdictions if not _JURISDICTION.match(j)]
+        bad += [c for c in self.class_codes if not _CLASS_CODE.match(c)]
+        if bad:
+            raise ValueError(f"unresolved filter values: {bad}")
+
+
+@dataclass(frozen=True)
+class SearchRequest:
+    query: str
+    filters: Filters = field(default_factory=Filters)
+    k: int = 8
+    include_global: bool = True
+
+
+@dataclass(frozen=True)
+class Hit:
+    """A retrieved chunk with its citation (invariant 11): source, page and document version."""
+
+    chunk_id: UUID
+    scope: str  # "global" | "tenant"
+    score: float  # reciprocal-rank-fusion score within its scope
+    dense_rank: int | None
+    lexical_rank: int | None
+    text: str
+    display_path: str
+    source_id: UUID
+    document_id: UUID  # the document version this chunk was last seen in
+    page_start: int | None
+    authority_type: str
+    authority_rank: int
+    jurisdiction_mode: str
+    jurisdictions: tuple[str, ...]
+
+
+@dataclass(frozen=True)
+class SearchResult:
+    hits: tuple[Hit, ...]
+    timings_ms: dict[str, float]
