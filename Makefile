@@ -1,7 +1,7 @@
 COMPOSE = docker compose -f ops/compose.yml --env-file .env
 RUN = uv run
 
-.PHONY: dev down test test-golden probe lint migrate seed isolation infra ollama-pull
+.PHONY: dev down test test-golden probe lint migrate seed isolation infra ollama-pull storage
 
 .env:
 	cp ops/dev.env .env
@@ -25,6 +25,11 @@ lint:
 	$(RUN) mypy
 	$(RUN) lint-imports
 	$(RUN) python -m ops.checks.size
+
+# The dev object store (MinIO) and its bucket. Opt-in: nothing in `make test` needs it running.
+storage:
+	docker compose -f ops/compose.yml --env-file .env --profile storage up -d minio
+	$(RUN) python -m ops.ensure_bucket
 
 test: infra
 	$(RUN) pytest tests/unit tests/integration tests/isolation \
