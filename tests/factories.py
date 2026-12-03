@@ -73,6 +73,24 @@ async def make_document(s: AsyncSession, tenant_id: str, source_id: UUID) -> UUI
     return document_id
 
 
+_INSERT_CHUNK = text(
+    """
+            INSERT INTO chunk_ledger (chunk_id, tenant_id, lineage_id, source_id,
+              first_document_id, last_seen_document_id, chunk_hash, stable_path, display_path,
+              ordinal, slot_key, text, token_count, chunk_kind, jurisdictions, jurisdiction_mode,
+              authority_type, authority_rank, state, quarantine_reason, retired_at,
+              parser_version, normaliser_version, first_seen_at, last_seen_at, confirmed_by, confirmed_at,
+              provenance, page_start)
+            VALUES (:chunk_id, :tenant_id, :lineage_id, :source_id, :doc, :doc, 'h', 'p', 'p', 0,
+              :slot_key, :text, 2, :chunk_kind, CAST(:jurisdictions AS text[]), :mode,
+              :authority_type, :authority_rank, :state, :quarantine_reason, :retired_at,
+              'p1', 'n1', now(), now(), :confirmed_by,
+              CASE WHEN CAST(:confirmed_by AS text) IS NULL THEN NULL ELSE now() END,
+              CAST(:provenance AS jsonb), :page_start)
+    """
+)
+
+
 async def make_chunk(
     s: AsyncSession, tenant_id: str, source_id: UUID, document_id: UUID, **over: Any
 ) -> UUID:
@@ -95,6 +113,8 @@ async def make_chunk(
         "chunk_kind": "prose",
         "confirmed_by": None,
         "provenance": {},
+        "text": "test chunk",
+        "page_start": None,
     }
     row.update(over)
     row["provenance"] = json.dumps(row["provenance"])
@@ -103,25 +123,7 @@ async def make_chunk(
         row["confirmed_by"] = (
             row["confirmed_by"] or "reviewer-test"
         )  # a live level-2 chunk is confirmed
-    await s.execute(
-        text(
-            """
-            INSERT INTO chunk_ledger (chunk_id, tenant_id, lineage_id, source_id,
-              first_document_id, last_seen_document_id, chunk_hash, stable_path, display_path,
-              ordinal, slot_key, text, token_count, chunk_kind, jurisdictions, jurisdiction_mode,
-              authority_type, authority_rank, state, quarantine_reason, retired_at,
-              parser_version, normaliser_version, first_seen_at, last_seen_at, confirmed_by, confirmed_at,
-              provenance)
-            VALUES (:chunk_id, :tenant_id, :lineage_id, :source_id, :doc, :doc, 'h', 'p', 'p', 0,
-              :slot_key, 'test chunk', 2, :chunk_kind, CAST(:jurisdictions AS text[]), :mode,
-              :authority_type, :authority_rank, :state, :quarantine_reason, :retired_at,
-              'p1', 'n1', now(), now(), :confirmed_by,
-              CASE WHEN CAST(:confirmed_by AS text) IS NULL THEN NULL ELSE now() END,
-              CAST(:provenance AS jsonb))
-            """
-        ),
-        row,
-    )
+    await s.execute(_INSERT_CHUNK, row)
     return row["chunk_id"]  # type: ignore[no-any-return]
 
 

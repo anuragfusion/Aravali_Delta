@@ -13,8 +13,8 @@ from core.chunking.vision import (
     norm,
     read_page,
 )
-from core.llm.client import CallScope
 from core.models.blocks import Page
+from core.models.context import CallScope
 from tests.unit.pdf_builders import key_line, text_page, word
 
 pytestmark = pytest.mark.unit

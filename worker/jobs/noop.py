@@ -10,7 +10,7 @@ from uuid import UUID
 
 from core.db import plain_session
 from core.db.repositories.runs import fetch_run_scope, touch_run_outcome
-from core.llm.client import CallScope
+from core.models.context import CallScope
 from core.models.runs import ScopeError, check_run_scope
 from core.observability.trace import bind_trace
 from worker.resources import WorkerResources, session_for

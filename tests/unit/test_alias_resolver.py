@@ -8,8 +8,9 @@ import pytest
 from pydantic import BaseModel
 
 from core.config.tasks import Task
-from core.llm.client import CallScope, LlmGateway
+from core.llm.client import LlmGateway
 from core.llm.errors import GatewayError
+from core.models.context import CallScope
 from tests.conftest import build_settings
 
 pytestmark = pytest.mark.unit
