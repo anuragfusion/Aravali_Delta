@@ -20,6 +20,7 @@ from typing import Any, Protocol
 
 from pydantic import BaseModel, Field
 
+from core.chunking.vision_checks import repeated_labels
 from core.models.blocks import Page
 from core.models.tables import Finding
 
@@ -291,6 +292,18 @@ def check_reading(reading: PageReading, page: Page) -> VisionResult:
     pt, acc = PageText.of(page), _Acc()
     legend = _legend(reading, pt, acc)
     for t in reading.tables:
+        again = repeated_labels(norm(r.label) for r in t.rows)
+        if again:
+            acc.bad.append(Rejected(f"table: {t.title}", f"row labels repeat: {', '.join(again)}"))
+            acc.notes.append(
+                Finding(
+                    "warn",
+                    "vision_repeated_rows",
+                    f"table {t.title!r} dropped: a repeated row label is a heading read as a row",
+                    page.number,
+                )
+            )
+            continue
         _table(t, pt, legend, acc)
     for lst in reading.lists:
         _list(lst, pt, acc)
