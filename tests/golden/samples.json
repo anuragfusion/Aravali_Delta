@@ -128,5 +128,35 @@
   "url": "https://hig-res.cloudinary.com/image/upload/state_appetite_guide_ut.pdf",
   "sha256": "90d8bd47f29120081c18fb1c6cacfa4df4bc38b493b8500d9d70b54e4eb872fd",
   "fetched": "2026-12-03"
+ },
+ "amtrust-bop-appetite-guide-mkt6424.pdf": {
+  "url": "https://amtrustfinancial.com/getmedia/cbe25066-ba2a-4305-8692-42ac9900562e/ANA_BOP_Appetite_Guide_MKT6424.pdf?ext=.pdf",
+  "sha256": "11d9963217f47404b0c7d62fd5dfbdf38da868a0d49cf14ab86964406a63a0df",
+  "fetched": "2026-12-04"
+ },
+ "chubb-access-small-business-appetite-guide-2026.pdf": {
+  "url": "https://www.chubb.com/content/dam/chubb-portals/chubb-access-portal/my-resources/assets/pdfs/appetite-guide/small_business_appetite_guide_chubb_access.pdf",
+  "sha256": "164ce37d4db4ae347afe53a501529adb1d45fbd2a072066a1d6a27a7e089af2e",
+  "fetched": "2026-12-04"
+ },
+ "chubb-commercial-risk-appetite-tool.pdf": {
+  "url": "https://www.chubb.com/content/dam/chubb-sites/chubb-com/us-en/agents-brokers/documents/pdf/commercial-risk-appetite-tool.pdf",
+  "sha256": "da433b39023e0ebf30a501efd6fd633563d0420784c04689d53883da91600cd7",
+  "fetched": "2026-12-04"
+ },
+ "arch-wholesale-appetite-guide.pdf": {
+  "url": "https://insurance.archgroup.com/wp-content/uploads/sites/2/Arch-Wholesale-Appetite-Guide.pdf",
+  "sha256": "0d04951e53b9708a5e5d0c70fb37ecbaaa4433f9603616cc73c4ac5b1dba30c1",
+  "fetched": "2026-12-04"
+ },
+ "emc-countrywide-appetite-guide-mk8592.pdf": {
+  "url": "https://cdn.mediavalet.com/usva/emcinsurance/A5dCDTZfz0ChCUM-NNuLWQ/aFDsZyEphUahaVQyhEu51A/Original/mk8592-EMC-country-wide-appetite-guide.pdf",
+  "sha256": "5b2924517ea642a701f69248c65978492e3f1ccc57fae9d165a2b6585cfe4f0b",
+  "fetched": "2026-12-04"
+ },
+ "hartford/mid-large-size-appetite-guide.pdf": {
+  "url": "https://hig-res.cloudinary.com/image/upload/mid_large_size_appetite_guide.pdf",
+  "sha256": "faa0abf8f6e8777dae342c66d2ea860f5c45bfa5137d777cb47f236e71f6c62f",
+  "fetched": "2026-12-04"
  }
 }
