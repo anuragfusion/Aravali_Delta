@@ -66,20 +66,20 @@ A test lands in the phase that first makes it meaningful (ADR 0010 C9).
 
 | Phase | Test |
 |---|---|
-| A | `test_pooled_connection_does_not_inherit_tenant_context` |
-| A | `test_global_write_denied_from_tenant_role` |
-| A | `test_global_is_readable_by_all_tenants` |
-| A | `test_tenant_cannot_read_other_tenant` (at the DB, as the app role) |
-| A | `test_cross_tenant_reference_rejected` (composite FK, S1) |
-| A | `test_tenant_id_shape_check_rejects_separators` |
+| A | `test_pooled_connection_does_not_inherit_the_previous_tenant` |
+| A | `test_agency_roles_cannot_insert_into_global`, `test_updating_global_rows_affects_nothing` |
+| A | `test_tenant_sees_own_and_global_but_never_another_tenant` |
+| A | `test_each_tenant_is_blind_to_the_other` (at the DB, as the app role) |
+| A | `test_a_row_cannot_reference_another_tenants_row` (composite FK, S1) |
+| A | `test_tenant_id_shape_is_enforced_in_the_database` |
 | A | `test_another_tenants_model_id_is_a_404_and_changes_nothing` (ADR 0011) |
 | A | `test_the_resolver_cannot_be_pointed_at_another_tenant` (ADR 0011) |
 | A | `test_a_lookup_failure_fails_closed_instead_of_using_our_model` (ADR 0011) |
 | A | `test_a_tenant_in_the_json_body_is_403` (invariant 18) |
-| B | `test_worker_job_without_tenant_context_fails_closed` |
-| B | `test_single_crawl_never_deletes` |
-| B | `test_retire_over_threshold_halts` |
-| B | `test_quarantined_replacement_never_retires_predecessor` |
+| B | `test_a_function_called_without_a_tenant_context_fails_closed`, `test_a_job_on_the_wrong_queue_fails_closed` |
+| B | `test_a_single_crawl_never_retires` |
+| B | `test_a_mass_change_halts_and_stores_nothing` |
+| B | `test_a_quarantined_replacement_never_retires_its_predecessor` |
 | B | `test_a_single_crawl_never_retires_and_two_independent_crawls_do` (realises `test_single_crawl_never_deletes`) |
 | B | `test_a_mass_change_halts_and_stores_nothing` (realises `test_retire_over_threshold_halts`) |
 | B | `test_a_quarantined_replacement_never_retires_its_predecessor` |
@@ -100,7 +100,7 @@ A test lands in the phase that first makes it meaningful (ADR 0010 C9).
 | B | `test_ingest_roles_cannot_call_the_chunk_review_functions` (ADR 0014) |
 | B | `test_no_application_role_can_call_the_edge_review_functions` (invariant 8) |
 | B | `test_only_a_named_reviewer_may_review` (ADR 0014) |
-| D | `test_unknown_jurisdiction_returns_empty_not_all` |
+| D | `test_unknown_jurisdiction_never_stores_a_non_empty_array`, `test_nothing_stated_is_unknown_with_an_empty_array` |
 | D | `test_quarantine_on_missing_required_metadata` |
 | D | `test_null_reference_value_is_not_false` |
 | D2 | `test_withdrawal_indexes_immediately` |
@@ -111,8 +111,8 @@ A test lands in the phase that first makes it meaningful (ADR 0010 C9).
 | G | `test_jwt_claim_wins_over_body_tenant_id` (mismatch is 403, not a merge) |
 | G | `test_tenant_deletion_removes_vectors_and_ledger_rows` (counts rows before and after) |
 | G | `test_tier3_content_never_enters_vector_store` |
-| H | `test_tenant_group_sharing_denied_when_not_enabled` |
-| H | `test_tenant_group_sharing_scoped_to_enabled_content_kinds` |
+| E | `test_tenant_group_sharing_denied_when_not_enabled` (invariant 15; moved from H) |
+| E | `test_tenant_group_sharing_scoped_to_enabled_content_kinds` (invariant 15; moved from H) |
 | H | `test_level2_never_auto_promotes_to_global`, `test_level2_unconfirmed_is_quarantined` |
 | H | `test_tenant_data_never_trains_a_shared_model` |
 
