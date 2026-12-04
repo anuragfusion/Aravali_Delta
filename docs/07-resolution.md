@@ -123,6 +123,17 @@ guide is addressed to nobody. This is a domain assumption, not a derivation —
 it is in `docs/verify.md` and should be checked with a carrier relations
 manager before Phase F.
 
+## `not_applicable` and exclusions
+
+`not_applicable` is off the restrictiveness scale: it never competes within a level and is returned as
+found, with its own display. Between levels, authority still applies (a level-2 statement beats a
+published `not_applicable` for this agency). It is never rendered as `unknown` or a gap: the carrier said
+something.
+
+An explicit ineligible list is `declined`. A restriction written inside a label ("except Pipeline
+Operations") narrows what that row covers and says nothing about the excluded part, which stays
+`unknown` unless another row speaks. (ADR 0029.)
+
 ## Gaps
 
 A gap is a first-class output. "No appetite established for US-WY" is the

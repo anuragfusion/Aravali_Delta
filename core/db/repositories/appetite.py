@@ -4,6 +4,7 @@ A row follows its chunk: it has no retired state, so every read joins `chunk_led
 """
 
 import json
+from datetime import date
 from typing import Any
 from uuid import UUID
 
@@ -13,6 +14,15 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from core.enrichment.appetite_rows import scopes
 from core.models.ids import uuid7
 from core.models.ingest import AUTHORITY_RANK, NewChunk
+
+# Queries are always as-of (docs/07). A date nobody stated is NULL and means "no limit", never "not
+# valid" (invariant 17); both ends of the window count as valid.
+# VERIFY: `valid_to` is read as the last valid day; no guide says which (docs/verify.md)
+AS_OF = (
+    "AND (a.valid_from IS NULL OR a.valid_from <= :as_of) "
+    "AND (a.valid_to IS NULL OR a.valid_to >= :as_of) "
+    "AND (a.effective_date IS NULL OR a.effective_date <= :as_of) "
+)
 
 _INSERT = text(
     """
@@ -51,24 +61,29 @@ async def insert_appetite_rows(session: AsyncSession, new: NewChunk, carrier_id:
 
 
 async def fetch_live_appetite(
-    session: AsyncSession, carrier_id: UUID, lob_code: str | None = None
+    session: AsyncSession, carrier_id: UUID, lob_code: str | None = None, as_of: date | None = None
 ) -> list[dict[str, Any]]:
-    """Live rows only: the chunk is live AND the row is not quarantined."""
+    """Live rows only: the chunk is live AND the row is not quarantined; valid on `as_of` (today)."""
     rows = await session.execute(
         text(
             "SELECT a.class_label, a.lob_code, a.appetite, a.jurisdiction_code, a.jurisdiction_mode, "
             "a.confidence, a.page_start, a.provenance, a.source_chunk_id "
             "FROM appetite_rows a JOIN chunk_ledger c ON c.chunk_id = a.source_chunk_id "
             "WHERE a.carrier_id = :car AND a.state = 'live' AND c.state = 'live' "
-            "AND (CAST(:lob AS text) IS NULL OR a.lob_code = :lob) ORDER BY a.class_label, a.lob_code"
+            + AS_OF
+            + "AND (CAST(:lob AS text) IS NULL OR a.lob_code = :lob) ORDER BY a.class_label, a.lob_code"
         ),
-        {"car": carrier_id, "lob": lob_code},
+        {"car": carrier_id, "lob": lob_code, "as_of": as_of or date.today()},
     )
     return [dict(r._mapping) for r in rows]
 
 
 async def fetch_structured(
-    session: AsyncSession, carrier_id: UUID, class_label: str, lob_code: str | None = None
+    session: AsyncSession,
+    carrier_id: UUID,
+    class_label: str,
+    lob_code: str | None = None,
+    as_of: date | None = None,
 ) -> list[dict[str, Any]]:
     """Live rows for one carrier and one class AS THE GUIDE PRINTS IT (case and spacing ignored,
     nothing fuzzy: class_code is NULL on every row until a crosswalk is verified). The state filter
@@ -83,9 +98,15 @@ async def fetch_structured(
             "FROM appetite_rows a JOIN chunk_ledger c ON c.chunk_id = a.source_chunk_id "
             "WHERE a.carrier_id = :car AND a.state = 'live' AND c.state = 'live' "
             "AND lower(regexp_replace(btrim(a.class_label), '\\s+', ' ', 'g')) = :label "
-            "AND (CAST(:lob AS text) IS NULL OR a.lob_code = :lob) "
+            + AS_OF
+            + "AND (CAST(:lob AS text) IS NULL OR a.lob_code = :lob) "
             "ORDER BY a.authority_rank DESC, a.jurisdiction_code NULLS LAST, a.lob_code"
         ),
-        {"car": carrier_id, "label": " ".join(class_label.lower().split()), "lob": lob_code},
+        {
+            "car": carrier_id,
+            "label": " ".join(class_label.lower().split()),
+            "lob": lob_code,
+            "as_of": as_of or date.today(),
+        },
     )
     return [dict(r._mapping) for r in rows]

@@ -33,9 +33,24 @@ come separately, tests first.
 7. **Three unsourced domain rules** go to `verify.md`: specificity order, hedged-is-less-restrictive, and
    the 18-month SOP review.
 
-## Code this implies (not done here)
+8. **`app.tenant_id` is a known residual risk**, written in `docs/13` with its test. The control is
+   "no SQL outside `core/db/`", scanned by a test, not only by import-linter. `SET ROLE` per tenant is
+   refused.
+9. **`not_applicable` is terminal within its level only.** It never competes: it is not below `target`
+   or above `declined`, it is off the scale, returned as found with its own display. Across levels,
+   authority precedence still applies: a published `not_applicable` loses to a carrier-to-agency
+   statement addressed to this agency. It is never a gap: the carrier said something, and showing
+   `unknown` throws that away.
+10. **Two kinds of exclusion, two meanings.** An explicit ineligible list ("Ineligible: unlicensed day
+    care centres, drop-off facilities, Head Starts") is `declined`: a statement, shown. A restriction
+    inside a label ("Oil and Gas — except Pipeline Operations") narrows the subject of that row and
+    says nothing about the excluded part: that part is `unknown` unless another row speaks. (A state
+    carve-out, "all states except TX", is a different question and stays open.)
 
-- Fix `fetch_structured` and `fetch_live_appetite` to honour `as_of` (a bug).
+## Done and still to do
+
+- Done: `fetch_structured` and `fetch_live_appetite` honour `as_of` (default today; a date nobody
+  stated is no limit; both ends of a window are valid).
 - `lob_codes` on the chunk in enrichment; the LOB filter in `core/retrieval` after that.
 - Refuse a non-empty `class_codes`.
 - Resolution: `not_applicable` as a terminal verdict (open: the owner has not ruled on it), and a

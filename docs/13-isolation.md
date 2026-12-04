@@ -193,3 +193,20 @@ affect one tenant. The **FBSPL reviewer** promotes to GLOBAL, settles legend and
 releases halted runs, and can affect everyone. The second needs its own claim and its own endpoints, and
 no agency token reaches them. Today only the agency role exists (ADR 0014); the issuer of both claims is
 undecided.
+
+## Known residual risk: `app.tenant_id` is a setting (ADR 0029)
+
+RLS reads `app.tenant_id`, and any SQL running as the app role can change it
+(`SELECT set_config('app.tenant_id', ...)` inside a request's transaction reads another tenant's
+rows). The database alone cannot stop that. Two things carry the weight instead:
+
+- **The control: no SQL outside `core/db/`.** The import-linter rule keeps `sqlalchemy` out of `api/`
+  and `worker/`, and `test_only_core_db_can_run_sql_or_touch_the_tenant_setting` scans every module for
+  `.execute(`, `set_config(`, `SET LOCAL/ROLE/SESSION` and the setting names. The attack surface is the
+  repositories, which are reviewed; without the rule it is the whole codebase.
+- **The pin:** `test_a_raw_set_config_inside_a_session_does_move_the_tenant` (never deleted) states the
+  risk as a fact, so nobody mistakes layer 2 for stronger than it is. If the database ever refuses it,
+  flip that test and close this section.
+
+Not chosen: `SET ROLE` per tenant. Thousands of tenants means thousands of database roles and it
+breaks connection pooling; the cure is worse than the disease.
