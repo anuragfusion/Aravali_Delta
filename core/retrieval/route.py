@@ -34,6 +34,9 @@ class StructuredQuery:
     jurisdictions: tuple[str, ...] = ()
     lob_code: str | None = None
 
+    def __post_init__(self) -> None:
+        Filters(jurisdictions=self.jurisdictions)  # a malformed state is refused, never a quiet gap
+
 
 @dataclass(frozen=True)
 class StructuredRow:
@@ -48,6 +51,9 @@ class StructuredRow:
     page_start: int | None
     source_chunk_id: UUID  # the citation: chunk, page and the document version it was last seen in
     document_id: UUID | None
+    jurisdiction_mode: str
+    scope_resolution: str
+    jurisdiction_exclusions: tuple[str, ...]  # the states the guide carves out of this row
     placement_status: str = "not_evaluated"  # invariant 13; Phase F replaces it
 
 
@@ -55,14 +61,16 @@ class StructuredRow:
 class StructuredAnswer:
     matched: tuple[StructuredRow, ...]  # rows that satisfy the question
     unscoped: tuple[StructuredRow, ...]  # rows for the class that name no state: never a match
+    excluded: tuple[StructuredRow, ...]  # rows whose guide statement carves the asked state out
 
     @property
     def established(self) -> bool:
-        return bool(self.matched)
+        """A row whose appetite is `unknown` is shown but answers nothing."""
+        return any(r.appetite != "unknown" for r in self.matched)
 
     @property
     def needs_semantic(self) -> bool:
-        return not self.matched
+        return not self.established  # an exception is a statement to read, not an answer
 
 
 def _row(d: dict[str, object]) -> StructuredRow:
@@ -75,6 +83,8 @@ def _row(d: dict[str, object]) -> StructuredRow:
         d["page_start"],  # type: ignore[arg-type]
         d["source_chunk_id"],  # type: ignore[arg-type]
         d["document_id"],  # type: ignore[arg-type]
+        str(d["jurisdiction_mode"]), str(d["scope_resolution"]),
+        tuple(d["jurisdiction_exclusions"] or ()),  # type: ignore[call-overload,arg-type]
     )  # fmt: skip
 
 
@@ -85,7 +95,10 @@ async def answer_structured(
         raw = await appetite.fetch_structured(session, q.carrier_id, q.class_label, q.lob_code)
     rows = [_row(d) for d in raw]
     if not q.jurisdictions:
-        return StructuredAnswer(tuple(rows), ())
+        return StructuredAnswer(tuple(rows), (), ())
     wanted = set(q.jurisdictions)
+    carved = [r for r in rows if wanted & set(r.jurisdiction_exclusions)]
+    once = {(r.source_chunk_id, r.lob_code, r.appetite): r for r in carved}  # one per statement
     matched = tuple(r for r in rows if r.jurisdiction_code in wanted)
-    return StructuredAnswer(matched, tuple(r for r in rows if r.jurisdiction_code is None))
+    unscoped = tuple(r for r in rows if r.jurisdiction_code is None and r not in carved)
+    return StructuredAnswer(matched, unscoped, tuple(once.values()))

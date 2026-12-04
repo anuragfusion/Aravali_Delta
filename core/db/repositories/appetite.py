@@ -78,6 +78,7 @@ async def fetch_structured(
         text(
             "SELECT a.tenant_id, a.class_label, a.lob_code, a.appetite, a.jurisdiction_code, "
             "a.confidence, a.page_start, a.source_chunk_id, a.authority_type, a.authority_rank, "
+            "a.jurisdiction_mode, a.scope_resolution, a.jurisdiction_exclusions, "
             "c.last_seen_document_id AS document_id "
             "FROM appetite_rows a JOIN chunk_ledger c ON c.chunk_id = a.source_chunk_id "
             "WHERE a.carrier_id = :car AND a.state = 'live' AND c.state = 'live' "
