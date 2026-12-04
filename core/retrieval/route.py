@@ -19,9 +19,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 from core.db import tenant_session
 from core.db.repositories import appetite
 from core.models.context import GLOBAL, TenantContext
-from core.models.search import Filters
-
-NOT_EVALUATED = "not_evaluated"
+from core.models.search import NOT_EVALUATED, Filters
 
 
 def route(filters: Filters, class_label: str | None) -> Literal["structured", "semantic"]:

@@ -225,3 +225,19 @@ async def test_retrieval_never_reaches_a_generative_model(engines: Any, settings
     src = "".join(p.read_text() for p in Path(inspect.getfile(pkg)).parent.glob("*.py"))
     for forbidden in ("llm_extract", "llm_classify", "chat/completions"):
         assert forbidden not in src
+
+
+async def test_every_hit_says_licence_and_appointment_were_not_evaluated(
+    engines: Any, settings: Settings
+) -> None:
+    """Invariant 13: appetite is not placement, and a hit must not be silent about it."""
+    w, deps = await world(engines, settings)
+    await w.add("g", "global guide row", axis(0))
+    await w.add("a", "agency note", axis(1))
+    result = await search_scopes(
+        deps, TenantContext(w.t["a"]), w.probe("note", vec({0: 1.0, 1: 1.0})), k=5
+    )
+    assert result.hits
+    assert {(h.licence_status, h.appointment_status) for h in result.hits} == {
+        ("not_evaluated", "not_evaluated")
+    }
