@@ -21,6 +21,8 @@ from core.db.repositories import appetite
 from core.models.context import GLOBAL, TenantContext
 from core.models.search import Filters
 
+NOT_EVALUATED = "not_evaluated"
+
 
 def route(filters: Filters, class_label: str | None) -> Literal["structured", "semantic"]:
     one_carrier = len(filters.carrier_ids) == 1
@@ -54,7 +56,10 @@ class StructuredRow:
     jurisdiction_mode: str
     scope_resolution: str
     jurisdiction_exclusions: tuple[str, ...]  # the states the guide carves out of this row
-    placement_status: str = "not_evaluated"  # invariant 13; Phase F replaces it
+    # Invariant 13: licence and appointment are separate facts and have no default, so Phase F
+    # cannot forget to set them. Until it computes them, a row says it never looked.
+    licence_status: str
+    appointment_status: str
 
 
 @dataclass(frozen=True)
@@ -85,6 +90,7 @@ def _row(d: dict[str, object]) -> StructuredRow:
         d["document_id"],  # type: ignore[arg-type]
         str(d["jurisdiction_mode"]), str(d["scope_resolution"]),
         tuple(d["jurisdiction_exclusions"] or ()),  # type: ignore[arg-type]
+        NOT_EVALUATED, NOT_EVALUATED,
     )  # fmt: skip
 
 

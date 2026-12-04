@@ -8,7 +8,7 @@ else's.
 
 import asyncio
 from dataclasses import dataclass
-from typing import Any
+from typing import Protocol
 from uuid import UUID
 
 from sqlalchemy.ext.asyncio import AsyncEngine
@@ -17,16 +17,24 @@ from core.config.settings import Settings
 from core.db import tenant_session
 from core.db.repositories import search
 from core.db.repositories.search import Probe
-from core.models.context import GLOBAL, TenantContext
+from core.models.context import GLOBAL, CallScope, TenantContext
 from core.models.search import Hit, SearchResult
 from core.retrieval.hybrid import Fused, hybrid_search
 from core.retrieval.timing import Timer
 
 
+class Embedder(Protocol):
+    """All retrieval may ask of the gateway. The real gateway also extracts and classifies; typing
+    the dependency this narrowly makes a call to those a type error, not a review comment."""
+
+    async def llm_embed(self, texts: list[str], scope: CallScope) -> list[list[float]]: ...
+
+
 @dataclass(frozen=True)
 class RetrievalDeps:
     engine: AsyncEngine
-    gateway: Any  # llm_embed only: no generative model is reachable from retrieval
+    gateway: Embedder
+
     settings: Settings
 
 
