@@ -133,7 +133,10 @@ async def test_every_row_carries_its_citation_and_says_placement_was_not_checked
     chunk = await put(engines, GLOBAL, car)
     (row,) = (await ask(engines, a, car)).matched
     assert row.source_chunk_id == chunk and row.document_id is not None  # invariant 11
-    assert row.authority_type == "carrier_published" and row.placement_status == "not_evaluated"
+    assert (
+        row.authority_type == "carrier_published"
+        and (row.licence_status, row.appointment_status) == ("not_evaluated",) * 2
+    )
 
 
 async def test_a_tenant_with_no_group_never_gets_another_tenants_rows_even_when_asked_for_them(
