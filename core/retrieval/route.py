@@ -84,7 +84,7 @@ def _row(d: dict[str, object]) -> StructuredRow:
         d["source_chunk_id"],  # type: ignore[arg-type]
         d["document_id"],  # type: ignore[arg-type]
         str(d["jurisdiction_mode"]), str(d["scope_resolution"]),
-        tuple(d["jurisdiction_exclusions"] or ()),  # type: ignore[call-overload,arg-type]
+        tuple(d["jurisdiction_exclusions"] or ()),  # type: ignore[arg-type]
     )  # fmt: skip
 
 
