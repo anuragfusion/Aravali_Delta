@@ -130,11 +130,29 @@ correct answer when nothing says otherwise. Never infer from a neighbouring
 state, never infer from the carrier's national posture, never infer from a
 sibling program.
 
-## Eligibility
+## Placement and underwriting fit
 
-Before recommending, check `tenant_carrier_appointments` for the jurisdiction
-and the line of authority. A perfect appetite match with no appointment is a
-warning, not a recommendation.
+Two separate outputs (ADR 0029), never one enum.
+
+**Placement**: before recommending, check the tenant's licence (`tenant_jurisdictions`), the
+appointment (`tenant_carrier_appointments`) and the line of authority, per jurisdiction and line.
+A perfect appetite match with no appointment is a warning, not a recommendation.
+
+**Underwriting fit**: the submission profile against the carrier's bands and predicates (revenue,
+TIV, payroll, loss history). `not_evaluable` whenever the profile or the bands are missing.
+
+## Empty inputs give empty outputs
+
+Until `carrier_jurisdiction_status`, `underwriting_predicates` and the class hierarchy have
+producers, most results are `not_evaluable`, `not_established` or `unresolved`. That is correct, not a
+failure. Nobody fills a missing input to make the answer look complete.
+
+## Assembling the bundle
+
+`core/assemble.py` builds the input bundle with exact-key, batched queries and hands it to
+`core/resolution/`. It is neither a route (20-line rule) nor resolution (no IO).
+Applicability uses the subject key (carrier, program, jurisdiction, LOB, normalised class label)
+until an ontology gives a class hierarchy.
 
 ## Multi-state agencies
 

@@ -12,8 +12,8 @@ Do not work around it and do not relax it to make a test pass.
 
 ## 0. How this repo works
 
-**There is no application code here yet, deliberately.** This repo contains a
-specification and the configuration to build against it. You write the code.
+This repo holds a specification, the configuration to build against it and the
+application code written so far (see `PLAN.md` for the phase reached). You write the rest.
 
 - `docs/00-…` to `docs/12-…` are the specification. They say what must be true,
   not how to express it in Python. Where they give DDL or a JSON contract, that
@@ -126,9 +126,9 @@ silent in production.
 
 ---
 
-## 3. Repo layout to create
+## 3. Repo layout
 
-Phase A creates this. It does not exist yet.
+Phase A created this. `PLAN.md` says what is built.
 
 Package boundaries below are fixed — they are the architecture. What files
 live inside each package, and what they are called, is your decision. Do not

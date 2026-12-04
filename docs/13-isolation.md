@@ -185,3 +185,11 @@ retention window; state that window in the tenant agreement rather than
 implying immediate erasure. A deletion that leaves
 orphan vectors is a deletion that did not happen. Test it by counting rows
 before and after, not by calling the delete function and asserting it returned.
+
+## Reviewer roles (ADR 0029)
+
+Two roles, never one. The **agency reviewer** confirms their own tenant's level-2 content and can
+affect one tenant. The **FBSPL reviewer** promotes to GLOBAL, settles legend and shape issues and
+releases halted runs, and can affect everyone. The second needs its own claim and its own endpoints, and
+no agency token reaches them. Today only the agency role exists (ADR 0014); the issuer of both claims is
+undecided.

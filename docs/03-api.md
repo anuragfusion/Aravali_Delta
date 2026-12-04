@@ -2,6 +2,14 @@
 
 FBSPL AI is the only consumer. Aravali returns evidence, not prose.
 
+**Class is a label for now.** `class_label` is the class as the carrier's guide prints it; no
+guide gives a code and no crosswalk is verified, so `class_codes` is **reserved**: sent non-empty it
+is refused (400), never answered with an empty result that would read as a gap (ADR 0029).
+
+**Placement and underwriting fit are two objects** (ADR 0029): "can I place this with them"
+(licence, appointment, line of authority) is not "does the risk fit their box" (revenue, TIV, loss
+history). One enum cannot say "appointed but outside the revenue band" against "fits but not appointed".
+
 **FBSPL AI resolves entities.** Jurisdiction, carrier, LOB and class code are
 extracted from the user's question by the caller and sent as explicit `filters`.
 Aravali does not parse them out of free text (ADR 0010 G3). If
@@ -19,7 +27,8 @@ Request:
     "jurisdictions": ["US-CA"],
     "carrier_ids": [],
     "lob_codes": [],
-    "class_codes": [{"system":"NAICS","code":"238160"}],
+    "class_label": null,
+    "class_codes": [],
     "submission_id": null
   },
   "k": 8,
@@ -56,7 +65,11 @@ Response:
                          "basis":["chunk_id"], "reason":"…"},
       "recommendation": {"verdict":"submit|do_not_submit|prefer|no_rule|unresolved",
                          "rules":["sop_rule_id"], "reason":"…"},
-      "eligibility":    {"status":"ok|no_license|wrong_loa|no_surplus_lines_license|expired|not_appointed|wholesaler_required|not_evaluable","reason":"…"}
+      "placement":      {"licence":"ok|no_license|expired|not_evaluable",
+                         "appointment":"ok|not_appointed|wholesaler_required|not_evaluable",
+                         "loa":"ok|wrong_loa|no_surplus_lines_license|not_evaluable", "reason":"…"},
+      "underwriting_fit": {"status":"fits|outside|not_evaluable",
+                         "checks":[{"kind":"revenue","status":"fits|outside|not_evaluable","text":"…"}]},
     }],
     "intersection": ["carrier_id"],
     "conflicts": [{"axis":"fact|recommendation","winner":"id","loser":"id","reason":"…"}],
@@ -93,7 +106,7 @@ Rules:
 ## Other endpoints
 
 `POST /v1/submissions` — ingest a tier-3 document, return a profile.
-`GET /v1/carriers/{id}/appetite?jurisdiction=&as_of=` — structured, no vector
+`GET /v1/carriers/{id}/appetite?class_label=&jurisdiction=&lob=&as_of=` — structured, no vector
 search. **Response is the same `resolution` object as above** (it runs through
 the same resolver), plus the structured rows' citations.
 `POST /v1/feedback` — a confirmation signal about a retrieval (which chunks were

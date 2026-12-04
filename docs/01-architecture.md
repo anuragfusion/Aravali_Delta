@@ -38,7 +38,8 @@ with network calls in the middle.
 | `core/storage/` | Object storage and KMS | Be imported by `core/resolution/` |
 | `core/llm/` | The only module naming a provider | A model string anywhere else |
 | `core/db/` | Models and repositories | Be bypassed by raw SQL elsewhere |
-| `core/resolution/` | Conflicts, gaps, eligibility, placement | Do IO or call a model |
+| `core/resolution/` | Conflicts, gaps, placement, underwriting fit | Do IO or call a model |
+| `core/assemble.py` | The exact-key queries that build resolution's input bundle | Decide anything |
 | FBSPL AI | Model, prompt, refusals, UI | Index documents |
 
 ## Data flow

@@ -3,7 +3,7 @@ description: Audit the working tree against the invariants in CLAUDE.md
 allowed-tools: Read, Grep, Glob, Bash(rg:*), Bash(git diff:*)
 ---
 
-Audit the current working tree against the fifteen invariants in `CLAUDE.md`.
+Audit the current working tree against the invariants in `CLAUDE.md`.
 
 For each one, do not reason from memory — find evidence in the code. Useful
 checks:

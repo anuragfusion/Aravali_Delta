@@ -4,8 +4,8 @@ Carrier appetite intelligence for US and Canadian insurance agencies.
 Multi-tenant retrieval over carrier appetite guides and agency SOPs, with
 citations, conflict resolution and honest coverage gaps.
 
-**This repo contains no application code.** It contains the specification and
-the Claude Code configuration to build against it. Claude writes the code.
+This repo holds the specification, the Claude Code configuration and the application
+code built against them (`api/`, `worker/`, `core/`, phases A to E so far).
 
 ```
 CLAUDE.md          the standing contract — invariants, code rules, conventions
@@ -13,7 +13,7 @@ CLAUDE.md          the standing contract — invariants, code rules, conventions
 PLAN.md            phases A–H, each with its own tests and done criteria
 docs/              the specification (00 domain → 14 evaluation)
                    02-schema.md is canonical for every column
-docs/decisions/    ADRs 0001–0010
+docs/decisions/    ADRs (numbered; the latest are the source of truth)
 docs/verify.md     domain facts nobody has confirmed yet
 .claude/
   settings.json    permissions and a report-only post-edit hook
@@ -80,6 +80,5 @@ Audited three times (see `docs/decisions/0009-audit-rulings.md` and
 `0010-audit-3-rulings.md`). Remaining items are tracked there and in
 `docs/verify.md`, and are to be settled in the phase that touches them.
 
-The specification is **frozen** again as of ADR 0010. The remaining work is
-Phase A, not more specification. If something is genuinely missing, it goes in
-`docs/verify.md` or an ADR — not a new document.
+The specification is settled by ADRs. A change to it is an ADR (and the doc it
+changes), not a new document; an unconfirmed fact goes in `docs/verify.md`.
