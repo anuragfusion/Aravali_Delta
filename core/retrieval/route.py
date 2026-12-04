@@ -11,6 +11,7 @@ until Phase F computes them. Authority is not resolved here; rows carry theirs.
 """
 
 from dataclasses import dataclass
+from datetime import date
 from typing import Literal
 from uuid import UUID
 
@@ -33,6 +34,7 @@ class StructuredQuery:
     class_label: str
     jurisdictions: tuple[str, ...] = ()
     lob_code: str | None = None
+    as_of: date | None = None  # default: today
 
     def __post_init__(self) -> None:
         Filters(jurisdictions=self.jurisdictions)  # a malformed state is refused, never a quiet gap
@@ -96,7 +98,9 @@ async def answer_structured(
     engine: AsyncEngine, ctx: TenantContext, q: StructuredQuery
 ) -> StructuredAnswer:
     async with tenant_session(engine, ctx) as session:
-        raw = await appetite.fetch_structured(session, q.carrier_id, q.class_label, q.lob_code)
+        raw = await appetite.fetch_structured(
+            session, q.carrier_id, q.class_label, q.lob_code, q.as_of
+        )
     rows = [_row(d) for d in raw]
     if not q.jurisdictions:
         return StructuredAnswer(tuple(rows), (), ())

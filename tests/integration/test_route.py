@@ -1,6 +1,7 @@
 """The structured path: appetite rows answer "does X write Y in Z" from SQL alone (PLAN D2 'done
 when', docs/06 route). Real Postgres, row-level security as the app role. Labels are fictitious."""
 
+from datetime import date
 from typing import Any
 from uuid import UUID
 
@@ -19,11 +20,16 @@ pytestmark = pytest.mark.integration
 LABEL = "Fictitious widget makers"
 
 
+def iso(d: str | None) -> date | None:
+    return date.fromisoformat(d) if d else None
+
+
 async def put(  # noqa: PLR0913 - a test builder
     engines: Any, who: str, carrier: UUID, *, label: str = LABEL, jur: str | None = "US-TX",
     appetite: str = "target", state: str = "live", chunk_state: str | None = None,
     mode: str | None = None, res: str | None = None, excl: list[str] | None = None,
-    chunk: UUID | None = None,
+    chunk: UUID | None = None, valid_from: str | None = None, valid_to: str | None = None,
+    effective: str | None = None,
 ) -> UUID:  # fmt: skip
     is_global = who == GLOBAL
     async with plain_session(engines[DbRole.SERVICE]) as s:
@@ -46,13 +52,13 @@ async def put(  # noqa: PLR0913 - a test builder
             text(
                 """INSERT INTO appetite_rows (appetite_row_id, tenant_id, carrier_id, lob_code,
                   class_label, jurisdiction_code, jurisdiction_mode, scope_resolution,
-                  jurisdiction_exclusions, appetite, source_chunk_id, authority_type, authority_rank, state, source_confirmed)
-                VALUES (:id, :t, :car, 'TEST_LOB', :label, :jur, :mode, :res, CAST(:excl AS text[]), :ap, :chunk,
+                  jurisdiction_exclusions, appetite, valid_from, valid_to, effective_date, source_chunk_id, authority_type, authority_rank, state, source_confirmed)
+                VALUES (:id, :t, :car, 'TEST_LOB', :label, :jur, :mode, :res, CAST(:excl AS text[]), :ap, CAST(:vf AS date), CAST(:vt AS date), CAST(:eff AS date), :chunk,
                   :auth, :rank, :state, :conf)"""
             ),
             {
                 "id": uuid7(), "t": who, "car": carrier, "label": label, "jur": jur, "mode": mode,
-                "res": res, "excl": excl, "ap": appetite, "chunk": chunk,
+                "res": res, "excl": excl, "vf": iso(valid_from), "vt": iso(valid_to), "eff": iso(effective), "ap": appetite, "chunk": chunk,
                 "auth": "carrier_published" if is_global else "carrier_to_agency",
                 "rank": 10 if is_global else 50, "state": state, "conf": not is_global,
             },
@@ -194,3 +200,49 @@ def test_a_malformed_state_is_refused_not_silently_a_gap(bad: str) -> None:
 
     with pytest.raises(ValueError, match="unresolved"):
         StructuredQuery(uuid4(), LABEL, jurisdictions=(bad,))
+
+
+TODAY = date(2026, 12, 4)
+
+
+async def test_as_of_hides_a_row_that_is_not_yet_valid_or_no_longer_valid(engines: Any) -> None:
+    """Recency is step 1 of resolution: a read that ignores the dates feeds it a broken input."""
+    car, a, _ = await two_tenants(engines)
+    now = await put(engines, GLOBAL, car, valid_from="2026-01-01", valid_to="2026-12-31")
+    await put(engines, GLOBAL, car, valid_from="2027-01-01")  # starts after the asked date
+    await put(engines, GLOBAL, car, valid_to="2026-06-30")  # ended before it
+    got = await ask(engines, a, car, as_of=TODAY)
+    assert [r.source_chunk_id for r in got.matched] == [now]
+
+
+async def test_as_of_hides_a_row_from_a_document_dated_after_it(engines: Any) -> None:
+    car, a, _ = await two_tenants(engines)
+    old = await put(engines, GLOBAL, car, effective="2025-03-01")
+    await put(engines, GLOBAL, car, effective="2027-03-01")
+    assert [r.source_chunk_id for r in (await ask(engines, a, car, as_of=TODAY)).matched] == [old]
+
+
+async def test_an_undated_row_is_valid_whenever_it_is_asked(engines: Any) -> None:
+    """No date means nobody stated one, not 'never valid' (invariant 17)."""
+    car, a, _ = await two_tenants(engines)
+    undated = await put(engines, GLOBAL, car)
+    for d in (date(2020, 1, 1), TODAY, date(2040, 1, 1)):
+        assert [r.source_chunk_id for r in (await ask(engines, a, car, as_of=d)).matched] == [
+            undated
+        ]
+
+
+async def test_a_boundary_day_counts_as_valid_on_both_ends(engines: Any) -> None:
+    car, a, _ = await two_tenants(engines)
+    row = await put(engines, GLOBAL, car, valid_from="2026-12-04", valid_to="2026-12-04")
+    assert [r.source_chunk_id for r in (await ask(engines, a, car, as_of=TODAY)).matched] == [row]
+
+
+async def test_a_past_as_of_still_reaches_what_was_true_then(engines: Any) -> None:
+    """An answer given in March must stay explainable in June (docs/07)."""
+    car, a, _ = await two_tenants(engines)
+    then = await put(engines, GLOBAL, car, valid_from="2025-01-01", valid_to="2025-12-31")
+    assert [
+        r.source_chunk_id for r in (await ask(engines, a, car, as_of=date(2025, 6, 1))).matched
+    ] == [then]
+    assert (await ask(engines, a, car, as_of=TODAY)).matched == ()
