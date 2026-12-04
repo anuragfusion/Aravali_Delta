@@ -52,6 +52,26 @@ class RerankHit:
     score: float
 
 
+DETAIL_CHARS = 300
+
+
+def _gateway_error(task: Task, exc: httpx.HTTPError) -> GatewayError:
+    """The status goes in the message; the provider's own words only in `detail`."""
+    name = f"{task} call failed: {exc.__class__.__name__}"
+    if not isinstance(exc, httpx.HTTPStatusError):
+        return GatewayError(name)
+    resp = exc.response
+    try:
+        body = resp.json()
+        error = body.get("error") if isinstance(body, dict) else body
+        detail = str(error.get("message") if isinstance(error, dict) else error)
+    except ValueError:
+        detail = resp.text
+    return GatewayError(
+        f"{name} (HTTP {resp.status_code})", resp.status_code, detail[:DETAIL_CHARS]
+    )
+
+
 def _transient(exc: httpx.HTTPError) -> bool:
     """A dropped connection, a timeout or a 5xx may work on the next try; a 4xx will not."""
     if isinstance(exc, httpx.HTTPStatusError):
@@ -170,7 +190,7 @@ class LlmGateway:
                 break
             except httpx.HTTPError as exc:
                 if attempt == self._s.llm_attempts or not _transient(exc):
-                    raise GatewayError(f"{task} call failed: {exc.__class__.__name__}") from exc
+                    raise _gateway_error(task, exc) from exc
                 await asyncio.sleep(self._s.llm_retry_backoff_seconds * attempt)
         return resp.json(), resp
 
