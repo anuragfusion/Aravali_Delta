@@ -17,10 +17,10 @@ from core.models.ingest import AUTHORITY_RANK, NewChunk
 _INSERT = text(
     """
     INSERT INTO appetite_rows (appetite_row_id, tenant_id, carrier_id, lob_code, class_label,
-      jurisdiction_code, jurisdiction_mode, appetite, source_chunk_id, confidence, page_start,
+      jurisdiction_code, jurisdiction_mode, scope_resolution, jurisdiction_exclusions, appetite, source_chunk_id, confidence, page_start,
       effective_date, effective_date_is_inferred, authority_type, authority_rank, state,
       source_confirmed, provenance)
-    VALUES (:id, :t, :carrier, :lob, :label, :jur, :mode, :appetite, :chunk, :conf, :page, :eff,
+    VALUES (:id, :t, :carrier, :lob, :label, :jur, :mode, :res, CAST(:excl AS text[]), :appetite, :chunk, :conf, :page, :eff,
       :eff_inf, :auth, :rank, :state, false, CAST(:prov AS jsonb))
     """
 )
@@ -33,11 +33,12 @@ async def insert_appetite_rows(session: AsyncSession, new: NewChunk, carrier_id:
     params: list[dict[str, Any]] = []
     for d in c.appetite:
         prov = {"raw_label": d.raw_label, "evidence": d.evidence, "footnote": d.footnote}
-        for jur, mode in scopes(c):
+        for sc in scopes(c):
             params.append(
                 {
                     "id": uuid7(), "t": new.tenant_id, "carrier": carrier_id, "lob": d.lob_code,
-                    "label": d.class_label, "jur": jur, "mode": mode, "appetite": d.appetite,
+                    "label": d.class_label, "jur": sc.code, "mode": sc.mode, "res": sc.resolution,
+                    "excl": list(sc.excluded) or None, "appetite": d.appetite,
                     "chunk": new.chunk_id, "conf": d.confidence, "page": d.page,
                     "eff": c.effective_date, "eff_inf": c.effective_date_is_inferred,
                     "auth": c.authority_type, "rank": AUTHORITY_RANK[c.authority_type],
