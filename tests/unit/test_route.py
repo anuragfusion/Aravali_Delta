@@ -94,3 +94,12 @@ def test_retrieval_can_only_embed() -> None:
     assert typing.get_type_hints(RetrievalDeps)["gateway"] is Embedder
     public = {n for n in vars(Embedder) if not n.startswith("_")}
     assert public == {"llm_embed"}
+
+
+def test_a_semantic_hit_also_says_licence_and_appointment_were_not_evaluated() -> None:
+    """Invariant 13 covers every result, not only the structured ones."""
+    from core.models.search import Hit
+
+    fields = {f.name: f for f in dataclasses.fields(Hit)}
+    for name in ("licence_status", "appointment_status"):
+        assert name in fields and fields[name].default is dataclasses.MISSING

@@ -26,6 +26,9 @@ class Filters:
             raise ValueError(f"unresolved filter values: {bad}")
 
 
+NOT_EVALUATED = "not_evaluated"  # invariant 13: licence and appointment were never looked at
+
+
 @dataclass(frozen=True)
 class SearchRequest:
     query: str
@@ -52,6 +55,8 @@ class Hit:
     authority_rank: int
     jurisdiction_mode: str
     jurisdictions: tuple[str, ...]
+    licence_status: str  # no default: Phase F sets both, and cannot forget
+    appointment_status: str
 
 
 @dataclass(frozen=True)
