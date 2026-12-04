@@ -25,7 +25,7 @@ STAR_PENALTY = 0.1  # a starred row or column carries a footnote the level does 
 MIN_CONFIDENCE = 0.1
 
 
-def _level(meaning: str, carrier: str | None) -> tuple[str, float]:
+def level_for(meaning: str, carrier: str | None) -> tuple[str, float]:
     label = norm(meaning)
     if label.startswith(BOTH_MARKS):
         return "unknown", UNKNOWN_CONFIDENCE
@@ -81,7 +81,7 @@ def map_cells(
         if not lobs:
             skipped.append(cell.column_label)
             continue
-        level, conf = _level(cell.meaning, carrier)
+        level, conf = level_for(cell.meaning, carrier)
         drafts += [_draft(cell, lob, level, conf, notes) for lob in lobs]
     return tuple(drafts), tuple(skipped)
 
