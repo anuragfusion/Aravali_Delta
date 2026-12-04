@@ -21,9 +21,11 @@ model_list:
     litellm_params:
       model: bedrock/moonshotai.kimi-k2.5
       aws_region_name: os.environ/AWS_REGION
+  # Not nemotron: it is text-only and refused every image call in the 2026-12-04 bake-off (HTTP 400,
+  # "doesn't support the image content block"), and extract reads page images (ADR 0018).
   - model_name: extract-fallback
     litellm_params:
-      model: bedrock/nvidia.nemotron-super-3-120b
+      model: bedrock/us.anthropic.claude-haiku-4-5-20251001-v1:0
       aws_region_name: os.environ/AWS_REGION
 
   - model_name: classify
@@ -33,6 +35,42 @@ model_list:
   - model_name: classify-fallback
     litellm_params:
       model: bedrock/nvidia.nemotron-super-3-120b
+      aws_region_name: os.environ/AWS_REGION
+
+  # BAKE-OFF (dev only, ops/model_bakeoff.py): one alias per candidate, NO fallbacks, so a failure
+  # is that model's failure and never another model's answer. Not a task: no code calls these but
+  # the bake-off. Remove when the extraction model is chosen.
+  - model_name: bakeoff-kimi-k2-5
+    litellm_params:
+      model: bedrock/moonshotai.kimi-k2.5
+      aws_region_name: os.environ/AWS_REGION
+  - model_name: bakeoff-nemotron-super
+    litellm_params:
+      model: bedrock/nvidia.nemotron-super-3-120b
+      aws_region_name: os.environ/AWS_REGION
+  - model_name: bakeoff-nemotron-nano
+    litellm_params:
+      model: bedrock/nvidia.nemotron-nano-3-30b
+      aws_region_name: os.environ/AWS_REGION
+  - model_name: bakeoff-nova-pro
+    litellm_params:
+      model: bedrock/us.amazon.nova-pro-v1:0
+      aws_region_name: os.environ/AWS_REGION
+  - model_name: bakeoff-claude-haiku-4-5
+    litellm_params:
+      model: bedrock/us.anthropic.claude-haiku-4-5-20251001-v1:0
+      aws_region_name: os.environ/AWS_REGION
+  - model_name: bakeoff-pixtral-large
+    litellm_params:
+      model: bedrock/us.mistral.pixtral-large-2502-v1:0
+      aws_region_name: os.environ/AWS_REGION
+  - model_name: bakeoff-qwen3-vl
+    litellm_params:
+      model: bedrock/qwen.qwen3-vl-235b-a22b
+      aws_region_name: os.environ/AWS_REGION
+  - model_name: bakeoff-gemma3-27b
+    litellm_params:
+      model: bedrock/google.gemma-3-27b-it
       aws_region_name: os.environ/AWS_REGION
 
   # rerank: not configured until Phase E. The .invalid host makes any call fail loudly

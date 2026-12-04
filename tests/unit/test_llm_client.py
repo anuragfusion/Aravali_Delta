@@ -265,3 +265,29 @@ async def test_a_client_error_is_never_retried(monkeypatch: pytest.MonkeyPatch) 
     with pytest.raises(GatewayError):
         await gw.llm_classify("sys", "text", Verdict, SCOPE)
     assert len(calls) == 1
+
+
+async def test_a_failed_call_says_the_status_and_keeps_the_provider_words_out_of_the_message(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Without the status a 400 (our request) and a 503 (their outage) look the same, which hid why
+    the extract fallback failed every image call. The provider's words ride on `detail`, never in
+    `str()`: they may quote the request, so a caller logs them deliberately or not at all."""
+    h = Harness(
+        {"error": {"message": "image input is not supported", "type": "bad_request"}}, status=400
+    )
+    with pytest.raises(GatewayError) as err:
+        await h.gateway.llm_classify("sys", "text", Verdict, SCOPE)
+    assert err.value.status == 400 and "HTTP 400" in str(err.value)
+    assert "image input" not in str(err.value)
+    assert "image input is not supported" in (err.value.detail or "")
+
+
+async def test_the_detail_is_cut_short_and_a_transport_failure_has_none(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    h = Harness({"error": {"message": "x" * 5000}}, status=400)
+    with pytest.raises(GatewayError) as err:
+        await h.gateway.llm_classify("sys", "text", Verdict, SCOPE)
+    assert err.value.detail is not None and len(err.value.detail) <= 300
+    assert GatewayError("no response").status is None and GatewayError("no response").detail is None

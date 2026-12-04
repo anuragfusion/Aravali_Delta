@@ -1,5 +1,13 @@
 class GatewayError(RuntimeError):
-    """The LiteLLM proxy returned an error or was unreachable."""
+    """The LiteLLM proxy returned an error or was unreachable.
+
+    `status` is the HTTP status when there was a response. `detail` is the provider's own words
+    (cut short): they can quote the request, so they are never in `str()` and never logged at INFO."""
+
+    def __init__(self, message: str, status: int | None = None, detail: str | None = None) -> None:
+        super().__init__(message)
+        self.status = status
+        self.detail = detail
 
 
 class OffSchemaError(GatewayError):
