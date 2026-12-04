@@ -157,6 +157,7 @@ class IngestRequest:
     # closed instead of writing live chunks nobody can find.
     vectors: Mapping[str, VectorInput] = field(default_factory=dict)
     embedding: Embedding | None = None
+    can_express_decline: bool | None = None  # computed from the legend; None is "not known"
 
 
 @dataclass(frozen=True)
@@ -216,6 +217,7 @@ class NewDocument:
     content_hash: str
     revision: int
     now: datetime
+    can_express_decline: bool | None = None
 
 
 SCOPES = frozenset({"expanded", "blocked_on_reference", "unknown"})

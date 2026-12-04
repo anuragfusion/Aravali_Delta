@@ -99,3 +99,19 @@ async def test_a_level_two_ingest_writes_its_rows_quarantined(
     assert tuple(row) == ("quarantined", False, "carrier_to_agency", "unknown")
     async with plain_session(engines[DbRole.SERVICE]) as s:
         assert await fetch_live_appetite(s, carrier) == []
+
+
+async def test_a_prepared_documents_decline_answer_is_stored_with_it(
+    engines: Any, settings: Settings
+) -> None:
+    """True, False and None all reach `documents.can_express_decline` unchanged (invariant 17)."""
+    results = []
+    for value in (True, False, None):
+        async with plain_session(engines[DbRole.SERVICE]) as s:
+            tenant = await make_tenant(s)
+            source = await make_source(s, tenant, "carrier_site")
+        c = Crawler(engines, settings, tenant, source)
+        await c.run([chunk(1)], can_express_decline=value)
+        (row,) = await c.rows("SELECT can_express_decline FROM documents WHERE source_id = :s")
+        results.append(row[0])
+    assert results == [True, False, None]

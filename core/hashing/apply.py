@@ -167,6 +167,7 @@ async def _changed(r: _Run, live: list[LiveChunk], latest: DocumentRow | None) -
             r.req.content_hash,
             1 if latest is None else latest.revision + 1,
             r.req.now,
+            r.req.can_express_decline,
         ),
     )
     if latest is not None:

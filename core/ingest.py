@@ -30,6 +30,7 @@ from core.db.repositories.reference import (
 from core.db.repositories.sources import fetch_source
 from core.db.session import queue_session
 from core.enrichment.appetite_rows import attach_appetite
+from core.enrichment.decline import can_express_decline, legend_entries
 from core.enrichment.embed import embed_new, embedding_identity
 from core.enrichment.reference import Context
 from core.enrichment.run import Env, KnownHashes, enrich_all
@@ -124,6 +125,7 @@ class Prepared:
     doc: Any
     chunks: list[IncomingChunk]
     vectors: dict[str, VectorInput]
+    can_express_decline: bool | None = None
 
 
 async def _prepare(deps: IngestDeps, data: bytes, inputs: Inputs) -> Prepared:
@@ -150,7 +152,8 @@ async def _prepare(deps: IngestDeps, data: bytes, inputs: Inputs) -> Prepared:
     vectors = await embed_new(
         deps.gateway, enriched, inputs.known, scope, deps.settings.embed_batch_size
     )
-    return Prepared(doc, enriched, vectors)
+    decline = can_express_decline(legend_entries(analysis.matrices, inputs.carrier_name))
+    return Prepared(doc, enriched, vectors, decline)
 
 
 def _request(
@@ -169,6 +172,7 @@ def _request(
         now,
         vectors=prepared.vectors,
         embedding=embedding_identity(deps.settings),
+        can_express_decline=prepared.can_express_decline,
     )
 
 
