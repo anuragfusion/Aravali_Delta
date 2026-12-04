@@ -8,7 +8,7 @@ from uuid import UUID
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from core.models.search import JURISDICTION_BLIND_MODES, Filters, Hit
+from core.models.search import JURISDICTION_BLIND_MODES, NOT_EVALUATED, Filters, Hit
 
 
 @dataclass(frozen=True)
@@ -95,7 +95,22 @@ async def fetch_chunks(session: AsyncSession, ids: list[UUID]) -> dict[UUID, Hit
     )
     return {
         r[0]: Hit(
-            r[0], "", 0.0, None, None, r[1], r[2], r[3], r[4], r[5], r[6], r[7], r[8], tuple(r[9])
+            r[0],
+            "",
+            0.0,
+            None,
+            None,
+            r[1],
+            r[2],
+            r[3],
+            r[4],
+            r[5],
+            r[6],
+            r[7],
+            r[8],
+            tuple(r[9]),
+            NOT_EVALUATED,
+            NOT_EVALUATED,
         )
         for r in rows
     }
