@@ -1,0 +1,61 @@
+"""The route is decided by code from RESOLVED inputs, never by a model (docs/06, invariant 7 spirit).
+
+Structured needs one carrier and a class the carrier prints. Anything less is a semantic question:
+guessing a carrier or a class from free text is how a plausible wrong answer is made.
+"""
+
+from uuid import uuid4
+
+import pytest
+
+from core.models.search import Filters
+from core.retrieval.route import StructuredAnswer, StructuredRow, route
+
+CAR = uuid4()
+
+
+@pytest.mark.parametrize(
+    ("carriers", "label", "expected"),
+    [
+        ((CAR,), "Roofing contractors", "structured"),
+        ((CAR,), "  roofing   CONTRACTORS ", "structured"),
+        ((), "Roofing contractors", "semantic"),  # no carrier named
+        ((CAR, uuid4()), "Roofing contractors", "semantic"),  # two carriers: a comparison
+        ((CAR,), "", "semantic"),
+        ((CAR,), "   ", "semantic"),
+        ((CAR,), None, "semantic"),
+    ],
+)
+def test_route_needs_one_carrier_and_a_class(
+    carriers: tuple,
+    label: str | None,
+    expected: str,  # type: ignore[type-arg]
+) -> None:
+    assert route(Filters(carrier_ids=carriers), label) == expected
+
+
+def _row(**over: object) -> StructuredRow:
+    base: dict[str, object] = {
+        "class_label": "x", "lob_code": "GL", "appetite": "target", "jurisdiction_code": "US-TX",
+        "scope": "global", "authority_type": "carrier_published", "authority_rank": 10,
+        "confidence": 1.0, "page_start": 1, "source_chunk_id": uuid4(), "document_id": uuid4(),
+    }  # fmt: skip
+    return StructuredRow(**{**base, **over})  # type: ignore[arg-type]
+
+
+def test_no_rows_is_not_established_and_asks_for_the_semantic_path_too() -> None:
+    a = StructuredAnswer(matched=(), unscoped=())
+    assert (
+        not a.established and a.needs_semantic
+    )  # absence is a gap, never a decline (invariant 17)
+
+
+def test_rows_with_no_state_alone_do_not_establish_a_state_question() -> None:
+    a = StructuredAnswer(matched=(), unscoped=(_row(jurisdiction_code=None),))
+    assert not a.established and a.needs_semantic
+
+
+def test_every_row_says_placement_was_not_evaluated() -> None:
+    """Appetite is not placement (invariant 13): until Phase F, a row must say it never checked
+    licence or appointment, so an absent field cannot be read as 'fine'."""
+    assert _row().placement_status == "not_evaluated"

@@ -65,3 +65,26 @@ async def fetch_live_appetite(
         {"car": carrier_id, "lob": lob_code},
     )
     return [dict(r._mapping) for r in rows]
+
+
+async def fetch_structured(
+    session: AsyncSession, carrier_id: UUID, class_label: str, lob_code: str | None = None
+) -> list[dict[str, Any]]:
+    """Live rows for one carrier and one class AS THE GUIDE PRINTS IT (case and spacing ignored,
+    nothing fuzzy: class_code is NULL on every row until a crosswalk is verified). The state filter
+    is applied by the caller, so a row naming no state can be reported rather than silently dropped.
+    Row-level security already limits the rows to GLOBAL and the caller's own tenant."""
+    rows = await session.execute(
+        text(
+            "SELECT a.tenant_id, a.class_label, a.lob_code, a.appetite, a.jurisdiction_code, "
+            "a.confidence, a.page_start, a.source_chunk_id, a.authority_type, a.authority_rank, "
+            "c.last_seen_document_id AS document_id "
+            "FROM appetite_rows a JOIN chunk_ledger c ON c.chunk_id = a.source_chunk_id "
+            "WHERE a.carrier_id = :car AND a.state = 'live' AND c.state = 'live' "
+            "AND lower(regexp_replace(btrim(a.class_label), '\\s+', ' ', 'g')) = :label "
+            "AND (CAST(:lob AS text) IS NULL OR a.lob_code = :lob) "
+            "ORDER BY a.authority_rank DESC, a.jurisdiction_code NULLS LAST, a.lob_code"
+        ),
+        {"car": carrier_id, "label": " ".join(class_label.lower().split()), "lob": lob_code},
+    )
+    return [dict(r._mapping) for r in rows]
