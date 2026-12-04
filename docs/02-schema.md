@@ -70,14 +70,25 @@ single rank sort would otherwise let it beat level 2 on the fact (ADR 0010 C1).
 `admitted` is nullable; NULL is "unknown", never false.
 
 `appetite_rows` — the normalised grid. Carrier × program × LOB × class ×
-jurisdiction × `appetite` (target/acceptable/restricted/declined/unknown) ×
+jurisdiction × `appetite` (target/acceptable/restricted/declined/not_applicable/unknown) ×
 revenue and TIV bands × `source_chunk_id` × `confidence` × validity dates.
 
-`jurisdiction_code` is NULLABLE and `jurisdiction_mode` says why (migration 0022, ADR 0027):
-`explicit_inclusion` names a state; `unknown` and `varies_unspecified` carry no state and never get
-one (invariant 2, enforced by a CHECK). A guide that names no state still produces rows, which a state
-filter never matches and which surface as a coverage gap. The class is named by `class_label` (the
-guide's own words) and, when a verified crosswalk exists, `class_code`; a row needs one of them.
+`jurisdiction_code` is NULLABLE and `jurisdiction_mode` says why (migrations 0022 and 0023, ADR 0027 and
+0028). All five modes fit a row, and one CHECK ties mode, `scope_resolution` and the state together:
+
+| `jurisdiction_mode` | `scope_resolution` | `jurisdiction_code` |
+|---|---|---|
+| `explicit_inclusion` | `expanded` | a state |
+| `all_except`, `explicit_exclusion` | `expanded` | a state (one row per state left) |
+| `all_except`, `explicit_exclusion` | `blocked_on_reference` | NULL; `jurisdiction_exclusions` kept so a later verified reference value re-expands it |
+| `varies_unspecified`, `unknown` | `unknown` | NULL, and never filled in (invariant 2) |
+
+The two exclusion modes must carry a non-empty `jurisdiction_exclusions`. A guide that names no state still
+produces rows, which a state filter never matches and which surface as a coverage gap. `appetite` has six
+values: `not_applicable` means the carrier said the line does not apply to the class (neither a gap nor a
+refusal). The class is named by `class_label` (the guide's own words) and, when a verified crosswalk exists,
+`class_code`; a row needs one of them. `documents.can_express_decline` (NULL, TRUE, FALSE) records whether
+the legend can say "declined"; NULL means not computed, never "cannot".
 
 Plus `tenant_id NOT NULL`, `authority_type` and `authority_rank`, under the
 same constraints as everywhere else, and RLS. Without them the structured

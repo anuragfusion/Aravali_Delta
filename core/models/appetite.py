@@ -29,3 +29,24 @@ class AppetiteDraft:
     evidence: str
     page: int
     footnote: str | None = None
+
+
+@dataclass(frozen=True)
+class Scope:
+    """Where one row applies (ADR 0028 decision 5). `code` is a state, or None when none is stated or
+    none could be filled in; `resolution` says which, and `excluded` is kept so a later verified
+    reference value can re-expand a blocked exclusion."""
+
+    code: str | None
+    mode: str
+    resolution: str  # expanded | blocked_on_reference | unknown
+    excluded: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
+class LegendEntry:
+    """What `can_express_decline` needs of a legend entry: whether it rates (a level) or only
+    modifies (a "+" or a "*"), and the level the wording table gave it, None when unmapped."""
+
+    role: str  # rating | modifier
+    level: str | None

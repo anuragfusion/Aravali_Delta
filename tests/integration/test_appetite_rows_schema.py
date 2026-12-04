@@ -22,9 +22,9 @@ pytestmark = pytest.mark.integration
 _ROW = text(
     """
     INSERT INTO appetite_rows (appetite_row_id, tenant_id, carrier_id, lob_code, class_label,
-      class_code, jurisdiction_code, jurisdiction_mode, appetite, source_chunk_id,
+      class_code, jurisdiction_code, jurisdiction_mode, scope_resolution, appetite, source_chunk_id,
       authority_type, authority_rank, state, source_confirmed)
-    VALUES (:id, 'GLOBAL', :carrier, 'TEST_LOB', :label, :code, :jur, :mode, 'target', :chunk,
+    VALUES (:id, 'GLOBAL', :carrier, 'TEST_LOB', :label, :code, :jur, :mode, :res, 'target', :chunk,
       'carrier_published', 10, 'live', false)
     """
 )
@@ -43,7 +43,10 @@ async def _insert(engines: Any, **over: Any) -> None:
             "id": uuid7(), "carrier": carrier, "label": "Pharmacies", "code": None,
             "jur": None, "mode": "unknown", "chunk": UUID(str(chunk)),
         }  # fmt: skip
-        await s.execute(_ROW, params | over)
+        params |= over
+        # migration 0023: the resolution a mode of these three kinds implies (the new CHECK ties them)
+        params["res"] = "expanded" if params["mode"] == "explicit_inclusion" else "unknown"
+        await s.execute(_ROW, params)
 
 
 async def test_a_row_with_an_unknown_state_is_stored_with_no_state(engines: Any) -> None:

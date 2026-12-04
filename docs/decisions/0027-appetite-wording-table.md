@@ -47,7 +47,7 @@ Counts are the number of cells read from the real guide (golden fixtures, 2026-1
 | biBERK (2021) | Yes | 932 | `acceptable` | writes it; no preference is stated | medium |
 | biBERK | No | 297 | `declined` | | low |
 | biBERK | Maybe | 42 | `restricted` | case by case, often with a state list in the note | medium |
-| biBERK | Not Applicable to Industry | 332 | `unknown` | not an appetite statement: the line does not apply to the class | low |
+| biBERK | Not Applicable to Industry | 332 | `not_applicable` (was `unknown`; ADR 0028, migration 0023) | the line does not apply to the class: the carrier said so, it is neither a gap nor a refusal | low |
 | Travelers (select accounts) | JUST RIGHT | 1062 | `target` | the carrier's own best category | medium |
 | Travelers | DEFINITELY MAYBE | 344 | `restricted` | case by case | medium |
 | Travelers | IT'S NOT YOU; IT'S US | 324 | `declined` | | low |

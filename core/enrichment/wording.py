@@ -31,7 +31,7 @@ LEVELS: dict[str, dict[str, tuple[str, float]]] = {
         "yes": ("acceptable", 0.7),
         "no": ("declined", 0.9),
         "maybe": ("restricted", 0.7),
-        "not applicable to industry": ("unknown", 0.9),
+        "not applicable to industry": ("not_applicable", 0.9),
     },
     "travelers": {
         "just right": ("target", 0.7),

@@ -17,9 +17,10 @@ from core.enrichment.wording import (
     column_key,
     norm,
 )
-from core.models.appetite import AppetiteDraft, Cell
+from core.models.appetite import AppetiteDraft, Cell, Scope
 from core.models.ingest import IncomingChunk
 
+EXCLUDING = ("all_except", "explicit_exclusion")
 STAR_PENALTY = 0.1  # a starred row or column carries a footnote the level does not capture
 MIN_CONFIDENCE = 0.1
 
@@ -102,10 +103,21 @@ def attach_appetite(
     return out, tuple(skipped)
 
 
-def scopes(chunk: IncomingChunk) -> tuple[tuple[str | None, str], ...]:
-    """(jurisdiction_code, mode) per row to write. Only a stated list becomes states; anything else,
-    including an explicit mode with an empty list, is one row with no state (invariant 2)."""
-    if chunk.jurisdiction_mode == "explicit_inclusion" and chunk.jurisdictions:
-        return tuple((code, "explicit_inclusion") for code in chunk.jurisdictions)
+def scopes(chunk: IncomingChunk) -> tuple[Scope, ...]:
+    """The rows' scope. Only a stated or an already-expanded list becomes states; anything else is one
+    row with no state (invariant 2). An exclusion nobody expanded is never "all states"."""
     mode = chunk.jurisdiction_mode
-    return ((None, mode if mode == "varies_unspecified" else "unknown"),)
+    states = chunk.jurisdictions
+    resolution = (chunk.provenance.get("scope_resolution") or {}).get("value")
+    excluded = tuple(chunk.jurisdiction_exclusions)
+    if mode == "explicit_inclusion" and states:
+        return tuple(Scope(c, mode, "expanded") for c in states)
+    if mode in EXCLUDING:
+        if states and resolution == "expanded":
+            return tuple(Scope(c, mode, "expanded", excluded) for c in states)
+        if not states and resolution == "blocked_on_reference":
+            return (Scope(None, mode, "blocked_on_reference", excluded),)
+        return (Scope(None, "unknown", "unknown", excluded),)
+    if mode == "varies_unspecified":
+        return (Scope(None, mode, "unknown"),)
+    return (Scope(None, "unknown", "unknown"),)
