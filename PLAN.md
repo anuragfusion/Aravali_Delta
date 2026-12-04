@@ -338,6 +338,29 @@ real gap.
 **Done when** the structured endpoint answers "does X write Y in Z" from SQL
 alone, with a citation, on the seed corpus.
 
+**Status (2026-12-04): producer done, three items open.** Closed for now, not finished.
+
+Done (ADR 0027, 0028; migrations 0023, 0024):
+- Chunk → `appetite_rows` mapping, all five jurisdiction modes, six levels
+  (`not_applicable` included), every row traced to `source_chunk_id`.
+- `documents.can_express_decline` computed at ingest; level-2 rows go live
+  with their chunk on human confirm.
+- Matrices use no model; the vision reader runs only on unrecognised layouts
+  (bake-off: `docs/reports/2026-12-04-vision-reader-recall.md`).
+
+Open:
+1. **Withdrawal handling** (`carrier_jurisdiction_status`, and
+   `test_withdrawal_indexes_immediately`). Needs a real withdrawal document first
+   (evidence-first); nothing is built.
+2. **Independent extraction recall.** The bake-off scored against the chunker,
+   not a person. Needs a human reading pages from guides the chunker reads zero
+   from (Markel, EMC, QBE, Builders Mutual).
+3. **"Done when" on the seed corpus.** The dev corpus is empty (network fault);
+   re-seed on a working network, then check the SQL answer with its citation.
+
+Phase E may start without these; its recall@5 gate (E2) still needs the owner's
+held-back probe questions.
+
 ---
 
 ### Phase E — Retrieval
