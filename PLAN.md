@@ -407,11 +407,12 @@ the query, or filling a gap. Resolution stays deterministic code either way.
 - `jurisdiction.py` — implements the ordered list in `docs/07-resolution.md`
   exactly. That file is canonical for precedence; do not restate the order
   here or derive a second one. No coverage produces a gap.
-- `eligibility.py` — predicates evaluated against the submission profile,
-  returning pass, fail or not_evaluable with a reason.
-- `placement.py` — `placement_status(tenant, jurisdiction, lob, paper)`
-  returning ok, no_license, wrong_loa, no_surplus_lines_license, expired,
-  not_appointed or wholesaler_required.
+- `fit.py` — underwriting fit: predicates against the submission profile,
+  returning fits, outside or not_evaluable with a reason (ADR 0029).
+- `placement.py` — `placement_status(tenant, jurisdiction, lob, paper)`:
+  licence, appointment and line of authority as three fields (ADR 0029).
+- `core/assemble.py` (outside `core/resolution/`) — the exact-key queries that
+  build the input bundle.
 - `sop.py` — SOP rules applied by kind, with disclosure on commission rules.
 - `multistate.py` — decompose by jurisdiction, return a carrier-by-state
   matrix, lead with the intersection.
