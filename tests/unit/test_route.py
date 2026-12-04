@@ -38,20 +38,21 @@ def _row(**over: object) -> StructuredRow:
     base: dict[str, object] = {
         "class_label": "x", "lob_code": "GL", "appetite": "target", "jurisdiction_code": "US-TX",
         "scope": "global", "authority_type": "carrier_published", "authority_rank": 10,
-        "confidence": 1.0, "page_start": 1, "source_chunk_id": uuid4(), "document_id": uuid4(),
+        "confidence": 1.0, "page_start": 1, "jurisdiction_mode": "explicit_inclusion",
+        "scope_resolution": "expanded", "jurisdiction_exclusions": (), "source_chunk_id": uuid4(), "document_id": uuid4(),
     }  # fmt: skip
     return StructuredRow(**{**base, **over})  # type: ignore[arg-type]
 
 
 def test_no_rows_is_not_established_and_asks_for_the_semantic_path_too() -> None:
-    a = StructuredAnswer(matched=(), unscoped=())
+    a = StructuredAnswer(matched=(), unscoped=(), excluded=())
     assert (
         not a.established and a.needs_semantic
     )  # absence is a gap, never a decline (invariant 17)
 
 
 def test_rows_with_no_state_alone_do_not_establish_a_state_question() -> None:
-    a = StructuredAnswer(matched=(), unscoped=(_row(jurisdiction_code=None),))
+    a = StructuredAnswer(matched=(), unscoped=(_row(jurisdiction_code=None),), excluded=())
     assert not a.established and a.needs_semantic
 
 
@@ -59,3 +60,14 @@ def test_every_row_says_placement_was_not_evaluated() -> None:
     """Appetite is not placement (invariant 13): until Phase F, a row must say it never checked
     licence or appointment, so an absent field cannot be read as 'fine'."""
     assert _row().placement_status == "not_evaluated"
+
+
+def test_an_exception_alone_does_not_establish_but_asks_for_the_text() -> None:
+    ex = _row(jurisdiction_mode="all_except", jurisdiction_exclusions=("US-TX",))
+    a = StructuredAnswer(matched=(), unscoped=(), excluded=(ex,))
+    assert not a.established and a.needs_semantic
+
+
+def test_only_a_known_appetite_establishes() -> None:
+    assert not StructuredAnswer((_row(appetite="unknown"),), (), ()).established
+    assert StructuredAnswer((_row(appetite="declined"),), (), ()).established
