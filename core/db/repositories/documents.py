@@ -24,7 +24,7 @@ async def insert_document(session: AsyncSession, doc: NewDocument) -> None:
     await session.execute(
         text(
             "INSERT INTO documents (document_id, tenant_id, source_id, raw_hash, content_hash, "
-            "revision, fetched_at) VALUES (:d, :t, :s, :r, :c, :v, :n)"
+            "revision, fetched_at, can_express_decline) VALUES (:d, :t, :s, :r, :c, :v, :n, :x)"
         ),
         {
             "d": doc.document_id,
@@ -34,6 +34,7 @@ async def insert_document(session: AsyncSession, doc: NewDocument) -> None:
             "c": doc.content_hash,
             "v": doc.revision,
             "n": doc.now,
+            "x": doc.can_express_decline,
         },
     )
 
