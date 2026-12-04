@@ -77,11 +77,8 @@ A test lands in the phase that first makes it meaningful (ADR 0010 C9).
 | A | `test_a_lookup_failure_fails_closed_instead_of_using_our_model` (ADR 0011) |
 | A | `test_a_tenant_in_the_json_body_is_403` (invariant 18) |
 | B | `test_a_function_called_without_a_tenant_context_fails_closed`, `test_a_job_on_the_wrong_queue_fails_closed` |
-| B | `test_a_single_crawl_never_retires` |
+| B | `test_a_single_crawl_never_retires_and_two_independent_crawls_do` |
 | B | `test_a_mass_change_halts_and_stores_nothing` |
-| B | `test_a_quarantined_replacement_never_retires_its_predecessor` |
-| B | `test_a_single_crawl_never_retires_and_two_independent_crawls_do` (realises `test_single_crawl_never_deletes`) |
-| B | `test_a_mass_change_halts_and_stores_nothing` (realises `test_retire_over_threshold_halts`) |
 | B | `test_a_quarantined_replacement_never_retires_its_predecessor` |
 | B | `test_ingest_roles_cannot_overwrite_a_chunk_in_place` (invariant 5, column grants) |
 | B | `test_a_tenant_ingest_cannot_write_a_global_chunk` (invariant 1) |
