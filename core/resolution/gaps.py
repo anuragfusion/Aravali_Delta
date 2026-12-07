@@ -27,6 +27,8 @@ def _chunk(c: ChunkScope, key: SubjectKey) -> str | None:
         return None
     if not c.lob_codes:
         return "unknown"
+    if key.lob_code is None:  # no line named anywhere: a chunk tagged with any line may hold it
+        return "covers"
     return "covers" if key.lob_code in c.lob_codes else None
 
 

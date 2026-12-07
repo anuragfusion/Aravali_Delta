@@ -50,7 +50,7 @@ class AppetiteOut(BaseModel):
             + [("excluded", x) for x in a.excluded]
         )
         return cls(
-            resolution=ResolutionOut.of(r.resolution, r.jurisdiction_basis),
+            resolution=ResolutionOut.of(r.resolution, r.jurisdiction_basis, r.evidence),
             cache_token=r.cache_token,
             rows=[
                 RowOut(
