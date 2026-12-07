@@ -79,6 +79,9 @@ class ChunkScope:
     chunk_id: str
     coverage: str  # state | national | unresolved
     jurisdictions: tuple[str, ...]
+    carrier_id: str | None  # a chunk with no carrier cannot cover any carrier's key
+    lob_codes: tuple[str, ...]  # empty: enrichment has not tagged the line (ADR 0029)
+    authority_type: str  # agency_sop prose is never appetite (invariant 19)
 
 
 @dataclass(frozen=True)
@@ -112,7 +115,9 @@ class Appointment:
 @dataclass(frozen=True)
 class Placement:
     """Three fields, never one: licence, appointment, line of authority (invariant 13).
-    held | lapsed | not_held | not_recorded. A missing record is not_recorded, never not_held."""
+    held | lapsed | not_held | not_recorded. A missing record is not_recorded, never not_held.
+    `warnings` are `field:reason` (no_record, lapsed, not_held, vocabulary_missing): one value, and the
+    reason says which kind of "we cannot say" it is."""
 
     licence: str
     appointment: str

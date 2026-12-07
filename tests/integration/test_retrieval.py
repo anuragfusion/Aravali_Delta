@@ -359,3 +359,9 @@ async def test_at_k_2_one_slot_each(engines: Any, settings: Settings) -> None:
     )
     assert email in ids(result)
     assert [h.scope for h in result.hits].count("global") == 1
+
+
+async def test_search_scopes_refuses_k_below_one(engines: Any, settings: Settings) -> None:
+    w, deps = await world(engines, settings)
+    with pytest.raises(ValueError, match="k"):
+        await search_scopes(deps, TenantContext(w.t["a"]), w.probe("x", vec({0: 1.0})), k=0)

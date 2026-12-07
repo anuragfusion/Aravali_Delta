@@ -6,8 +6,18 @@ from core.resolution.gaps import find_gap
 from tests.unit.resolution_builders import KEY, st
 
 
-def chunk(coverage="state", jurisdictions=("US-TX",)):
-    return ChunkScope(chunk_id="c1", coverage=coverage, jurisdictions=jurisdictions)
+def chunk(
+    coverage="state",
+    jurisdictions=("US-TX",),
+    *,
+    carrier="carrier-A",
+    lob=("GL",),
+    authority="carrier_published",
+):
+    return ChunkScope(
+        chunk_id="c1", coverage=coverage, jurisdictions=jurisdictions, carrier_id=carrier,
+        lob_codes=lob, authority_type=authority,
+    )  # fmt: skip
 
 
 def test_no_row_and_no_chunk_is_no_appetite_established():
@@ -53,3 +63,38 @@ def test_a_covering_chunk_beats_scope_unresolved():
 
 def test_the_gap_names_its_subject_key():
     assert find_gap(KEY, [], []).key == KEY
+
+
+# --- a chunk covers the key only if it is THIS carrier's, this line's and a fact-level source -----
+
+
+def test_another_carriers_chunk_does_not_hide_the_gap():
+    assert find_gap(KEY, [], [chunk(carrier="carrier-B")]).code == "no_appetite_established"
+
+
+def test_another_lines_chunk_does_not_hide_the_gap():
+    assert find_gap(KEY, [], [chunk(lob=("WC",))]).code == "no_appetite_established"
+
+
+def test_the_agencys_own_sop_prose_is_never_appetite_and_does_not_hide_the_gap():  # invariant 19
+    assert find_gap(KEY, [], [chunk(authority="agency_sop")]).code == "no_appetite_established"
+
+
+def test_a_level2_chunk_for_this_carrier_covers_the_key():
+    assert find_gap(KEY, [], [chunk(authority="carrier_to_agency")]) is None
+
+
+def test_a_covering_chunk_whose_line_is_unknown_is_scope_unresolved_not_a_gap_and_not_coverage():
+    # enrichment has not tagged lines yet: it may or may not be this line, and saying either is a guess
+    assert find_gap(KEY, [], [chunk(lob=())]).code == "scope_unresolved"
+
+
+def test_an_untagged_chunk_for_another_state_is_just_not_relevant():
+    assert (
+        find_gap(KEY, [], [chunk(lob=(), jurisdictions=("US-OK",))]).code
+        == "no_appetite_established"
+    )
+
+
+def test_a_matching_chunk_beats_an_untagged_one():
+    assert find_gap(KEY, [], [chunk(lob=()), chunk()]) is None
