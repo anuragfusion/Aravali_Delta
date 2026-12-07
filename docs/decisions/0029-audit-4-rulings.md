@@ -45,7 +45,7 @@ come separately, tests first.
     care centres, drop-off facilities, Head Starts") is `declined`: a statement, shown. A restriction
     inside a label ("Oil and Gas — except Pipeline Operations") narrows the subject of that row and
     says nothing about the excluded part: that part is `unknown` unless another row speaks. (A state
-    carve-out, "all states except TX", is a different question and stays open.)
+    carve-out is decided in item 18.)
 
 11. **Specificity is one fixed order (2026-12-07).** jurisdiction > class > LOB > program, in a named
     constant. Texas LOB-level beats national class-level for Texas roofing: a state carve-out exists
@@ -77,6 +77,23 @@ come separately, tests first.
     `class_restriction`) is cited with verdict `unresolved`: the agency's own rule must never vanish
     silently, and nothing can match it to a class label yet. Disclosure is never optional:
     `commission_rule` is disclosed even when `requires_disclosure` is false.
+18. **A state carve-out is a statement about the excluded state (owner ruling, recorded 2026-12-07).**
+    "All states except TX" says something about TX: the asked state is `excluded`, shown as "not
+    written", citing the expression. It holds even when `scope_resolution = blocked_on_reference`: the
+    included states cannot be counted, but what is excluded BY NAME is certain. Two kinds of exclusion
+    stay apart:
+    - an explicit ineligible list (Markel: "Ineligible: unlicensed day care centers") is `declined`: a
+      real refusal, shown;
+    - a restriction inside a label (Chubb: "Oil and Gas - except Pipeline Operations") narrows the
+      row's subject and says nothing about the excluded part: nothing is read from that row for
+      pipelines.
+    Not built in resolution yet: `assemble` returns blocked rows as `unresolved`, and resolution has no
+    "not written" verdict. Tests first, in the next change to `core/resolution/`.
+19. **Phase F is code-complete and gate-incomplete.** Engineering and architecture gates pass; the
+    domain gate needs the probe harness (E2), which waits on the owner's held-back questions. The
+    three-gate rule bends here on purpose and PLAN.md says so. Phase G depends on F's code, which passes
+    two gates, not on the probe, which measures retrieval recall and not resolution (resolution is
+    verified by unit tests at 100% branch coverage).
 
 ## Done and still to do
 
@@ -84,7 +101,6 @@ come separately, tests first.
   stated is no limit; both ends of a window are valid).
 - `lob_codes` on the chunk in enrichment; the LOB filter in `core/retrieval` after that.
 - Refuse a non-empty `class_codes`.
-- Resolution F1 and F2 (authority, jurisdiction order, gaps, placement, fit, SOP, multistate, assemble) are built. Open: whether an
-  exclusion surfaces as "not written".
+- Resolution F1 and F2 (authority, jurisdiction order, gaps, placement, fit, SOP, multistate, assemble) are built. Open: build the carve-out verdict of item 18.
 - Still unanswered from the audit: `app.tenant_id` is a setting any API session can change (the real
   boundary is `tenant_session` alone), and `answer_structured` has no `include_global`.

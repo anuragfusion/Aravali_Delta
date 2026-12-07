@@ -428,10 +428,11 @@ the query, or filling a gap. Resolution stays deterministic code either way.
 - Two-state submission: per-state results plus the intersection; a licence gap
   in one state does not suppress the other.
 
-**Status:** F1 and F2 built (`authority`, `jurisdiction`, `gaps`, `placement`, `fit`, `sop`,
+**Status: code-complete, domain gate pending (not done).** F1 and F2 built (`authority`, `jurisdiction`, `gaps`, `placement`, `fit`, `sop`,
 `multistate`, `core/assemble.py`, `core/db/repositories/resolution_inputs.py`); `core/resolution/` has
-100% branch coverage. Open: the three gates (`docs/14-evaluation.md`), the `/v1/retrieve` wiring that
-calls them (Phase G), and the owner decisions in ADR 0029.
+100% branch coverage. Engineering and architecture gates pass; the domain gate waits on the probe
+harness (E2: owner's held-back questions). Open: the state carve-out verdict (ADR 0029 item 18) and the
+`/v1/retrieve` wiring that calls resolution (Phase G).
 
 **Done when** no resolution decision anywhere depends on a prompt.
 
