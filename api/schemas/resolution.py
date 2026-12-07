@@ -36,7 +36,9 @@ class FactOut(BaseModel):
         return cls(
             verdict="unresolved" if f.state == "unresolved" else fact_label(f),
             winner=f.winner.statement_id if f.winner else None,
-            basis=_ids(f.tied) if f.tied else ([f.winner.statement_id] if f.winner else []),
+            basis=_ids(f.tied)
+            if f.tied
+            else ([f.winner.statement_id, *_ids(f.agreeing)] if f.winner else []),
             reason="; ".join(x for x in (tied, lost) if x),
             flags=list(f.flags),
             context=_ids(f.context),

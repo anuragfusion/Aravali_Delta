@@ -172,6 +172,12 @@ def _flags(stmts: Sequence[Statement]) -> tuple[str, ...]:
     return ("applicability_conflict",) if na and other else ()
 
 
+def _agree(stmts: Sequence[Statement]) -> bool:
+    """Same axis, value, hedge, exclusions and program: they say one thing (owner ruling 2026-12-07)."""
+    said = {(s.axis, s.value, s.hedged, tuple(sorted(s.excluded)), s.program) for s in stmts}
+    return len(said) == 1
+
+
 def decide_within_level(stmts: Sequence[Statement]) -> LevelResult:
     beaten: dict[str, str] = {}
     for s in stmts:
@@ -183,4 +189,7 @@ def decide_within_level(stmts: Sequence[Statement]) -> LevelResult:
     flags = _flags(stmts)
     if len(left) == 1:
         return LevelResult(left[0], (), losers, flags)
+    if left and _agree(left):  # the same fact several times is one answer, never a tie
+        first, *rest = sorted(left, key=lambda s: s.statement_id)
+        return LevelResult(first, (), losers, flags, tuple(rest))
     return LevelResult(None, left or tuple(stmts), losers, flags)

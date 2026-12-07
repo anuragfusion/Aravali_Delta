@@ -49,4 +49,4 @@ def _decide(stmts: Sequence[Statement], mine: list[Statement]) -> FactVerdict:
     state = {NOT_APPLICABLE: "not_applicable", NOT_WRITTEN: "not_written"}.get(
         r.winner.value, "decided"
     )
-    return FactVerdict(state, r.winner, losers, (), r.flags)
+    return FactVerdict(state, r.winner, losers, (), r.flags, agreeing=r.agreeing)

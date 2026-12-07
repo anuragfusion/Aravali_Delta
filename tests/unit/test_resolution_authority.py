@@ -67,7 +67,10 @@ def test_only_unknown_statements_establish_nothing():
 
 
 def test_two_levels_unresolved_inside_the_winning_level_stays_unresolved():
-    v = resolve_fact(KEY, [st("a", "target", level=L2), st("b", "target", level=L2)])
+    b = st(
+        "b", "target", level=L2, excluded=("US-CA",)
+    )  # b excludes a state a does not: they differ, so the tie is real (identical ones agree)
+    v = resolve_fact(KEY, [st("a", "target", level=L2), b])
     assert v.state == "unresolved"
     assert {s.statement_id for s in v.tied} == {"a", "b"}
 

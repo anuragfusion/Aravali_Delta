@@ -118,6 +118,10 @@ difference:
    comparable (an LLM's self-reported number is not calibrated); in that case
    go to step 5.
 5. Otherwise return both and mark it unresolved. Do not break the tie.
+   **Except when they agree (ADR 0039):** statements left after steps 1–4 that say the same thing
+   (same axis, value, hedge, exclusions and program) are ONE answer, not a tie: the verdict is that
+   value, every one of them is in `basis` and cited. `unresolved` means the statements say different
+   things, never that there are several of them. The same fact in two documents is normal.
 
 **Recency comes first, and restrictiveness last, deliberately.** Put
 restrictiveness above recency and a carrier can never loosen its appetite in

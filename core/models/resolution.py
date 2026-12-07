@@ -68,6 +68,7 @@ class LevelResult:
     tied: tuple[Statement, ...]  # unresolved: none of these beat the others
     losers: tuple[Loser, ...]
     flags: tuple[str, ...] = ()  # applicability_conflict: a data-quality signal
+    agreeing: tuple[Statement, ...] = ()  # say what the winner says: one answer, each one cited
 
 
 @dataclass(frozen=True)
@@ -81,6 +82,7 @@ class FactVerdict:
     # confirmed: a statement for this state. not_established: the winner names no states (docs/07).
     # None: there is no verdict to qualify.
     jurisdiction_status: str | None = None
+    agreeing: tuple[Statement, ...] = ()  # the same fact from other documents: cited, not a tie
 
 
 @dataclass(frozen=True)

@@ -159,14 +159,19 @@ def test_confidence_decides_between_the_same_method():
 
 def test_confidence_across_methods_is_not_comparable_so_it_is_unresolved():
     a = st("a", "target", confidence=0.9, method="llm")
-    b = st("b", "target", confidence=0.7, method="deterministic")
+    b = st(
+        "b", "target", confidence=0.7, method="deterministic", excluded=("US-CA",)
+    )  # b excludes a state a does not: they differ, so the tie is real (identical ones agree)
     r = decide_within_level([a, b])
     assert r.winner is None
     assert len(r.tied) == 2
 
 
 def test_full_tie_is_unresolved_and_not_broken():
-    r = decide_within_level([st("a", "target"), st("b", "target")])
+    b = st(
+        "b", "target", excluded=("US-CA",)
+    )  # b excludes a state a does not: they differ, so the tie is real (identical ones agree)
+    r = decide_within_level([st("a", "target"), b])
     assert r.winner is None
     assert {s.statement_id for s in r.tied} == {"a", "b"}
 
