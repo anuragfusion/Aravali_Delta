@@ -96,6 +96,7 @@ class ChunkScope:
 class Gap:
     code: str  # no_appetite_established | scope_unresolved
     key: SubjectKey
+    evidence: tuple[str, ...] = ()  # chunks that may hold the answer: cited, never hidden
 
 
 @dataclass(frozen=True)

@@ -89,7 +89,8 @@ async def fetch_chunks(session: AsyncSession, ids: list[UUID]) -> dict[UUID, Hit
         text(
             "SELECT chunk_id, text, display_path, source_id, last_seen_document_id, page_start,"
             " authority_type, authority_rank, jurisdiction_mode, jurisdictions,"
-            " effective_date, effective_date_is_inferred FROM chunk_ledger"
+            " effective_date, effective_date_is_inferred, (SELECT carrier_id FROM vector_store"
+            " WHERE chunk_id = chunk_ledger.chunk_id LIMIT 1) FROM chunk_ledger"
             " WHERE chunk_id = ANY(CAST(:ids AS uuid[])) AND state = 'live'"
         ),
         {"ids": ids},
@@ -114,6 +115,7 @@ async def fetch_chunks(session: AsyncSession, ids: list[UUID]) -> dict[UUID, Hit
             NOT_EVALUATED,
             r[10],
             bool(r[11]),
+            r[12],
         )
         for r in rows
     }
