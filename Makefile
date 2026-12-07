@@ -47,6 +47,8 @@ test-golden:
 
 probe:
 	$(RUN) pytest tests/probe -m probe || [ $$? -eq 5 ]
+	@if [ -n "$$HOLDOUT_PATH" ]; then $(RUN) python -m tests.probe.run_holdout; \
+	else echo "HOLDOUT_PATH not set: held-back set skipped"; fi
 
 migrate: infra
 	$(RUN) alembic upgrade head
