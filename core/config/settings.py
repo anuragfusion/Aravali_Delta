@@ -119,13 +119,14 @@ class Settings(BaseSettings):
     max_resolved_carriers: int = 20
 
     # Delta engine (docs/04). These are the only place the thresholds live.
-    classify_batch_size: int = 20  # chunks per classify call (docs/05, tier 3)
+    # VERIFY: 8 beat 20 on one real document (22 vs 3 of 78 quarantined); docs/verify.md
+    classify_batch_size: int = 8  # chunks per classify call (docs/05, tier 3)
     halt_fraction: float = 0.30
     halt_min_live_chunks: int = 20
     retire_confirmations: int = 2
     crawl_interval_seconds: int = 21600
     classify_max_tokens: int = (
-        2000  # a 20-row tag batch needs ~200; a runaway reply must be cut off
+        2000  # a normal 20-row reply was seen at 60-213 tokens; a runaway reply must be cut off
     )
     vision_max_tokens: int = 16000  # output room for a page-sized table read by a model
     cache_ttl_seconds: int = 3600  # a backstop only; correctness comes from the key
