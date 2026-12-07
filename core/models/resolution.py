@@ -41,6 +41,7 @@ class Statement:
     hedged: bool = False
     confidence: float | None = None
     confidence_method: str | None = None
+    excluded: tuple[str, ...] = ()  # "all states except ...": the states the statement names as out
 
 
 @dataclass(frozen=True)

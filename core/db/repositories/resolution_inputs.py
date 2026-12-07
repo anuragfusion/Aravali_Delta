@@ -36,11 +36,12 @@ async def fetch_statements(  # noqa: PLR0913
         text(
             "SELECT a.appetite_row_id, a.carrier_id, a.appetite, a.authority_type, a.jurisdiction_code, "
             "a.lob_code, a.class_label, a.program_id, a.effective_date, a.effective_date_is_inferred, "
-            "a.confidence FROM appetite_rows a JOIN chunk_ledger c ON c.chunk_id = a.source_chunk_id "
+            "a.confidence, a.jurisdiction_exclusions FROM appetite_rows a JOIN chunk_ledger c ON c.chunk_id = a.source_chunk_id "
             "WHERE a.carrier_id = ANY(CAST(:cars AS uuid[])) AND a.state = 'live' AND c.state = 'live' "
             "AND a.lob_code = :lob "
             "AND lower(regexp_replace(btrim(a.class_label), '\\s+', ' ', 'g')) = :label "
-            "AND (a.jurisdiction_code IS NULL OR a.jurisdiction_code = ANY(CAST(:juris AS text[]))) "
+            "AND (a.jurisdiction_code IS NULL OR a.jurisdiction_code = ANY(CAST(:juris AS text[])) "
+            "OR a.jurisdiction_exclusions && CAST(:juris AS text[])) "
             + AS_OF
             + "ORDER BY a.appetite_row_id"
         ),
@@ -62,6 +63,7 @@ async def fetch_statements(  # noqa: PLR0913
             program=str(r["program_id"]) if r["program_id"] else None,
             effective_date=r["effective_date"], date_is_inferred=r["effective_date_is_inferred"],
             confidence=float(r["confidence"]) if r["confidence"] is not None else None,
+            excluded=tuple(r["jurisdiction_exclusions"] or ()),
         )
         for r in _rows(rows)
     ]  # fmt: skip
