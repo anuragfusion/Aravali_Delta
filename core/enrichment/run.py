@@ -8,11 +8,13 @@ from core.enrichment.doc_scope import find_doc_scope
 from core.enrichment.provenance import Prov, to_json
 from core.enrichment.reference import Context, Reference
 from core.enrichment.tier3_classifier import Classifier, Tagged, classify_batch
-from core.llm.errors import OffSchemaError
+from core.llm.errors import OffSchemaError, OutputTruncatedError
 from core.models.ingest import IncomingChunk
 
 CLASSIFIER_CONFIDENCE = 0.8  # VERIFY: a fixed placeholder, not a measurement (docs/verify.md)
-FAILED = "enrichment_failed: classifier"
+FAILED = "enrichment_failed: classifier"  # the reply was not valid for the schema
+SKIPPED = "enrichment_failed: classifier_row_skipped"  # valid reply, no usable answer for this row
+TRUNCATED = "enrichment_failed: classifier_output_truncated"  # cut off at max_tokens
 
 
 @dataclass(frozen=True)
@@ -39,15 +41,15 @@ ASK_AGAIN = (
 
 async def _classify(
     env: Env, chunks: list[IncomingChunk], again: int = ASK_AGAIN
-) -> list[Tagged | None]:
+) -> list[Tagged | str]:
     """A batch the model answered off-schema is retried once in halves; a single row that still
     fails is undetermined. A row the model skipped is asked again on its own, up to ASK_AGAIN times.
     A gateway or network error is NOT caught: the job fails and the worker retries it."""
     try:
-        tags = await classify_batch(env.gateway, chunks, env.scope)
-    except OffSchemaError:
+        tags: list[Tagged | str | None] = list(await classify_batch(env.gateway, chunks, env.scope))
+    except OffSchemaError as exc:
         if len(chunks) == 1:
-            return [None]
+            return [TRUNCATED if isinstance(exc, OutputTruncatedError) else FAILED]
         mid = len(chunks) // 2
         return await _classify(env, chunks[:mid], again) + await _classify(env, chunks[mid:], again)
     missing = [i for i, t in enumerate(tags) if t is None]
@@ -55,12 +57,12 @@ async def _classify(
         redo = await _classify(env, [chunks[i] for i in missing], again - 1)
         for i, t in zip(missing, redo, strict=True):
             tags[i] = t
-    return tags
+    return [SKIPPED if t is None else t for t in tags]
 
 
-def _apply(chunk: IncomingChunk, tag: Tagged | None) -> IncomingChunk:
-    if tag is None:
-        return replace(chunk, is_quarantined=True, quarantine_reason=FAILED)
+def _apply(chunk: IncomingChunk, tag: Tagged | str) -> IncomingChunk:
+    if isinstance(tag, str):
+        return replace(chunk, is_quarantined=True, quarantine_reason=tag)
     prov = dict(chunk.provenance)
     fields = {
         "document_kind": tag.document_kind,
