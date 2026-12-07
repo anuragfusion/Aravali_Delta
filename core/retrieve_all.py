@@ -82,7 +82,7 @@ def _token(secret: str, tenant_id: str, epochs: dict[str, int], rule_ids: list[s
 
 
 def _cited(res: Resolution) -> dict[str, str]:
-    """Every statement a verdict shows (winner, tied, losers, context) and its source chunk, and the
+    """Every statement a verdict shows (winner, agreeing, tied, losers, context) and its source chunk, and the
     chunks a gap points at: a verdict or a gap is cited whatever `include_global` did to the chunk list
     (invariant 11). A gap's chunk is keyed `chunk:<id>`: it has no statement."""
     out: dict[str, str] = {}
@@ -91,7 +91,7 @@ def _cited(res: Resolution) -> dict[str, str]:
         gaps += m.gaps
         for r in m.results:
             f = r.fact
-            shown = [f.winner, *f.tied, *f.context, *(x.statement for x in f.losers)]
+            shown = [f.winner, *f.agreeing, *f.tied, *f.context, *(x.statement for x in f.losers)]
             out.update(
                 {x.statement_id: x.source_chunk_id for x in shown if x and x.source_chunk_id}
             )

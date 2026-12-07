@@ -4,8 +4,6 @@ intersection first. Where two states disagree, the disagreement is the answer.""
 from datetime import date
 
 import pytest
-from core.resolution.multistate import choose_jurisdictions, fact_label, resolve_multistate
-from core.resolution.sop import apply_sop
 
 from core.models.resolution import (
     CarrierState,
@@ -18,6 +16,8 @@ from core.models.resolution import (
     SubjectKey,
 )
 from core.resolution.authority import resolve_fact
+from core.resolution.multistate import choose_jurisdictions, fact_label, resolve_multistate
+from core.resolution.sop import apply_sop
 from tests.unit.resolution_builders import st
 
 NO_RULE = Recommendation("no_rule", (), "", (), ())
@@ -53,7 +53,10 @@ def test_fact_labels(value, label):
 
 
 def test_unresolved_and_not_established_labels():
-    a, b = w("carrier-A", "US-TX", "target", "a"), w("carrier-A", "US-TX", "target", "b")
+    a, b = (
+        w("carrier-A", "US-TX", "target", "a"),
+        w("carrier-A", "US-TX", "target", "b", excluded=("US-CA",)),
+    )  # b excludes a state a does not: they differ, so the tie is real (identical ones agree)
     assert fact_label(cs("carrier-A", "US-TX", a, b).fact) == "unresolved"
     assert fact_label(cs("carrier-A", "US-TX").fact) == "not_established"
 
@@ -100,7 +103,10 @@ def test_the_intersection_is_carriers_that_write_in_every_state():
 
 
 def test_an_unresolved_or_unestablished_state_keeps_a_carrier_out_of_the_intersection():
-    a, b = w("carrier-A", "US-OK", "target", "a"), w("carrier-A", "US-OK", "target", "b")
+    a, b = (
+        w("carrier-A", "US-OK", "target", "a"),
+        w("carrier-A", "US-OK", "target", "b", excluded=("US-CA",)),
+    )  # b excludes a state a does not: they differ, so the tie is real (identical ones agree)
     states = [cs("carrier-A", "US-TX", w("carrier-A", "US-TX")), cs("carrier-A", "US-OK", a, b)]
     assert resolve_multistate(states, "request").intersection == ()
     states = [cs("carrier-A", "US-TX", w("carrier-A", "US-TX")), cs("carrier-A", "US-OK")]
