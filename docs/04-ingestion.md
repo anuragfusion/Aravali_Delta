@@ -111,6 +111,11 @@ and lose the change permanently; storing nothing without recording the halt
 would re-halt on every crawl with no one told. Both failure modes are silent,
 which is why the halt is a reviewable state and not a retry.
 
+**A run that outlives its time budget ends as `error: timeout`** (`run_ingest_bounded`, deadline = the queue's
+`ingest_job_timeout_seconds` minus `ingest_timeout_margin_seconds`). Without it the queue cancels the task,
+`CancelledError` is not an `Exception`, nothing is recorded and the run reads `pending` forever (found
+2026-12-07 on the 60-page Travelers guide). A timed-out run stores nothing and is not retried by the queue.
+
 An **explicit withdrawal statement** is an insert with its own effective date
 and indexes immediately. It is not an absence and does not wait.
 

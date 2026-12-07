@@ -10,10 +10,13 @@ the document and never from a model (invariants 12, 18, 19). The order is fixed:
 """
 
 import asyncio
+import time
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any
 from uuid import UUID
+
+import structlog
 
 from core.chunking.chunk import ChunkConfig, chunk_document
 from core.chunking.document import boilerplate
@@ -56,6 +59,9 @@ class IngestRefused(Exception):  # noqa: N818 - a refusal, not a fault: recorded
     def __init__(self, code: str) -> None:
         super().__init__(code)
         self.code = code
+
+
+log = structlog.get_logger()
 
 
 @dataclass
@@ -128,14 +134,22 @@ class Prepared:
     can_express_decline: bool | None = None
 
 
+def _since(t: float) -> float:
+    return round(time.monotonic() - t, 1)
+
+
 async def _prepare(deps: IngestDeps, data: bytes, inputs: Inputs) -> Prepared:
+    t = time.monotonic()
+    log.info("ingest.stage", stage="parse", state="start", bytes=len(data))
     doc, analysis = await asyncio.to_thread(read_pdf, data)  # blocking: LiteParse and a render
+    log.info("ingest.stage", stage="parse", state="done", pages=len(doc.pages), s=_since(t))
     # VERIFY: the page limit is checked after parsing, the byte limit before (docs/verify.md)
     if len(doc.pages) > deps.settings.max_pdf_pages:
         raise IngestRefused("too_many_pages")
     chunks = chunk_document(doc, analysis, ChunkConfig(inputs.authority), boilerplate(doc))
     if not chunks:
         raise IngestRefused("no_chunks")
+    log.info("ingest.stage", stage="chunk", state="done", chunks=len(chunks), s=_since(t))
     scope = CallScope(inputs.run.tenant_id, str(inputs.run.trace_id))
     env = Env(
         deps.gateway,
@@ -144,14 +158,19 @@ async def _prepare(deps: IngestDeps, data: bytes, inputs: Inputs) -> Prepared:
         scope,
         deps.settings.classify_batch_size,
     )
+    t = time.monotonic()
     enriched = await enrich_all(chunks, inputs.known, env)
+    log.info("ingest.stage", stage="enrich", state="done", s=_since(t))
     enriched, _ = attach_appetite(
         enriched, inputs.carrier_name
     )  # skipped cells: nothing is written
     # An embedding outage raises here, before the transaction: nothing is written (ADR 0003).
+    t = time.monotonic()
+    log.info("ingest.stage", stage="embed", state="start")
     vectors = await embed_new(
         deps.gateway, enriched, inputs.known, scope, deps.settings.embed_batch_size
     )
+    log.info("ingest.stage", stage="embed", state="done", vectors=len(vectors), s=_since(t))
     decline = can_express_decline(legend_entries(analysis.matrices, inputs.carrier_name))
     return Prepared(doc, enriched, vectors, decline)
 
@@ -176,6 +195,9 @@ def _request(
     )
 
 
+TIMEOUT = "timeout"
+
+
 async def _record_error(deps: IngestDeps, run: RunScope, reason: str) -> None:
     async with queue_session(deps.engine, deps.queue, run.tenant_id) as s:
         await runs.touch_run_error(s, run.run_id, reason)
@@ -194,11 +216,17 @@ async def run_ingest(deps: IngestDeps, run_id: UUID, now: datetime | None = None
     bind_trace(str(run.trace_id), run.tenant_id)
     try:
         inputs = await _load(deps, run)
+        structlog.contextvars.bind_contextvars(source_id=str(inputs.source.source_id))
+        log.info("ingest.stage", stage="load", state="done", run_id=str(run_id))
         data = await _read(deps, run, inputs.given)
+        log.info("ingest.stage", stage="read", state="done")
         prepared = await _prepare(deps, data, inputs)
         request = _request(data, prepared, inputs, deps, now or datetime.now(UTC))
         async with queue_session(deps.engine, deps.queue, run.tenant_id) as s:
-            return await ingest(s, request, deps.settings)
+            log.info("ingest.stage", stage="apply", state="start", chunks=len(request.chunks))
+            result = await ingest(s, request, deps.settings)
+            log.info("ingest.stage", stage="apply", state="done", outcome=result.outcome)
+            return result
     except IngestRefused as refusal:
         await _record_error(deps, run, refusal.code)
         return IngestResult("error", halt_reason=refusal.code)
@@ -207,3 +235,20 @@ async def run_ingest(deps: IngestDeps, run_id: UUID, now: datetime | None = None
     except Exception as exc:
         await _record_error(deps, run, f"unexpected: {type(exc).__name__}")
         raise
+
+
+async def run_ingest_bounded(deps: IngestDeps, run_id: UUID, seconds: float) -> IngestResult:
+    """`run_ingest` with its own deadline. When the queue cancels a task, `CancelledError` is not an
+    `Exception`, so `run_ingest` records nothing and the run reads `pending` forever. A deadline of our
+    own, a margin before the queue's, ends the run as `error: timeout` instead. Nothing is stored (a
+    failed run is not a change) and the queue is not asked to retry: it would only time out again."""
+    try:
+        async with asyncio.timeout(seconds):
+            return await run_ingest(deps, run_id)
+    except TimeoutError:
+        async with plain_session(deps.engine) as s:
+            run = await runs.fetch_run_scope(s, run_id)
+        if run is None:
+            raise
+        await _record_error(deps, run, TIMEOUT)
+        return IngestResult("error", halt_reason=TIMEOUT)
