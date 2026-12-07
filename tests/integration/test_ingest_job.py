@@ -53,13 +53,18 @@ async def test_a_global_carrier_run_ends_with_live_enriched_chunks(
         engines,
         "SELECT count(*) FILTER (WHERE state = 'live'), count(DISTINCT authority_type),"
         " min(authority_type), count(*) FILTER (WHERE document_kind = 'appetite'),"
-        " count(*) FILTER (WHERE page_start = 1), count(*) FILTER (WHERE provenance ? 'country')"
+        " count(*) FILTER (WHERE page_start = 1), count(*) FILTER (WHERE provenance ? 'country'),"
+        " count(*) FILTER (WHERE chunk_kind <> 'table_row'),"
+        " count(*) FILTER (WHERE chunk_kind = 'table_row' AND document_kind IS NULL),"
+        " count(*) FILTER (WHERE chunk_kind = 'table_row')"
         " FROM chunk_ledger WHERE source_id = :s",
         s=source,
     )
-    live, kinds, authority, kind_set, paged, with_country = row
+    live, kinds, authority, kind_set, paged, with_country, other, rows_null, rows = row
     assert live == result.inserted and kinds == 1 and authority == "carrier_published"
-    assert kind_set == live and paged == live and with_country == live  # carrier country loaded
+    assert paged == live and with_country == live  # carrier country loaded
+    # a table row with cells is not classified (ADR 0035); everything else is
+    assert kind_set == other and rows_null == rows == 42
     assert (await q(engines, "SELECT outcome FROM ingestion_runs WHERE run_id = :r", r=run))[0][
         0
     ] == "ok"
@@ -94,7 +99,8 @@ async def test_editing_one_row_of_a_42_row_table_makes_one_classify_call_with_on
     await run_ingest(
         d, await start_run(engines, store, tenant=tenant, queue=Queue.GLOBAL, source=source)
     )
-    assert sum(gw.calls) > 42  # the first run classified everything, in batches of 20
+    # the first run classified only what has no table read behind it (ADR 0035): not the 42 rows
+    assert 0 < sum(gw.calls) < 10
     gw.calls.clear()
     second = await run_ingest(
         d,
@@ -102,7 +108,7 @@ async def test_editing_one_row_of_a_42_row_table_makes_one_classify_call_with_on
             engines, store, tenant=tenant, queue=Queue.GLOBAL, source=source, data=b"v2"
         ),
     )
-    assert gw.calls == [1], gw.calls
+    assert gw.calls == [], gw.calls  # an edited table row is not sent to the classifier at all
     assert (second.outcome, second.inserted, second.retired) == ("ok", 1, 1)
     old = await q(
         engines,
@@ -237,7 +243,7 @@ async def test_editing_one_row_makes_one_classify_call_and_one_embed_call(
             engines, store, tenant=tenant, queue=Queue.GLOBAL, source=source, data=b"v2"
         ),
     )
-    assert (gw.calls, gw.embed_calls) == ([1], [1])
+    assert (gw.calls, gw.embed_calls) == ([], [1])  # a table row: no classify call, one embed
     live = await q(
         engines,
         "SELECT count(*) FROM chunk_ledger WHERE source_id = :s AND state = 'live'",
