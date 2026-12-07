@@ -6,13 +6,25 @@ is not a decline (invariant 17: a missing value is never read as false).
 """
 
 from core.chunking.legend import entry_for
-from core.models.tables import Mark, Matrix, Statement
+from core.models.tables import Mark, Matrix, Row, Statement
 
 
 def _meaning(m: Matrix, mark: Mark) -> str:
     entry = entry_for(m.legend, mark)
     assert entry is not None  # a quarantined matrix is never linearised
     return entry.label
+
+
+# VERIFY: a label that starts with one of these qualifies the segment beside it (Chubb 2026 p2 "Oil and
+# Gas | except Pipeline Operations"); not confirmed for any other carrier (docs/verify.md, ADR 0036)
+QUALIFIERS = ("except", "excluding")
+
+
+def _row_label(r: Row) -> str:
+    """The class a row stands for. 'except Pipeline Operations' means nothing without the segment it
+    qualifies, so only then is the segment part of the label; an ordinary label is left as it is."""
+    first = r.label.split(" ", 1)[0].lower().rstrip(":,")
+    return f"{r.section} {r.label}" if r.section and first in QUALIFIERS else r.label
 
 
 def _text(m: Matrix, row: int, col: int, meaning: str, mods: tuple[str, ...]) -> str:
@@ -39,7 +51,7 @@ def linearise(m: Matrix) -> list[Statement]:
                 _text(m, c.row, c.col, meaning, c.modifiers),
                 c.row,
                 c.col,
-                m.rows[c.row].label,
+                _row_label(m.rows[c.row]),
                 m.columns[c.col],
                 meaning,
                 m.page,

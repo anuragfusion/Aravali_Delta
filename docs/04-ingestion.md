@@ -129,6 +129,11 @@ and indexes immediately. It is not an absence and does not wait.
 | SOPs | One chunk per rule. Never by size |
 | Lists | Keep the stem with every item |
 
+A table with a second label column (a bold "Segment" beside "Business Type") carries the segment on every
+row chunk: the segment is the group the short rules beside the labels enclose, never a midpoint. A row
+label that only qualifies its segment ("except Pipeline Operations") is read with it ("Oil and Gas except
+Pipeline Operations"); no other label is changed, and neither is a chunk's path or slot (ADR 0036).
+
 `structural_path` is written at chunk time and is what makes a citation
 useful. A citation to "page 12" is nearly useless; "§3 > Table 2 > row 14" is
 checkable.
