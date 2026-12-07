@@ -449,8 +449,7 @@ harness (E2: owner's held-back questions). Open: the state carve-out verdict (AD
 **Status: G1 code-complete, not done (no phase tag yet).** G1 (agency read endpoints): `POST /v1/retrieve`
 and `GET /v1/carriers/{id}/appetite`, with resolution, carrier discovery under a reported cap, citations,
 a keyed `cache_token` and the every-endpoint isolation test (ADR 0030). One invariant-audit round ran and
-its findings are fixed; a second runs once at the end of G, not inside G1. G2 (service-role endpoints:
-documents, jobs, changes, tenant offboarding, GLOBAL ingest trigger) follows the auth decision of ADR 0031.
+its findings are fixed; a second runs once at the end of G, not inside G1. G2a (auth, ADR 0031) and G2b (tenant onboarding and offboarding, ADR 0034) are built; G2c (documents, jobs, changes) and G2d (GLOBAL ingest trigger) are not.
 Submissions are deferred (no profile producer). Domain gate for G waits on E2 like F.
 
 **Build**

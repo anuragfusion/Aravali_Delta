@@ -12,6 +12,14 @@ from core.llm.errors import (
     ProviderRejectedError,
     UnknownCatalogEntryError,
 )
+from core.models.context import TenantNotActiveError
+from core.models.offboarding import (
+    InvalidTenantIdError,
+    TenantExistsError,
+    TenantIdRetiredError,
+    TenantNotFoundError,
+    TenantProtectedError,
+)
 from core.models.review import ReviewRefused
 from core.retrieve_all import ClassCodesNotSupportedError
 
@@ -54,7 +62,24 @@ async def _class_codes(_: Request, exc: Exception) -> JSONResponse:
     return JSONResponse({"detail": str(exc)}, status_code=400)
 
 
+_TENANTS: dict[type[Exception], tuple[int, str]] = {
+    TenantProtectedError: (403, "GLOBAL is not a tenant"),
+    TenantNotActiveError: (403, "this tenant is being offboarded"),
+    TenantNotFoundError: (404, "no such tenant"),
+    TenantExistsError: (409, "this tenant already exists"),
+    TenantIdRetiredError: (409, "this id belonged to an offboarded tenant and is never reused"),
+    InvalidTenantIdError: (422, "a tenant id is agy_ followed by lowercase letters and digits"),
+}
+
+
+async def _tenant(_: Request, exc: Exception) -> JSONResponse:
+    code, message = _TENANTS[type(exc)]
+    return JSONResponse({"detail": message}, status_code=code)
+
+
 def register_error_handlers(app: FastAPI) -> None:
+    for exc_type in _TENANTS:
+        app.add_exception_handler(exc_type, _tenant)
     app.add_exception_handler(ClassCodesNotSupportedError, _class_codes)
     app.add_exception_handler(ByoError, _byo)
     app.add_exception_handler(GatewayError, _gateway)

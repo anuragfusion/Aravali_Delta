@@ -151,7 +151,9 @@ cited, thumbs up/down). It carries no answer text.
 `GET /healthz`, `GET /readyz` — readyz fails if the corpus has not been
 crawled inside its expected window.
 
-Endpoints for documents, jobs, changes, tenant onboarding and offboarding, the
+`POST /v1/tenants` (`{id, name, country}`; 201, 409 for an existing or retired id) and
+`DELETE /v1/tenants/{id}` (`{confirm_id}` repeating the id; returns the per-store receipt) take a **service**
+token only (ADR 0034). Endpoints for documents, jobs, changes, the
 review queue and the GLOBAL ingestion trigger are required by Phase G and H and
 are specified in those phases (`PLAN.md`); they need a service-role JWT and are
 never reachable with an agency token.

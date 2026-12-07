@@ -105,6 +105,7 @@ A test lands in the phase that first makes it meaningful (ADR 0010 C9).
 | E | `test_different_tenants_never_share_a_key` (invariant 14) |
 | G | `test_a_platform_role_may_not_carry_a_tenant_claim_at_all_even_an_empty_one`, `test_an_agency_token_can_never_reach_a_platform_route` (ADR 0031) |
 | G | `test_tenant_cannot_read_other_tenant_via_every_endpoint` (`/v1/retrieve` and the appetite read; G2 endpoints add to it) |
+| G | `test_tenant_deletion_removes_vectors_and_ledger_rows` (`tests/isolation/test_offboarding.py`: counts every tenant table before and after; another agency and GLOBAL unchanged) |
 
 ### Planned: not yet written
 
@@ -119,7 +120,6 @@ A phase written `D/E` is due when both are done.
 | D/E | `test_exclusion_not_satisfied_by_expanded_concept` (ontology owner phase) |
 | E | `test_tenant_group_sharing_denied_when_not_enabled` (invariant 15; moved from H) |
 | E | `test_tenant_group_sharing_scoped_to_enabled_content_kinds` (invariant 15; moved from H) |
-| G | `test_tenant_deletion_removes_vectors_and_ledger_rows` (counts rows before and after) |
 | G | `test_tier3_content_never_enters_vector_store` |
 | H | `test_level2_never_auto_promotes_to_global`, `test_level2_unconfirmed_is_quarantined` |
 | H | `test_tenant_data_never_trains_a_shared_model` |
@@ -179,8 +179,11 @@ Tenant offboarding erases, in this order, with a per-store receipt:
 `chunk_ledger` → `documents` → `ingestion_runs` → `crawl_attempts` →
 `sources_registry` → `tenant_carrier_appointments` → `tenant_jurisdictions` →
 `tenant_users` → `business_units` → `tenant_group_sharing` →
-`tenant_group_members` → `corpus_epochs` (the tenant's row) → `virtual_keys`
-(and LiteLLM's own spend schema) → object storage → `tenants`.
+`tenant_group_members` → `corpus_epochs` (the tenant's row) → `virtual_keys` →
+`tenant_models` → object storage → KMS → `tenants` (ADR 0034: the row goes last and carries the marker
+`offboarding` until then, so a failed run can be resumed). LiteLLM's own spend schema is not erased here:
+it is kept for billing and purged on a schedule (ADR 0034). A tenant with that marker is refused with 403.
+An id with a `tenant.offboarded` receipt is never onboarded again.
 
 Receipts are written to `audit_log` with the tenant id **as text, with no FK to
 `tenants`**, so they outlive the tenant row. `audit_log` is the one table

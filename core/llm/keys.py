@@ -57,3 +57,15 @@ async def _post(
     except httpx.HTTPError as exc:
         raise GatewayError(f"key management call failed: {exc.__class__.__name__}") from exc
     return resp.json()  # type: ignore[no-any-return]
+
+
+class GatewayKeys:
+    """The gateway's virtual keys as one port for offboarding (core/models/offboarding.py)."""
+
+    def __init__(self, http: httpx.AsyncClient, settings: Settings) -> None:
+        self._http = http
+        self._settings = settings
+
+    async def revoke_tenant(self, tenant_id: str) -> int:
+        await revoke_virtual_keys(self._http, self._settings, tenant_id)
+        return len(self._settings.task_models)
