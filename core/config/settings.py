@@ -96,6 +96,8 @@ class Settings(BaseSettings):
     rrf_k: int = 60
     exact_scan_below: int = 10_000
     # VERIFY: 0.5 is a guess, not measured (docs/verify.md). Share of the k slots reserved for the agency's own level-2 chunks (ADR 0029). A tuning number.
+    # The reserve is max(1, int(k * fraction)) and NOT plain rounding: at k=1 the only slot must go to a
+    # level-2 chunk, or resolution never sees the higher authority and the answer is wrong, not partial.
     level2_reserve_fraction: float = 0.5
 
     # Delta engine (docs/04). These are the only place the thresholds live.

@@ -321,3 +321,41 @@ async def test_another_agencys_level2_chunk_is_never_pulled_in(
         deps, TenantContext(w.t["a"]), w.probe("guide row", vec({0: 1.0})), k=3
     )
     assert theirs not in ids(result)
+
+
+async def test_at_k_1_a_level2_chunk_takes_the_only_slot(engines: Any, settings: Settings) -> None:
+    # Resolution must see the higher-authority source: a published row in the only slot would make the
+    # answer wrong, not partial (ADR 0029). The reserve is at least one slot whenever level-2 matched.
+    w, deps = await world(engines, settings)
+    for i in range(4):
+        await w.add("g", f"global guide row {i}", vec({0: 1.0, i + 1: 0.2 * i}))
+    email = await w.add("a", "zzz private note", axis(40))
+    result = await search_scopes(
+        deps, TenantContext(w.t["a"]), w.probe("guide row", vec({0: 1.0})), k=1
+    )
+    assert ids(result) == [email]
+
+
+async def test_at_k_1_without_level2_the_only_slot_is_the_best_published_row(
+    engines: Any, settings: Settings
+) -> None:
+    w, deps = await world(engines, settings)
+    rows = [
+        await w.add("g", f"global guide row {i}", vec({0: 1.0, i + 1: 0.2 * i})) for i in range(3)
+    ]
+    result = await search_scopes(
+        deps, TenantContext(w.t["a"]), w.probe("guide row", vec({0: 1.0})), k=1
+    )
+    assert ids(result) == rows[:1]
+
+
+async def test_at_k_2_one_slot_each(engines: Any, settings: Settings) -> None:
+    w, deps = await world(engines, settings)
+    for i in range(4):
+        await w.add("g", f"global guide row {i}", vec({0: 1.0, i + 1: 0.2 * i}))
+    email = await w.add("a", "zzz private note", axis(40))
+    result = await search_scopes(
+        deps, TenantContext(w.t["a"]), w.probe("guide row", vec({0: 1.0})), k=2
+    )
+    assert email in ids(result)
+    assert [h.scope for h in result.hits].count("global") == 1
