@@ -44,6 +44,7 @@ class Env:
     ctx: Context
     scope: Any
     batch_size: int = 20
+    enabled: bool = True  # tier 3 off: tiers 1 and 2 only, no model call (ADR 0035)
 
 
 ASK_AGAIN = (
@@ -112,7 +113,9 @@ async def enrich_all(
     todo = [i for i, c in enumerate(chunks) if c.chunk_hash not in known.live | known.quarantined]
     for i in todo:
         out[i] = enrich(chunks[i], env.ref, ctx)
-    ready = [i for i in todo if not out[i].is_quarantined and is_classifiable(out[i])]
+    ready = [
+        i for i in todo if env.enabled and not out[i].is_quarantined and is_classifiable(out[i])
+    ]
     log.info("enrich.classify", state="start", todo=len(todo), to_classify=len(ready))
     t0 = time.monotonic()
     for start in range(0, len(ready), env.batch_size):

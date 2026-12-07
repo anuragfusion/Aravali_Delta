@@ -84,8 +84,10 @@ def table_document(n_rows: int = 42, edit: int | None = None) -> tuple[Any, Any]
 def deps(
     engines: Any, settings: Settings, queue: Queue, store: MemStore, gateway: CountingClassifier
 ) -> IngestDeps:
+    """The classifier is off by default (ADR 0035); most job tests are about what it does, so it is on."""
     role = DbRole.GLOBAL if queue is Queue.GLOBAL else DbRole.TENANT
-    return IngestDeps(queue, engines[role], gateway, store, settings)
+    on = settings.model_copy(update={"classify_enabled": True})
+    return IngestDeps(queue, engines[role], gateway, store, on)
 
 
 async def start_run(  # noqa: PLR0913 - a test helper: every field of a run, by name

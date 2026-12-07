@@ -15,6 +15,8 @@ its own provenance.
 
 A table row that carries cells is not sent to tier 3: its appetite comes from the table read and the
 wording table, and its chunk-level tags stay empty (ADR 0035).
+Tier 3 as a whole is off by default (`classify_enabled`): nothing reads its tags today and only appetite
+guides are ingested. Turn it on when another document type is (ADR 0035, addendum).
 
 A field filled at tier 1 is never sent to tier 4. Running an LLM over an
 entire appetite guide to extract what a regex already found is the most common
