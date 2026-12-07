@@ -157,6 +157,7 @@ async def _prepare(deps: IngestDeps, data: bytes, inputs: Inputs) -> Prepared:
         Context(country=inputs.country),
         scope,
         deps.settings.classify_batch_size,
+        deps.settings.classify_enabled,
     )
     t = time.monotonic()
     enriched = await enrich_all(chunks, inputs.known, env)
