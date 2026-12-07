@@ -8,12 +8,13 @@ ignored: ignoring it hides a client that believes it is choosing the tenant.
 import json
 from dataclasses import dataclass
 
-import jwt
 from fastapi import HTTPException, Request
 
-from core.models.context import TenantContext, TenantContextError
+from api.auth.claims import Principal, TokenRejected
+from api.auth.jwks import JwksUnavailable
+from api.auth.verify import verify_token
+from core.models.context import TenantContext
 
-ALGORITHMS = ["HS256"]
 TENANT_NAMES = {"tenant_id", "tenant", "x-tenant-id", "x-tenant"}
 _MAX_BODY_SCAN = 64 * 1024
 _MAX_DEPTH = 8
@@ -53,13 +54,6 @@ async def _body_keys(request: Request) -> list[str]:
         return []  # malformed JSON is the schema validator's job to reject
 
 
-def _decode(token: str, secret: str) -> dict[str, object]:
-    try:
-        return jwt.decode(token, secret, algorithms=ALGORITHMS, options={"require": ["exp"]})
-    except jwt.PyJWTError as exc:
-        raise HTTPException(401, "invalid or expired token") from exc
-
-
 @dataclass(frozen=True)
 class Reviewer:
     """A signed-in agency user allowed to confirm that agency's level-2 content."""
@@ -68,32 +62,58 @@ class Reviewer:
     name: str
 
 
-async def _authenticate(request: Request) -> tuple[dict[str, object], TenantContext]:
-    secret = request.app.state.settings.jwt_secret
-    if secret is None or not secret.get_secret_value():
+async def _principal(request: Request) -> Principal:
+    st = request.app.state.settings
+    if not st.jwt_issuer or not st.jwks_url:
         raise HTTPException(503, "authentication is not configured")
     scheme, _, token = request.headers.get("authorization", "").partition(" ")
     if scheme.lower() != "bearer" or not token:
         raise HTTPException(401, "missing bearer token")
-    claims = _decode(token, secret.get_secret_value())
+    try:
+        return await verify_token(
+            token, request.app.state.jwks, st.jwt_issuer, st.jwt_audience, st.jwt_leeway_seconds
+        )
+    except TokenRejected as exc:
+        raise HTTPException(exc.status, exc.reason) from exc
+    except JwksUnavailable as exc:  # fail closed: no keys we may trust, no access
+        raise HTTPException(503, "the token issuer's keys are unavailable") from exc
+
+
+async def _agency(request: Request) -> Principal:
+    p = await _principal(request)
+    if p.tenant is None:
+        raise HTTPException(403, "this is a platform token; agency endpoints take agency tokens")
     names = [*request.query_params.keys(), *request.headers.keys(), *await _body_keys(request)]
     if _names_a_tenant(names):
         raise HTTPException(403, "the tenant is taken from the token, never from the request")
-    try:
-        return claims, TenantContext(str(claims.get("tenant_id", "")))
-    except TenantContextError as exc:
-        raise HTTPException(403, "the token does not carry an agency tenant") from exc
+    return p
 
 
 async def get_tenant_context(request: Request) -> TenantContext:
-    return (await _authenticate(request))[1]
+    tenant = (await _agency(request)).tenant
+    assert tenant is not None  # an agency role always has one: parse_claims enforces it
+    return tenant
 
 
 async def get_reviewer(request: Request) -> Reviewer:
-    """The token must say who the user is (`sub`) and that they may review (`role`). The reviewer
-    name written to the audit log comes from the token, never from the request."""
-    claims, ctx = await _authenticate(request)
-    name = str(claims.get("sub", "")).strip()
-    if claims.get("role") != "reviewer" or not name:
+    """An `agency_reviewer` confirms its own tenant's level-2 content. The name written to the audit log
+    is the token's `sub`, never anything from the request."""
+    p = await _agency(request)
+    if p.role != "agency_reviewer" or p.tenant is None:
         raise HTTPException(403, "this token may not review content")
-    return Reviewer(ctx, name)
+    return Reviewer(p.tenant, p.sub)
+
+
+async def _platform(request: Request, role: str) -> Principal:
+    p = await _principal(request)
+    if p.role != role:
+        raise HTTPException(403, f"this endpoint takes a {role} token")
+    return p
+
+
+async def get_service(request: Request) -> Principal:
+    return await _platform(request, "service")
+
+
+async def get_fbspl_reviewer(request: Request) -> Principal:
+    return await _platform(request, "fbspl_reviewer")

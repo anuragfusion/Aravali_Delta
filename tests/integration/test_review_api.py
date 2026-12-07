@@ -42,7 +42,7 @@ async def env(settings: Settings, engines: Any) -> Any:
 
 
 def hdr(env: Any, **claims: Any) -> dict[str, str]:
-    claims = {"sub": "alex@agency.test", "role": "reviewer"} | claims
+    claims = {"sub": "alex@agency.test", "role": "agency_reviewer"} | claims
     return {"Authorization": "Bearer " + token_for(env["settings"], env["tenant"], **claims)}
 
 
@@ -90,7 +90,10 @@ async def test_only_a_named_reviewer_may_review(env: Any, claims: dict[str, Any]
 async def test_another_agencys_reviewer_cannot_touch_the_chunk(env: Any, engines: Any) -> None:
     async with plain_session(engines[DbRole.SERVICE]) as s:
         other = await make_tenant(s)
-    h = {"Authorization": "Bearer " + token_for(env["settings"], other, sub="eve", role="reviewer")}
+    h = {
+        "Authorization": "Bearer "
+        + token_for(env["settings"], other, sub="eve", role="agency_reviewer")
+    }
     assert (await env["http"].get("/v1/review/chunks", headers=h)).json() == []
     assert (
         await env["http"].post(f"/v1/review/chunks/{env['chunk']}/confirm", headers=h)

@@ -13,3 +13,5 @@ tests/fixtures/samples/
 .import_linter_cache/
 
 .test-results/
+
+.dev/
