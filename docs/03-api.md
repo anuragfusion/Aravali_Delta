@@ -162,7 +162,7 @@ or query.
 | Endpoint | Token | Notes |
 |---|---|---|
 | `GET /v1/documents?carrier_ids=&cursor=` | agency | own tenant + GLOBAL, RLS-scoped; a tenant in query/header is 403 |
-| `GET /v1/changes?since=&cursor=` | agency | live, confirmed `appetite_rows` only (a level-2 row appears once confirmed); `since` is ISO 8601, exclusive, required (bare epoch is 400); each change carries `jurisdiction_mode`, so a null `jurisdiction_code` is never "all states" |
+| `GET /v1/changes?since=&cursor=` | agency | live, confirmed `appetite_rows` only (a level-2 row appears once confirmed); `since` is ISO 8601, exclusive, required (bare epoch is 400); each change carries `jurisdiction_mode`, so a null `jurisdiction_code` is never "all states", and `placement: {status: not_evaluated, reason: outside_resolution}` (not an answer path; invariant 13) |
 | `GET /v1/admin/tenants/{tenant_id}/documents`, `…/changes` | service | the same reads, narrowed to the tenant in the path (`GLOBAL` allowed) |
 | `GET /v1/jobs`, `GET /v1/jobs/{run_id}` | service | a halted run's detail re-derives a chunk-level diff sample (20 retired/added/replaced, 200-char previews) from the SAME stored bytes; bytes gone is 410, never a fresh fetch |
 | `POST /v1/jobs/{run_id}/release` `{decision: approve\|reject, note}` | fbspl_reviewer | approve: 202 `{release_run_id}`; reject: 200, source back to `active`. 404 unknown, 409 `not_decidable` / `drift`, 410 `bytes_gone`. Both decisions write `audit_log` |

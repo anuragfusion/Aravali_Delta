@@ -7,6 +7,8 @@ from uuid import UUID
 
 from pydantic import BaseModel
 
+from api.schemas.evidence import PlacementNoteOut
+from core.models.search import NOT_EVALUATED
 from core.rederive import SAMPLE, ChunkRef, Rederived
 
 
@@ -132,6 +134,10 @@ class ChangeOut(BaseModel):
     document_id: UUID
     changed_at: datetime
     citation: Citation
+    # invariant 13: a change is not placement; licence and appointment were never looked at
+    placement: PlacementNoteOut = PlacementNoteOut(
+        status=NOT_EVALUATED, reason="outside_resolution"
+    )
 
 
 class AdminChangeOut(ChangeOut):
