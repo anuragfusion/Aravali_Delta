@@ -20,6 +20,7 @@ from api.routes import (
     ingest,
     jobs,
     models,
+    ops,
     release,
     retrieve,
     review,
@@ -87,7 +88,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(review.router)
     app.include_router(retrieve.router)
     app.include_router(tenants.router)
-    for r in (ingest, documents, jobs, changes, release):
+    for r in (ingest, documents, jobs, changes, release, ops):
         app.include_router(r.router)
     register_error_handlers(app)
     errors_ingest.register(app)
