@@ -1,0 +1,60 @@
+"""The cross-tenant ops view: one row per source, operational metadata only (owner ruling 2026-12-07).
+
+Never selected: chunk or SOP text, document names, proposed diffs, and a tenant source's URL (an
+upload's URL can carry the agency's document name). A GLOBAL source's URL is the public carrier page.
+Problems first: halted, then a failing last run, degraded, an open run, disabled, ok. This view is
+not an alert; nothing here tells anyone.
+"""
+
+from typing import Any
+
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
+
+HEALTH = ("halted", "failing", "degraded", "pending", "disabled", "ok")  # problems first
+
+_SQL = """
+WITH last_run AS (
+  SELECT DISTINCT ON (source_id) source_id, run_id, outcome, halt_reason, finished_at
+  FROM ingestion_runs WHERE source_id IS NOT NULL ORDER BY source_id, created_at DESC, run_id DESC
+), open_run AS (
+  SELECT source_id, count(*) AS n, min(created_at) AS oldest FROM ingestion_runs
+  WHERE outcome = 'pending' AND finished_at IS NULL AND source_id IS NOT NULL GROUP BY source_id
+), counts AS (
+  SELECT source_id, count(*) FILTER (WHERE state = 'live') AS live,
+         count(*) FILTER (WHERE state = 'retired') AS retired,
+         count(*) FILTER (WHERE state = 'quarantined') AS quarantined
+  FROM chunk_ledger GROUP BY source_id
+), view AS (
+  SELECT s.tenant_id, s.source_id, s.source_type, s.carrier_id,
+         CASE WHEN s.tenant_id = 'GLOBAL' THEN s.url END AS url,
+         s.status AS source_status, s.consecutive_failures, s.last_crawled_at, s.last_changed_at,
+         CASE WHEN s.status = 'halted' THEN 'halted' WHEN lr.outcome = 'error' THEN 'failing'
+              WHEN s.status = 'degraded' THEN 'degraded' WHEN o.n > 0 THEN 'pending'
+              WHEN s.status = 'disabled' THEN 'disabled' ELSE 'ok' END AS health,
+         coalesce(c.live, 0) AS live_chunks, coalesce(c.retired, 0) AS retired_chunks,
+         coalesce(c.quarantined, 0) AS quarantined_chunks,
+         coalesce(o.n, 0) AS open_runs, o.oldest AS oldest_open_run_at,
+         lr.run_id AS last_run_id, lr.outcome AS last_run_outcome,
+         lr.halt_reason AS last_halt_reason, lr.finished_at AS last_run_finished_at
+  FROM sources_registry s
+  LEFT JOIN last_run lr ON lr.source_id = s.source_id
+  LEFT JOIN open_run o ON o.source_id = s.source_id
+  LEFT JOIN counts c ON c.source_id = s.source_id
+)
+SELECT * FROM view WHERE CAST(:health AS text) IS NULL OR health = :health
+ORDER BY array_position(CAST(:order AS text[]), health), tenant_id, source_id
+LIMIT :limit OFFSET :offset
+"""
+
+
+async def fetch_ops_rows(
+    session: AsyncSession, health: str | None, limit: int, offset: int
+) -> list[dict[str, Any]]:
+    """Service role only (it reads every tenant). ponytail: offset paging; a cursor if ops ever pages
+    past a few thousand sources."""
+    rows = await session.execute(
+        text(_SQL),
+        {"health": health, "order": list(HEALTH), "limit": limit, "offset": offset},
+    )
+    return [dict(r._mapping) for r in rows]
