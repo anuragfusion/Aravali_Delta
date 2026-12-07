@@ -56,6 +56,13 @@ class Tagged:
     evidence: str | None = None
 
 
+# VERIFY: table rows leave document_kind and conditionality NULL; nothing reads them today (docs/verify.md)
+def is_classifiable(chunk: IncomingChunk) -> bool:
+    """A table row with cells already has its appetite from the table read (ADR 0035): the model's
+    chunk-level tags add nothing there and fail on mixed-column rows. Everything else is tagged."""
+    return not (chunk.chunk_kind == "table_row" and chunk.cells)
+
+
 def _norm(text: str) -> str:
     return " ".join(re.sub(r"[^a-z0-9]+", " ", text.lower()).split())
 

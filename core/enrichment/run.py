@@ -15,6 +15,7 @@ from core.enrichment.tier3_classifier import (
     OversizedReplyError,
     Tagged,
     classify_batch,
+    is_classifiable,
 )
 from core.llm.errors import OffSchemaError, OutputTruncatedError
 from core.models.ingest import IncomingChunk
@@ -111,7 +112,7 @@ async def enrich_all(
     todo = [i for i, c in enumerate(chunks) if c.chunk_hash not in known.live | known.quarantined]
     for i in todo:
         out[i] = enrich(chunks[i], env.ref, ctx)
-    ready = [i for i in todo if not out[i].is_quarantined]
+    ready = [i for i in todo if not out[i].is_quarantined and is_classifiable(out[i])]
     log.info("enrich.classify", state="start", todo=len(todo), to_classify=len(ready))
     t0 = time.monotonic()
     for start in range(0, len(ready), env.batch_size):

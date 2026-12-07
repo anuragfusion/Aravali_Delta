@@ -13,6 +13,9 @@ its own provenance.
 | 3 | Classifier | document_kind, appetite polarity per row, conditionality |
 | 4 | LLM | only fields tiers 1–3 could not fill, batched per document |
 
+A table row that carries cells is not sent to tier 3: its appetite comes from the table read and the
+wording table, and its chunk-level tags stay empty (ADR 0035).
+
 A field filled at tier 1 is never sent to tier 4. Running an LLM over an
 entire appetite guide to extract what a regex already found is the most common
 way these pipelines become unaffordable.
