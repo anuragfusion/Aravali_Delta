@@ -52,3 +52,9 @@ def test_required_secrets_have_no_defaults(monkeypatch: pytest.MonkeyPatch) -> N
         monkeypatch.delenv(name, raising=False)
     with pytest.raises(ValidationError):
         Settings(_env_file=None)  # type: ignore[call-arg]
+
+
+def test_classify_batch_size_is_eight() -> None:
+    # real CNA guide, same classifier: batch 20 quarantined 22 of 78 chunks (the model answered ~1 row
+    # of 20 and stopped), batch 8 quarantined 3 of 78. One document, so a measurement, not a proof.
+    assert build_settings().classify_batch_size == 8
