@@ -232,3 +232,23 @@ async def test_live_chunks_give_their_scope_never_their_text(
 async def _other_carrier(engines: Any) -> UUID:
     async with plain_session(engines[DbRole.SERVICE]) as s:
         return await make_carrier(s)
+
+
+async def test_assemble_refuses_any_engine_but_the_request_role(engines: Any) -> None:
+    # core/ does not leave its isolation to the caller: a service engine would read every tenant
+    car, a, _ = await two_tenants(engines)
+    for role in (DbRole.SERVICE, DbRole.GLOBAL, DbRole.TENANT, DbRole.OWNER):
+        with pytest.raises(PermissionError):
+            await assemble(engines[role], TenantContext(a), req(car, "US-TX"))
+    await assemble(engines[DbRole.API], TenantContext(a), req(car, "US-TX"))
+
+
+async def test_chunk_scopes_carry_carrier_line_and_authority(
+    engines: Any, settings: Settings
+) -> None:
+    w = await World(engines, settings).build()
+    mine = await w.add("a", "agency note", axis(1), jurisdictions=("US-TX",))
+    bundle = await assemble(engines[DbRole.API], TenantContext(w.t["a"]), req(w.carrier, "US-TX"))
+    (c,) = [x for x in bundle.chunk_scopes if x.chunk_id == str(mine)]
+    assert (c.carrier_id, c.authority_type) == (str(w.carrier), "carrier_to_agency")
+    assert c.lob_codes == ()  # untagged: enrichment has not filled lob_codes yet
