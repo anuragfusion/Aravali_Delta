@@ -7,6 +7,7 @@ from uuid import UUID
 from pydantic import BaseModel
 
 from core.models.search import Hit
+from core.retrieve_all import Evidence
 
 _LEVEL = {"agency_sop": 1, "carrier_to_agency": 2, "carrier_published": 3}
 
@@ -39,16 +40,41 @@ class CitationOut(BaseModel):
 
 
 class EvidenceOut(BaseModel):
-    """The source of one statement a verdict names. Present whatever `include_global` was."""
+    """The source of one statement or gap a verdict names. Present whatever `include_global` was. A chunk
+    retired since the verdict was decided is listed with `status: retired` and no citation: the verdict
+    is never left without a visible source."""
 
-    statement_id: str
+    statement_id: str | None  # None: the source of a gap
     chunk_id: UUID
-    authority: AuthorityOut
-    citation: CitationOut
+    status: str  # live | retired
+    authority: AuthorityOut | None
+    citation: CitationOut | None
 
     @classmethod
-    def of(cls, statement_id: str, h: Hit) -> "EvidenceOut":
+    def of(cls, key: str, e: Evidence) -> "EvidenceOut":
+        sid = None if key.startswith("chunk:") else key
+        h = e.hit
+        if h is None:
+            return cls(
+                statement_id=sid,
+                chunk_id=e.chunk_id,
+                status="retired",
+                authority=None,
+                citation=None,
+            )
         return cls(
-            statement_id=statement_id, chunk_id=h.chunk_id, citation=CitationOut.of(h),
+            statement_id=sid, chunk_id=h.chunk_id, status="live", citation=CitationOut.of(h),
             authority=AuthorityOut(level=level_of(h.authority_type), kind=h.authority_type, rank=h.authority_rank),
         )  # fmt: skip
+
+
+class PlacementNoteOut(BaseModel):
+    """Required, never optional: an absent field is how the hole reopens (invariant 13). `resolved`
+    points at resolution.lines[].results; `not_evaluated` says why no check happened."""
+
+    status: str  # resolved | not_evaluated
+    reason: str | None  # no_carrier | outside_resolution | truncated
+
+    @classmethod
+    def of(cls, note: tuple[str, str | None]) -> "PlacementNoteOut":
+        return cls(status=note[0], reason=note[1])
