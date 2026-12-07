@@ -6,7 +6,7 @@ from uuid import UUID
 from arq import Retry
 
 from core.hashing.apply import SourceBusyError
-from core.ingest import IngestDeps, run_ingest
+from core.ingest import IngestDeps, run_ingest_bounded
 from core.llm.errors import GatewayError
 from worker.resources import WorkerResources
 
@@ -22,7 +22,10 @@ async def ingest_job(ctx: dict[str, Any], run_id: str) -> str:
     res: WorkerResources = ctx["res"]
     deps = IngestDeps(res.queue, res.engine, res.gateway, res.store, res.settings)
     try:
-        result = await run_ingest(deps, UUID(run_id))
+        budget = (
+            res.settings.ingest_job_timeout_seconds - res.settings.ingest_timeout_margin_seconds
+        )
+        result = await run_ingest_bounded(deps, UUID(run_id), budget)
     except SourceBusyError as busy:
         raise Retry(defer=BUSY_RETRY_SECONDS) from busy
     except GatewayError as down:  # the provider dropped a call even after the gateway's retries

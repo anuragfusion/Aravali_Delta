@@ -100,6 +100,9 @@ class Settings(BaseSettings):
     ingest_max_jobs: int = (
         3  # arq's 10 at once makes the provider drop connections under the classifiers
     )
+    ingest_timeout_margin_seconds: int = (
+        30  # the run's own deadline is this much before the queue's
+    )
     ingest_job_timeout_seconds: int = (
         1800  # arq's default 300 s cancels a big guide embedding on CPU
     )

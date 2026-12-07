@@ -1,7 +1,10 @@
 """Enrich only what changed: the call count follows the edit, not the size of the document."""
 
+import time
 from dataclasses import dataclass, replace
 from typing import Any
+
+import structlog
 
 from core.enrichment.deterministic import enrich
 from core.enrichment.doc_scope import find_doc_scope
@@ -15,6 +18,8 @@ CLASSIFIER_CONFIDENCE = 0.8  # VERIFY: a fixed placeholder, not a measurement (d
 FAILED = "enrichment_failed: classifier"  # the reply was not valid for the schema
 SKIPPED = "enrichment_failed: classifier_row_skipped"  # valid reply, no usable answer for this row
 TRUNCATED = "enrichment_failed: classifier_output_truncated"  # cut off at max_tokens
+
+log = structlog.get_logger()
 
 
 @dataclass(frozen=True)
@@ -93,9 +98,18 @@ async def enrich_all(
     for i in todo:
         out[i] = enrich(chunks[i], env.ref, ctx)
     ready = [i for i in todo if not out[i].is_quarantined]
+    log.info("enrich.classify", state="start", todo=len(todo), to_classify=len(ready))
+    t0 = time.monotonic()
     for start in range(0, len(ready), env.batch_size):
         part = ready[start : start + env.batch_size]
         tags = await _classify(env, [out[i] for i in part])
+        log.info(
+            "enrich.classify",
+            state="batch",
+            done=min(start + env.batch_size, len(ready)),
+            of=len(ready),
+            s=round(time.monotonic() - t0, 1),
+        )
         for i, tag in zip(part, tags, strict=True):
             out[i] = _apply(out[i], tag)
     return out
