@@ -248,7 +248,7 @@ Coverage floor: 90% `core/`, 70% elsewhere. An uncovered branch in
 
 **The never-deleted tests, and the phase that owns each, are listed once, in
 `docs/13-isolation.md`.** There is no second list. A test is never deleted once
-written.
+written. `make lint` enforces the list: a listed test must exist, and a planned one must exist once PLAN.md marks its phase done.
 
 ---
 

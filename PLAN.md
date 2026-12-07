@@ -137,6 +137,10 @@ with a reason (not indexed), per `docs/02-schema.md`.
 Each phase states its goal, what to build, its tests, and what "done" means.
 Do not start a phase until the previous one's tests pass.
 
+**Phases done (read by `ops/checks/never_deleted.py`):** A, B, C, D, E1
+
+A phase is added here only when all three gates pass; F, D2 and E2 are not yet.
+
 ### Phase A — Foundation
 
 **Goal:** a repo where the rules are enforced and the schema exists.

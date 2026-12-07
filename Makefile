@@ -25,6 +25,7 @@ lint:
 	$(RUN) mypy
 	$(RUN) lint-imports
 	$(RUN) python -m ops.checks.size
+	$(RUN) python -m ops.checks.never_deleted
 
 # The dev object store (MinIO) and its bucket. Opt-in: nothing in `make test` needs it running.
 storage:

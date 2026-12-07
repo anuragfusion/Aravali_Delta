@@ -75,7 +75,7 @@ A test lands in the phase that first makes it meaningful (ADR 0010 C9).
 | A | `test_another_tenants_model_id_is_a_404_and_changes_nothing` (ADR 0011) |
 | A | `test_the_resolver_cannot_be_pointed_at_another_tenant` (ADR 0011) |
 | A | `test_a_lookup_failure_fails_closed_instead_of_using_our_model` (ADR 0011) |
-| A | `test_a_tenant_in_the_json_body_is_403` (invariant 18) |
+| A | `test_a_tenant_in_the_json_body_is_403` (invariant 18; the token's tenant wins and a body tenant is a 403, never a merge) |
 | B | `test_a_function_called_without_a_tenant_context_fails_closed`, `test_a_job_on_the_wrong_queue_fails_closed` |
 | B | `test_a_single_crawl_never_retires_and_two_independent_crawls_do` |
 | B | `test_a_mass_change_halts_and_stores_nothing` |
@@ -93,25 +93,33 @@ A test lands in the phase that first makes it meaningful (ADR 0010 C9).
 | B | `test_curated_without_a_reviewer_is_refused` (invariant 8) |
 | B | `test_the_ontology_writer_can_neither_insert_nor_set_review_columns` (invariant 8) |
 | B | `test_a_body_too_large_to_scan_is_refused_not_skipped` (invariant 18) |
-| B | `test_every_input_changes_the_key` (invariant 14) |
+| B | `test_every_input_changes_the_key` (invariant 14: state, carrier, line, include_global, submission, groups, SOP edit and both epochs each change the key) |
 | B | `test_another_tenants_chunk_is_not_found_and_nothing_changes` (ADR 0014) |
 | B | `test_the_request_role_still_cannot_set_confirmation_directly` (ADR 0014) |
 | B | `test_ingest_roles_cannot_call_the_chunk_review_functions` (ADR 0014) |
 | B | `test_no_application_role_can_call_the_edge_review_functions` (invariant 8) |
 | B | `test_only_a_named_reviewer_may_review` (ADR 0014) |
 | D | `test_unknown_jurisdiction_never_stores_a_non_empty_array`, `test_nothing_stated_is_unknown_with_an_empty_array` |
-| D | `test_quarantine_on_missing_required_metadata` |
+| D | `test_a_chunk_with_no_citation_page_is_quarantined_not_written_with_a_null` (invariant 6) |
 | D | `test_null_reference_value_is_not_false` |
+| E | `test_different_tenants_never_share_a_key` (invariant 14) |
+
+### Planned: not yet written
+
+These names are promises, not tests. Each is due when `PLAN.md` marks its phase done
+(`ops/checks/never_deleted.py` reads the "Phases done" line there and fails `make lint` for a due
+test that does not exist). A planned test that now exists must move up into the table above.
+A phase written `D/E` is due when both are done.
+
+| Phase | Test |
+|---|---|
 | D2 | `test_withdrawal_indexes_immediately` |
 | D/E | `test_exclusion_not_satisfied_by_expanded_concept` (ontology owner phase) |
-| E | `test_cache_key_differs_across_jurisdictions` |
-| E | `test_retrieval_cache_key_includes_tenant_id`, `…includes_include_global`, `…includes_submission_id` |
-| G | `test_tenant_cannot_read_other_tenant_via_every_endpoint` |
-| G | `test_jwt_claim_wins_over_body_tenant_id` (mismatch is 403, not a merge) |
-| G | `test_tenant_deletion_removes_vectors_and_ledger_rows` (counts rows before and after) |
-| G | `test_tier3_content_never_enters_vector_store` |
 | E | `test_tenant_group_sharing_denied_when_not_enabled` (invariant 15; moved from H) |
 | E | `test_tenant_group_sharing_scoped_to_enabled_content_kinds` (invariant 15; moved from H) |
+| G | `test_tenant_cannot_read_other_tenant_via_every_endpoint` |
+| G | `test_tenant_deletion_removes_vectors_and_ledger_rows` (counts rows before and after) |
+| G | `test_tier3_content_never_enters_vector_store` |
 | H | `test_level2_never_auto_promotes_to_global`, `test_level2_unconfirmed_is_quarantined` |
 | H | `test_tenant_data_never_trains_a_shared_model` |
 
