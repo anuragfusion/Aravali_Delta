@@ -46,5 +46,15 @@ class CacheClient:
         except (RedisError, OSError, TimeoutError) as exc:
             log.debug("cache_set_failed", error=exc.__class__.__name__)
 
+    async def erase_tenant(self, tenant_id: str) -> int:
+        """Drop every key of one tenant (offboarding). Unlike get/set it RAISES on failure: a receipt
+        that says the cache was erased must be true. A malformed id is refused, never used as a glob."""
+        if not is_valid_tenant_id(tenant_id):
+            raise ValueError(f"malformed tenant id: {tenant_id!r}")
+        keys = [
+            k async for k in self._redis.scan_iter(f"arv:{self._env}:*:{tenant_id}:*", count=500)
+        ]
+        return int(await self._redis.delete(*keys)) if keys else 0
+
     async def aclose(self) -> None:
         await self._redis.aclose()

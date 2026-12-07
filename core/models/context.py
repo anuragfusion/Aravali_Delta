@@ -15,6 +15,10 @@ class TenantContextError(ValueError):
     pass
 
 
+class TenantNotActiveError(Exception):
+    """The tenant is being offboarded or has been: serving it would return partial data (ADR 0034)."""
+
+
 def is_valid_tenant_id(value: str) -> bool:
     """True for GLOBAL or an agency id. Mirrors the database domain tenant_id_t."""
     return value == GLOBAL or TENANT_ID_RE.fullmatch(value) is not None

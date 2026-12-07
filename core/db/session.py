@@ -12,15 +12,21 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, create_async_engine
 
 from core.config.settings import DbRole, Settings
-from core.models.context import TenantContext
+from core.models.context import TenantContext, TenantNotActiveError
 from core.models.runs import Queue
 
 TENANT_GUC = "app.tenant_id"
 GROUPS_GUC = "app.group_scopes"
 
+# One statement, one round trip: sets the context AND reads the tenant's status. The status subquery
+# is correlated on the first set_config so it runs after the tenant GUC is set (the tenants policy
+# reads it). A tenant with no row has no status and is served (it sees GLOBAL only).
 _SET_CONTEXT = text(
-    "SELECT set_config(:tenant_guc, :tenant, true), set_config(:groups_guc, :groups, true)"
+    "SELECT c.t, c.g, (SELECT status FROM tenants WHERE tenant_id = :tenant AND c.t IS NOT NULL) "
+    "FROM (SELECT set_config(:tenant_guc, :tenant, true) AS t, "
+    "set_config(:groups_guc, :groups, true) AS g) c"
 )
+_NOT_SERVED = ("offboarding", "offboarded")
 
 
 def create_engine(settings: Settings, role: DbRole, *, pool_size: int = 5) -> AsyncEngine:
@@ -34,7 +40,7 @@ async def tenant_session(engine: AsyncEngine, ctx: TenantContext) -> AsyncIterat
     Parallel scope queries must each call this for themselves (own transaction, own context).
     """
     async with AsyncSession(engine, expire_on_commit=False) as session, session.begin():
-        await session.execute(
+        row = await session.execute(
             _SET_CONTEXT,
             {
                 "tenant_guc": TENANT_GUC,
@@ -43,6 +49,8 @@ async def tenant_session(engine: AsyncEngine, ctx: TenantContext) -> AsyncIterat
                 "groups": ",".join(ctx.group_scopes),
             },
         )
+        if row.one()[2] in _NOT_SERVED:
+            raise TenantNotActiveError("this tenant is being offboarded")
         yield session
 
 
