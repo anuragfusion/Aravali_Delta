@@ -65,7 +65,9 @@ async def search_scopes(
     with timer.stage("fetch"):
         async with tenant_session(deps.engine, ctx) as session:
             rows = await search.fetch_chunks(session, list(dict.fromkeys(cut + own)))
-    hits = _pick(_hits(merged, rows), k, int(k * deps.settings.level2_reserve_fraction))
+    hits = _pick(
+        _hits(merged, rows), k, max(1, int(k * deps.settings.level2_reserve_fraction))
+    )  # max(1, ...): see settings
     return SearchResult(tuple(hits), dict(timer.ms))
 
 
