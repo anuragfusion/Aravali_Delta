@@ -428,9 +428,10 @@ the query, or filling a gap. Resolution stays deterministic code either way.
 - Two-state submission: per-state results plus the intersection; a licence gap
   in one state does not suppress the other.
 
-**Status:** F1 built (models, `authority.py`, `jurisdiction.py`, `gaps.py`, `placement.py`,
-`fit.py`; pure, unit-tested). F2 open: `sop.py`, `multistate.py`, `core/assemble.py`, the exact-key
-DB queries, and the three gates.
+**Status:** F1 and F2 built (`authority`, `jurisdiction`, `gaps`, `placement`, `fit`, `sop`,
+`multistate`, `core/assemble.py`, `core/db/repositories/resolution_inputs.py`); `core/resolution/` has
+100% branch coverage. Open: the three gates (`docs/14-evaluation.md`), the `/v1/retrieve` wiring that
+calls them (Phase G), and the owner decisions in ADR 0029.
 
 **Done when** no resolution decision anywhere depends on a prompt.
 

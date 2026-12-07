@@ -92,7 +92,9 @@ class Licence:
     jurisdiction: str
     loa_codes: tuple[str, ...] | None
     surplus_lines: bool | None
-    effective_from: date
+    effective_from: (
+        date | None
+    )  # NULL is "no start date": valid from the beginning, not "no record"
     effective_to: date | None
 
 
@@ -101,7 +103,9 @@ class Appointment:
     carrier_id: str
     jurisdiction: str | None
     appointment_type: str
-    effective_from: date
+    effective_from: (
+        date | None
+    )  # NULL is "no start date": valid from the beginning, not "no record"
     effective_to: date | None
 
 
@@ -143,3 +147,93 @@ class Profile:
 class Fit:
     status: str  # fits | outside | not_evaluable
     reasons: tuple[str, ...]
+
+
+@dataclass(frozen=True)
+class SopRule:
+    """One `sop_rules` row (docs/02). A hard rule: it reaches resolution by exact SQL, never from
+    retrieval. `rule_text` is the rule as written, `reason` what the producer is shown."""
+
+    rule_id: str
+    sop_kind: str
+    directive: str  # prohibit | prefer | require | warn
+    carrier_id: str | None = None
+    lob_codes: tuple[str, ...] = ()
+    class_codes: tuple[str, ...] = ()
+    jurisdictions: tuple[str, ...] = ()
+    business_unit_id: str | None = None
+    priority: int = 0
+    requires_disclosure: bool = False
+    effective_from: date | None = None
+    effective_date_is_inferred: bool = False
+    effective_to: date | None = None
+    review_by: date | None = None
+    superseded_by: str | None = None
+    reason: str | None = None
+    rule_text: str = ""
+
+
+@dataclass(frozen=True)
+class SopContext:
+    today: date
+    stale_months: int  # settings.sop_stale_months
+    business_unit_id: str | None = None  # the asking user's unit
+
+
+@dataclass(frozen=True)
+class Notice:
+    code: str  # commission_disclosure | sop_stale | binding_warning | compliance_warning | submission_checklist
+    must_display: bool
+    rule_id: str
+    params: Mapping[str, object]
+
+
+@dataclass(frozen=True)
+class Recommendation:
+    """The recommendation axis: should we submit. Rules only; the fact axis is separate."""
+
+    verdict: str  # submit | do_not_submit | prefer | no_rule | unresolved
+    rules: tuple[str, ...]
+    reason: str
+    notices: tuple[Notice, ...]
+    context: tuple[str, ...]  # service_standard rule ids: context, not a filter
+
+
+@dataclass(frozen=True)
+class CarrierState:
+    """Everything resolution decided for one carrier in one jurisdiction."""
+
+    carrier_id: str
+    jurisdiction: str
+    fact: FactVerdict
+    recommendation: Recommendation
+    placement: Placement
+    fit: Fit
+    gap: Gap | None
+
+
+@dataclass(frozen=True)
+class MultiState:
+    results: tuple[CarrierState, ...]
+    matrix: Mapping[str, Mapping[str, str]]  # carrier -> state -> fact label
+    writes_in: Mapping[str, tuple[str, ...]]
+    states: tuple[str, ...]
+    intersection: tuple[str, ...]  # carriers writing (or writing with conditions) in every state
+    order: tuple[str, ...]  # the intersection first
+    gaps: tuple[Gap, ...]
+    conflicts: tuple[Mapping[str, str], ...]
+    notices: tuple[Notice, ...]
+    basis: str  # request | tenant_licensed_set
+
+
+@dataclass(frozen=True)
+class Bundle:
+    """What `core/assemble.py` hands to resolution (docs/07 input contract)."""
+
+    jurisdictions: tuple[str, ...]
+    basis: str
+    statements: tuple[Statement, ...]
+    sop_rules: tuple[SopRule, ...]
+    licences: tuple[Licence, ...]
+    appointments: tuple[Appointment, ...]
+    chunk_scopes: tuple[ChunkScope, ...]

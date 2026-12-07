@@ -107,3 +107,9 @@ def test_a_state_a_does_not_suppress_state_b():
     b = placement_status("US-OK", "GL", "carrier-A", "admitted", [lic()], [app()], TODAY)
     assert a.licence == "held"
     assert b.licence == "not_recorded"
+
+
+def test_a_licence_with_no_start_date_is_valid_from_the_beginning():
+    # tenant_jurisdictions.effective_from is nullable: NULL is "no limit", not a crash or "never valid"
+    p = place([lic(effective_from=None)], [app(effective_from=None)])
+    assert (p.licence, p.appointment) == ("held", "held")

@@ -1,0 +1,148 @@
+"""The exact-key reads that build resolution's input bundle (docs/07). Never retrieval: a hard rule
+or a fact is fetched by its key every time. Row-level security already limits every table to GLOBAL
+plus the caller's own tenant, and the request role sees live facts only (0017)."""
+
+from collections.abc import Sequence
+from datetime import date
+from typing import Any
+from uuid import UUID
+
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from core.db.repositories.appetite import AS_OF
+from core.models.resolution import Appointment, ChunkScope, Licence, SopRule, Statement
+
+_LIVE_WINDOW = "(effective_from IS NULL OR effective_from <= :on) AND (effective_to IS NULL OR effective_to >= :on)"
+
+
+def _rows(result: Any) -> list[Any]:
+    return [r._mapping for r in result]
+
+
+async def fetch_statements(  # noqa: PLR0913
+    session: AsyncSession,
+    carriers: Sequence[UUID],
+    jurisdictions: Sequence[str],
+    lob: str,
+    label: str | None,
+    as_of: date,
+) -> list[Statement]:
+    """Live appetite rows for these carriers and states, and the rows whose scope is unresolved (they
+    are returned so resolution can say `scope_unresolved`, never as a state). The class is matched as
+    the guide prints it; a request with no class gets no class-level row."""
+    norm = " ".join(label.lower().split()) if label else None
+    rows = await session.execute(
+        text(
+            "SELECT a.appetite_row_id, a.carrier_id, a.appetite, a.authority_type, a.jurisdiction_code, "
+            "a.lob_code, a.class_label, a.program_id, a.effective_date, a.effective_date_is_inferred, "
+            "a.confidence FROM appetite_rows a JOIN chunk_ledger c ON c.chunk_id = a.source_chunk_id "
+            "WHERE a.carrier_id = ANY(CAST(:cars AS uuid[])) AND a.state = 'live' AND c.state = 'live' "
+            "AND a.lob_code = :lob "
+            "AND lower(regexp_replace(btrim(a.class_label), '\\s+', ' ', 'g')) = :label "
+            "AND (a.jurisdiction_code IS NULL OR a.jurisdiction_code = ANY(CAST(:juris AS text[]))) "
+            + AS_OF
+            + "ORDER BY a.appetite_row_id"
+        ),
+        {
+            "cars": list(carriers),
+            "lob": lob,
+            "label": norm,
+            "juris": list(jurisdictions),
+            "as_of": as_of,
+        },
+    )
+    return [
+        Statement(
+            statement_id=str(r["appetite_row_id"]), carrier_id=str(r["carrier_id"]), axis="appetite",
+            value=r["appetite"], authority_type=r["authority_type"],
+            coverage="state" if r["jurisdiction_code"] else "unresolved",
+            jurisdiction=r["jurisdiction_code"], lob_code=r["lob_code"],
+            class_label=" ".join(str(r["class_label"]).lower().split()),
+            program=str(r["program_id"]) if r["program_id"] else None,
+            effective_date=r["effective_date"], date_is_inferred=r["effective_date_is_inferred"],
+            confidence=float(r["confidence"]) if r["confidence"] is not None else None,
+        )
+        for r in _rows(rows)
+    ]  # fmt: skip
+
+
+async def fetch_licensed_jurisdictions(session: AsyncSession, on: date) -> list[str]:
+    rows = await session.execute(
+        text(f"SELECT DISTINCT jurisdiction_code FROM tenant_jurisdictions WHERE {_LIVE_WINDOW}"),
+        {"on": on},
+    )
+    return sorted(r[0] for r in rows)
+
+
+async def fetch_licences(session: AsyncSession, jurisdictions: Sequence[str]) -> list[Licence]:
+    rows = await session.execute(
+        text(
+            "SELECT jurisdiction_code, loa_codes, surplus_lines, effective_from, effective_to "
+            "FROM tenant_jurisdictions WHERE jurisdiction_code = ANY(CAST(:j AS text[])) "
+            "ORDER BY jurisdiction_code, licence_id"
+        ),
+        {"j": list(jurisdictions)},
+    )
+    return [Licence(r[0], tuple(r[1]) if r[1] else None, r[2], r[3], r[4]) for r in rows]
+
+
+async def fetch_appointments(
+    session: AsyncSession, carriers: Sequence[UUID], jurisdictions: Sequence[str]
+) -> list[Appointment]:
+    rows = await session.execute(
+        text(
+            "SELECT carrier_id, jurisdiction_code, appointment_type, effective_from, effective_to "
+            "FROM tenant_carrier_appointments WHERE carrier_id = ANY(CAST(:c AS uuid[])) "
+            "AND jurisdiction_code = ANY(CAST(:j AS text[])) ORDER BY carrier_id, jurisdiction_code, appointment_id"
+        ),
+        {"c": list(carriers), "j": list(jurisdictions)},
+    )
+    return [Appointment(str(r[0]), r[1], r[2], r[3], r[4]) for r in rows]
+
+
+async def fetch_sop_rules(session: AsyncSession, carriers: Sequence[UUID]) -> list[SopRule]:
+    """The tenant's own rules for these carriers or for every carrier. Which of them applies to a
+    state, a line or a business unit is pure code in core/resolution/sop.py."""
+    rows = await session.execute(
+        text(
+            "SELECT rule_id, sop_kind, directive, rule_text, reason, carrier_id, lob_codes, class_codes, "
+            "jurisdictions, business_unit_id, priority, requires_disclosure, effective_from, "
+            "effective_date_is_inferred, effective_to, review_by FROM sop_rules "
+            "WHERE superseded_by IS NULL AND (carrier_id IS NULL OR carrier_id = ANY(CAST(:c AS uuid[]))) "
+            "ORDER BY rule_id"
+        ),
+        {"c": list(carriers)},
+    )
+    return [
+        SopRule(
+            str(r["rule_id"]), r["sop_kind"], r["directive"], str(r["carrier_id"]) if r["carrier_id"] else None,
+            tuple(r["lob_codes"]), tuple(r["class_codes"]), tuple(r["jurisdictions"]),
+            str(r["business_unit_id"]) if r["business_unit_id"] else None, r["priority"],
+            r["requires_disclosure"], r["effective_from"], r["effective_date_is_inferred"],
+            r["effective_to"], r["review_by"], None, r["reason"], r["rule_text"],
+        )
+        for r in _rows(rows)
+    ]  # fmt: skip
+
+
+async def fetch_chunk_scopes(session: AsyncSession, carriers: Sequence[UUID]) -> list[ChunkScope]:
+    """Where each live chunk of these carriers applies, from the index's metadata: the second exact
+    check of a gap (docs/07). Scope only, never text. An unexpanded or blind scope is `unresolved`."""
+    rows = await session.execute(
+        text(
+            "SELECT DISTINCT ON (v.chunk_id) v.chunk_id, v.jurisdictions, v.scope_resolution "
+            "FROM vector_store v JOIN chunk_ledger c ON c.chunk_id = v.chunk_id "
+            "WHERE v.carrier_id = ANY(CAST(:c AS uuid[])) AND v.chunk_state = 'live' AND c.state = 'live' "
+            "ORDER BY v.chunk_id"
+        ),
+        {"c": list(carriers)},
+    )
+    return [
+        ChunkScope(
+            str(r[0]),
+            "state" if r[2] == "expanded" and r[1] else "unresolved",
+            tuple(r[1] or ()) if r[2] == "expanded" else (),
+        )
+        for r in rows
+    ]
