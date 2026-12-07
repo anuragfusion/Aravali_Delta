@@ -5,7 +5,13 @@ from collections.abc import Sequence
 
 from core.models.ingest import AUTHORITY_RANK
 from core.models.resolution import FactVerdict, Loser, Statement, SubjectKey
-from core.resolution.jurisdiction import NOT_APPLICABLE, applies, decide_within_level
+from core.resolution.jurisdiction import (
+    NOT_APPLICABLE,
+    NOT_WRITTEN,
+    applies,
+    carve_outs,
+    decide_within_level,
+)
 
 FACT_LEVELS = ("carrier_to_agency", "carrier_published")
 
@@ -16,7 +22,7 @@ def resolve_fact(key: SubjectKey, stmts: Sequence[Statement]) -> FactVerdict:
             raise ValueError(
                 f"{s.authority_type!r} is not a fact-axis level: agency_sop never appears here"
             )
-    mine = [s for s in stmts if applies(s, key)]
+    mine = [s for s in stmts if applies(s, key)] + carve_outs(stmts, key)
     # an "unknown" is no information, never an override (invariant 17)
     blank = tuple(Loser(s, "no_information") for s in mine if s.value == "unknown")
     stated = [s for s in mine if s.value != "unknown"]
@@ -29,5 +35,7 @@ def resolve_fact(key: SubjectKey, stmts: Sequence[Statement]) -> FactVerdict:
     losers = r.losers + lower + blank
     if r.winner is None:
         return FactVerdict("unresolved", None, losers, r.tied, r.flags)
-    state = "not_applicable" if r.winner.value == NOT_APPLICABLE else "decided"
+    state = {NOT_APPLICABLE: "not_applicable", NOT_WRITTEN: "not_written"}.get(
+        r.winner.value, "decided"
+    )
     return FactVerdict(state, r.winner, losers, (), r.flags)
