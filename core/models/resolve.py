@@ -3,7 +3,7 @@
 from collections.abc import Mapping
 from dataclasses import dataclass
 
-from core.models.resolution import MultiState
+from core.models.resolution import Gap, MultiState
 
 
 @dataclass(frozen=True)
@@ -18,5 +18,6 @@ class Truncated:
 @dataclass(frozen=True)
 class Resolution:
     by_lob: Mapping[str, MultiState]  # one answer per line of business; a line is never merged
-    skipped: str | None = None  # no_class_label | no_lob_rows: why nothing was resolved
+    skipped: str | None = None  # no_class_label | no_carriers: the question could not be asked
     truncated: Truncated | None = None
+    gaps: tuple[Gap, ...] = ()  # carrier-level: asked, nothing answered, no line to name

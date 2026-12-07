@@ -12,10 +12,11 @@ from core.assemble import AssembleRequest, assemble
 from core.config.settings import Settings
 from core.db import AsyncEngine, tenant_session
 from core.db.repositories import resolution_inputs as q
+from core.db.repositories.search import fetch_chunks
 from core.models.context import TenantContext
 from core.models.resolution import SopContext
 from core.models.resolve import Resolution, Truncated
-from core.models.search import Filters, SearchRequest, SearchResult
+from core.models.search import Filters, Hit, SearchRequest, SearchResult
 from core.resolve import resolve_all
 from core.retrieval.scope import RetrievalDeps
 from core.retrieval.search import retrieve
@@ -53,6 +54,7 @@ class Resolved:
     cache_token: str
     carriers: tuple[str, ...]
     timings_ms: dict[str, float]
+    evidence: dict[str, Hit]  # statement id -> the chunk it came from
 
 
 @dataclass(frozen=True)
@@ -61,11 +63,26 @@ class Retrieved:
     resolved: Resolved
 
 
+# VERIFY: an SOP edit moves the token only if it bumps the tenant epoch or changes the rule-id set (docs/verify.md).
 def _token(epochs: dict[str, int], rule_ids: list[str]) -> str:
     """Opaque on purpose: a hash of the epochs this request read and its SOP rule set, never a counter
     (an agency must not watch GLOBAL's numbers to infer activity, docs/02)."""
     blob = json.dumps({"epochs": sorted(epochs.items()), "sop": sorted(rule_ids)})
     return hashlib.sha256(blob.encode()).hexdigest()
+
+
+def _cited(res: Resolution) -> dict[str, str]:
+    """Every statement a verdict shows (winner, tied, losers, context) and its source chunk: a verdict
+    is cited whatever `include_global` did to the chunk list (invariant 11)."""
+    out: dict[str, str] = {}
+    for m in res.by_lob.values():
+        for r in m.results:
+            f = r.fact
+            shown = [f.winner, *f.tied, *f.context, *(x.statement for x in f.losers)]
+            out.update(
+                {x.statement_id: x.source_chunk_id for x in shown if x and x.source_chunk_id}
+            )
+    return out
 
 
 def _lob(req: RetrieveRequest) -> str | None:
@@ -89,10 +106,13 @@ async def resolve_request(
         res = resolve_all(b, b.carriers, req.lob_codes, req.class_label, ctx_sop)
     if b.matched is not None and b.matched > len(b.carriers):
         res = Resolution(res.by_lob, res.skipped, Truncated(b.matched, len(b.carriers)))
+    chunk_of = _cited(res)
     async with tenant_session(engine, ctx) as sess:
         epochs = await q.fetch_epochs(sess, ctx.tenant_id, b.carriers)
+        chunks = await fetch_chunks(sess, [UUID(c) for c in set(chunk_of.values())])
     token = _token(epochs, [r.rule_id for r in b.sop_rules])
-    return Resolved(res, b.jurisdictions, b.basis, token, b.carriers, timer.ms)
+    evidence = {sid: chunks[UUID(c)] for sid, c in chunk_of.items() if UUID(c) in chunks}
+    return Resolved(res, b.jurisdictions, b.basis, token, b.carriers, timer.ms, evidence)
 
 
 async def retrieve_resolved(

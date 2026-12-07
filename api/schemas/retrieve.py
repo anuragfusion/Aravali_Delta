@@ -6,12 +6,12 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from api.schemas.evidence import AuthorityOut, CitationOut, level_of
 from api.schemas.resolution import ResolutionOut
 from core.models.search import Hit
 from core.retrieve_all import Resolved, Retrieved, RetrieveRequest
 
 _STATE = "^[A-Z]{2}-[A-Z0-9]{2,3}$"
-_LEVEL = {"agency_sop": 1, "carrier_to_agency": 2, "carrier_published": 3}
 
 
 class FiltersIn(BaseModel):
@@ -42,19 +42,6 @@ class RetrieveIn(BaseModel):
         )  # fmt: skip
 
 
-class AuthorityOut(BaseModel):
-    level: int
-    kind: str
-    rank: int
-
-
-class CitationOut(BaseModel):
-    source_id: UUID
-    document_id: UUID  # the document version this chunk was last seen in
-    page: int | None
-    structural_path: str
-
-
 class ChunkOut(BaseModel):
     chunk_id: UUID
     text: str
@@ -67,8 +54,8 @@ class ChunkOut(BaseModel):
     def of(cls, h: Hit) -> "ChunkOut":
         return cls(
             chunk_id=h.chunk_id, text=h.text, score=h.score, scope=h.scope,
-            authority=AuthorityOut(level=_LEVEL[h.authority_type], kind=h.authority_type, rank=h.authority_rank),
-            citation=CitationOut(source_id=h.source_id, document_id=h.document_id, page=h.page_start, structural_path=h.display_path),
+            authority=AuthorityOut(level=level_of(h.authority_type), kind=h.authority_type, rank=h.authority_rank),
+            citation=CitationOut.of(h),
         )  # fmt: skip
 
 
@@ -84,10 +71,10 @@ class RetrieveOut(BaseModel):
         return cls(
             trace_id=trace_id, cache_token=r.resolved.cache_token,
             chunks=[ChunkOut.of(h) for h in r.result.hits],
-            resolution=ResolutionOut.of(r.resolved.resolution, r.resolved.jurisdiction_basis),
+            resolution=resolution_of(r.resolved),
             timings_ms=r.resolved.timings_ms,
         )  # fmt: skip
 
 
 def resolution_of(r: Resolved) -> ResolutionOut:
-    return ResolutionOut.of(r.resolution, r.jurisdiction_basis)
+    return ResolutionOut.of(r.resolution, r.jurisdiction_basis, r.evidence)
