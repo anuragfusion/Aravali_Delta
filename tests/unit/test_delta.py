@@ -105,3 +105,20 @@ def test_a_first_crawl_with_nothing_live_never_halts() -> None:
 def test_a_small_source_edited_in_place_is_not_a_vanishing() -> None:
     d = compute_delta([live("old", "p1", "s1")], [inc("new", "p1", "s1")], CFG)
     assert len(d.replaced) == 1  # same slot: positively replaced, not absent
+
+
+RELEASE = DeltaConfig(halt_fraction=0.30, halt_min_live_chunks=10, override_halt=True)
+
+
+def test_release_skips_only_the_thirty_percent_halt() -> None:
+    """A release lifts the fraction check, never the vanishing guard (every live chunk absent)."""
+    old = _wide(10)
+    garbled = [inc(f"garbled{i}", f"p{i}") for i in range(4)] + [
+        inc(f"t{i}", f"p{i}") for i in range(4, 10)
+    ]
+    assert len(compute_delta(old, garbled, RELEASE).replaced) == 4  # 40%: lifted
+    with pytest.raises(HaltForReview) as e:
+        compute_delta(old, [inc("Please sign in", "Login")], RELEASE)  # all 10 absent: still halts
+    assert e.value.proposed["absent"] == 10
+    with pytest.raises(HaltForReview):
+        compute_delta(_wide(3), [inc("Please sign in", "Login")], RELEASE)  # whatever the size

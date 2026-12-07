@@ -1,3 +1,5 @@
+from datetime import datetime
+from typing import Any
 from uuid import UUID
 
 from sqlalchemy import text
@@ -43,3 +45,63 @@ async def touch_supersede_document(session: AsyncSession, old: UUID, new: UUID) 
     await session.execute(
         text("UPDATE documents SET superseded_by = :n WHERE document_id = :o"), {"o": old, "n": new}
     )
+
+
+async def fetch_documents_page(  # noqa: PLR0913 - one filter per query parameter
+    session: AsyncSession,
+    *,
+    source_id: UUID | None,
+    carrier_id: UUID | None,
+    tenant_id: str | None,
+    after: tuple[datetime, UUID] | None,
+    limit: int,
+    global_carriers: dict[UUID, UUID] | None = None,
+) -> list[dict[str, Any]]:
+    """Document ledger rows, oldest first by (fetched_at, document_id), with chunk counts by state
+    for the chunks each document introduced. An agency session cannot read GLOBAL sources
+    (operations data), so their carriers come in as `global_carriers`: source id to carrier id. No hashes, no storage key, no chunk text. Which
+    tenants' rows are visible is the session's business (RLS), not this query's."""
+    where: list[str] = ["true"]
+    p: dict[str, Any] = {"n": limit}
+    for clause, name, value in (
+        ("d.source_id = :s", "s", source_id),
+        ("COALESCE(s.carrier_id, g.carrier_id) = :c", "c", carrier_id),
+        ("d.tenant_id = :t", "t", tenant_id),
+    ):
+        if value is not None:
+            where.append(clause)
+            p[name] = value
+    if after is not None:
+        where.append("(d.fetched_at, d.document_id) > (:at, :ai)")
+        p["at"], p["ai"] = after
+    p["gs"], p["gc"] = list(global_carriers or {}), list((global_carriers or {}).values())
+    sql = (
+        "WITH gs(source_id, carrier_id) AS (SELECT * FROM unnest(CAST(:gs AS uuid[]), "
+        "CAST(:gc AS uuid[]))) "
+        "SELECT d.document_id, d.source_id, COALESCE(s.carrier_id, g.carrier_id) AS carrier_id, "
+        "d.revision, d.fetched_at, "  # noqa: S608
+        "d.effective_date, d.superseded_by, d.can_express_decline, "
+        "(SELECT count(*) FROM chunk_ledger c WHERE c.first_document_id = d.document_id "
+        "AND c.state = 'live') AS live, "
+        "(SELECT count(*) FROM chunk_ledger c WHERE c.first_document_id = d.document_id "
+        "AND c.state = 'retired') AS retired, "
+        "(SELECT count(*) FROM chunk_ledger c WHERE c.first_document_id = d.document_id "
+        "AND c.state = 'quarantined') AS quarantined "
+        "FROM documents d LEFT JOIN sources_registry s ON s.source_id = d.source_id "
+        "LEFT JOIN gs g ON g.source_id = d.source_id "
+        f"WHERE {' AND '.join(where)} ORDER BY d.fetched_at, d.document_id LIMIT :n"
+    )
+    return [dict(r._mapping) for r in await session.execute(text(sql), p)]
+
+
+async def fetch_global_source_carriers(session: AsyncSession) -> dict[UUID, UUID]:
+    """GLOBAL source id to carrier id. Read with the service role on behalf of an agency read of
+    the document ledger: a carrier id is not the portal URL or credentials that make GLOBAL
+    sources operations data."""
+    rows = await session.execute(
+        text(
+            "SELECT source_id, carrier_id FROM sources_registry "
+            "WHERE tenant_id = 'GLOBAL' AND carrier_id IS NOT NULL"
+        )
+    )
+    return {r[0]: r[1] for r in rows}
