@@ -55,6 +55,7 @@ Isolation is built up across phases, not all at once. This table is canonical;
 | E | Retrieval scope isolation — partial indexes, the cache key, parallel scopes |
 | G | Endpoint-level and end-to-end tests across every route, plus offboarding |
 | G2 | `test_no_agency_path_can_trigger_a_global_run`, `test_tenant_cannot_read_other_tenant_via_documents_and_changes`, `test_a_tenant_named_in_query_or_header_is_a_403_on_every_agency_read`, `test_no_agency_or_reviewer_token_can_reach_jobs_or_the_admin_routes`, `test_every_route_under_admin_and_jobs_depends_on_get_service`, `test_a_quarantined_or_unconfirmed_row_never_appears`, `test_a_run_whose_bytes_are_gone_is_410_with_no_fetch_and_no_write`, `test_an_agency_token_can_never_release_a_run` |
+| G2 | `test_the_ops_view_carries_no_text_and_no_tenant_document_name`, `test_the_ops_view_is_service_only` (cross-tenant ops view, metadata only) |
 | G2 | `test_a_release_run_whose_diff_differs_from_the_approved_one_stores_nothing`, `test_a_release_run_whose_parser_version_differs_stores_nothing`, `test_release_skips_only_the_thirty_percent_halt`, `test_a_stub_halted_run_is_not_decidable_and_reject_never_unhalts_the_source`, `test_a_failed_release_run_can_be_decided_again`, `test_a_run_is_never_inserted_already_reviewed`, `test_a_release_run_can_only_point_at_an_approved_halted_run`, `test_the_inserting_role_can_see_the_target_run`, `test_the_service_tenant_filter_is_a_path_segment_and_no_agency_route_accepts_one` (ADR 0037: one test per guard) |
 
 A test lands in the phase that first makes it meaningful, and is never
