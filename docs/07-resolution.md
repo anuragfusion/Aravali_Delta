@@ -40,6 +40,17 @@ only candidates are chunks whose scope is blocked or unknown (mode
 value), the output is **`scope_unresolved`**, a different code from
 `no_appetite_established`.
 
+**A guide that names no states still says what it writes** (ADR 0033, owner ruling 2026-12-07). A row
+with a value for this carrier, line and class but no jurisdiction (mode `unknown` or `varies_unspecified`)
+is used only when NO state-confirmed statement speaks for the subject. The verdict carries
+`jurisdiction_status: not_established` (a confirmed one carries `confirmed`), the matrix label gets the
+suffix `_unconfirmed` (`writes_unconfirmed`), and the state is listed under `unconfirmed`, never in the
+intersection or in `writes_in`. It is not a gap: the guide did answer, minus the states. Any confirmed
+statement for the subject (even a less restrictive one, even a decline) wins outright; a confirmed
+statement for ANOTHER state does not confirm this one. An "all states except ..." row is not covered by
+this rule (it names an exclusion; `carve_outs` owns it). Invariant 2 holds: an unknown jurisdiction never
+satisfies a state filter and no chunk is returned for it.
+
 The caller assembles the bundle with **exact-key** queries (carrier, jurisdiction,
 LOB, class, tenant, as-of date). Applicability matching — class hierarchy,
 jurisdiction coverage, which statements share a subject key — is pure code in

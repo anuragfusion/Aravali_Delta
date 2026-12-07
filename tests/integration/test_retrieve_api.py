@@ -239,3 +239,33 @@ async def test_a_carrier_with_a_covering_chunk_and_no_line_is_listed_as_scope_un
     (gap,) = res["gaps"]
     assert (gap["code"], gap["evidence"]) == ("scope_unresolved", [str(chunk)])
     assert str(chunk) in {c["chunk_id"] for c in res["citations"]}
+
+
+async def test_a_guide_that_names_no_states_gives_its_verdict_marked_not_established(
+    env: Any,
+) -> None:
+    # owner ruling 2026-12-07: "target" from a guide with no states is shown, never as a TX answer
+    w = env["w"]
+    await put(env["engines"], GLOBAL, w.carrier, label=env["label"], jur=None)
+    j = (await post(env, body(env))).json()
+    assert j["chunks"] == []  # invariant 2: no state-filtered chunk comes from an unknown scope
+    line = j["resolution"]["lines"][0]
+    (one,) = line["results"]
+    assert one["fact"]["verdict"] == "writes_unconfirmed"
+    assert one["fact"]["jurisdiction_status"] == "not_established"
+    assert one["fact"]["jurisdiction_reason"] == "guide_names_no_states"
+    assert line["gaps"] == []  # the verdict is the answer; the qualifier is on it
+    assert line["intersection"] == []  # not "writes in TX"
+    assert line["unconfirmed"] == {str(w.carrier): ["US-TX"]}
+    cited = {c["statement_id"] for c in j["resolution"]["citations"]}
+    assert one["fact"]["winner"] in cited  # invariant 11: still cited
+
+
+async def test_a_state_confirmed_verdict_says_confirmed_and_has_no_reason(env: Any) -> None:
+    w = env["w"]
+    await put(env["engines"], GLOBAL, w.carrier, label=env["label"])
+    await licence(env["engines"], w.t["a"], "US-TX")
+    line = (await post(env, body(env))).json()["resolution"]["lines"][0]
+    fact = line["results"][0]["fact"]
+    assert (fact["jurisdiction_status"], fact["jurisdiction_reason"]) == ("confirmed", None)
+    assert line["unconfirmed"] == {} and line["intersection"] == [str(w.carrier)]

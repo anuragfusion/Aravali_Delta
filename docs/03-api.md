@@ -77,11 +77,13 @@ Response:
     "results": [{
       "jurisdiction": "US-TX",
       "carrier_id": "…",
-      "fact":           {"verdict":"writes|declines|restricted|not_written|not_applicable|not_established|unresolved",
+      "fact":           {"verdict":"writes|declines|restricted|*_unconfirmed|not_written|not_applicable|not_established|unresolved",
                          "winner":"chunk_id|row_id|null",
                          "basis":["chunk_id"], "reason":"…",
                          "flags":["applicability_conflict"],
-                         "context":["chunk_id|row_id"]},   // evidence that is no verdict (a decline's exception)
+                         "context":["chunk_id|row_id"],    // evidence that is no verdict (a decline's exception)
+                         "jurisdiction_status":"confirmed|not_established|null",
+                         "jurisdiction_reason":"guide_names_no_states|null"},
       "recommendation": {"verdict":"submit|do_not_submit|prefer|no_rule|unresolved",
                          "rules":["sop_rule_id"], "reason":"…"},
       "placement":      {"licence":"held|lapsed|not_held|not_recorded",
@@ -93,8 +95,9 @@ Response:
       "underwriting_fit": {"status":"fits|outside|not_evaluable",
                          "reasons":["revenue_above_max", "profile_missing:tiv", "no_profile"]},
     }],
-    "matrix": {"carrier_id": {"US-TX": "writes"}},
+    "matrix": {"carrier_id": {"US-TX": "writes|writes_unconfirmed|…"}},
     "intersection": ["carrier_id"], "order": ["carrier_id"],
+    "unconfirmed": {"carrier_id": ["US-TX"]},   // answered only by a guide that names no states
     "conflicts": [{"axis":"fact|recommendation","winner":"id","loser":"id",
                    "reason":"authority|recency|specificity|restrictiveness|confidence|sop_overrides_recommendation"}],
     "gaps": [{"code":"no_appetite_established|scope_unresolved","jurisdiction":"US-WY","carrier_id":"…"}],

@@ -19,7 +19,9 @@ def fact_label(fact: FactVerdict) -> str:
     """The word for one fact verdict. A value with no entry (not_filed) is shown as itself."""
     if fact.winner is None or fact.state in ("not_applicable", "not_written"):
         return fact.state
-    return _LABEL.get(fact.winner.value, fact.winner.value)
+    label = _LABEL.get(fact.winner.value, fact.winner.value)
+    # a guide that names no states: the word is not a state's answer, so it is never in `_WRITES`
+    return label + "_unconfirmed" if fact.jurisdiction_status == "not_established" else label
 
 
 def choose_jurisdictions(
@@ -75,6 +77,10 @@ def resolve_multistate(states: Sequence[CarrierState], basis: str) -> MultiState
     for s in results:
         matrix.setdefault(s.carrier_id, {})[s.jurisdiction] = fact_label(s.fact)
     writes = {c: tuple(j for j in juris if row.get(j) in _WRITES) for c, row in matrix.items()}
+    unconfirmed = {
+        c: tuple(j for j in juris if row.get(j, "").endswith("_unconfirmed"))
+        for c, row in matrix.items()
+    }
     inter = tuple(c for c, w in writes.items() if juris and w == juris)
     rest = tuple(c for c in matrix if c not in inter)
     gaps: tuple[Gap, ...] = tuple(g for s in results if (g := s.gap) is not None)
@@ -83,6 +89,7 @@ def resolve_multistate(states: Sequence[CarrierState], basis: str) -> MultiState
         results,
         matrix,
         writes,
+        {c: u for c, u in unconfirmed.items() if u},
         juris,
         inter,
         inter + rest,
