@@ -11,13 +11,15 @@ from fastapi.staticfiles import StaticFiles
 
 from api.auth.jwks import JwksCache
 from api.errors import register_error_handlers
-from api.routes import health, models, retrieve, review
+from api.routes import health, models, retrieve, review, tenants
 from core.config.catalog import load_catalog
 from core.config.settings import DbRole, Settings, get_settings
-from core.db import create_engine
+from core.db import AsyncEngine, create_engine
 from core.observability.logging import configure_logging
 from core.observability.otel import setup_tracing
 from core.observability.trace import bind_trace, clear_trace, parse_trace_id
+from core.offboarding_ports import build_ports
+from core.storage.kms import LocalKeyManager
 
 TRACE_HEADER = "X-Trace-Id"
 STATIC_DIR = Path(__file__).parent / "static"
@@ -29,6 +31,25 @@ async def _fetch_jwks(app: FastAPI, settings: Settings) -> dict[str, Any]:
     res.raise_for_status()
     doc: dict[str, Any] = res.json()
     return doc
+
+
+def _wire_state(
+    app: FastAPI, settings: Settings, engine: AsyncEngine, http: httpx.AsyncClient
+) -> None:
+    app.state.engine = engine
+    # the service role never serves an agency request: only the platform routes below use it
+    app.state.service_engine = create_engine(settings, DbRole.SERVICE)
+    app.state.kms = LocalKeyManager()
+    app.state.offboard = build_ports(settings, http)
+    app.state.settings = settings
+    app.state.http = http
+    app.state.jwks = JwksCache(
+        lambda: _fetch_jwks(app, settings),
+        settings.jwks_cache_seconds,
+        settings.jwks_min_refetch_seconds,
+        settings.jwks_max_stale_seconds,
+    )
+    app.state.catalog = load_catalog(settings.model_catalog_path)  # fails fast on a bad file
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -43,22 +64,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         yield
         await http.aclose()
         await engine.dispose()
+        await app.state.service_engine.dispose()
 
     app = FastAPI(title="Aravali", lifespan=lifespan)
-    app.state.engine = engine
-    app.state.settings = settings
-    app.state.http = http
-    app.state.jwks = JwksCache(
-        lambda: _fetch_jwks(app, settings),
-        settings.jwks_cache_seconds,
-        settings.jwks_min_refetch_seconds,
-        settings.jwks_max_stale_seconds,
-    )
-    app.state.catalog = load_catalog(settings.model_catalog_path)  # fails fast on a bad file
+    _wire_state(app, settings, engine, http)
     app.include_router(health.router)
     app.include_router(models.router)
     app.include_router(review.router)
     app.include_router(retrieve.router)
+    app.include_router(tenants.router)
     register_error_handlers(app)
     app.mount("/ui", StaticFiles(directory=STATIC_DIR, html=True), name="ui")
 
