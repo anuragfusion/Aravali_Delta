@@ -17,7 +17,7 @@ _WRITES = (
 
 def fact_label(fact: FactVerdict) -> str:
     """The word for one fact verdict. A value with no entry (not_filed) is shown as itself."""
-    if fact.winner is None or fact.state == "not_applicable":
+    if fact.winner is None or fact.state in ("not_applicable", "not_written"):
         return fact.state
     return _LABEL.get(fact.winner.value, fact.winner.value)
 

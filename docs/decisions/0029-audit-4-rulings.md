@@ -87,8 +87,10 @@ come separately, tests first.
     - a restriction inside a label (Chubb: "Oil and Gas - except Pipeline Operations") narrows the
       row's subject and says nothing about the excluded part: nothing is read from that row for
       pipelines.
-    Not built in resolution yet: `assemble` returns blocked rows as `unresolved`, and resolution has no
-    "not written" verdict. Tests first, in the next change to `core/resolution/`.
+    Built (2026-12-07): verdict `not_written` in `core/resolution/jurisdiction.py` `carve_outs`, tests in
+    `tests/unit/test_resolution_carveout.py`. One reading the ruling did not spell out: a carve-out of a
+    DECLINE ("declined in all states except TX") says nothing about TX, because the exception is outside
+    the decline; "not written" there would be a false no.
 19. **Phase F is code-complete and gate-incomplete.** Engineering and architecture gates pass; the
     domain gate needs the probe harness (E2), which waits on the owner's held-back questions. The
     three-gate rule bends here on purpose and PLAN.md says so. Phase G depends on F's code, which passes
@@ -107,6 +109,6 @@ come separately, tests first.
   stated is no limit; both ends of a window are valid).
 - `lob_codes` on the chunk in enrichment; the LOB filter in `core/retrieval` after that.
 - Refuse a non-empty `class_codes`.
-- Resolution F1 and F2 (authority, jurisdiction order, gaps, placement, fit, SOP, multistate, assemble) are built. Open: build the carve-out verdict of item 18.
+- Resolution F1 and F2 (authority, jurisdiction order, gaps, placement, fit, SOP, multistate, assemble) are built. The carve-out verdict of item 18 is built.
 - Still unanswered from the audit: `app.tenant_id` is a setting any API session can change (the real
   boundary is `tenant_session` alone), and `answer_structured` has no `include_global`.

@@ -252,3 +252,30 @@ async def test_chunk_scopes_carry_carrier_line_and_authority(
     (c,) = [x for x in bundle.chunk_scopes if x.chunk_id == str(mine)]
     assert (c.carrier_id, c.authority_type) == (str(w.carrier), "carrier_to_agency")
     assert c.lob_codes == ()  # untagged: enrichment has not filled lob_codes yet
+
+
+async def test_rows_that_carve_out_the_asked_state_are_fetched_with_their_exclusions(
+    engines: Any,
+) -> None:
+    car, a, _ = await two_tenants(engines)
+    await put(
+        engines,
+        GLOBAL,
+        car,
+        jur=None,
+        mode="all_except",
+        res="blocked_on_reference",
+        excl=["US-TX"],
+    )
+    await put(engines, GLOBAL, car, jur="US-OK", mode="all_except", res="expanded", excl=["US-TX"])
+    got = (await run(engines, a, req(car, "US-TX"))).statements
+    assert {(s.coverage, s.excluded) for s in got} == {
+        ("unresolved", ("US-TX",)),
+        ("state", ("US-TX",)),
+    }
+
+
+async def test_a_row_excluding_some_other_state_is_not_fetched_for_this_one(engines: Any) -> None:
+    car, a, _ = await two_tenants(engines)
+    await put(engines, GLOBAL, car, jur="US-OK", mode="all_except", res="expanded", excl=["US-NY"])
+    assert (await run(engines, a, req(car, "US-TX"))).statements == ()

@@ -26,6 +26,7 @@ def st(  # noqa: PLR0913
     method: str | None = None,
     axis: str = "appetite",
     carrier: str = "carrier-A",
+    excluded: tuple[str, ...] = (),
 ) -> Statement:
     return Statement(
         statement_id=sid,
@@ -44,4 +45,5 @@ def st(  # noqa: PLR0913
         hedged=hedged,
         confidence=confidence,
         confidence_method=method,
+        excluded=excluded,
     )

@@ -60,7 +60,7 @@ Response:
     "results": [{
       "jurisdiction": "US-TX",
       "carrier_id": "…",
-      "fact":           {"verdict":"writes|declines|restricted|not_applicable|not_established|unresolved",
+      "fact":           {"verdict":"writes|declines|restricted|not_written|not_applicable|not_established|unresolved",
                          "winner":"chunk_id|row_id|null",
                          "basis":["chunk_id"], "reason":"…",
                          "flags":["applicability_conflict"]},

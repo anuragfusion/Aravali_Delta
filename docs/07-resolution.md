@@ -142,6 +142,16 @@ An explicit ineligible list is `declined`. A restriction written inside a label 
 Operations") narrows what that row covers and says nothing about the excluded part, which stays
 `unknown` unless another row speaks. (ADR 0029.)
 
+## State carve-outs
+
+"All states except TX" is a statement about TX (ADR 0029 item 18). When the asked state is in a
+statement's exclusions the verdict is `not_written`, citing the row, whether or not the included states
+were ever filled in (`blocked_on_reference`). The carve-out is scoped national, so a row that names the
+asked state itself outranks it. It exists only for a positive appetite (`target`, `acceptable`,
+`restricted`): a decline with an exception ("declined everywhere but TX") puts the exception outside the
+decline and says nothing about it, and calling it `not_written` would be a false no. The per-state rows
+of one expression are one carve-out, never a tie. A carve-out is an answer, never a gap.
+
 ## Gaps
 
 A gap is a first-class output. "No appetite established for US-WY" is the

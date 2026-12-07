@@ -5,7 +5,7 @@ from collections.abc import Sequence
 
 from core.models.resolution import ChunkScope, Gap, Statement, SubjectKey
 from core.resolution.authority import FACT_LEVELS
-from core.resolution.jurisdiction import applies
+from core.resolution.jurisdiction import applies, carve_outs
 
 
 def _reaches(c: ChunkScope, key: SubjectKey) -> bool:
@@ -41,8 +41,8 @@ def _scope_unknown(s: Statement, key: SubjectKey) -> bool:
 def find_gap(
     key: SubjectKey, stmts: Sequence[Statement], chunks: Sequence[ChunkScope]
 ) -> Gap | None:
-    if any(applies(s, key) and s.value != "unknown" for s in stmts):
-        return None  # not_applicable is an answer, never a gap
+    if any(applies(s, key) and s.value != "unknown" for s in stmts) or carve_outs(stmts, key):
+        return None  # not_applicable and a carve-out are answers, never a gap
     verdicts = {_chunk(c, key) for c in chunks}
     if "covers" in verdicts:
         return None  # prose may hold it: structured extraction covers table rows only

@@ -2,6 +2,7 @@
 restrictiveness, confidence, otherwise unresolved. A tie is never broken."""
 
 from collections.abc import Sequence
+from dataclasses import replace
 from typing import Final
 
 from core.models.resolution import Comparison, LevelResult, Loser, Statement, SubjectKey
@@ -11,11 +12,13 @@ from core.models.resolution import Comparison, LevelResult, Loser, Statement, Su
 # exact the answer is, so it is last. This is the one place that order lives.
 SPECIFICITY_ORDER: Final = ("jurisdiction", "class", "lob", "program")
 
-_APPETITE: Final = ("target", "acceptable", "restricted", "declined")
+_APPETITE: Final = ("target", "acceptable", "restricted", "not_written", "declined")
 _STATUS: Final = ("active", "restricted", "withdrawn")  # not_filed and unknown have no position
 _SCALE: Final = {"appetite": _APPETITE, "status": _STATUS}
 _PRECISION: Final = {"year": 1, "month": 2, "day": 3}
 NOT_APPLICABLE: Final = "not_applicable"
+NOT_WRITTEN: Final = "not_written"
+_POSITIVE: Final = ("target", "acceptable", "restricted")
 
 
 def applies(s: Statement, key: SubjectKey) -> bool:
@@ -31,6 +34,42 @@ def applies(s: Statement, key: SubjectKey) -> bool:
         and s.lob_code in (None, key.lob_code)
         and (s.class_label is None or s.class_label == key.class_label)
     )
+
+
+def _same_subject(s: Statement, key: SubjectKey) -> bool:
+    return (
+        s.carrier_id == key.carrier_id
+        and s.lob_code in (None, key.lob_code)
+        and (s.class_label is None or s.class_label == key.class_label)
+    )
+
+
+# VERIFY: a carve-out of a decline says nothing about the excepted state (docs/verify.md).
+def carve_outs(stmts: Sequence[Statement], key: SubjectKey) -> list[Statement]:
+    """A state carve-out is a statement about the excluded state (ADR 0029 item 18): "all states except
+    TX" says TX is not written, whether or not the included states were ever filled in. It is scoped
+    national, so a row naming the state itself outranks it. Only a POSITIVE appetite carves out: a decline
+    with an exception puts the exception OUTSIDE the decline, and "not written" there would be a false no.
+    One per (source, value): the per-state rows of one expression are one statement, not a tie."""
+    seen: dict[tuple[object, ...], Statement] = {}
+    for s in stmts:
+        if (
+            key.jurisdiction not in s.excluded
+            or s.value not in _POSITIVE
+            or not _same_subject(s, key)
+        ):
+            continue
+        sig = (
+            s.authority_type,
+            s.value,
+            s.effective_date,
+            s.program,
+            s.class_label,
+            s.lob_code,
+            s.excluded,
+        )
+        seen.setdefault(sig, replace(s, value=NOT_WRITTEN, coverage="national", jurisdiction=None))
+    return list(seen.values())
 
 
 def _recency(a: Statement, b: Statement) -> str:
