@@ -119,8 +119,8 @@ class Settings(BaseSettings):
     max_resolved_carriers: int = 20
 
     # Delta engine (docs/04). These are the only place the thresholds live.
-    # VERIFY: 8 beat 20 on one real document (22 vs 3 of 78 quarantined); docs/verify.md
-    classify_batch_size: int = 8  # chunks per classify call (docs/05, tier 3)
+    # VERIFY: 20 measured on one document with Kimi K2.5 (ADR 0032, docs/verify.md)
+    classify_batch_size: int = 20  # chunks per classify call (docs/05, tier 3)
     halt_fraction: float = 0.30
     halt_min_live_chunks: int = 20
     retire_confirmations: int = 2
