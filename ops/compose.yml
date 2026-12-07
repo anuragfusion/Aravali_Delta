@@ -15,7 +15,10 @@ x-app-env: &app-env
   REDIS_CACHE_URL: redis://redis-cache:6379/0
   LITELLM_URL: http://litellm:4000
   LITELLM_MASTER_KEY: ${LITELLM_MASTER_KEY}
-  JWT_SECRET: ${JWT_SECRET:-}
+  # Token verification (ADR 0031): the issuer and its PUBLIC key set. No signing key is ever set here.
+  JWT_ISSUER: ${JWT_ISSUER:-}
+  JWKS_URL: ${JWKS_URL:-}
+  CACHE_TOKEN_SECRET: ${CACHE_TOKEN_SECRET:-}
   EMBED_DIM: ${EMBED_DIM:-1024}
   EMBEDDING_MODEL: ${EMBEDDING_MODEL}
   OTEL_ENDPOINT: ${OTEL_ENDPOINT:-}

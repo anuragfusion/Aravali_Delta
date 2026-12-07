@@ -17,6 +17,17 @@ Aravali does not parse them out of free text (ADR 0010 G3). If
 reports that in `resolution.jurisdiction_basis = "tenant_licensed_set"`; it
 never means "no filter" and never means "all jurisdictions".
 
+## Authentication (ADR 0031)
+
+FBSPL's own auth service issues the tokens; Aravali only verifies them (signature with the issuer's PUBLIC
+keys from JWKS, `iss`, `aud = "aravali"`, `exp`). Algorithms RS256 and ES256 only: never HS256, never
+`none`. Aravali holds no signing key. Claims: `sub`, `role` (`agency_user | agency_reviewer |
+fbspl_reviewer | service`), `tenant_id`, optional `business_unit_id`, `iat`, `exp`, and a `kid` in the header.
+`tenant_id` is REQUIRED for the agency roles and FORBIDDEN for `service` and `fbspl_reviewer`; a
+violation is a 403 at the token check, `GLOBAL` is always refused. Agency endpoints take only agency
+tokens; platform endpoints take only their own platform role. 401: not a valid token. 403: a genuine
+token that says something Aravali refuses. 503: no key set we may trust (fail closed).
+
 ## `POST /v1/retrieve`
 
 Request:

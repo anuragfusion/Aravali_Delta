@@ -103,6 +103,7 @@ A test lands in the phase that first makes it meaningful (ADR 0010 C9).
 | D | `test_a_chunk_with_no_citation_page_is_quarantined_not_written_with_a_null` (invariant 6) |
 | D | `test_null_reference_value_is_not_false` |
 | E | `test_different_tenants_never_share_a_key` (invariant 14) |
+| G | `test_a_platform_role_may_not_carry_a_tenant_claim_at_all_even_an_empty_one`, `test_an_agency_token_can_never_reach_a_platform_route` (ADR 0031) |
 | G | `test_tenant_cannot_read_other_tenant_via_every_endpoint` (`/v1/retrieve` and the appetite read; G2 endpoints add to it) |
 
 ### Planned: not yet written

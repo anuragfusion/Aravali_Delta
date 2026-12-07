@@ -12,7 +12,7 @@ from api.main import create_app  # noqa: I001
 from core.config.settings import DbRole, Settings
 from core.db import plain_session
 from tests.factories import make_tenant
-from tests.fakes import token_for
+from tests.fakes import token_for, trust_test_issuer
 
 pytestmark = pytest.mark.integration
 
@@ -40,7 +40,7 @@ async def live(settings: Settings, engines: dict[DbRole, object]):  # type: igno
         pytest.skip("LiteLLM is not running (make dev)")
     async with plain_session(engines[DbRole.SERVICE]) as s:  # type: ignore[arg-type]
         tenant = await make_tenant(s)
-    app = create_app(settings)
+    app = trust_test_issuer(create_app(settings))
     http = httpx.AsyncClient(
         transport=httpx.ASGITransport(app=app), base_url="http://t", timeout=90
     )

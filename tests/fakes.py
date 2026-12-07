@@ -9,11 +9,12 @@ from typing import Any
 from uuid import uuid4
 
 import httpx
-import jwt
 from fastapi import FastAPI
 
+from api.auth.jwks import JwksCache
 from api.main import create_app
 from core.config.settings import Settings
+from tests.keys import TEST_ISSUER, agency_claims, jwks, service_claims, sign
 
 
 class FakeLitellm:
@@ -44,6 +45,8 @@ class FakeLitellm:
             return self._chat(body)
         if path == "/v1/embeddings":
             return self._embed(body)
+        if path == "/jwks.json":  # the issuer's public keys, as FBSPL's auth service would publish
+            return httpx.Response(200, json=jwks())
         return httpx.Response(404, json={"error": "unknown"})
 
     def _new(self, body: dict[str, Any]) -> httpx.Response:
@@ -82,14 +85,35 @@ class FakeLitellm:
         return httpx.Response(404, json={"error": {"code": "404", "message": "no such model"}})
 
 
+ISSUER_JWKS_URL = "http://issuer.test/jwks.json"
+
+
 def make_app(settings: Settings, fake: FakeLitellm) -> FastAPI:
-    app = create_app(settings)
+    """The app with token verification pointed at the fake issuer (its public keys only)."""
+    cfg = settings.model_copy(update={"jwt_issuer": TEST_ISSUER, "jwks_url": ISSUER_JWKS_URL})
+    app = create_app(cfg)
     app.state.http = fake.client()
     return app
 
 
-def token_for(settings: Settings, tenant_id: str, **claims: Any) -> str:
-    assert settings.jwt_secret is not None
-    payload = {"tenant_id": tenant_id, "exp": 4102444800} | claims  # year 2100
-    payload = {k: v for k, v in payload.items() if v is not None}
-    return jwt.encode(payload, settings.jwt_secret.get_secret_value(), "HS256")
+def token_for(settings: Settings, tenant_id: str, /, **claims: Any) -> str:
+    """An agency token signed by the test issuer. `settings` is kept so callers need not change; a
+    claim set to None is dropped (to test a missing claim)."""
+    return sign(agency_claims(tenant_id, **claims))
+
+
+def trust_test_issuer(app: FastAPI) -> FastAPI:
+    """For an app that keeps its REAL http client (live tests): trust the test issuer's public keys."""
+
+    async def fetch() -> dict[str, Any]:
+        return jwks()
+
+    app.state.settings = app.state.settings.model_copy(
+        update={"jwt_issuer": TEST_ISSUER, "jwks_url": ISSUER_JWKS_URL}
+    )
+    app.state.jwks = JwksCache(fetch, 600.0, 60.0, 3600.0)
+    return app
+
+
+def service_token(**claims: Any) -> str:
+    return sign(service_claims(**claims))

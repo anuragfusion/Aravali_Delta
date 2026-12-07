@@ -72,8 +72,18 @@ class Settings(BaseSettings):
     max_tenant_models: int = 10  # saved models per tenant (docs/decisions/0011)
     model_catalog_path: Path = DEFAULT_CATALOG_PATH
 
-    # Signs and verifies API tokens. None means the API refuses every authenticated request.
-    jwt_secret: SecretStr | None = None
+    # Token verification (ADR 0031). FBSPL's own auth service issues tokens; Aravali only verifies them
+    # with the issuer's PUBLIC keys and holds no signing key. Unset issuer or jwks_url: the API refuses
+    # every authenticated request.
+    jwt_issuer: str | None = None
+    jwt_audience: str = "aravali"
+    jwks_url: str | None = None
+    # VERIFY: tuning numbers, not measured (docs/verify.md): how long a key set is trusted, the shortest gap
+    # between refetches for an unknown kid, how long keys may be served while the issuer is down, and clock skew.
+    jwks_cache_seconds: int = 600
+    jwks_min_refetch_seconds: int = 60
+    jwks_max_stale_seconds: int = 3600
+    jwt_leeway_seconds: int = 30
     # Keys the cache token. Its own secret, never the JWT one: a security rotation must not be postponed
     # because it would invalidate every cache. None means /v1/retrieve refuses to run.
     cache_token_secret: SecretStr | None = None

@@ -1,20 +1,32 @@
-"""Mint a development API token (HS256) for a tenant, optionally creating the tenant row.
+"""Development tokens, signed with a LOCAL dev keypair that stands in for FBSPL's auth service (ADR 0031).
 
-    uv run python -m ops.dev_token agy_demo --create
+    uv run python -m ops.dev_token keygen                 # once: writes .dev/jwt_private.pem + .dev/jwks.json
+    python -m http.server -d .dev 8099                    # serves the PUBLIC keys at /jwks.json
+    # then set JWT_ISSUER=https://dev.issuer.local and JWKS_URL=http://localhost:8099/jwks.json
+    uv run python -m ops.dev_token agency agy_demo --create [--reviewer NAME]
+    uv run python -m ops.dev_token service | fbspl-reviewer
 
-Dev only. Production tokens come from the real issuer (deferred); this uses JWT_SECRET.
+Dev only. The private key never leaves `.dev/` (git-ignored) and is never read by Aravali: it only
+verifies, with the public half. Production tokens come from the real issuer.
 """
 
 import argparse
 import asyncio
+import json
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 
 import jwt
+from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives.asymmetric import rsa
 
 from core.config.settings import DbRole, get_settings
 from core.db import create_engine, plain_session
 from core.db.repositories.tenants import upsert_tenant
 from core.models.context import TenantContext
+
+DEV_DIR = Path(".dev")
+KID = "dev-1"
 
 
 async def _create(tenant_id: str) -> None:
@@ -24,26 +36,59 @@ async def _create(tenant_id: str) -> None:
     await engine.dispose()
 
 
-def main() -> None:
-    parser = argparse.ArgumentParser()
-    parser.add_argument("tenant_id")
-    parser.add_argument("--create", action="store_true", help="also insert the tenant row")
-    parser.add_argument("--hours", type=int, default=8)
-    parser.add_argument(
-        "--reviewer", metavar="NAME", help="make this a review-capable token for NAME"
+def _keygen() -> None:
+    DEV_DIR.mkdir(exist_ok=True)
+    key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    (DEV_DIR / "jwt_private.pem").write_bytes(
+        key.private_bytes(
+            serialization.Encoding.PEM,
+            serialization.PrivateFormat.PKCS8,
+            serialization.NoEncryption(),
+        )
     )
-    args = parser.parse_args()
-    TenantContext(args.tenant_id)  # refuses GLOBAL and malformed ids
-    secret = get_settings().jwt_secret
-    if secret is None:
-        raise SystemExit("JWT_SECRET is not set")
-    if args.create:
-        asyncio.run(_create(args.tenant_id))
-    exp = datetime.now(UTC) + timedelta(hours=args.hours)
-    claims: dict[str, object] = {"tenant_id": args.tenant_id, "exp": exp}
-    if args.reviewer:
-        claims |= {"sub": args.reviewer, "role": "reviewer"}
-    print(jwt.encode(claims, secret.get_secret_value(), "HS256"))
+    jwk = json.loads(jwt.algorithms.RSAAlgorithm.to_jwk(key.public_key()))
+    jwks = {"keys": [{**jwk, "kid": KID, "alg": "RS256", "use": "sig"}]}
+    (DEV_DIR / "jwks.json").write_text(json.dumps(jwks, indent=2))
+    print(f"wrote {DEV_DIR}/jwt_private.pem and {DEV_DIR}/jwks.json")
+
+
+def _mint(role: str, sub: str, tenant_id: str | None, hours: int) -> str:
+    s = get_settings()
+    if not s.jwt_issuer:
+        raise SystemExit("JWT_ISSUER is not set")
+    now = datetime.now(UTC)
+    claims: dict[str, object] = {
+        "iss": s.jwt_issuer, "aud": s.jwt_audience, "sub": sub, "role": role,
+        "iat": now, "exp": now + timedelta(hours=hours),
+    }  # fmt: skip
+    if tenant_id:
+        claims["tenant_id"] = tenant_id
+    private = (DEV_DIR / "jwt_private.pem").read_bytes()
+    return jwt.encode(claims, private, "RS256", headers={"kid": KID})
+
+
+def main() -> None:
+    p = argparse.ArgumentParser()
+    sub = p.add_subparsers(dest="cmd", required=True)
+    sub.add_parser("keygen")
+    a = sub.add_parser("agency")
+    a.add_argument("tenant_id")
+    a.add_argument("--create", action="store_true", help="also insert the tenant row")
+    a.add_argument("--reviewer", metavar="NAME", help="an agency_reviewer token for NAME")
+    for name in ("service", "fbspl-reviewer"):
+        sub.add_parser(name)
+    p.add_argument("--hours", type=int, default=8)
+    args = p.parse_args()
+    if args.cmd == "keygen":
+        _keygen()
+    elif args.cmd == "agency":
+        TenantContext(args.tenant_id)  # refuses GLOBAL and malformed ids
+        if args.create:
+            asyncio.run(_create(args.tenant_id))
+        role = "agency_reviewer" if args.reviewer else "agency_user"
+        print(_mint(role, args.reviewer or "dev-user", args.tenant_id, args.hours))
+    else:
+        print(_mint(args.cmd.replace("-", "_"), f"dev-{args.cmd}", None, args.hours))
 
 
 if __name__ == "__main__":
