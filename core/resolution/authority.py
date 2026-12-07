@@ -2,6 +2,7 @@
 cross the level (docs/07). agency_sop never appears here (invariant 19)."""
 
 from collections.abc import Sequence
+from dataclasses import replace
 
 from core.models.ingest import AUTHORITY_RANK
 from core.models.resolution import FactVerdict, Loser, Statement, SubjectKey
@@ -11,12 +12,18 @@ from core.resolution.jurisdiction import (
     applies,
     carve_outs,
     decide_within_level,
+    decline_exceptions,
 )
 
 FACT_LEVELS = ("carrier_to_agency", "carrier_published")
 
 
 def resolve_fact(key: SubjectKey, stmts: Sequence[Statement]) -> FactVerdict:
+    v = _decide(key, stmts)
+    return replace(v, context=decline_exceptions(stmts, key))
+
+
+def _decide(key: SubjectKey, stmts: Sequence[Statement]) -> FactVerdict:
     for s in stmts:
         if s.authority_type not in FACT_LEVELS:
             raise ValueError(
