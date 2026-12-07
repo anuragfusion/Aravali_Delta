@@ -2,7 +2,7 @@
 name: chunk-inspector
 description: Inspects what the chunker and enricher actually produced for a document, and explains why a retrieval miss happened. Use when a probe fails or a chunk looks wrong.
 tools: Read, Grep, Glob, Bash
-model: sonnet
+model: haiku
 color: purple
 ---
 
