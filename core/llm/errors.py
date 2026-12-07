@@ -14,6 +14,11 @@ class OffSchemaError(GatewayError):
     """A model response did not validate against its schema. Rejected, never coerced."""
 
 
+class OutputTruncatedError(OffSchemaError):
+    """The model stopped at the token limit (finish_reason=length). Its reply is never trusted, even
+    when the JSON happens to parse: rows may be missing. A cause to fix with a limit, not a model fault."""
+
+
 class EmbeddingDimensionError(GatewayError):
     """The embedding model returned a vector of the wrong size: a config or model mismatch."""
 

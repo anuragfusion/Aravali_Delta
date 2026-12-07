@@ -8,7 +8,12 @@ import pytest
 from pydantic import BaseModel
 
 from core.llm.client import LlmGateway
-from core.llm.errors import EmbeddingDimensionError, GatewayError, OffSchemaError
+from core.llm.errors import (
+    EmbeddingDimensionError,
+    GatewayError,
+    OffSchemaError,
+    OutputTruncatedError,
+)
 from core.models.context import CallScope
 from core.models.spend import SpendRecord
 from tests.conftest import build_settings
@@ -291,3 +296,26 @@ async def test_the_detail_is_cut_short_and_a_transport_failure_has_none(
         await h.gateway.llm_classify("sys", "text", Verdict, SCOPE)
     assert err.value.detail is not None and len(err.value.detail) <= 300
     assert GatewayError("no response").status is None and GatewayError("no response").detail is None
+
+
+async def test_a_reply_that_stopped_at_the_token_limit_is_truncated_even_if_its_json_parses() -> (
+    None
+):
+    """finish_reason=length means the model was cut off. Valid-looking JSON of a cut-off reply may be
+    missing rows, so it is never trusted, and it is told apart from a model that simply answered wrong."""
+    reply = chat_reply('{"polarity": "p", "confidence": 0.5}')
+    reply["choices"][0]["finish_reason"] = "length"
+    with pytest.raises(OutputTruncatedError):
+        await Harness(reply).gateway.llm_classify("sys", "x", Verdict, SCOPE)
+    cut = chat_reply('{"polarity": "p"')
+    cut["choices"][0]["finish_reason"] = "length"
+    with pytest.raises(OutputTruncatedError):
+        await Harness(cut).gateway.llm_classify("sys", "x", Verdict, SCOPE)
+
+
+async def test_an_off_schema_reply_that_finished_normally_is_not_called_truncated() -> None:
+    reply = chat_reply("not json")
+    reply["choices"][0]["finish_reason"] = "stop"
+    with pytest.raises(OffSchemaError) as e:
+        await Harness(reply).gateway.llm_classify("sys", "x", Verdict, SCOPE)
+    assert not isinstance(e.value, OutputTruncatedError)
