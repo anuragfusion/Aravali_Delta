@@ -11,7 +11,8 @@ def _live[W: (Licence, Appointment)](rows: Sequence[W], on: date) -> list[W]:
     return [
         r
         for r in rows
-        if r.effective_from <= on and (r.effective_to is None or on <= r.effective_to)
+        if (r.effective_from is None or r.effective_from <= on)
+        and (r.effective_to is None or on <= r.effective_to)
     ]
 
 

@@ -99,6 +99,8 @@ class Settings(BaseSettings):
     # The reserve is max(1, int(k * fraction)) and NOT plain rounding: at k=1 the only slot must go to a
     # level-2 chunk, or resolution never sees the higher authority and the answer is wrong, not partial.
     level2_reserve_fraction: float = 0.5
+    # VERIFY: an SOP override older than this many months is flagged (docs/verify.md, PLAN F)
+    sop_stale_months: int = 18
 
     # Delta engine (docs/04). These are the only place the thresholds live.
     classify_batch_size: int = 20  # chunks per classify call (docs/05, tier 3)

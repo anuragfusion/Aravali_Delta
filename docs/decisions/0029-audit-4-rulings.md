@@ -69,6 +69,14 @@ come separately, tests first.
     go to everything else by score; unused slots go to the remaining level-2. A score cut must not drop
     the carrier's email, and the published baseline must not vanish (the spec returns every applicable
     level with citations).
+16. **`placement` keeps three fields in the API (2026-12-07).** Doc 03 had collapsed licence,
+    appointment and LOA into flat strings (`ok|no_license|wrong_loa|...`). Flattening is a resolution
+    decision, and doing it in `api/` would break the layering. The contract changed before Phase G, while
+    nothing depends on it. `not_recorded` (no record) and `not_evaluable` (no profile) are both kept.
+17. **A rule that cannot be matched is shown, not dropped.** An SOP naming class codes (or any
+    `class_restriction`) is cited with verdict `unresolved`: the agency's own rule must never vanish
+    silently, and nothing can match it to a class label yet. Disclosure is never optional:
+    `commission_rule` is disclosed even when `requires_disclosure` is false.
 
 ## Done and still to do
 
@@ -76,7 +84,7 @@ come separately, tests first.
   stated is no limit; both ends of a window are valid).
 - `lob_codes` on the chunk in enrichment; the LOB filter in `core/retrieval` after that.
 - Refuse a non-empty `class_codes`.
-- Resolution F1 (authority, jurisdiction order, gaps, placement, fit) is built. Open: whether an
+- Resolution F1 and F2 (authority, jurisdiction order, gaps, placement, fit, SOP, multistate, assemble) are built. Open: whether an
   exclusion surfaces as "not written".
 - Still unanswered from the audit: `app.tenant_id` is a setting any API session can change (the real
   boundary is `tenant_session` alone), and `answer_structured` has no `include_global`.

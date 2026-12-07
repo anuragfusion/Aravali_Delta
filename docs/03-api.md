@@ -60,19 +60,24 @@ Response:
     "results": [{
       "jurisdiction": "US-TX",
       "carrier_id": "…",
-      "fact":           {"verdict":"writes|declines|restricted|not_established|unresolved",
+      "fact":           {"verdict":"writes|declines|restricted|not_applicable|not_established|unresolved",
                          "winner":"chunk_id|row_id|null",
-                         "basis":["chunk_id"], "reason":"…"},
+                         "basis":["chunk_id"], "reason":"…",
+                         "flags":["applicability_conflict"]},
       "recommendation": {"verdict":"submit|do_not_submit|prefer|no_rule|unresolved",
                          "rules":["sop_rule_id"], "reason":"…"},
-      "placement":      {"licence":"ok|no_license|expired|not_evaluable",
-                         "appointment":"ok|not_appointed|wholesaler_required|not_evaluable",
-                         "loa":"ok|wrong_loa|no_surplus_lines_license|not_evaluable", "reason":"…"},
+      "placement":      {"licence":"held|lapsed|not_held|not_recorded",
+                         "appointment":"held|lapsed|not_held|not_recorded",
+                         "loa":"held|lapsed|not_held|not_recorded",
+                         "appointment_type":"direct|wholesaler|mga|null",
+                         "paper":"admitted|surplus|unknown",
+                         "warnings":["licence|appointment|loa"]},
       "underwriting_fit": {"status":"fits|outside|not_evaluable",
-                         "checks":[{"kind":"revenue","status":"fits|outside|not_evaluable","text":"…"}]},
+                         "reasons":["revenue_above_max", "profile_missing:tiv", "no_profile"]},
     }],
     "intersection": ["carrier_id"],
-    "conflicts": [{"axis":"fact|recommendation","winner":"id","loser":"id","reason":"…"}],
+    "conflicts": [{"axis":"fact|recommendation","winner":"id","loser":"id",
+                   "reason":"authority|recency|specificity|restrictiveness|confidence|sop_overrides_recommendation"}],
     "gaps": [{"code":"no_appetite_established|scope_unresolved","jurisdiction":"US-WY","carrier_id":"…"}],
     "notices": [{"code":"commission_disclosure|sop_stale|binding_warning|compliance_warning|submission_checklist",
                  "must_display":true, "rule_id":"…", "params":{}}]
@@ -84,6 +89,13 @@ Response:
 `resolution.notices[*].must_display = true` is a contract: the consumer must
 surface it (`compliance_warning` and `commission_disclosure` are always true).
 All free-text `reason` fields are for humans; machines act on `code`/`verdict`.
+
+`placement` is three facts, not one string: licence, appointment and line of authority are separate
+fields because they are separate facts (invariant 13). `not_recorded` means "we hold no record"; it is
+never `not_held` (invariant 17). `underwriting_fit.not_evaluable` means "no profile or no band to
+compare against"; the two are different truths and both stay. `paper: unknown` means no source says
+whether the carrier is admitted: it is never read as `admitted`. Resolution produces these words; the
+API only serialises them (ADR 0029).
 
 Rules:
 - **`tenant_id` is not in the request schema.** It is derived from the
