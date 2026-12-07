@@ -3,11 +3,13 @@
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from pathlib import Path
+from typing import Any
 
 import httpx
 from fastapi import FastAPI, Request, Response
 from fastapi.staticfiles import StaticFiles
 
+from api.auth.jwks import JwksCache
 from api.errors import register_error_handlers
 from api.routes import health, models, retrieve, review
 from core.config.catalog import load_catalog
@@ -19,6 +21,14 @@ from core.observability.trace import bind_trace, clear_trace, parse_trace_id
 
 TRACE_HEADER = "X-Trace-Id"
 STATIC_DIR = Path(__file__).parent / "static"
+
+
+async def _fetch_jwks(app: FastAPI, settings: Settings) -> dict[str, Any]:
+    """The issuer's public key set, over the app's one HTTP client (read lazily: a test replaces it)."""
+    res = await app.state.http.get(str(settings.jwks_url), timeout=5.0)
+    res.raise_for_status()
+    doc: dict[str, Any] = res.json()
+    return doc
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -38,6 +48,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.engine = engine
     app.state.settings = settings
     app.state.http = http
+    app.state.jwks = JwksCache(
+        lambda: _fetch_jwks(app, settings),
+        settings.jwks_cache_seconds,
+        settings.jwks_min_refetch_seconds,
+        settings.jwks_max_stale_seconds,
+    )
     app.state.catalog = load_catalog(settings.model_catalog_path)  # fails fast on a bad file
     app.include_router(health.router)
     app.include_router(models.router)

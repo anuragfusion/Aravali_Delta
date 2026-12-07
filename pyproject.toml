@@ -30,7 +30,7 @@ core = [
 ]
 api = [
     "fastapi",
-    "pyjwt>=2.15.1",
+    "pyjwt[crypto]>=2.15.1",
     "uvicorn[standard]",
 ]
 worker = ["arq"]
