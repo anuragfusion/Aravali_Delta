@@ -208,15 +208,17 @@ async def require_request_role(session: AsyncSession) -> None:
 
 
 async def fetch_epochs(
-    session: AsyncSession, tenant_id: str, carriers: Sequence[str]
+    session: AsyncSession, tenant_id: str, carriers: Sequence[str], all_global: bool
 ) -> dict[str, int]:
-    """The corpus epochs of the scopes a request read: structural GLOBAL, each carrier it read, and the
-    tenant's own. Only these, so an unrelated write elsewhere never moves a caller's cache token."""
+    """The corpus epochs of the scopes a request read: structural GLOBAL, the tenant's own, each carrier
+    read, and every GLOBAL carrier when the chunk search was not narrowed to named carriers (it could
+    return any of them, so any republish must move the token)."""
     keys = ["GLOBAL:*", tenant_id, *(f"GLOBAL:{c}" for c in carriers)]
     rows = await session.execute(
         text(
-            "SELECT scope_key, epoch FROM corpus_epochs WHERE scope_key = ANY(CAST(:k AS text[]))"
+            "SELECT scope_key, epoch FROM corpus_epochs WHERE scope_key = ANY(CAST(:k AS text[])) "
+            "OR (CAST(:g AS boolean) AND scope_key LIKE 'GLOBAL:%')"
         ),
-        {"k": keys},
+        {"k": keys, "g": all_global},
     )
     return {r["scope_key"]: int(r["epoch"]) for r in _rows(rows)}

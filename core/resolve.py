@@ -16,7 +16,7 @@ from core.models.resolution import (
 from core.models.resolve import Resolution
 from core.resolution.authority import resolve_fact
 from core.resolution.fit import underwriting_fit
-from core.resolution.gaps import find_gap
+from core.resolution.gaps import covering_chunks, find_gap
 from core.resolution.multistate import resolve_multistate
 from core.resolution.placement import placement_status
 from core.resolution.sop import apply_sop
@@ -53,7 +53,17 @@ def _lineless_gaps(b: Bundle, carriers: Sequence[str], class_label: str) -> tupl
         for c in sorted(set(carriers))
         for j in b.jurisdictions
     )
-    return tuple(g for k in keys if (g := find_gap(k, [], b.chunk_scopes)) is not None)
+    out = []
+    for k in keys:
+        # a carrier with matching evidence cannot disappear (docs/07): a covering chunk is no gap, but
+        # with no line to resolve it is not an answer either, so it is listed as scope_unresolved
+        if (g := find_gap(k, [], b.chunk_scopes)) is None and (
+            cited := covering_chunks(k, b.chunk_scopes)
+        ):
+            g = Gap("scope_unresolved", k, cited)
+        if g is not None:
+            out.append(g)
+    return tuple(out)
 
 
 def resolve_all(

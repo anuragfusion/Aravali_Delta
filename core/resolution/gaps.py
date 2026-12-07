@@ -49,5 +49,10 @@ def find_gap(
     if "covers" in verdicts:
         return None  # prose may hold it: structured extraction covers table rows only
     if "unknown" in verdicts or any(_scope_unknown(s, key) for s in stmts):
-        return Gap("scope_unresolved", key)
+        return Gap("scope_unresolved", key, covering_chunks(key, chunks))
     return Gap("no_appetite_established", key)
+
+
+def covering_chunks(key: SubjectKey, chunks: Sequence[ChunkScope]) -> tuple[str, ...]:
+    """The chunks that cover or may cover this key: the evidence a gap or a lineless carrier cites."""
+    return tuple(sorted(c.chunk_id for c in chunks if _chunk(c, key) in ("covers", "unknown")))

@@ -110,6 +110,7 @@ async def test_an_empty_chunk_list_with_a_gap_is_a_successful_response(env: Any)
     assert (r.status_code, j["chunks"]) == (200, [])
     (gap,) = j["resolution"]["lines"][0]["gaps"]
     assert gap == {
+        "evidence": [],
         "code": "no_appetite_established", "jurisdiction": "US-TX",
         "carrier_id": str(env["w"].carrier),
     }  # fmt: skip
@@ -151,6 +152,7 @@ async def test_no_line_and_no_rows_is_a_carrier_level_gap_never_an_empty_answer(
     assert (res["skipped"], res["lines"]) == (None, [])
     assert res["gaps"] == [
         {
+            "evidence": [],
             "code": "no_appetite_established",
             "jurisdiction": "US-TX",
             "carrier_id": str(env["w"].carrier),
@@ -198,3 +200,42 @@ async def test_a_losing_statement_is_cited_too(env: Any) -> None:
     b = await put(env["engines"], w.t["a"], w.carrier, label=env["label"], appetite="declined")
     j = (await post(env, body(env))).json()
     assert {str(a), str(b)} <= {c["chunk_id"] for c in j["resolution"]["citations"]}
+
+
+async def test_every_chunk_says_whether_its_carrier_was_placed_and_if_not_why(env: Any) -> None:
+    w = env["w"]
+    await w.add("g", "global guide row", axis(0))
+    await put(env["engines"], GLOBAL, w.carrier, label=env["label"])
+    ok = (await post(env, body(env))).json()["chunks"][0]["placement"]
+    assert ok == {"status": "resolved", "reason": None}
+    b = body(env)
+    b["filters"].pop("class_label")
+    skipped = (await post(env, b)).json()["chunks"][0]["placement"]
+    assert skipped == {"status": "not_evaluated", "reason": "outside_resolution"}
+
+
+async def test_the_appetite_rows_carry_the_same_placement_note(env: Any) -> None:
+    w = env["w"]
+    await put(env["engines"], GLOBAL, w.carrier, label=env["label"])
+    r = await env["http"].get(
+        f"/v1/carriers/{w.carrier}/appetite",
+        params={"class_label": env["label"], "jurisdiction": "US-TX", "lob": "TEST_LOB"},
+        headers=auth(env),
+    )
+    assert r.json()["rows"][0]["placement"] == {"status": "resolved", "reason": None}
+
+
+async def test_a_carrier_with_a_covering_chunk_and_no_line_is_listed_as_scope_unresolved_with_the_chunk(
+    env: Any,
+) -> None:
+    w = env["w"]
+    chunk = await w.add("g", "global guide row", axis(0))
+    async with plain_session(env["engines"][DbRole.SERVICE]) as s:
+        await s.execute(
+            text("UPDATE vector_store SET lob_codes = ARRAY['GL'] WHERE chunk_id = :c"),
+            {"c": chunk},
+        )
+    res = (await post(env, body(env))).json()["resolution"]
+    (gap,) = res["gaps"]
+    assert (gap["code"], gap["evidence"]) == ("scope_unresolved", [str(chunk)])
+    assert str(chunk) in {c["chunk_id"] for c in res["citations"]}

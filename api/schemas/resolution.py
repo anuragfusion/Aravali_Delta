@@ -6,10 +6,10 @@ from typing import Any
 from pydantic import BaseModel
 
 from api.schemas.evidence import EvidenceOut
-from core.models.resolution import CarrierState, MultiState, Notice, Statement
+from core.models.resolution import CarrierState, Gap, MultiState, Notice, Statement
 from core.models.resolve import Resolution
-from core.models.search import Hit
 from core.resolution.multistate import fact_label
+from core.retrieve_all import Evidence
 
 
 def _ids(stmts: tuple[Statement, ...]) -> list[str]:
@@ -85,6 +85,16 @@ class GapOut(BaseModel):
     code: str
     jurisdiction: str
     carrier_id: str
+    evidence: list[str]  # chunk ids that may hold the answer, cited in `citations`
+
+    @classmethod
+    def of(cls, g: Gap) -> "GapOut":
+        return cls(
+            code=g.code,
+            jurisdiction=g.key.jurisdiction,
+            carrier_id=g.key.carrier_id,
+            evidence=list(g.evidence),
+        )
 
 
 class NoticeOut(BaseModel):
@@ -118,7 +128,7 @@ class LineOut(BaseModel):
             lob_code=lob, results=[ResultOut.of(s) for s in m.results],
             matrix={c: dict(v) for c, v in m.matrix.items()}, intersection=list(m.intersection),
             order=list(m.order), conflicts=[dict(c) for c in m.conflicts],
-            gaps=[GapOut(code=g.code, jurisdiction=g.key.jurisdiction, carrier_id=g.key.carrier_id) for g in m.gaps],
+            gaps=[GapOut.of(g) for g in m.gaps],
             notices=[NoticeOut.of(n) for n in m.notices],
         )  # fmt: skip
 
@@ -130,19 +140,19 @@ class TruncatedOut(BaseModel):
 
 class ResolutionOut(BaseModel):
     jurisdiction_basis: str
-    skipped: str | None  # no_class_label | no_lob_rows: why nothing was resolved
+    skipped: str | None  # no_class_label | no_carriers: why nothing was resolved
     truncated: TruncatedOut | None  # carriers matched against carriers resolved; never silent
     lines: list[LineOut]
     gaps: list[GapOut]  # carrier-level: asked, nothing answered, no line to name
     citations: list[EvidenceOut]  # the source of every statement a verdict names
 
     @classmethod
-    def of(cls, r: Resolution, basis: str, evidence: dict[str, Hit]) -> "ResolutionOut":
+    def of(cls, r: Resolution, basis: str, evidence: dict[str, Evidence]) -> "ResolutionOut":
         t = r.truncated
         return cls(
             jurisdiction_basis=basis, skipped=r.skipped,
             truncated=TruncatedOut(matched=t.matched, resolved=t.resolved) if t else None,
             lines=[LineOut.of(lob, m) for lob, m in sorted(r.by_lob.items())],
-            gaps=[GapOut(code=g.code, jurisdiction=g.key.jurisdiction, carrier_id=g.key.carrier_id) for g in r.gaps],
-            citations=[EvidenceOut.of(sid, h) for sid, h in sorted(evidence.items())],
+            gaps=[GapOut.of(g) for g in r.gaps],
+            citations=[EvidenceOut.of(sid, e) for sid, e in sorted(evidence.items())],
         )  # fmt: skip

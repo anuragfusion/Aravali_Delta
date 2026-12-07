@@ -6,10 +6,11 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from api.schemas.evidence import AuthorityOut, CitationOut, level_of
+from api.schemas.evidence import AuthorityOut, CitationOut, PlacementNoteOut, level_of
 from api.schemas.resolution import ResolutionOut
+from core.models.resolve import Resolution
 from core.models.search import Hit
-from core.retrieve_all import Resolved, Retrieved, RetrieveRequest
+from core.retrieve_all import Resolved, Retrieved, RetrieveRequest, placement_note
 
 _STATE = "^[A-Z]{2}-[A-Z0-9]{2,3}$"
 
@@ -49,10 +50,12 @@ class ChunkOut(BaseModel):
     authority: AuthorityOut
     citation: CitationOut
     scope: str
+    placement: PlacementNoteOut  # required: why this chunk's carrier was, or was not, placed
 
     @classmethod
-    def of(cls, h: Hit) -> "ChunkOut":
+    def of(cls, h: Hit, res: Resolution) -> "ChunkOut":
         return cls(
+            placement=PlacementNoteOut.of(placement_note(str(h.carrier_id) if h.carrier_id else None, res)),
             chunk_id=h.chunk_id, text=h.text, score=h.score, scope=h.scope,
             authority=AuthorityOut(level=level_of(h.authority_type), kind=h.authority_type, rank=h.authority_rank),
             citation=CitationOut.of(h),
@@ -70,7 +73,7 @@ class RetrieveOut(BaseModel):
     def of(cls, r: Retrieved, trace_id: str) -> "RetrieveOut":
         return cls(
             trace_id=trace_id, cache_token=r.resolved.cache_token,
-            chunks=[ChunkOut.of(h) for h in r.result.hits],
+            chunks=[ChunkOut.of(h, r.resolved.resolution) for h in r.result.hits],
             resolution=resolution_of(r.resolved),
             timings_ms=r.resolved.timings_ms,
         )  # fmt: skip

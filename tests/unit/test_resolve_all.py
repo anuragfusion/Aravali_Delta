@@ -114,14 +114,12 @@ def test_a_missing_line_with_no_rows_is_a_gap_per_carrier_and_state_not_a_skip()
     ]
 
 
-def test_a_chunk_that_covers_the_carrier_and_state_hides_the_line_less_gap():
+def test_a_carrier_with_matching_evidence_never_vanishes_even_when_no_verdict_can_be_made():
+    # docs/07: a carrier with any matching evidence cannot disappear from the response. No line, no row,
+    # but a chunk covers it here: scope_unresolved, citing that chunk (owner ruling 2026-12-07)
     chunk = ChunkScope("c1", "national", (), "carrier-A", ("GL",), "carrier_published")
-    assert run(bundle([], chunks=[chunk]), lobs=()).gaps == ()
-
-
-def test_a_covering_chunk_with_no_line_tag_is_scope_unresolved_not_coverage():
-    chunk = ChunkScope("c1", "national", (), "carrier-A", (), "carrier_published")
-    assert [g.code for g in run(bundle([], chunks=[chunk]), lobs=()).gaps] == ["scope_unresolved"]
+    (g,) = run(bundle([], chunks=[chunk]), lobs=()).gaps
+    assert (g.code, g.key.carrier_id, g.evidence) == ("scope_unresolved", "carrier-A", ("c1",))
 
 
 def test_another_carriers_chunk_or_an_sop_chunk_hides_nothing():
@@ -158,3 +156,8 @@ def test_the_asked_class_matches_the_stored_one_whatever_its_case_and_spacing():
         )
     )
     assert ms.matrix == {"carrier-A": {"US-TX": "writes"}}
+
+
+def test_a_plain_no_evidence_gap_cites_nothing():
+    (g,) = run(bundle([]), lobs=()).gaps
+    assert (g.code, g.evidence) == ("no_appetite_established", ())

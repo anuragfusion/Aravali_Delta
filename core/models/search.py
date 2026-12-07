@@ -64,6 +64,9 @@ class Hit:
     appointment_status: str
     effective_date: date | None = None  # of the document: 2018 or 2026 is the producer's to see
     effective_date_is_inferred: bool = False
+    carrier_id: UUID | None = (
+        None  # the source's carrier: tells a chunk whether its carrier was placed
+    )
 
 
 @dataclass(frozen=True)

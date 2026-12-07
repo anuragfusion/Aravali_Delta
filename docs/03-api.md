@@ -57,7 +57,8 @@ Response:
   "resolution": {
     "jurisdiction_basis": "request | tenant_licensed_set",
     "skipped": null,        // "no_class_label" | "no_carriers": the question could not be asked
-    "gaps": [],             // carrier-level, when no line is named and no row names one
+    "gaps": [],             // carrier-level, when no line is named and no row names one; each carries
+                            // "evidence": [chunk_id] when a chunk may hold the answer (scope_unresolved)
     "citations": [],        // the chunk behind every statement a verdict names (see include_global)
     "truncated": null,      // {"matched": 25, "resolved": 20}: carriers cut by the cap, never silent
     "lines": [{             // one per line of business; a line is never merged into another
@@ -156,3 +157,11 @@ never reachable with an agency token.
   because an answer that ignored the carrier's published position is not an answer. Every statement a
   verdict names (winner, tied, losers, context) is cited in `resolution.citations`, keyed by
   `statement_id`, whatever `include_global` says: a verdict never appears without its source (invariant 11).
+  A chunk retired between deciding and citing is listed with `status: "retired"` and no citation; the
+  verdict stays, visibly marked, never uncited.
+- **Every chunk and every appetite row carries `placement` (required, never absent):**
+  `{"status": "resolved"}` points at `resolution.lines[].results`; `{"status": "not_evaluated", "reason":
+  "no_carrier" | "outside_resolution" | "truncated"}` says why no licence or appointment check happened
+  (`truncated`: the carrier was cut by the cap). Full placement is not repeated on each chunk (invariant 13).
+- `cache_token` is an HMAC with a server secret over the epochs of every scope the request could read: for
+  an unnarrowed search that is every GLOBAL carrier, not only the resolved ones. It exposes no counter.

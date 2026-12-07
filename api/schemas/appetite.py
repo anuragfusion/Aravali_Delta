@@ -6,10 +6,11 @@ from uuid import UUID
 
 from pydantic import BaseModel
 
+from api.schemas.evidence import PlacementNoteOut
 from api.schemas.resolution import ResolutionOut
 from core.models.context import TenantContext
 from core.retrieval.route import StructuredQuery, answer_structured
-from core.retrieve_all import RetrieveRequest, resolve_request
+from core.retrieve_all import RetrieveRequest, placement_note, resolve_request
 
 
 class RowOut(BaseModel):
@@ -25,6 +26,7 @@ class RowOut(BaseModel):
     source_chunk_id: UUID
     document_id: UUID | None
     jurisdiction_exclusions: list[str]
+    placement: PlacementNoteOut  # required, as on a chunk
 
 
 class AppetiteOut(BaseModel):
@@ -49,6 +51,7 @@ class AppetiteOut(BaseModel):
             + [("unscoped", x) for x in a.unscoped]
             + [("excluded", x) for x in a.excluded]
         )
+        note = PlacementNoteOut.of(placement_note(str(carrier), r.resolution))
         return cls(
             resolution=ResolutionOut.of(r.resolution, r.jurisdiction_basis, r.evidence),
             cache_token=r.cache_token,
@@ -57,7 +60,7 @@ class AppetiteOut(BaseModel):
                     relation=rel, class_label=x.class_label, lob_code=x.lob_code, appetite=x.appetite,
                     jurisdiction_code=x.jurisdiction_code, scope=x.scope, authority_type=x.authority_type,
                     confidence=x.confidence, page=x.page_start, source_chunk_id=x.source_chunk_id,
-                    document_id=x.document_id, jurisdiction_exclusions=list(x.jurisdiction_exclusions),
+                    document_id=x.document_id, jurisdiction_exclusions=list(x.jurisdiction_exclusions), placement=note,
                 )
                 for rel, x in rows
             ],

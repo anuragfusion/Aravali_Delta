@@ -163,6 +163,13 @@ correct answer when nothing says otherwise. Never infer from a neighbouring
 state, never infer from the carrier's national posture, never infer from a
 sibling program.
 
+**A carrier with any matching evidence cannot disappear from the response, even when no verdict can be
+made** (owner ruling 2026-12-07). Evidence is a live row, or a live chunk of that carrier that reaches the
+state and covers or may cover the line. With a line named, such a carrier is a per-state result; with no
+line and no row, it is a `scope_unresolved` gap that cites the covering chunk(s) in `evidence`. Absence
+("no appetite established": no row and no covering chunk) and "nothing established" (evidence exists,
+no verdict) are different outputs, and when evidence exists absence is not possible.
+
 ## Placement and underwriting fit
 
 Two separate outputs (ADR 0029), never one enum.

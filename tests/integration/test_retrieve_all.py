@@ -212,3 +212,44 @@ async def bump(engines: Any, key: str, tenant: str) -> None:
             ),
             {"k": key, "t": tenant},
         )
+
+
+async def test_the_token_covers_every_global_carrier_the_chunk_search_could_return(
+    engines: Any, settings: Settings
+) -> None:
+    # no carrier named: the search spans all of GLOBAL, so any carrier's republish must move the token
+    w, deps, label = await setup(engines, settings)
+    other = await extra_carrier(engines)
+    r = ask(label, jurisdictions=("US-TX",))
+    first = (await go(deps, w.t["a"], r)).resolved.cache_token
+    await bump(engines, f"GLOBAL:{other}", GLOBAL)
+    assert (await go(deps, w.t["a"], r)).resolved.cache_token != first
+
+
+async def test_a_named_carrier_ignores_the_republish_of_an_unrelated_one(
+    engines: Any, settings: Settings
+) -> None:
+    w, deps, label = await setup(engines, settings)
+    other = await extra_carrier(engines)
+    r = ask(label, jurisdictions=("US-TX",), carrier_ids=(w.carrier,))
+    first = (await go(deps, w.t["a"], r)).resolved.cache_token
+    await bump(engines, f"GLOBAL:{other}", GLOBAL)
+    assert (await go(deps, w.t["a"], r)).resolved.cache_token == first
+
+
+async def test_the_token_is_keyed_with_a_server_secret_so_it_cannot_be_ground_back_to_counters(
+    engines: Any, settings: Settings
+) -> None:
+    from pydantic import SecretStr
+
+    w, deps, label = await setup(engines, settings)
+    r = ask(label, jurisdictions=("US-TX",), carrier_ids=(w.carrier,))
+    t1 = (await go(deps, w.t["a"], r)).resolved.cache_token
+    other = RetrievalDeps(
+        deps.engine,
+        deps.gateway,
+        deps.settings.model_copy(
+            update={"jwt_secret": SecretStr("another-secret-value-123456789012")}
+        ),
+    )
+    assert (await go(other, w.t["a"], r)).resolved.cache_token != t1
