@@ -2,6 +2,7 @@
 
     uv run python -m ops.fetch_samples          # the files, hash-verified
     uv run python -m ops.seed_corpus            # needs the stack up (make dev) and the object store
+    uv run python -m ops.seed_corpus FILE ...   # only these manifest files (by name)
 
 Each file is put in the object store, given a `sources_registry` row (carrier_site, GLOBAL) and a run
 row, and the run id is enqueued on the global queue. Authority comes from the run's scope, never from
@@ -13,6 +14,7 @@ The upload route is Phase G; this stands in for it in dev.
 import asyncio
 import hashlib
 import json
+import sys
 from uuid import UUID
 
 from arq import create_pool
@@ -45,7 +47,7 @@ def carrier_name(file: str) -> str:
     return CARRIERS[file.split("/")[0] if "/" in file else file.split("-")[0]]
 
 
-async def seed() -> list[tuple[str, UUID]]:
+async def seed(only: list[str] | None = None) -> list[tuple[str, UUID]]:
     settings = get_settings()
     store = S3Store(settings)
     engine = create_engine(settings, DbRole.SERVICE)
@@ -53,6 +55,8 @@ async def seed() -> list[tuple[str, UUID]]:
     queued: list[tuple[str, UUID]] = []
     try:
         for name, meta in json.loads(MANIFEST.read_text()).items():
+            if only and name not in only:
+                continue
             data = (DEST / name).read_bytes()
             if hashlib.sha256(data).hexdigest() != meta["sha256"]:
                 raise SystemExit(f"{name}: not the pinned file; run ops.fetch_samples")
@@ -79,7 +83,7 @@ async def seed() -> list[tuple[str, UUID]]:
 
 
 def main() -> None:
-    queued = asyncio.run(seed())
+    queued = asyncio.run(seed(sys.argv[1:]))
     print(f"queued {len(queued)} ingest runs (others already seeded)")
 
 
