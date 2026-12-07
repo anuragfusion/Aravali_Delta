@@ -13,6 +13,7 @@ from typing import Any, Literal, Protocol
 
 from pydantic import BaseModel, ConfigDict
 
+from core.llm.errors import OffSchemaError
 from core.models.ingest import IncomingChunk
 
 SYSTEM = (
@@ -88,6 +89,11 @@ def _payload(chunks: list[IncomingChunk]) -> str:
     return json.dumps(rows, ensure_ascii=False).replace("<", "\\u003c")
 
 
+class OversizedReplyError(OffSchemaError):
+    """More tags than rows were sent: valid JSON, finish=stop, and still not an answer (a real Chubb reply
+    gave 71 tags for 8 rows). Never trusted; the batch is asked again whole (it is random, not the input)."""
+
+
 async def classify_batch(
     gateway: Classifier, chunks: list[IncomingChunk], scope: Any
 ) -> list[Tagged | None]:
@@ -95,6 +101,8 @@ async def classify_batch(
     that row's enrichment FAILED and is not the same as `unspecified`. An id the model invented is
     ignored. An off-schema reply raises OffSchemaError for the caller to handle."""
     batch = await gateway.llm_classify(SYSTEM, _payload(chunks), TagBatch, scope)
+    if len(batch.tags) > len(chunks):
+        raise OversizedReplyError(f"{len(batch.tags)} tags for {len(chunks)} rows")
     seen: dict[int, list[ChunkTag]] = {}
     for tag in batch.tags:
         seen.setdefault(tag.id, []).append(tag)

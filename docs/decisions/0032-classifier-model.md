@@ -55,3 +55,18 @@ What the check did NOT clear:
 - The worker image still has the pre-5fe9b84 code, so the quarantine reason shows `classifier`, not the new
   `classifier_row_skipped`. Rebuild the image to get the three reasons.
 - One document, one carrier, one run.
+
+## Addendum (2026-12-07, Chubb small-business): runaway replies are random
+
+On the real Chubb guide (82 chunks) one ingest took 699 s and made over 200 gateway calls. The same 8 chunks,
+sent 8 times at temperature 0, gave 7 normal replies (389 to 598 tokens, 8 rows) and one valid-JSON reply of
+71 tags (3,661 tokens, 40.8 s); at temperature 0.2, 1 of 8 gave 17 tags. So it is provider-side randomness,
+not the input, and not fixed by temperature. Decisions:
+1. A reply with more tags than rows is an off-schema failure (`classifier_reply_oversized`), not a set of
+   answers to pick from.
+2. A failed batch (off-schema, truncated or oversized) is asked again WHOLE once, at the top level only,
+   before it is halved: when the failure is random one extra call fixes it, and halving costs two or more.
+   A row that fails every time still ends quarantined after one bisection.
+3. `classify_max_tokens` stays 2000. Raising it to 8000 only lets a runaway run past Bedrock's ~30 s silence
+   limit (the 71-tag call took 40.8 s), which fails the whole run instead of one batch.
+

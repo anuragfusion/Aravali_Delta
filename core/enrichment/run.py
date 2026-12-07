@@ -10,7 +10,12 @@ from core.enrichment.deterministic import enrich
 from core.enrichment.doc_scope import find_doc_scope
 from core.enrichment.provenance import Prov, to_json
 from core.enrichment.reference import Context, Reference
-from core.enrichment.tier3_classifier import Classifier, Tagged, classify_batch
+from core.enrichment.tier3_classifier import (
+    Classifier,
+    OversizedReplyError,
+    Tagged,
+    classify_batch,
+)
 from core.llm.errors import OffSchemaError, OutputTruncatedError
 from core.models.ingest import IncomingChunk
 
@@ -18,6 +23,7 @@ CLASSIFIER_CONFIDENCE = 0.8  # VERIFY: a fixed placeholder, not a measurement (d
 FAILED = "enrichment_failed: classifier"  # the reply was not valid for the schema
 SKIPPED = "enrichment_failed: classifier_row_skipped"  # valid reply, no usable answer for this row
 TRUNCATED = "enrichment_failed: classifier_output_truncated"  # cut off at max_tokens
+OVERSIZED = "enrichment_failed: classifier_reply_oversized"  # more tags than rows
 
 log = structlog.get_logger()
 
@@ -44,8 +50,14 @@ ASK_AGAIN = (
 )
 
 
+def _reason(exc: OffSchemaError) -> str:
+    if isinstance(exc, OutputTruncatedError):
+        return TRUNCATED
+    return OVERSIZED if isinstance(exc, OversizedReplyError) else FAILED
+
+
 async def _classify(
-    env: Env, chunks: list[IncomingChunk], again: int = ASK_AGAIN
+    env: Env, chunks: list[IncomingChunk], again: int = ASK_AGAIN, retry_whole: bool = False
 ) -> list[Tagged | str]:
     """A batch the model answered off-schema is retried once in halves; a single row that still
     fails is undetermined. A row the model skipped is asked again on its own, up to ASK_AGAIN times.
@@ -53,8 +65,10 @@ async def _classify(
     try:
         tags: list[Tagged | str | None] = list(await classify_batch(env.gateway, chunks, env.scope))
     except OffSchemaError as exc:
+        if retry_whole:  # a runaway reply is random: one more whole call is cheaper than halving
+            return await _classify(env, chunks, again)
         if len(chunks) == 1:
-            return [TRUNCATED if isinstance(exc, OutputTruncatedError) else FAILED]
+            return [_reason(exc)]
         mid = len(chunks) // 2
         return await _classify(env, chunks[:mid], again) + await _classify(env, chunks[mid:], again)
     missing = [i for i, t in enumerate(tags) if t is None]
@@ -102,7 +116,7 @@ async def enrich_all(
     t0 = time.monotonic()
     for start in range(0, len(ready), env.batch_size):
         part = ready[start : start + env.batch_size]
-        tags = await _classify(env, [out[i] for i in part])
+        tags = await _classify(env, [out[i] for i in part], retry_whole=True)
         log.info(
             "enrich.classify",
             state="batch",
