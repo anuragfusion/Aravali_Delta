@@ -22,7 +22,12 @@ from pydantic import BaseModel, ValidationError
 from core.config.catalog import BYO_TASKS
 from core.config.settings import Settings
 from core.config.tasks import Task
-from core.llm.errors import EmbeddingDimensionError, GatewayError, OffSchemaError
+from core.llm.errors import (
+    EmbeddingDimensionError,
+    GatewayError,
+    OffSchemaError,
+    OutputTruncatedError,
+)
 from core.models.context import GLOBAL, CallScope
 from core.models.ids import uuid7
 from core.models.spend import SpendRecord
@@ -162,6 +167,8 @@ class LlmGateway:
             body["max_tokens"] = self._s.vision_max_tokens
         data, resp = await self._post(task, "/v1/chat/completions", body, scope)
         await self._record(task, data, resp, scope)
+        if (data.get("choices") or [{}])[0].get("finish_reason") == "length":
+            raise OutputTruncatedError(f"{task} reply was cut off at the token limit")
         try:
             return schema.model_validate_json(_unfence(data["choices"][0]["message"]["content"]))
         except (ValidationError, KeyError, IndexError, TypeError) as exc:

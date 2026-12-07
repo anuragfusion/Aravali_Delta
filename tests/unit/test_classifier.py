@@ -8,9 +8,9 @@ import pytest
 from pydantic import ValidationError
 
 from core.enrichment.reference import Context, Reference
-from core.enrichment.run import FAILED, Env, KnownHashes, enrich_all
+from core.enrichment.run import FAILED, SKIPPED, TRUNCATED, Env, KnownHashes, enrich_all
 from core.enrichment.tier3_classifier import ChunkTag, TagBatch, _payload
-from core.llm.errors import GatewayError, OffSchemaError
+from core.llm.errors import GatewayError, OffSchemaError, OutputTruncatedError
 from core.models.ingest import IncomingChunk
 from tests.unit.test_jurisdictions import JURS
 
@@ -131,13 +131,13 @@ async def test_an_id_the_model_invented_is_ignored_and_a_row_it_skipped_is_quara
     gw = Fake(answer)
     a, b = await enrich_all(chunks(2), KnownHashes(), env(gw))
     assert a.document_kind == "appetite" and not a.is_quarantined
-    assert b.is_quarantined and b.quarantine_reason == FAILED
+    assert b.is_quarantined and b.quarantine_reason == SKIPPED
 
 
 async def test_two_answers_for_one_row_are_not_trusted() -> None:
     gw = Fake(lambda rows: TagBatch(tags=[tag(0), tag(0, polarity="declined")]))
     (out,) = await enrich_all(chunks(1), KnownHashes(), env(gw))
-    assert out.is_quarantined and out.quarantine_reason == FAILED
+    assert out.is_quarantined and out.quarantine_reason == SKIPPED
 
 
 async def test_an_off_schema_batch_is_retried_in_halves_and_never_coerced() -> None:
@@ -215,4 +215,20 @@ async def test_asking_again_for_skipped_rows_is_bounded() -> None:
     out = await enrich_all(chunks(3), KnownHashes(), env(gw))
     assert len(gw.calls) <= 3  # the first ask and at most two more
     assert out[0].document_kind == "appetite"
-    assert out[1].quarantine_reason == FAILED and out[2].quarantine_reason == FAILED
+    assert out[1].quarantine_reason == SKIPPED and out[2].quarantine_reason == SKIPPED
+
+
+async def test_a_row_whose_reply_was_cut_off_says_so_and_is_not_called_off_schema() -> None:
+    def answer(rows: list[dict[str, Any]]) -> TagBatch:
+        if any("Row 1." in r["text"] for r in rows):
+            raise OutputTruncatedError("classify reply hit max_tokens")
+        return everything_preferred(rows)
+
+    out = await enrich_all(chunks(2), KnownHashes(), env(Fake(answer)))
+    assert out[0].document_kind == "appetite"
+    assert out[1].quarantine_reason == TRUNCATED
+
+
+def test_the_three_classifier_failures_have_three_different_reasons() -> None:
+    assert len({FAILED, SKIPPED, TRUNCATED}) == 3
+    assert all(r.startswith("enrichment_failed: classifier") for r in (FAILED, SKIPPED, TRUNCATED))
