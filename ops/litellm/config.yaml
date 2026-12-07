@@ -28,13 +28,15 @@ model_list:
       model: bedrock/us.anthropic.claude-haiku-4-5-20251001-v1:0
       aws_region_name: os.environ/AWS_REGION
 
+  # ADR 0032. Not nemotron-nano: it answered 1 of 20 rows. Not nemotron-super as a fallback: right
+  # answers but 3,246 tokens a call, past the 30 s Bedrock silence limit.
   - model_name: classify
     litellm_params:
-      model: bedrock/nvidia.nemotron-nano-3-30b
+      model: bedrock/moonshotai.kimi-k2.5
       aws_region_name: os.environ/AWS_REGION
   - model_name: classify-fallback
     litellm_params:
-      model: bedrock/nvidia.nemotron-super-3-120b
+      model: bedrock/us.anthropic.claude-haiku-4-5-20251001-v1:0
       aws_region_name: os.environ/AWS_REGION
 
   # BAKE-OFF (dev only, ops/model_bakeoff.py): one alias per candidate, NO fallbacks, so a failure
