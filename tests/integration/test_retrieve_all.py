@@ -249,7 +249,32 @@ async def test_the_token_is_keyed_with_a_server_secret_so_it_cannot_be_ground_ba
         deps.engine,
         deps.gateway,
         deps.settings.model_copy(
-            update={"jwt_secret": SecretStr("another-secret-value-123456789012")}
+            update={"cache_token_secret": SecretStr("another-secret-value-123456789012")}
         ),
     )
     assert (await go(other, w.t["a"], r)).resolved.cache_token != t1
+
+
+async def test_rotating_the_jwt_secret_does_not_move_the_cache_token(
+    engines: Any, settings: Settings
+) -> None:
+    # a security control (JWT rotation) must never be postponed because it would flush every cache
+    from pydantic import SecretStr
+
+    w, deps, label = await setup(engines, settings)
+    r = ask(label, jurisdictions=("US-TX",), carrier_ids=(w.carrier,))
+    t1 = (await go(deps, w.t["a"], r)).resolved.cache_token
+    rotated = deps.settings.model_copy(
+        update={"jwt_secret": SecretStr("a-rotated-jwt-secret-0123456789abcdef")}
+    )
+    assert (
+        await go(RetrievalDeps(deps.engine, deps.gateway, rotated), w.t["a"], r)
+    ).resolved.cache_token == t1
+
+
+async def test_without_its_own_secret_the_token_is_refused_not_unkeyed(
+    engines: Any, settings: Settings
+) -> None:
+    w, deps, label = await setup(engines, settings, cache_token_secret=None)
+    with pytest.raises(RuntimeError, match="cache_token_secret"):
+        await go(deps, w.t["a"], ask(label, jurisdictions=("US-TX",), carrier_ids=(w.carrier,)))

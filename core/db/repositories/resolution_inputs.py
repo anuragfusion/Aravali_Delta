@@ -213,6 +213,7 @@ async def fetch_epochs(
     """The corpus epochs of the scopes a request read: structural GLOBAL, the tenant's own, each carrier
     read, and every GLOBAL carrier when the chunk search was not narrowed to named carriers (it could
     return any of them, so any republish must move the token)."""
+    await require_request_role(session)
     keys = ["GLOBAL:*", tenant_id, *(f"GLOBAL:{c}" for c in carriers)]
     rows = await session.execute(
         text(
