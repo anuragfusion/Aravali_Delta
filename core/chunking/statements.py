@@ -20,11 +20,16 @@ def _meaning(m: Matrix, mark: Mark) -> str:
 QUALIFIERS = ("except", "excluding")
 
 
-def _row_label(r: Row) -> str:
+def qualified_label(section: str, label: str) -> str:
     """The class a row stands for. 'except Pipeline Operations' means nothing without the segment it
-    qualifies, so only then is the segment part of the label; an ordinary label is left as it is."""
-    first = r.label.split(" ", 1)[0].lower().rstrip(":,")
-    return f"{r.section} {r.label}" if r.section and first in QUALIFIERS else r.label
+    qualifies, so only then is the segment part of the label; an ordinary label is left as it is.
+    The vision reader (ADR 0038) calls this too, so both readers give one string."""
+    first = label.split(" ", 1)[0].lower().rstrip(":,")
+    return f"{section} {label}" if section and first in QUALIFIERS else label
+
+
+def _row_label(r: Row) -> str:
+    return qualified_label(r.section, r.label)
 
 
 def _text(m: Matrix, row: int, col: int, meaning: str, mods: tuple[str, ...]) -> str:
