@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from datetime import date
 from uuid import UUID
 
-from core.db import AsyncEngine, tenant_session
+from core.db import AsyncEngine, AsyncSession, tenant_session
 from core.db.repositories import resolution_inputs as q
 from core.models.context import TenantContext
 from core.models.resolution import Bundle
@@ -15,11 +15,12 @@ from core.resolution.multistate import choose_jurisdictions
 
 @dataclass(frozen=True)
 class AssembleRequest:
-    carrier_ids: tuple[UUID, ...]
+    carrier_ids: tuple[UUID, ...]  # empty: the carriers with rows for the class, cut at `cap`
     jurisdictions: tuple[str, ...]  # empty: the tenant's licensed set, and the bundle says so
-    lob_code: str
+    lob_code: str | None  # None: every line, resolved one by one
     class_label: str | None
     as_of: date | None = None
+    cap: int | None = None  # settings.max_resolved_carriers; needed when carriers are discovered
 
 
 # VERIFY: `paper` is not assembled: no producer fills carrier_jurisdiction_status.admitted, so placement
@@ -31,9 +32,13 @@ async def assemble(engine: AsyncEngine, ctx: TenantContext, req: AssembleRequest
         juris, basis = choose_jurisdictions(
             req.jurisdictions, await q.fetch_licensed_jurisdictions(s, on)
         )
-        if not juris or not req.carrier_ids:
-            return Bundle(juris, basis, (), (), (), (), ())  # empty in, empty out
-        cars = req.carrier_ids
+        cars, matched = req.carrier_ids, None
+        if not cars and req.class_label and juris:
+            if req.cap is None:
+                raise ValueError("a cap is needed to discover carriers")
+            cars, matched = await _discover(s, req, juris, on)
+        if not juris or not cars:
+            return Bundle(juris, basis, (), (), (), (), (), tuple(map(str, cars)), matched)
         return Bundle(
             juris, basis,
             tuple(await q.fetch_statements(s, cars, juris, req.lob_code, req.class_label, on)),
@@ -41,4 +46,14 @@ async def assemble(engine: AsyncEngine, ctx: TenantContext, req: AssembleRequest
             tuple(await q.fetch_licences(s, juris)),
             tuple(await q.fetch_appointments(s, cars, juris)),
             tuple(await q.fetch_chunk_scopes(s, cars)),
+            tuple(map(str, cars)), matched,
         )  # fmt: skip
+
+
+async def _discover(
+    s: AsyncSession, req: AssembleRequest, juris: tuple[str, ...], on: date
+) -> tuple[tuple[UUID, ...], int]:
+    got, matched = await q.fetch_carriers_for_class(
+        s, str(req.class_label), juris, on, int(req.cap or 0)
+    )
+    return tuple(got), matched
