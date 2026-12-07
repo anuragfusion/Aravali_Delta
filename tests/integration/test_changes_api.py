@@ -217,3 +217,16 @@ async def test_a_change_with_unknown_jurisdiction_carries_its_mode_and_no_codes(
         ADMIN.format("GLOBAL"), params={"since": T1.isoformat()}, headers=svc()
     )
     assert by_label(adm.json()["items"], label)[0]["jurisdiction_mode"] == "unknown"
+
+
+async def test_every_change_says_placement_was_not_evaluated(env: Any) -> None:
+    """Invariant 13: a change is not placement. Without the marker a producer reads 'carrier X now
+    writes roofing' as a market and sends a submission nobody checked for licence or appointment."""
+    label = fresh_label()
+    await make_change(env, "g", label=label, before="declined", after="target", at=T2)
+    agency_r = await get_changes(env, tok(env))
+    base = {"since": T1.isoformat(), "carrier_ids": str(env["w"].carrier)}
+    admin_r = await env["http"].get(ADMIN.format("GLOBAL"), params=base, headers=svc())
+    for r in (agency_r, admin_r):
+        (c,) = by_label(r.json()["items"], label)
+        assert c["placement"] == {"status": "not_evaluated", "reason": "outside_resolution"}
