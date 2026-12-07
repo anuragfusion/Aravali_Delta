@@ -152,6 +152,10 @@ asked state itself outranks it. It exists only for a positive appetite (`target`
 decline and says nothing about it, and calling it `not_written` would be a false no. The per-state rows
 of one expression are one carve-out, never a tie. A carve-out is an answer, never a gap.
 
+The decline's exception is still shown: `FactVerdict.context` carries the expression ("declines this class
+everywhere except TX") with no verdict, so the producer can ask the carrier. We do not infer; we do not hide
+evidence (owner ruling 2026-12-07).
+
 ## Gaps
 
 A gap is a first-class output. "No appetite established for US-WY" is the

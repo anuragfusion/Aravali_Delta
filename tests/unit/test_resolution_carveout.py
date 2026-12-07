@@ -96,3 +96,31 @@ def test_another_carrier_line_or_class_does_not_carve_out():
 
 def test_a_statement_with_no_exclusions_is_unchanged():
     assert resolve_fact(KEY, [st("plain", "target")]).state == "decided"
+
+
+# --- a decline's exception is shown as context, never as a verdict (owner ruling 2026-12-07) -----------
+
+
+def test_a_decline_exception_is_surfaced_as_context_without_a_verdict():
+    row = blocked("the-row", value="declined")
+    v = resolve_fact(KEY, [row])
+    assert (v.state, v.winner) == ("not_established", None)  # inference is not a statement
+    assert [c.statement_id for c in v.context] == ["the-row"]  # but the evidence is not hidden
+
+
+def test_the_context_rides_along_when_another_row_decides():
+    other = st("explicit", "target")
+    v = resolve_fact(KEY, [blocked("the-row", value="declined"), other])
+    assert (v.state, v.winner.statement_id) == ("decided", "explicit")
+    assert [c.statement_id for c in v.context] == ["the-row"]
+
+
+def test_expanded_rows_of_one_decline_exception_are_one_context_entry():
+    rows = [expanded("a", "US-OK", "declined"), expanded("b", "US-CA", "declined")]
+    assert len(resolve_fact(KEY, rows).context) == 1
+
+
+def test_no_context_for_a_state_the_decline_does_not_except_or_for_a_positive_carve_out():
+    ok = KEY.__class__(KEY.carrier_id, "US-OK", KEY.lob_code, KEY.class_label)
+    assert resolve_fact(ok, [blocked(value="declined")]).context == ()
+    assert resolve_fact(KEY, [blocked(value="target")]).context == ()  # that one is the verdict

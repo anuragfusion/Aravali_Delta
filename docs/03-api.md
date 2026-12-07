@@ -63,7 +63,8 @@ Response:
       "fact":           {"verdict":"writes|declines|restricted|not_written|not_applicable|not_established|unresolved",
                          "winner":"chunk_id|row_id|null",
                          "basis":["chunk_id"], "reason":"…",
-                         "flags":["applicability_conflict"]},
+                         "flags":["applicability_conflict"],
+                         "context":["chunk_id|row_id"]},   // evidence that is no verdict (a decline's exception)
       "recommendation": {"verdict":"submit|do_not_submit|prefer|no_rule|unresolved",
                          "rules":["sop_rule_id"], "reason":"…"},
       "placement":      {"licence":"held|lapsed|not_held|not_recorded",

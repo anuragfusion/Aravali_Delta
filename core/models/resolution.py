@@ -71,6 +71,7 @@ class FactVerdict:
     losers: tuple[Loser, ...]
     tied: tuple[Statement, ...]
     flags: tuple[str, ...] = ()
+    context: tuple[Statement, ...] = ()  # evidence that is no verdict: a decline's exception
 
 
 @dataclass(frozen=True)

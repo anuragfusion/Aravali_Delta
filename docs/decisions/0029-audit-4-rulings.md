@@ -90,7 +90,8 @@ come separately, tests first.
     Built (2026-12-07): verdict `not_written` in `core/resolution/jurisdiction.py` `carve_outs`, tests in
     `tests/unit/test_resolution_carveout.py`. One reading the ruling did not spell out: a carve-out of a
     DECLINE ("declined in all states except TX") says nothing about TX, because the exception is outside
-    the decline; "not written" there would be a false no.
+    the decline; "not written" there would be a false no. **Confirmed by the owner (2026-12-07)**, with one addition: the
+    expression is surfaced as `context` on the verdict, with no verdict of its own.
 19. **Phase F is code-complete and gate-incomplete.** Engineering and architecture gates pass; the
     domain gate needs the probe harness (E2), which waits on the owner's held-back questions. The
     three-gate rule bends here on purpose and PLAN.md says so. Phase G depends on F's code, which passes
