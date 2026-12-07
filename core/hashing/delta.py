@@ -13,6 +13,13 @@ from core.models.ingest import Delta, DeltaConfig, HaltForReview, IncomingChunk,
 def compute_delta(
     live: Sequence[LiveChunk], incoming: Sequence[IncomingChunk], cfg: DeltaConfig
 ) -> Delta:
+    delta = diff_chunks(live, incoming)
+    _check_halt(delta, len(live), cfg)
+    return delta
+
+
+def diff_chunks(live: Sequence[LiveChunk], incoming: Sequence[IncomingChunk]) -> Delta:
+    """The three-way diff alone, with no halt check: what a read-only re-derivation needs."""
     by_hash: dict[str, list[LiveChunk]] = defaultdict(list)
     for chunk in live:
         by_hash[chunk.chunk_hash].append(chunk)
@@ -35,9 +42,7 @@ def compute_delta(
         else:
             replaced.append((old, new))
 
-    delta = Delta(tuple(to_embed), tuple(touched), tuple(replaced), tuple(leftover.values()))
-    _check_halt(delta, len(live), cfg)
-    return delta
+    return Delta(tuple(to_embed), tuple(touched), tuple(replaced), tuple(leftover.values()))
 
 
 def _check_halt(delta: Delta, live_count: int, cfg: DeltaConfig) -> None:
@@ -53,8 +58,8 @@ def _check_halt(delta: Delta, live_count: int, cfg: DeltaConfig) -> None:
             f"every one of {live_count} live chunks is absent from the new document",
             delta.counts() | {"live": live_count},
         )
-    if live_count < cfg.halt_min_live_chunks:
-        return
+    if cfg.override_halt or live_count < cfg.halt_min_live_chunks:
+        return  # a release lifts ONLY this fraction check
     changed = len(delta.replaced) + len(delta.absent)
     if changed / live_count > cfg.halt_fraction:
         raise HaltForReview(

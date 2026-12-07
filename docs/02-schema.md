@@ -369,7 +369,12 @@ synonym_of / related_to / excludes / typically_requires), `confidence`,
 `ingestion_runs` (run id, source, scope, tenant, `source_object_key TEXT NOT NULL` —
 where the run's document bytes are in the object store, so a halted run says where its
 input was; parser and normaliser versions, outcome, `halt_reason`, `proposed_diff` JSONB;
-`outcome = 'error'` records a refused or failed run with a reason code in `halt_reason`),
+`outcome = 'error'` records a refused or failed run with a reason code in `halt_reason`;
+`reviewed_by`, `reviewed_at`, `review_decision` ('approved' | 'rejected', only on a `halted` run, written by
+UPDATEd by the service role alone: migration 0026; `mode` 'normal' | 'rebaseline' | 'release' and `release_of`, the halted
+run a release run lifts, at most one per halted run: migration 0027; a BEFORE INSERT trigger refuses a
+row born reviewed and a release run whose target is not an approved halted run: migration 0028; a failed
+release is retried by reviving the same release row, never a second insert),
 `crawl_attempts` (source, status, etag, bytes, started, finished),
 `query_traces`, `llm_spend`, `virtual_keys`,
 `captured_interactions` (including `scope`), `feedback_events`, `audit_log`,

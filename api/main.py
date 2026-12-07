@@ -9,9 +9,22 @@ import httpx
 from fastapi import FastAPI, Request, Response
 from fastapi.staticfiles import StaticFiles
 
+from api import errors_ingest, errors_read, errors_release
 from api.auth.jwks import JwksCache
 from api.errors import register_error_handlers
-from api.routes import health, models, retrieve, review, tenants
+from api.queue import build_enqueuer
+from api.routes import (
+    changes,
+    documents,
+    health,
+    ingest,
+    jobs,
+    models,
+    release,
+    retrieve,
+    review,
+    tenants,
+)
 from core.config.catalog import load_catalog
 from core.config.settings import DbRole, Settings, get_settings
 from core.db import AsyncEngine, create_engine
@@ -40,6 +53,8 @@ def _wire_state(
     app.state.service_engine = create_engine(settings, DbRole.SERVICE)
     app.state.onboard = build_onboard_ports(settings, http)
     app.state.offboard = build_ports(settings, http)
+    app.state.objects = app.state.offboard.objects  # one object store; a test swaps it
+    app.state.enqueue = build_enqueuer(settings)  # (run_id, queue); a test swaps it
     app.state.settings = settings
     app.state.http = http
     app.state.jwks = JwksCache(
@@ -72,7 +87,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(review.router)
     app.include_router(retrieve.router)
     app.include_router(tenants.router)
+    for r in (ingest, documents, jobs, changes, release):
+        app.include_router(r.router)
     register_error_handlers(app)
+    errors_ingest.register(app)
+    errors_read.register(app)
+    errors_release.register(app)
     app.mount("/ui", StaticFiles(directory=STATIC_DIR, html=True), name="ui")
 
     @app.middleware("http")

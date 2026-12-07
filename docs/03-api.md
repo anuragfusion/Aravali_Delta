@@ -153,10 +153,27 @@ crawled inside its expected window.
 
 `POST /v1/tenants` (`{id, name, country}`; 201, 409 for an existing or retired id) and
 `DELETE /v1/tenants/{id}` (`{confirm_id}` repeating the id; returns the per-store receipt) take a **service**
-token only (ADR 0034). Endpoints for documents, jobs, changes, the
-review queue and the GLOBAL ingestion trigger are required by Phase G and H and
-are specified in those phases (`PLAN.md`); they need a service-role JWT and are
-never reachable with an agency token.
+token only (ADR 0034).
+
+**Phase G2 endpoints (ADR 0037).** Invariant 18: an agency token's tenant comes only from the JWT; a
+service token narrows its global scope to one tenant by a **path segment** only, never body, header
+or query.
+
+| Endpoint | Token | Notes |
+|---|---|---|
+| `GET /v1/documents?carrier_ids=&cursor=` | agency | own tenant + GLOBAL, RLS-scoped; a tenant in query/header is 403 |
+| `GET /v1/changes?since=&cursor=` | agency | live, confirmed `appetite_rows` only (a level-2 row appears once confirmed); `since` is ISO 8601, exclusive, required (bare epoch is 400); each change carries `jurisdiction_mode`, so a null `jurisdiction_code` is never "all states" |
+| `GET /v1/admin/tenants/{tenant_id}/documents`, `…/changes` | service | the same reads, narrowed to the tenant in the path (`GLOBAL` allowed) |
+| `GET /v1/jobs`, `GET /v1/jobs/{run_id}` | service | a halted run's detail re-derives a chunk-level diff sample (20 retired/added/replaced, 200-char previews) from the SAME stored bytes; bytes gone is 410, never a fresh fetch |
+| `POST /v1/jobs/{run_id}/release` `{decision: approve\|reject, note}` | fbspl_reviewer | approve: 202 `{release_run_id}`; reject: 200, source back to `active`. 404 unknown, 409 `not_decidable` / `drift`, 410 `bytes_gone`. Both decisions write `audit_log` |
+| `POST /v1/ingest/global` `{source_id}` or `{url, carrier_id}` + `pdf_base64` | service | 202 `{run_id, source_id}`; server-generated object key. 413 too large, 422 not a PDF / too many pages, 404 unknown source or carrier, 409 `source_busy` or `carrier_mismatch` (the URL is registered to another carrier), 503 enqueue failed (the run is closed `error`) |
+
+A halted run is decidable only when it has a `proposed_diff`, its source is still `halted`, it is the
+latest such run for the source, and it is undecided or its release run failed. A release run applies
+only the diff the reviewer approved: its counts and parser/normaliser versions are compared with the
+halted run's, and any difference ends it `halted: release_drift` with nothing stored. It skips the 30%
+halt only; the every-chunk-absent halt still applies. A failed release is retried by approving again,
+which revives the same release row.
 
 **What `resolution` does when a request is incomplete (ADR 0029, owner rulings 2026-12-07):**
 - No `class_label`: resolution is skipped (`skipped: "no_class_label"`), the chunks still come back.

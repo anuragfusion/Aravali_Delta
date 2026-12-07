@@ -118,8 +118,11 @@ silent in production.
     any submission-derived filters are tenant data too.
 17. **A NULL reference value is never read as false.** A missing
     `jurisdiction_line_rules` row is the same as NULL: expansion does not happen.
-18. **`tenant_id` comes only from the validated JWT claim** and is in no request
-    schema. A body, header or query parameter naming a tenant is a 403.
+18. **A caller can never widen its own scope.** On an agency token `tenant_id`
+    comes only from the validated JWT claim and is in no request schema; a body,
+    header or query parameter naming a tenant is a 403. A service token may
+    *narrow* its global scope to one tenant, by a path segment only
+    (`/v1/admin/tenants/{tenant_id}/…`), never by body, header or query.
 19. **Authority is resolved on two axes** (fact, recommendation). `agency_sop`
     never appears on a fact table. Level-2 content is quarantined until a human
     confirms it.

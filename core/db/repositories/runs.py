@@ -49,11 +49,17 @@ async def fetch_run_input(session: AsyncSession, run_id: UUID) -> RunInput | Non
     """What a run says about its own input. Read under the run's scope, after the scope check."""
     row = (
         await session.execute(
-            text("SELECT source_id, source_object_key, mode FROM ingestion_runs WHERE run_id = :r"),
+            text(
+                "SELECT source_id, source_object_key, mode, release_of FROM ingestion_runs WHERE run_id = :r"
+            ),
             {"r": run_id},
         )
     ).first()
-    return None if row is None else RunInput(row.source_id, row.source_object_key, row.mode)
+    return (
+        None
+        if row is None
+        else RunInput(row.source_id, row.source_object_key, row.mode, row.release_of)
+    )
 
 
 async def fetch_run_scope(session: AsyncSession, run_id: UUID) -> RunScope | None:
@@ -100,3 +106,15 @@ async def touch_run_error(session: AsyncSession, run_id: UUID, reason: str) -> N
         ),
         {"id": run_id, "r": reason},
     )
+
+
+async def fetch_open_run(session: AsyncSession, source_id: UUID) -> UUID | None:
+    """The run still working on this source (pending, unfinished); errored runs do not count."""
+    found = await session.scalar(
+        text(
+            "SELECT run_id FROM ingestion_runs WHERE source_id = :s AND outcome = 'pending' "
+            "AND finished_at IS NULL LIMIT 1"
+        ),
+        {"s": source_id},
+    )
+    return None if found is None else UUID(str(found))

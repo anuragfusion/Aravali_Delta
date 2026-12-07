@@ -41,4 +41,30 @@ class RunInput:
 
     source_id: UUID | None
     object_key: str
-    mode: str  # 'normal' | 'rebaseline'
+    mode: str  # 'normal' | 'rebaseline' | 'release'
+    release_of: UUID | None = None
+
+
+@dataclass(frozen=True)
+class GlobalRunRequest:
+    """A service call to ingest one PDF as GLOBAL carrier content: an existing source, or a new
+    (url, carrier). No tenant, no object key: the server decides both."""
+
+    pdf: bytes
+    source_id: UUID | None = None
+    url: str | None = None
+    carrier_id: UUID | None = None
+
+
+@dataclass(frozen=True)
+class StartedRun:
+    run_id: UUID
+    source_id: UUID
+
+
+class TriggerError(RuntimeError):
+    """A trigger refused. `code` picks the HTTP status in api/; the message never holds content."""
+
+    def __init__(self, code: str, message: str) -> None:
+        super().__init__(message)
+        self.code = code
