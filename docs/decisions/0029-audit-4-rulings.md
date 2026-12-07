@@ -47,13 +47,25 @@ come separately, tests first.
     says nothing about the excluded part: that part is `unknown` unless another row speaks. (A state
     carve-out, "all states except TX", is a different question and stays open.)
 
+11. **Specificity is one fixed order (2026-12-07).** jurisdiction > class > LOB > program, in a named
+    constant. Texas LOB-level beats national class-level for Texas roofing: a state carve-out exists
+    for that. Program is last because it scopes the product and does not sharpen the answer. This is a
+    domain assumption (verify.md), not a derivation.
+12. **`not_applicable` joins steps 1, 2 and 4, not step 3.** Only restrictiveness cannot compare it, so
+    if that is all that is left the result is `unresolved`, with both returned. Terminal only when it is
+    the lone statement. Same level, appetite and `not_applicable` together: `applicability_conflict`
+    flag, always.
+13. **Ambiguity shows more, never less.** A false no is never reported by anyone (the producer does not
+    submit); a false yes is caught when they call the carrier. Where a rule is ambiguous (band ends are
+    inclusive), pick the reading that keeps the carrier visible.
+
 ## Done and still to do
 
 - Done: `fetch_structured` and `fetch_live_appetite` honour `as_of` (default today; a date nobody
   stated is no limit; both ends of a window are valid).
 - `lob_codes` on the chunk in enrichment; the LOB filter in `core/retrieval` after that.
 - Refuse a non-empty `class_codes`.
-- Resolution: `not_applicable` as a terminal verdict (open: the owner has not ruled on it), and a
-  decision whether an exclusion surfaces as "not written" (open).
+- Resolution F1 (authority, jurisdiction order, gaps, placement, fit) is built. Open: whether an
+  exclusion surfaces as "not written".
 - Still unanswered from the audit: `app.tenant_id` is a setting any API session can change (the real
   boundary is `tenant_session` alone), and `answer_structured` has no `include_global`.

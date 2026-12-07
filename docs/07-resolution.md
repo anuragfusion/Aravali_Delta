@@ -85,9 +85,13 @@ difference:
 1. **Recency.** More recent `effective_date` wins, at day precision. A date
    stated only as a month or year is compared at that coarser precision and
    counts as equal to any date inside it.
-2. **Specificity**, when dates are equal. Program beats entity; jurisdiction-
-   specific beats national; class beats LOB. (Appetite attaches to entity or
-   program, never group.)
+2. **Specificity**, when dates are equal. One fixed order, compared left to right:
+   jurisdiction-specific beats national; then class beats LOB-level; then LOB-given beats
+   LOB-less; then program beats entity. It lives in one named constant
+   (`SPECIFICITY_ORDER` in `core/resolution/jurisdiction.py`). A program says which
+   product, not how exact the answer is, so it is last. (Appetite attaches to entity or program,
+   never group.) A tie here is never left for later: statements that differ in scope always have an
+   order.
 
    **Until `verify.md` settles the recency-vs-specificity question, if step 1
    and step 2 would pick different winners, return both as `unresolved` and do
@@ -125,10 +129,14 @@ manager before Phase F.
 
 ## `not_applicable` and exclusions
 
-`not_applicable` is off the restrictiveness scale: it never competes within a level and is returned as
-found, with its own display. Between levels, authority still applies (a level-2 statement beats a
-published `not_applicable` for this agency). It is never rendered as `unknown` or a gap: the carrier said
-something.
+`not_applicable` is off the restrictiveness scale. It takes part in step 1 (recency), step 2
+(specificity) and step 4 (confidence); **step 3 cannot compare it**, so when step 3 is all that is left
+the result is `unresolved` with both returned and the flag `applicability_conflict`. Between levels,
+authority still applies (a level-2 statement beats a published `not_applicable` for this agency). It
+is terminal only when it stands alone: a lone `not_applicable` is the verdict. It is never rendered as
+`unknown` or a gap: the carrier said something. Whenever one level holds both a `not_applicable` and an
+appetite for the same subject key, `applicability_conflict` is raised even if recency decided: it is
+a data-quality signal. (ADR 0029, owner ruling 2026-12-07.)
 
 An explicit ineligible list is `declined`. A restriction written inside a label ("except Pipeline
 Operations") narrows what that row covers and says nothing about the excluded part, which stays

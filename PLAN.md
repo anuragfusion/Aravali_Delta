@@ -428,6 +428,10 @@ the query, or filling a gap. Resolution stays deterministic code either way.
 - Two-state submission: per-state results plus the intersection; a licence gap
   in one state does not suppress the other.
 
+**Status:** F1 built (models, `authority.py`, `jurisdiction.py`, `gaps.py`, `placement.py`,
+`fit.py`; pure, unit-tested). F2 open: `sop.py`, `multistate.py`, `core/assemble.py`, the exact-key
+DB queries, and the three gates.
+
 **Done when** no resolution decision anywhere depends on a prompt.
 
 ---

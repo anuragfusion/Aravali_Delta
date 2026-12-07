@@ -1,0 +1,145 @@
+"""Typed inputs and outputs of core/resolution (docs/07). Pure data: no IO, no ORM.
+
+`value` of a Statement is an appetite (target..declined, not_applicable, unknown) or a status
+(active, restricted, withdrawn, not_filed, unknown), told apart by `axis`."""
+
+from collections.abc import Mapping
+from dataclasses import dataclass
+from datetime import date
+from decimal import Decimal
+from typing import Literal
+
+Outcome = Literal["a", "b", "tie", "conflict"]
+
+
+@dataclass(frozen=True)
+class SubjectKey:
+    carrier_id: str
+    jurisdiction: str
+    lob_code: str
+    class_label: str | None
+
+
+@dataclass(frozen=True)
+class Statement:
+    """One fact-axis statement. `coverage` keeps "national" apart from "scope unknown": an
+    `unresolved` statement never applies to a state (invariant 2)."""
+
+    statement_id: str
+    carrier_id: str
+    axis: str  # appetite | status
+    value: str
+    authority_type: str  # carrier_to_agency | carrier_published; agency_sop is refused
+    coverage: str  # state | national | unresolved
+    jurisdiction: str | None
+    lob_code: str | None
+    class_label: str | None
+    program: str | None = None
+    effective_date: date | None = None
+    date_precision: str = "day"  # day | month | year
+    date_is_inferred: bool = False
+    hedged: bool = False
+    confidence: float | None = None
+    confidence_method: str | None = None
+
+
+@dataclass(frozen=True)
+class Comparison:
+    outcome: Outcome  # "conflict": recency and specificity pick different winners
+    step: str  # the step that decided, or "" for a tie
+
+
+@dataclass(frozen=True)
+class Loser:
+    statement: Statement
+    reason: str  # recency | specificity | restrictiveness | confidence | authority | no_information
+
+
+@dataclass(frozen=True)
+class LevelResult:
+    winner: Statement | None
+    tied: tuple[Statement, ...]  # unresolved: none of these beat the others
+    losers: tuple[Loser, ...]
+    flags: tuple[str, ...] = ()  # applicability_conflict: a data-quality signal
+
+
+@dataclass(frozen=True)
+class FactVerdict:
+    state: str  # decided | unresolved | not_applicable | not_established
+    winner: Statement | None
+    losers: tuple[Loser, ...]
+    tied: tuple[Statement, ...]
+    flags: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
+class ChunkScope:
+    """A live chunk found by exact metadata match: only where it applies, never its text."""
+
+    chunk_id: str
+    coverage: str  # state | national | unresolved
+    jurisdictions: tuple[str, ...]
+
+
+@dataclass(frozen=True)
+class Gap:
+    code: str  # no_appetite_established | scope_unresolved
+    key: SubjectKey
+
+
+@dataclass(frozen=True)
+class Licence:
+    jurisdiction: str
+    loa_codes: tuple[str, ...] | None
+    surplus_lines: bool | None
+    effective_from: date
+    effective_to: date | None
+
+
+@dataclass(frozen=True)
+class Appointment:
+    carrier_id: str
+    jurisdiction: str | None
+    appointment_type: str
+    effective_from: date
+    effective_to: date | None
+
+
+@dataclass(frozen=True)
+class Placement:
+    """Three fields, never one: licence, appointment, line of authority (invariant 13).
+    held | lapsed | not_held | not_recorded. A missing record is not_recorded, never not_held."""
+
+    licence: str
+    appointment: str
+    loa: str
+    appointment_type: str | None
+    paper: str
+    warnings: tuple[str, ...]
+
+
+@dataclass(frozen=True)
+class Bands:
+    revenue_min: Decimal | None = None
+    revenue_max: Decimal | None = None
+    tiv_min: Decimal | None = None
+    tiv_max: Decimal | None = None
+
+
+@dataclass(frozen=True)
+class Predicate:
+    kind: str
+    operator: str
+    value: Decimal
+    units: str | None
+
+
+@dataclass(frozen=True)
+class Profile:
+    facts: Mapping[str, Decimal | None]
+
+
+@dataclass(frozen=True)
+class Fit:
+    status: str  # fits | outside | not_evaluable
+    reasons: tuple[str, ...]
