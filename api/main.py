@@ -18,8 +18,7 @@ from core.db import AsyncEngine, create_engine
 from core.observability.logging import configure_logging
 from core.observability.otel import setup_tracing
 from core.observability.trace import bind_trace, clear_trace, parse_trace_id
-from core.offboarding_ports import build_ports
-from core.storage.kms import LocalKeyManager
+from core.offboarding_ports import build_onboard_ports, build_ports
 
 TRACE_HEADER = "X-Trace-Id"
 STATIC_DIR = Path(__file__).parent / "static"
@@ -39,7 +38,7 @@ def _wire_state(
     app.state.engine = engine
     # the service role never serves an agency request: only the platform routes below use it
     app.state.service_engine = create_engine(settings, DbRole.SERVICE)
-    app.state.kms = LocalKeyManager()
+    app.state.onboard = build_onboard_ports(settings, http)
     app.state.offboard = build_ports(settings, http)
     app.state.settings = settings
     app.state.http = http

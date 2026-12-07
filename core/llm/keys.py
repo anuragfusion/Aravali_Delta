@@ -9,6 +9,7 @@ from pydantic import SecretStr
 from core.config.settings import Settings
 from core.config.tasks import Task
 from core.llm.errors import GatewayError
+from core.models.offboarding import NewKey
 
 
 @dataclass(frozen=True)
@@ -65,6 +66,10 @@ class GatewayKeys:
     def __init__(self, http: httpx.AsyncClient, settings: Settings) -> None:
         self._http = http
         self._settings = settings
+
+    async def provision_tenant(self, tenant_id: str) -> list[NewKey]:
+        made = await provision_virtual_keys(self._http, self._settings, tenant_id)
+        return [NewKey(k.task.value, k.key.get_secret_value(), k.key_hash) for k in made]
 
     async def revoke_tenant(self, tenant_id: str) -> int:
         await revoke_virtual_keys(self._http, self._settings, tenant_id)

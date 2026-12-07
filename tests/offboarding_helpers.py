@@ -15,6 +15,8 @@ class FakeStores:
     keys_removed: int = 4
     objects_removed: int = 2
     fail_objects_once: bool = False
+    fail_provision: bool = False
+    revoked_after_failure: int = 0
     calls: list[str] = field(default_factory=list)
 
     async def erase_tenant(self, tenant_id: str) -> int:  # the cache
@@ -23,7 +25,22 @@ class FakeStores:
 
     async def revoke_tenant(self, tenant_id: str) -> int:  # the gateway keys
         self.calls.append(f"keys:{tenant_id}")
+        self.revoked_after_failure += 1
         return self.keys_removed
+
+    async def provision_tenant(self, tenant_id: str) -> list[Any]:  # the gateway, at onboarding
+        from core.models.offboarding import NewKey
+
+        self.calls.append(f"provision:{tenant_id}")
+        if self.fail_provision:
+            raise ConnectionError("gateway is down")
+        return [
+            NewKey(t, f"sk-{t}-{tenant_id}", f"hash-{t}-{tenant_id}")
+            for t in ("classify", "extract")
+        ]
+
+    async def create_key(self, tenant_id: str) -> str:  # the KMS
+        return f"key-{tenant_id}"
 
     async def delete_tenant(self, tenant_id: str) -> int:  # the object store
         self.calls.append(f"objects:{tenant_id}")

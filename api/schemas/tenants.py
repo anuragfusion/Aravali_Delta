@@ -3,7 +3,7 @@ token on purpose (a service token carries no tenant); `confirm_id` is not a tena
 
 from pydantic import BaseModel, ConfigDict
 
-from core.models.offboarding import OffboardReceipt
+from core.models.offboarding import NewKey, OffboardReceipt
 
 
 class OnboardIn(BaseModel):
@@ -38,3 +38,16 @@ class OffboardOut(BaseModel):
             tenant_id=r.tenant_id, completed=r.completed,
             stores=[StoreOut(store=s.store, deleted=s.deleted, before=s.before, after=s.after) for s in r.stores],
         )  # fmt: skip
+
+
+class KeyOut(BaseModel):
+    task: str
+    key: str  # shown once: only its hash is stored
+
+
+class OnboardOut(BaseModel):
+    keys: list[KeyOut]
+
+    @classmethod
+    def of(cls, keys: list[NewKey]) -> "OnboardOut":
+        return cls(keys=[KeyOut(task=k.task, key=k.key) for k in keys])
