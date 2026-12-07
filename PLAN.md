@@ -446,11 +446,15 @@ harness (E2: owner's held-back questions). Open: the state carve-out verdict (AD
 
 **Goal:** a tenant cannot reach another tenant's data by any route.
 
-**Status: G1 code-complete, not done (no phase tag yet).** G1 (agency read endpoints): `POST /v1/retrieve`
+**Status: code-complete, domain gate pending (not done), like F.** G1 (agency read endpoints): `POST /v1/retrieve`
 and `GET /v1/carriers/{id}/appetite`, with resolution, carrier discovery under a reported cap, citations,
-a keyed `cache_token` and the every-endpoint isolation test (ADR 0030). One invariant-audit round ran and
-its findings are fixed; a second runs once at the end of G, not inside G1. G2a (auth, ADR 0031) and G2b (tenant onboarding and offboarding, ADR 0034) are built; G2c (documents, jobs, changes) and G2d (GLOBAL ingest trigger) are not.
-Submissions are deferred (no profile producer). Domain gate for G waits on E2 like F.
+a keyed `cache_token` and the every-endpoint isolation test (ADR 0030). G2a (auth, ADR 0031), G2b (tenant
+onboarding and offboarding, ADR 0034), G2c (documents, jobs, changes, release of a halted run) and G2d
+(GLOBAL ingest trigger) are built (ADR 0037). The end-of-G invariant audit and review ran on 2026-12-07; their
+findings are fixed or logged in docs/verify.md. Open: a cross-tenant ops view of operational metadata only.
+Submissions are deferred (no profile producer). The domain gate waits on the held-back probe set: part A
+(abstention cases, from the owner) and part B (real producer questions, from someone who has not seen the
+system).
 
 **Build**
 - `POST /v1/retrieve` per the contract, plus documents, jobs, submissions,
