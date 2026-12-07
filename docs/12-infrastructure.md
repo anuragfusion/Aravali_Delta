@@ -112,3 +112,23 @@ technically awkward, which is the point.
 
 Never in the repo, never in the image, never in a log. `.env` is in
 `.gitignore` and in the Claude deny list.
+
+## Dev stack gotchas (found on the first real-data run, 2026-12-07)
+
+- **`make seed` is not part of `make dev`.** A migrated, unseeded database has empty `jurisdictions` and
+  `lines_of_business`, and the first real ingest dies on a foreign key (`appetite_rows_lob_code_fkey`).
+  No unit or integration test sees this: they insert their own `TEST_LOB`. `/readyz` now answers 503 and
+  names the empty reference tables.
+- **`EMBEDDING_MODEL` is empty in `.env` on purpose** (ADR 0022: a worker refuses to start unless the
+  settings name the model the gateway runs). The gateway runs `ollama/bge-m3`. Set it for the worker and
+  for any script, for example `EMBEDDING_MODEL=ollama/bge-m3 docker compose -f ops/compose.yml --env-file
+  .env up -d worker-global` and `EMBEDDING_MODEL=ollama/bge-m3 uv run python -m ops.real_retrieve ...`.
+- **`CACHE_TOKEN_SECRET`** must be set for `/v1/retrieve` (it keys the cache token); `JWT_ISSUER` and
+  `JWKS_URL` for any authenticated route (ADR 0031).
+- **`worker-global` is a separate container** and is not started by default in every setup. Queued jobs
+  expire in Redis if no worker runs: 26 sources were seeded and left `pending` for three days with nothing
+  alerting. A run still `pending` after its job expired is re-enqueued by hand
+  (`arq` `enqueue_job("ingest_job", run_id, _queue_name="global")`); there is no alert for this yet.
+- **Real-data smoke test:** `uv run python -m ops.real_retrieve "..." --carrier CNA --class-label "..."
+  --state US-TX` runs embed, search, assemble and resolve against the dev DB. `ops.seed_corpus FILE ...`
+  ingests only the named manifest files.
