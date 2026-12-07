@@ -6,6 +6,7 @@ from dataclasses import dataclass, field, replace
 
 from core.chunking import headers as hd
 from core.chunking import rows as rw
+from core.chunking import segments as seg
 from core.chunking.legend import GLYPHS
 from core.chunking.marks import cluster_1d
 from core.models.blocks import BBox, Page, Word
@@ -162,6 +163,8 @@ def build_matrix(
     ext = (lx0, first_x0, n_lo, n_hi, ruled, header_bottom)
     rows = _rows(page, grid, bounds, ext, used)
     rows = _sections(page, rows, (lx0, first_x0), used)
+    if not any(r.section for r in rows):  # a table with headings of its own is left alone
+        rows = seg.apply_segments(rows, seg.segment_bands(page, lx0, rows, used))
     mods, glyph_words = _modifiers(page, grid, legend)
     used += glyph_words
     mark_words = {(m.box, m.symbol) for ms in grid.cells.values() for m in ms if m.symbol}

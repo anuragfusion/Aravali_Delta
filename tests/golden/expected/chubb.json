@@ -3167,6 +3167,69 @@
  ],
  [
   2,
+  "Mining except Coal & Gold Dredging",
+  "Auto",
+  "Limited or No App",
+  []
+ ],
+ [
+  2,
+  "Mining except Coal & Gold Dredging",
+  "Chubb BOP & GL",
+  "Limited or No App",
+  []
+ ],
+ [
+  2,
+  "Mining except Coal & Gold Dredging",
+  "Crime",
+  "Strong Appetite",
+  []
+ ],
+ [
+  2,
+  "Mining except Coal & Gold Dredging",
+  "Cyber; E&O indicated with \"+\"",
+  "Limited or No App",
+  []
+ ],
+ [
+  2,
+  "Mining except Coal & Gold Dredging",
+  "Directors & Officers",
+  "Strong Appetite",
+  []
+ ],
+ [
+  2,
+  "Mining except Coal & Gold Dredging",
+  "Employment Practices",
+  "Strong Appetite",
+  []
+ ],
+ [
+  2,
+  "Mining except Coal & Gold Dredging",
+  "Fiduciary Liability",
+  "Strong Appetite",
+  []
+ ],
+ [
+  2,
+  "Mining except Coal & Gold Dredging",
+  "Umbrella",
+  "Limited or No App",
+  []
+ ],
+ [
+  2,
+  "Mining except Coal & Gold Dredging",
+  "Workers' Comp",
+  "Limited or No App",
+  []
+ ],
+ [
+  2,
   "Motion Picture",
   "Auto",
   "Limited or No App",
@@ -3350,6 +3413,69 @@
  [
   2,
   "Music & Dance",
+  "Workers' Comp",
+  "Limited or No App",
+  []
+ ],
+ [
+  2,
+  "Oil and Gas except Pipeline Operations",
+  "Auto",
+  "Limited or No App",
+  []
+ ],
+ [
+  2,
+  "Oil and Gas except Pipeline Operations",
+  "Chubb BOP & GL",
+  "Limited or No App",
+  []
+ ],
+ [
+  2,
+  "Oil and Gas except Pipeline Operations",
+  "Crime",
+  "Strong Appetite",
+  []
+ ],
+ [
+  2,
+  "Oil and Gas except Pipeline Operations",
+  "Cyber; E&O indicated with \"+\"",
+  "Limited or No App",
+  []
+ ],
+ [
+  2,
+  "Oil and Gas except Pipeline Operations",
+  "Directors & Officers",
+  "Strong Appetite",
+  []
+ ],
+ [
+  2,
+  "Oil and Gas except Pipeline Operations",
+  "Employment Practices",
+  "Strong Appetite",
+  []
+ ],
+ [
+  2,
+  "Oil and Gas except Pipeline Operations",
+  "Fiduciary Liability",
+  "Strong Appetite",
+  []
+ ],
+ [
+  2,
+  "Oil and Gas except Pipeline Operations",
+  "Umbrella",
+  "Limited or No App",
+  []
+ ],
+ [
+  2,
+  "Oil and Gas except Pipeline Operations",
   "Workers' Comp",
   "Limited or No App",
   []
@@ -4045,132 +4171,6 @@
  [
   2,
   "Warehouses",
-  "Workers' Comp",
-  "Limited or No App",
-  []
- ],
- [
-  2,
-  "except Coal & Gold Dredging",
-  "Auto",
-  "Limited or No App",
-  []
- ],
- [
-  2,
-  "except Coal & Gold Dredging",
-  "Chubb BOP & GL",
-  "Limited or No App",
-  []
- ],
- [
-  2,
-  "except Coal & Gold Dredging",
-  "Crime",
-  "Strong Appetite",
-  []
- ],
- [
-  2,
-  "except Coal & Gold Dredging",
-  "Cyber; E&O indicated with \"+\"",
-  "Limited or No App",
-  []
- ],
- [
-  2,
-  "except Coal & Gold Dredging",
-  "Directors & Officers",
-  "Strong Appetite",
-  []
- ],
- [
-  2,
-  "except Coal & Gold Dredging",
-  "Employment Practices",
-  "Strong Appetite",
-  []
- ],
- [
-  2,
-  "except Coal & Gold Dredging",
-  "Fiduciary Liability",
-  "Strong Appetite",
-  []
- ],
- [
-  2,
-  "except Coal & Gold Dredging",
-  "Umbrella",
-  "Limited or No App",
-  []
- ],
- [
-  2,
-  "except Coal & Gold Dredging",
-  "Workers' Comp",
-  "Limited or No App",
-  []
- ],
- [
-  2,
-  "except Pipeline Operations",
-  "Auto",
-  "Limited or No App",
-  []
- ],
- [
-  2,
-  "except Pipeline Operations",
-  "Chubb BOP & GL",
-  "Limited or No App",
-  []
- ],
- [
-  2,
-  "except Pipeline Operations",
-  "Crime",
-  "Strong Appetite",
-  []
- ],
- [
-  2,
-  "except Pipeline Operations",
-  "Cyber; E&O indicated with \"+\"",
-  "Limited or No App",
-  []
- ],
- [
-  2,
-  "except Pipeline Operations",
-  "Directors & Officers",
-  "Strong Appetite",
-  []
- ],
- [
-  2,
-  "except Pipeline Operations",
-  "Employment Practices",
-  "Strong Appetite",
-  []
- ],
- [
-  2,
-  "except Pipeline Operations",
-  "Fiduciary Liability",
-  "Strong Appetite",
-  []
- ],
- [
-  2,
-  "except Pipeline Operations",
-  "Umbrella",
-  "Limited or No App",
-  []
- ],
- [
-  2,
-  "except Pipeline Operations",
   "Workers' Comp",
   "Limited or No App",
   []
