@@ -138,18 +138,26 @@ def _since(t: float) -> float:
     return round(time.monotonic() - t, 1)
 
 
-async def _prepare(deps: IngestDeps, data: bytes, inputs: Inputs) -> Prepared:
+async def derive_chunks(
+    settings: Settings, data: bytes, authority: str
+) -> tuple[Any, Any, list[Any]]:
+    """Bytes to chunks, with the refusals: the ONE path the worker and the re-derivation share."""
     t = time.monotonic()
     log.info("ingest.stage", stage="parse", state="start", bytes=len(data))
     doc, analysis = await asyncio.to_thread(read_pdf, data)  # blocking: LiteParse and a render
     log.info("ingest.stage", stage="parse", state="done", pages=len(doc.pages), s=_since(t))
     # VERIFY: the page limit is checked after parsing, the byte limit before (docs/verify.md)
-    if len(doc.pages) > deps.settings.max_pdf_pages:
+    if len(doc.pages) > settings.max_pdf_pages:
         raise IngestRefused("too_many_pages")
-    chunks = chunk_document(doc, analysis, ChunkConfig(inputs.authority), boilerplate(doc))
+    chunks = chunk_document(doc, analysis, ChunkConfig(authority), boilerplate(doc))
     if not chunks:
         raise IngestRefused("no_chunks")
     log.info("ingest.stage", stage="chunk", state="done", chunks=len(chunks), s=_since(t))
+    return doc, analysis, chunks
+
+
+async def _prepare(deps: IngestDeps, data: bytes, inputs: Inputs) -> Prepared:
+    doc, analysis, chunks = await derive_chunks(deps.settings, data, inputs.authority)
     scope = CallScope(inputs.run.tenant_id, str(inputs.run.trace_id))
     env = Env(
         deps.gateway,
@@ -193,6 +201,7 @@ def _request(
         vectors=prepared.vectors,
         embedding=embedding_identity(deps.settings),
         can_express_decline=prepared.can_express_decline,
+        release_of=inputs.given.release_of,
     )
 
 

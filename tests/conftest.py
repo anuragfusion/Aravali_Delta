@@ -19,13 +19,20 @@ from sqlalchemy import text
 ROOT = Path(__file__).resolve().parent.parent
 
 
+# Parallel test sessions (several agents or terminals) each need their own database, because a session
+# drops and recreates its own. The name must still start with `aravali_test`: never the dev database.
+TEST_DB = os.environ.get("ARAVALI_TEST_DB", "aravali_test")
+if not TEST_DB.startswith("aravali_test"):
+    raise RuntimeError("ARAVALI_TEST_DB must start with 'aravali_test'")
+
+
 def _load_dev_env() -> None:
     for line in (ROOT / "ops" / "dev.env").read_text().splitlines():
         line = line.strip()
         if line and not line.startswith("#") and "=" in line:
             key, _, value = line.partition("=")
             os.environ.setdefault(key, value)
-    os.environ["PG_DB"] = "aravali_test"  # forced: never the dev database
+    os.environ["PG_DB"] = TEST_DB  # forced: never the dev database
 
 
 _load_dev_env()
@@ -79,9 +86,9 @@ def alembic_config(url: str | None = None) -> Config:
 
 @pytest.fixture(scope="session")
 def migrated_db(settings: Settings) -> str:
-    recreate_database(settings, "aravali_test")
+    recreate_database(settings, TEST_DB)
     command.upgrade(alembic_config(), "head")
-    return "aravali_test"
+    return TEST_DB
 
 
 @pytest_asyncio.fixture(scope="session")

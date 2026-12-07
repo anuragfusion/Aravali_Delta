@@ -84,6 +84,7 @@ class Delta:
 class DeltaConfig:
     halt_fraction: float
     halt_min_live_chunks: int
+    override_halt: bool = False  # a verified release run skips ONLY the halt check
 
 
 @dataclass(frozen=True)
@@ -158,6 +159,7 @@ class IngestRequest:
     vectors: Mapping[str, VectorInput] = field(default_factory=dict)
     embedding: Embedding | None = None
     can_express_decline: bool | None = None  # computed from the legend; None is "not known"
+    release_of: UUID | None = None  # the halted run this one releases; checked against the run row
 
 
 @dataclass(frozen=True)

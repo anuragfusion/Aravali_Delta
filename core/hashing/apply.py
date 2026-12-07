@@ -15,6 +15,7 @@ from core.config.settings import Settings
 from core.db.repositories import appetite as appetite_repo
 from core.db.repositories import documents as docs
 from core.db.repositories import ledger, vectors
+from core.db.repositories import release as release_repo
 from core.db.repositories import runs as run_repo
 from core.db.repositories import sources as src
 from core.hashing.delta import compute_delta
@@ -23,6 +24,7 @@ from core.models.context import GLOBAL
 from core.models.ids import uuid7
 from core.models.ingest import (
     AbsencePolicy,
+    Delta,
     DeltaConfig,
     DocumentRow,
     HaltForReview,
@@ -38,6 +40,7 @@ from core.models.ingest import (
     Versions,
     initial_state,
 )
+from core.models.release import COUNT_KEYS
 
 
 class SourceBusyError(RuntimeError):
@@ -150,13 +153,31 @@ async def _unchanged(r: _Run, live: list[LiveChunk]) -> IngestResult:
     return await _finish(r, "noop")
 
 
+async def _drifted(r: _Run, delta: Delta, live_count: int) -> bool:
+    """A release applies EXACTLY what the reviewer saw: same counts, same parser and normaliser."""
+    assert r.req.release_of is not None
+    seen = await release_repo.fetch_halted_baseline(r.session, r.req.release_of)
+    if seen is None:
+        return True
+    now = delta.counts() | {"live": live_count}
+    if any(seen.proposed.get(k) != now.get(k) for k in COUNT_KEYS):
+        return True
+    return (seen.parser_version, seen.normaliser_version) != (
+        r.versions.parser,
+        r.versions.normaliser,
+    )
+
+
 async def _changed(r: _Run, live: list[LiveChunk], latest: DocumentRow | None) -> IngestResult:
-    cfg = DeltaConfig(r.settings.halt_fraction, r.settings.halt_min_live_chunks)
+    s = r.settings
+    cfg = DeltaConfig(s.halt_fraction, s.halt_min_live_chunks, r.req.release_of is not None)
     try:
         delta = compute_delta(live, r.req.chunks, cfg)
     except HaltForReview as halt:
         await src.touch_source_halted(r.session, r.source.source_id)
         return await _finish(r, "halted", halt.reason, halt.proposed)
+    if r.req.release_of is not None and await _drifted(r, delta, len(live)):
+        return await _finish(r, "halted", "release_drift", delta.counts() | {"live": len(live)})
     await docs.insert_document(
         r.session,
         NewDocument(
@@ -205,7 +226,11 @@ async def ingest(session: AsyncSession, req: IngestRequest, settings: Settings) 
     if source is None:
         raise LookupError(f"unknown source {req.source_id}")
     r = _Run(session, req, source, settings)
-    if source.status == "halted":  # waiting for a human: do not re-halt, do not proceed
+    if req.release_of is not None and not await release_repo.fetch_is_approved_release(
+        session, req.run_id, req.release_of
+    ):
+        raise LookupError(f"run {req.run_id} is not an approved release of {req.release_of}")
+    if source.status == "halted" and req.release_of is None:  # waiting for a human
         return await _finish(r, "halted", "source is halted pending review")
     latest = await docs.fetch_latest_document(session, req.source_id)
     live = await ledger.fetch_live_chunks(session, req.source_id)
@@ -213,5 +238,9 @@ async def ingest(session: AsyncSession, req: IngestRequest, settings: Settings) 
         req.raw_hash == latest.raw_hash or req.content_hash == latest.content_hash
     )
     if req.not_modified or unchanged:
-        return await _unchanged(r, live)
-    return await _changed(r, live, latest)
+        result = await _unchanged(r, live)
+    else:
+        result = await _changed(r, live, latest)
+    if req.release_of is not None and result.outcome in ("ok", "noop"):
+        await release_repo.touch_source_active(session, req.source_id)  # the reviewed halt is over
+    return result
