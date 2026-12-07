@@ -11,7 +11,14 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.db.repositories.appetite import AS_OF
-from core.models.resolution import Appointment, ChunkScope, Licence, SopRule, Statement
+from core.models.resolution import (
+    Appointment,
+    ChunkScope,
+    Licence,
+    SopRule,
+    Statement,
+    norm_label,
+)
 
 _LIVE_WINDOW = "(effective_from IS NULL OR effective_from <= :on) AND (effective_to IS NULL OR effective_to >= :on)"
 
@@ -24,21 +31,22 @@ async def fetch_statements(  # noqa: PLR0913
     session: AsyncSession,
     carriers: Sequence[UUID],
     jurisdictions: Sequence[str],
-    lob: str,
+    lob: str | None,
     label: str | None,
     as_of: date,
 ) -> list[Statement]:
     """Live appetite rows for these carriers and states, and the rows whose scope is unresolved (they
     are returned so resolution can say `scope_unresolved`, never as a state). The class is matched as
-    the guide prints it; a request with no class gets no class-level row."""
-    norm = " ".join(label.lower().split()) if label else None
+    the guide prints it; a request with no class gets no class-level row. No line (`lob` None) is every line:
+    resolution then answers each line on its own."""
+    norm = norm_label(label) if label else None
     rows = await session.execute(
         text(
             "SELECT a.appetite_row_id, a.carrier_id, a.appetite, a.authority_type, a.jurisdiction_code, "
             "a.lob_code, a.class_label, a.program_id, a.effective_date, a.effective_date_is_inferred, "
             "a.confidence, a.jurisdiction_exclusions FROM appetite_rows a JOIN chunk_ledger c ON c.chunk_id = a.source_chunk_id "
             "WHERE a.carrier_id = ANY(CAST(:cars AS uuid[])) AND a.state = 'live' AND c.state = 'live' "
-            "AND a.lob_code = :lob "
+            "AND (CAST(:lob AS text) IS NULL OR a.lob_code = :lob) "
             "AND lower(regexp_replace(btrim(a.class_label), '\\s+', ' ', 'g')) = :label "
             "AND (a.jurisdiction_code IS NULL OR a.jurisdiction_code = ANY(CAST(:juris AS text[])) "
             "OR a.jurisdiction_exclusions && CAST(:juris AS text[])) "
@@ -59,7 +67,7 @@ async def fetch_statements(  # noqa: PLR0913
             value=r["appetite"], authority_type=r["authority_type"],
             coverage="state" if r["jurisdiction_code"] else "unresolved",
             jurisdiction=r["jurisdiction_code"], lob_code=r["lob_code"],
-            class_label=" ".join(str(r["class_label"]).lower().split()),
+            class_label=norm_label(str(r["class_label"])),
             program=str(r["program_id"]) if r["program_id"] else None,
             effective_date=r["effective_date"], date_is_inferred=r["effective_date_is_inferred"],
             confidence=float(r["confidence"]) if r["confidence"] is not None else None,
@@ -67,6 +75,38 @@ async def fetch_statements(  # noqa: PLR0913
         )
         for r in _rows(rows)
     ]  # fmt: skip
+
+
+# VERIFY: the order that decides which carriers survive the cap; a tuning choice, not a domain rule (docs/verify.md).
+_BEST_FIRST = (
+    "CASE a.appetite WHEN 'target' THEN 0 WHEN 'acceptable' THEN 1 WHEN 'restricted' THEN 2 "
+    "WHEN 'declined' THEN 4 ELSE 3 END"
+)
+
+
+async def fetch_carriers_for_class(
+    session: AsyncSession, label: str, jurisdictions: Sequence[str], as_of: date, cap: int
+) -> tuple[list[UUID], int]:
+    """Carriers with a live appetite row for this class in these states: exact SQL on `appetite_rows`,
+    never chunks (ADR 0010 G3). A row with no resolved scope or an exclusion naming the state matches
+    too: resolution says `scope_unresolved` or `not_written` for it and must see the carrier. Cut at
+    `cap` by best appetite then carrier id, so the same query always cuts the same carriers; the second
+    value is how many matched, so a cut is never silent."""
+    norm = norm_label(label)
+    rows = await session.execute(
+        text(
+            f"SELECT a.carrier_id, MIN({_BEST_FIRST}) AS best, count(*) OVER () AS matched FROM ("
+            "SELECT a.carrier_id, a.appetite FROM appetite_rows a JOIN chunk_ledger c "
+            "ON c.chunk_id = a.source_chunk_id WHERE a.state = 'live' AND c.state = 'live' "
+            "AND lower(regexp_replace(btrim(a.class_label), '\\s+', ' ', 'g')) = :label "
+            "AND (a.jurisdiction_code IS NULL OR a.jurisdiction_code = ANY(CAST(:juris AS text[])) "
+            "OR a.jurisdiction_exclusions && CAST(:juris AS text[])) " + AS_OF + ") a "
+            "GROUP BY a.carrier_id ORDER BY best, a.carrier_id LIMIT :cap"
+        ),
+        {"label": norm, "juris": list(jurisdictions), "as_of": as_of, "cap": cap},
+    )
+    got = _rows(rows)
+    return [r["carrier_id"] for r in got], (got[0]["matched"] if got else 0)
 
 
 async def fetch_licensed_jurisdictions(session: AsyncSession, on: date) -> list[str]:
@@ -164,3 +204,18 @@ async def require_request_role(session: AsyncSession) -> None:
     role = await session.scalar(text("SELECT current_user"))
     if role != REQUEST_ROLE:
         raise PermissionError(f"the resolution bundle is assembled as {REQUEST_ROLE}, not {role}")
+
+
+async def fetch_epochs(
+    session: AsyncSession, tenant_id: str, carriers: Sequence[str]
+) -> dict[str, int]:
+    """The corpus epochs of the scopes a request read: structural GLOBAL, each carrier it read, and the
+    tenant's own. Only these, so an unrelated write elsewhere never moves a caller's cache token."""
+    keys = ["GLOBAL:*", tenant_id, *(f"GLOBAL:{c}" for c in carriers)]
+    rows = await session.execute(
+        text(
+            "SELECT scope_key, epoch FROM corpus_epochs WHERE scope_key = ANY(CAST(:k AS text[]))"
+        ),
+        {"k": keys},
+    )
+    return {r["scope_key"]: int(r["epoch"]) for r in _rows(rows)}
