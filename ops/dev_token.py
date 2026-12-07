@@ -8,6 +8,12 @@
 
 Dev only. The private key never leaves `.dev/` (git-ignored) and is never read by Aravali: it only
 verifies, with the public half. Production tokens come from the real issuer.
+
+THIS IS A DEV-ONLY STAND-IN. In production the issuer is FBSPL's auth service and Aravali never holds
+a signing key (ADR 0031). If this local JWKS server or `.dev/` ever becomes a production config path,
+that decision is reversed: Aravali would be trusting keys it can mint for itself.
+
+Inside Docker the API reaches the host's JWKS server at http://host.docker.internal:8099/jwks.json.
 """
 
 import argparse
