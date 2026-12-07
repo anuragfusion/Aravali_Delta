@@ -51,6 +51,8 @@ async def _one_scope(
 async def search_scopes(
     deps: RetrievalDeps, ctx: TenantContext, q: Probe, k: int, include_global: bool = True
 ) -> SearchResult:
+    if k < 1:
+        raise ValueError(f"k must be at least 1, got {k}")
     timer = Timer()
     scopes = ([GLOBAL] if include_global else []) + [ctx.tenant_id]
     with timer.stage("search"):
@@ -74,7 +76,8 @@ async def search_scopes(
 def _pick(hits: list[Hit], k: int, reserve: int) -> list[Hit]:
     """Level-2 chunks get `reserve` slots, best by score among them; the rest of the k slots go to
     everything else by score; slots nobody used go to the remaining level-2. Neither the carrier's
-    word to this agency nor the published baseline can crowd the other out (ADR 0029)."""
+    word to this agency nor the published baseline can crowd the other out (ADR 0029), except at
+    k=1, where there is one slot and level 2 takes it: a wrong answer is worse than a partial one."""
     level2 = [h for h in hits if h.authority_type == "carrier_to_agency"]
     rest = [h for h in hits if h.authority_type != "carrier_to_agency"]
     chosen = level2[:reserve]

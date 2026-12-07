@@ -128,13 +128,15 @@ async def fetch_sop_rules(session: AsyncSession, carriers: Sequence[UUID]) -> li
 
 async def fetch_chunk_scopes(session: AsyncSession, carriers: Sequence[UUID]) -> list[ChunkScope]:
     """Where each live chunk of these carriers applies, from the index's metadata: the second exact
-    check of a gap (docs/07). Scope only, never text. An unexpanded or blind scope is `unresolved`."""
+    check of a gap (docs/07). Scope, carrier, line and authority only, never text. The agency's own SOP
+    prose is not appetite and is not fetched (invariant 19)."""
     rows = await session.execute(
         text(
-            "SELECT DISTINCT ON (v.chunk_id) v.chunk_id, v.jurisdictions, v.scope_resolution "
+            "SELECT DISTINCT ON (v.chunk_id) v.chunk_id, v.jurisdictions, v.scope_resolution, "
+            "v.carrier_id, v.lob_codes, v.authority_type "
             "FROM vector_store v JOIN chunk_ledger c ON c.chunk_id = v.chunk_id "
             "WHERE v.carrier_id = ANY(CAST(:c AS uuid[])) AND v.chunk_state = 'live' AND c.state = 'live' "
-            "ORDER BY v.chunk_id"
+            "AND v.authority_type <> 'agency_sop' ORDER BY v.chunk_id"
         ),
         {"c": list(carriers)},
     )
@@ -143,6 +145,20 @@ async def fetch_chunk_scopes(session: AsyncSession, carriers: Sequence[UUID]) ->
             str(r[0]),
             "state" if r[2] == "expanded" and r[1] else "unresolved",
             tuple(r[1] or ()) if r[2] == "expanded" else (),
+            str(r[3]) if r[3] else None,
+            tuple(r[4] or ()),
+            r[5],
         )
         for r in rows
     ]
+
+
+REQUEST_ROLE = "aravali_api"
+
+
+async def require_request_role(session: AsyncSession) -> None:
+    """core/ does not leave its isolation to the caller: a service or ingest engine reads every
+    tenant's licences and SOP rules, so resolution's inputs are read only as the request role."""
+    role = await session.scalar(text("SELECT current_user"))
+    if role != REQUEST_ROLE:
+        raise PermissionError(f"the resolution bundle is assembled as {REQUEST_ROLE}, not {role}")

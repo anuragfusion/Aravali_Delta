@@ -34,19 +34,19 @@ def test_all_three_held_has_no_warning():
 def test_no_records_at_all_is_not_recorded_never_not_held():
     p = place([], [])
     assert (p.licence, p.appointment, p.loa) == ("not_recorded",) * 3
-    assert set(p.warnings) == {"licence", "appointment", "loa"}
+    assert set(p.warnings) == {"licence:no_record", "appointment:no_record", "loa:no_record"}
 
 
 def test_a_perfect_appetite_with_no_appointment_is_a_warning():
     p = place([lic()], [])
     assert p.appointment == "not_recorded"
-    assert p.warnings == ("appointment",)
+    assert p.warnings == ("appointment:no_record",)
 
 
 def test_the_three_fields_are_independent():
     p = place([lic(loa_codes=("WC",))], [app()])
-    assert (p.licence, p.appointment, p.loa) == ("held", "held", "not_held")
-    assert p.warnings == ("loa",)
+    assert (p.licence, p.appointment, p.loa) == ("held", "held", "not_recorded")
+    assert p.warnings == ("loa:vocabulary_missing",)
 
 
 def test_an_appointment_for_another_carrier_or_state_does_not_count():
@@ -64,11 +64,7 @@ def test_a_licence_for_another_state_does_not_count():
 def test_an_expired_record_is_lapsed_a_known_fact():
     p = place([lic(effective_to=date(2026, 1, 1))], [app(effective_to=date(2025, 6, 30))])
     assert (p.licence, p.appointment) == ("lapsed", "lapsed")
-    assert set(p.warnings) == {
-        "licence",
-        "appointment",
-        "loa",
-    }  # a lapsed licence holds no authority
+    assert set(p.warnings) == {"licence:lapsed", "appointment:lapsed", "loa:no_record"}
 
 
 def test_the_window_ends_are_both_valid_days():
@@ -113,3 +109,27 @@ def test_a_licence_with_no_start_date_is_valid_from_the_beginning():
     # tenant_jurisdictions.effective_from is nullable: NULL is "no limit", not a crash or "never valid"
     p = place([lic(effective_from=None)], [app(effective_from=None)])
     assert (p.licence, p.appointment) == ("held", "held")
+
+
+# --- line of authority: no vocabulary exists, so absence can never be "not held" (docs/verify.md) ----
+
+
+def test_a_line_of_authority_we_cannot_compare_is_not_recorded_and_says_why():
+    # loa_codes is free text and the line is an LOB code: they share no vocabulary, so "GL is not in
+    # ('PROPERTY AND CASUALTY',)" proves nothing. A false "not held" drops a carrier they could place.
+    p = place([lic(loa_codes=("PROPERTY AND CASUALTY",))], [app()])
+    assert (p.loa, p.warnings) == ("not_recorded", ("loa:vocabulary_missing",))
+
+
+def test_loa_is_never_not_held_whatever_the_codes_say():
+    for codes in (("WC",), ("A", "B", "C"), ("gl",), ("GENERAL LIABILITY",)):
+        assert place([lic(loa_codes=codes)], [app()], lob="GL").loa != "not_held"
+
+
+def test_an_exact_match_is_held():
+    assert place([lic(loa_codes=("GL",))], [app()]).loa == "held"
+
+
+def test_no_licence_and_no_codes_are_a_different_reason_from_a_vocabulary_gap():
+    assert place([], [app()]).warnings == ("licence:no_record", "loa:no_record")
+    assert place([lic(loa_codes=())], [app()]).warnings == ("loa:no_record",)

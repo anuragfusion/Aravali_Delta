@@ -27,6 +27,7 @@ class AssembleRequest:
 async def assemble(engine: AsyncEngine, ctx: TenantContext, req: AssembleRequest) -> Bundle:
     on = req.as_of or date.today()
     async with tenant_session(engine, ctx) as s:
+        await q.require_request_role(s)
         juris, basis = choose_jurisdictions(
             req.jurisdictions, await q.fetch_licensed_jurisdictions(s, on)
         )

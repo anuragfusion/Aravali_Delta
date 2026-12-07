@@ -36,6 +36,10 @@ class SearchRequest:
     k: int = 8
     include_global: bool = True
 
+    def __post_init__(self) -> None:
+        if self.k < 1:
+            raise ValueError(f"k must be at least 1, got {self.k}")
+
 
 @dataclass(frozen=True)
 class Hit:

@@ -94,6 +94,12 @@ come separately, tests first.
     three-gate rule bends here on purpose and PLAN.md says so. Phase G depends on F's code, which passes
     two gates, not on the probe, which measures retrieval recall and not resolution (resolution is
     verified by unit tests at 100% branch coverage).
+20. **Audit findings of 2026-12-07 fixed before Phase G.** `loa` is never `not_held` (one value,
+    `not_recorded`, with the reason in `warnings`); a chunk hides a gap only if it is this carrier's,
+    fact-level and tagged with this line; `assemble` refuses any engine but the request role (the
+    isolation of a `core/` module is not left to its caller); `k` below 1 is refused. Of the 14
+    listed-but-missing never-deleted tests, none ever existed in git history under that name: the list
+    names planned tests, and nothing enforced it.
 
 ## Done and still to do
 

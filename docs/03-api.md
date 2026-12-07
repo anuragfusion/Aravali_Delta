@@ -71,7 +71,7 @@ Response:
                          "loa":"held|lapsed|not_held|not_recorded",
                          "appointment_type":"direct|wholesaler|mga|null",
                          "paper":"admitted|surplus|unknown",
-                         "warnings":["licence|appointment|loa"]},
+                         "warnings":["licence:no_record","loa:vocabulary_missing"]},
       "underwriting_fit": {"status":"fits|outside|not_evaluable",
                          "reasons":["revenue_above_max", "profile_missing:tiv", "no_profile"]},
     }],
@@ -91,8 +91,9 @@ surface it (`compliance_warning` and `commission_disclosure` are always true).
 All free-text `reason` fields are for humans; machines act on `code`/`verdict`.
 
 `placement` is three facts, not one string: licence, appointment and line of authority are separate
-fields because they are separate facts (invariant 13). `not_recorded` means "we hold no record"; it is
-never `not_held` (invariant 17). `underwriting_fit.not_evaluable` means "no profile or no band to
+fields because they are separate facts (invariant 13). `not_recorded` means "we cannot say"; it is
+never `not_held` (invariant 17), and `warnings` (`field:reason`: `no_record`, `lapsed`, `not_held`,
+`vocabulary_missing`) says which kind of cannot-say it is. `underwriting_fit.not_evaluable` means "no profile or no band to
 compare against"; the two are different truths and both stay. `paper: unknown` means no source says
 whether the carrier is admitted: it is never read as `admitted`. Resolution produces these words; the
 API only serialises them (ADR 0029).
