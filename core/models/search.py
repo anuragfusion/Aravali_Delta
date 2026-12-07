@@ -2,6 +2,7 @@
 
 import re
 from dataclasses import dataclass, field
+from datetime import date
 from uuid import UUID
 
 # A chunk in one of these modes names no jurisdiction we can match: it can never satisfy a
@@ -61,6 +62,8 @@ class Hit:
     jurisdictions: tuple[str, ...]
     licence_status: str  # no default: Phase F sets both, and cannot forget
     appointment_status: str
+    effective_date: date | None = None  # of the document: 2018 or 2026 is the producer's to see
+    effective_date_is_inferred: bool = False
 
 
 @dataclass(frozen=True)

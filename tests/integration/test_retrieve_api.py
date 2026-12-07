@@ -7,8 +7,10 @@ from uuid import uuid4
 import httpx
 import pytest
 import pytest_asyncio
+from sqlalchemy import text
 
-from core.config.settings import Settings
+from core.config.settings import DbRole, Settings
+from core.db import plain_session
 from tests.fakes import FakeLitellm, make_app, token_for
 from tests.integration.test_assemble import licence
 from tests.integration.test_route import put
@@ -142,3 +144,57 @@ async def test_the_appetite_endpoint_refuses_a_tenant_in_the_query(env: Any) -> 
         headers=auth(env),
     )
     assert r.status_code == 403
+
+
+async def test_no_line_and_no_rows_is_a_carrier_level_gap_never_an_empty_answer(env: Any) -> None:
+    res = (await post(env, body(env))).json()["resolution"]
+    assert (res["skipped"], res["lines"]) == (None, [])
+    assert res["gaps"] == [
+        {
+            "code": "no_appetite_established",
+            "jurisdiction": "US-TX",
+            "carrier_id": str(env["w"].carrier),
+        }
+    ]
+
+
+async def test_a_citation_carries_the_documents_effective_date_and_whether_it_was_inferred(
+    env: Any,
+) -> None:
+    w = env["w"]
+    chunk = await w.add("g", "global guide row", axis(0))
+    async with plain_session(env["engines"][DbRole.SERVICE]) as s:
+        await s.execute(
+            text(
+                "UPDATE chunk_ledger SET effective_date = '2018-04-01', effective_date_is_inferred = true WHERE chunk_id = :c"
+            ),
+            {"c": chunk},
+        )
+    c = (await post(env, body(env))).json()["chunks"][0]["citation"]
+    assert (c["effective_date"], c["effective_date_is_inferred"]) == ("2018-04-01", True)
+
+
+async def test_a_verdicts_citation_returns_even_when_global_is_left_out_of_the_chunk_list(
+    env: Any,
+) -> None:
+    # include_global=false shortens the semantic chunk list only: a GLOBAL-derived verdict must still be
+    # cited, or the producer sees a verdict whose source is nowhere in the response (invariant 11)
+    w = env["w"]
+    chunk = await put(env["engines"], GLOBAL, w.carrier, label=env["label"])
+    j = (await post(env, {**body(env), "include_global": False})).json()
+    assert j["chunks"] == []
+    (one,) = j["resolution"]["lines"][0]["results"]
+    assert one["fact"]["verdict"] == "writes"
+    (cite,) = [
+        c for c in j["resolution"]["citations"] if c["statement_id"] == one["fact"]["winner"]
+    ]
+    assert cite["chunk_id"] == str(chunk)
+    assert cite["authority"]["level"] == 3 and cite["citation"]["document_id"]
+
+
+async def test_a_losing_statement_is_cited_too(env: Any) -> None:
+    w = env["w"]
+    a = await put(env["engines"], GLOBAL, w.carrier, label=env["label"], appetite="target")
+    b = await put(env["engines"], w.t["a"], w.carrier, label=env["label"], appetite="declined")
+    j = (await post(env, body(env))).json()
+    assert {str(a), str(b)} <= {c["chunk_id"] for c in j["resolution"]["citations"]}

@@ -42,10 +42,9 @@ async def test_tenant_cannot_read_other_tenant_via_every_endpoint(env: Any) -> N
     assert r.json()["resolution"]["lines"][0]["results"][0]["fact"]["verdict"] == "not_established"
     nolob = {**filters, "lob_codes": []}  # no line, and B's rows are not visible to name one
     r2 = await env["http"].post("/v1/retrieve", json={"query": "x", "filters": nolob}, headers=tok)
-    assert (r2.json()["resolution"]["skipped"], r2.json()["resolution"]["lines"]) == (
-        "no_lob_rows",
-        [],
-    )
+    res = r2.json()["resolution"]
+    assert (res["skipped"], res["lines"]) == (None, [])
+    assert [g["code"] for g in res["gaps"]] == ["no_appetite_established"]  # never B's "declines"
     a = await env["http"].get(
         f"/v1/carriers/{w.carrier}/appetite",
         params={"class_label": label, "jurisdiction": "US-TX", "lob": "TEST_LOB"},

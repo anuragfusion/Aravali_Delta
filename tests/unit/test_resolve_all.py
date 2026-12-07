@@ -103,9 +103,36 @@ def test_a_missing_line_is_taken_from_the_lines_of_the_matching_rows():
     assert list(res.by_lob) == ["GL", "WC"]  # sorted, a row with no line names none
 
 
-def test_a_missing_line_with_no_rows_is_skipped_and_says_why():
-    res = run(bundle([]), lobs=())
-    assert (res.by_lob, res.skipped) == ({}, "no_lob_rows")
+def test_a_missing_line_with_no_rows_is_a_gap_per_carrier_and_state_not_a_skip():
+    # the question WAS asked (carrier and class are known) and nothing answered it: that is a gap, and
+    # `skipped` would read as "we could not ask" (owner ruling 2026-12-07)
+    res = run(bundle([], juris=("US-TX", "US-OK")), lobs=(), carriers=("carrier-A",))
+    assert (res.by_lob, res.skipped) == ({}, None)
+    assert sorted((g.code, g.key.jurisdiction, g.key.lob_code) for g in res.gaps) == [
+        ("no_appetite_established", "US-OK", None),
+        ("no_appetite_established", "US-TX", None),
+    ]
+
+
+def test_a_chunk_that_covers_the_carrier_and_state_hides_the_line_less_gap():
+    chunk = ChunkScope("c1", "national", (), "carrier-A", ("GL",), "carrier_published")
+    assert run(bundle([], chunks=[chunk]), lobs=()).gaps == ()
+
+
+def test_a_covering_chunk_with_no_line_tag_is_scope_unresolved_not_coverage():
+    chunk = ChunkScope("c1", "national", (), "carrier-A", (), "carrier_published")
+    assert [g.code for g in run(bundle([], chunks=[chunk]), lobs=()).gaps] == ["scope_unresolved"]
+
+
+def test_another_carriers_chunk_or_an_sop_chunk_hides_nothing():
+    other = ChunkScope("c1", "national", (), "carrier-B", ("GL",), "carrier_published")
+    sop = ChunkScope("c2", "national", (), "carrier-A", ("GL",), "agency_sop")
+    assert len(run(bundle([], chunks=[other, sop]), lobs=()).gaps) == 1
+
+
+def test_nothing_named_and_nothing_found_is_skipped_for_want_of_a_carrier():
+    res = run(bundle([]), carriers=(), lobs=())
+    assert (res.by_lob, res.gaps, res.skipped) == ({}, (), "no_carriers")
 
 
 def test_the_answer_does_not_depend_on_the_input_order():

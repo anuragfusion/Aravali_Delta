@@ -5,8 +5,10 @@ from typing import Any
 
 from pydantic import BaseModel
 
+from api.schemas.evidence import EvidenceOut
 from core.models.resolution import CarrierState, MultiState, Notice, Statement
 from core.models.resolve import Resolution
+from core.models.search import Hit
 from core.resolution.multistate import fact_label
 
 
@@ -131,12 +133,16 @@ class ResolutionOut(BaseModel):
     skipped: str | None  # no_class_label | no_lob_rows: why nothing was resolved
     truncated: TruncatedOut | None  # carriers matched against carriers resolved; never silent
     lines: list[LineOut]
+    gaps: list[GapOut]  # carrier-level: asked, nothing answered, no line to name
+    citations: list[EvidenceOut]  # the source of every statement a verdict names
 
     @classmethod
-    def of(cls, r: Resolution, basis: str) -> "ResolutionOut":
+    def of(cls, r: Resolution, basis: str, evidence: dict[str, Hit]) -> "ResolutionOut":
         t = r.truncated
         return cls(
             jurisdiction_basis=basis, skipped=r.skipped,
             truncated=TruncatedOut(matched=t.matched, resolved=t.resolved) if t else None,
             lines=[LineOut.of(lob, m) for lob, m in sorted(r.by_lob.items())],
+            gaps=[GapOut(code=g.code, jurisdiction=g.key.jurisdiction, carrier_id=g.key.carrier_id) for g in r.gaps],
+            citations=[EvidenceOut.of(sid, h) for sid, h in sorted(evidence.items())],
         )  # fmt: skip

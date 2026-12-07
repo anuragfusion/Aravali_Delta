@@ -8,6 +8,7 @@ from core.models.resolution import (
     Bands,
     Bundle,
     CarrierState,
+    Gap,
     SopContext,
     SubjectKey,
     norm_label,
@@ -32,7 +33,8 @@ def _one(b: Bundle, key: SubjectKey, ctx: SopContext) -> CarrierState:
         apply_sop(fact, key, b.sop_rules, ctx),
         placement_status(
             key.jurisdiction,
-            key.lob_code,
+            key.lob_code
+            or "",  # a line is always named here; the lineless case is a gap, not a state
             key.carrier_id,
             None,
             b.licences,
@@ -42,6 +44,16 @@ def _one(b: Bundle, key: SubjectKey, ctx: SopContext) -> CarrierState:
         underwriting_fit(None, Bands(), ()),
         find_gap(key, own, b.chunk_scopes),
     )
+
+
+# VERIFY: with no line named, a chunk tagged with ANY line counts as covering (docs/verify.md).
+def _lineless_gaps(b: Bundle, carriers: Sequence[str], class_label: str) -> tuple[Gap, ...]:
+    keys = (
+        SubjectKey(c, j, None, norm_label(class_label))
+        for c in sorted(set(carriers))
+        for j in b.jurisdictions
+    )
+    return tuple(g for k in keys if (g := find_gap(k, [], b.chunk_scopes)) is not None)
 
 
 def resolve_all(
@@ -54,9 +66,11 @@ def resolve_all(
     """`lobs` empty means the request named no line: resolve over the lines of the matching rows."""
     if class_label is None:
         return Resolution({}, "no_class_label")
+    if not carriers:
+        return Resolution({}, "no_carriers")
     lines = sorted(set(lobs) or {s.lob_code for s in b.statements if s.lob_code})
-    if not lines:
-        return Resolution({}, "no_lob_rows")
+    if not lines:  # asked, and nothing answered: a gap, found by the same two checks as any other
+        return Resolution({}, None, None, _lineless_gaps(b, carriers, class_label))
     return Resolution(
         {
             lob: resolve_multistate(

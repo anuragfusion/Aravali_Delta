@@ -50,12 +50,15 @@ Response:
     "chunk_id":"…", "text":"…", "score":0.0,
     "authority": {"level":1, "kind":"agency_sop", "rank":100},
     "citation": {"source_id":"…","document_id":"…","page":12,
-                 "structural_path":"§3 > Table 2 > row 14"},
+                 "structural_path":"§3 > Table 2 > row 14",
+                 "effective_date":"2026-04-01","effective_date_is_inferred":false},
     "scope": "global | tenant | group"
   }],
   "resolution": {
     "jurisdiction_basis": "request | tenant_licensed_set",
-    "skipped": null,        // "no_class_label" | "no_lob_rows": why nothing was resolved
+    "skipped": null,        // "no_class_label" | "no_carriers": the question could not be asked
+    "gaps": [],             // carrier-level, when no line is named and no row names one
+    "citations": [],        // the chunk behind every statement a verdict names (see include_global)
     "truncated": null,      // {"matched": 25, "resolved": 20}: carriers cut by the cap, never silent
     "lines": [{             // one per line of business; a line is never merged into another
     "lob_code": "GL",
@@ -143,7 +146,13 @@ never reachable with an agency token.
 - No `carrier_ids`: the carriers are those with a live `appetite_rows` row for the class and states (exact
   SQL, never chunks), at most `max_resolved_carriers`, best appetite first then carrier id; a cut is
   reported as `truncated`.
-- No `lob_codes`: each line of the matching rows is resolved on its own; no rows at all is
-  `skipped: "no_lob_rows"`.
-- `citation` carries `source_id`, `document_id` (the document version), page and path.
-  `effective_date` and `fetched_at` are not yet on the chunk read.
+- No `lob_codes`: each line of the matching rows is resolved on its own. If no row names a line, the
+  question was still asked and nothing answered it: a carrier-level `gaps` entry per carrier and state,
+  by the same two checks as any gap (no row, and no covering chunk; a covering chunk with no line tag is
+  `scope_unresolved`). `skipped` is only for a question that could not be asked.
+- `citation` carries `source_id`, `document_id` (the document version), page, path and the document's
+  `effective_date` with `effective_date_is_inferred`. `fetched_at` is not yet on the chunk read.
+- **`include_global=false` shortens the chunk list only.** It does not change what resolution decides,
+  because an answer that ignored the carrier's published position is not an answer. Every statement a
+  verdict names (winner, tied, losers, context) is cited in `resolution.citations`, keyed by
+  `statement_id`, whatever `include_global` says: a verdict never appears without its source (invariant 11).

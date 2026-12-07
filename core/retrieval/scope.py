@@ -96,6 +96,6 @@ def _hits(merged: list[tuple[str, Fused]], rows: dict[UUID, Hit]) -> list[Hit]:
             Hit(f.chunk_id, label, f.score, f.dense_rank, f.lexical_rank, row.text, row.display_path,
                 row.source_id, row.document_id, row.page_start, row.authority_type,
                 row.authority_rank, row.jurisdiction_mode, row.jurisdictions, row.licence_status,
-                row.appointment_status)
+                row.appointment_status, row.effective_date, row.effective_date_is_inferred)
         )  # fmt: skip
     return sorted(out, key=lambda h: (-h.score, -h.authority_rank, str(h.chunk_id)))

@@ -21,7 +21,7 @@ def norm_label(label: str) -> str:
 class SubjectKey:
     carrier_id: str
     jurisdiction: str
-    lob_code: str
+    lob_code: str | None  # None: the request named no line and no row names one
     class_label: str | None
 
 
@@ -47,6 +47,7 @@ class Statement:
     confidence: float | None = None
     confidence_method: str | None = None
     excluded: tuple[str, ...] = ()  # "all states except ...": the states the statement names as out
+    source_chunk_id: str | None = None  # the citation: a verdict is never shown without its source
 
 
 @dataclass(frozen=True)
