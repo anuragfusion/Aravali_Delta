@@ -18,56 +18,19 @@ from collections import Counter
 from dataclasses import dataclass, field, replace
 from typing import Any, Protocol
 
-from pydantic import BaseModel, Field
-
+from core.chunking.statements import qualified_label
 from core.chunking.vision_checks import repeated_labels
+from core.chunking.vision_schema import (  # noqa: F401 - re-exported: callers import them from here
+    SYSTEM,
+    LegendItem,
+    PageReading,
+    ReadList,
+    ReadRow,
+    ReadTable,
+    Unmapped,
+)
 from core.models.blocks import Page
 from core.models.tables import Finding
-
-SYSTEM = (
-    "You read one page of an insurance carrier's appetite guide from its image and return JSON only. "
-    "Copy every label EXACTLY as printed (rows, columns, list headings, list items, legend wording). "
-    "A table cell holds a symbol, colour, icon or letter; its value is the legend wording for it. "
-    "Leave a cell null when it is blank: never infer. Never invent a row, a column or a meaning. "
-    "Return: legend (key: what the symbol or colour looks like, meaning: the printed wording); tables "
-    "(title, columns, rows of label and one value per column, in column order); lists (section, "
-    "heading, items) for bulleted or dashed lists such as 'Target classes' or 'Ineligible'. "
-    "Include footnote markers (*, **) as part of a value only if the legend defines them. "
-    "Use EXACTLY this JSON shape and no other (every row is an object with only label and values, "
-    "never an object keyed by column names): "
-    '{"legend": [{"key": "green square", "meaning": "Preferred"}], '
-    '"tables": [{"title": "", "columns": ["GL", "WC"], '
-    '"rows": [{"label": "Roofing", "values": ["Preferred", null]}]}], '
-    '"lists": [{"section": "", "heading": "Target classes", "items": ["Bakeries"]}]}'
-)
-
-
-class LegendItem(BaseModel):
-    key: str
-    meaning: str
-
-
-class ReadRow(BaseModel):
-    label: str
-    values: list[str | None]
-
-
-class ReadTable(BaseModel):
-    title: str = ""
-    columns: list[str]
-    rows: list[ReadRow]
-
-
-class ReadList(BaseModel):
-    section: str = ""
-    heading: str
-    items: list[str]
-
-
-class PageReading(BaseModel):
-    legend: list[LegendItem] = Field(default_factory=list)
-    tables: list[ReadTable] = Field(default_factory=list)
-    lists: list[ReadList] = Field(default_factory=list)
 
 
 class Extractor(Protocol):
@@ -166,18 +129,23 @@ class Rejected:
 
 
 @dataclass(frozen=True)
+class UnmappedCell:
+    """A mark the page shows that its legend does not name. Not a statement, not a blank cell: the
+    first thing a person is asked about (ADR 0028 review queue)."""
+
+    row: str
+    column: str
+    description: str
+
+
+@dataclass(frozen=True)
 class VisionResult:
     statements: tuple[ReadStatement, ...]
     rejected: tuple[Rejected, ...]
     findings: tuple[Finding, ...]
     needs_review: bool = True  # always: a label can be proved, a symbol's reading cannot
-
-
-@dataclass
-class _Acc:
-    out: list[ReadStatement] = field(default_factory=list)
-    bad: list[Rejected] = field(default_factory=list)
-    notes: list[Finding] = field(default_factory=list)
+    unmapped: tuple[UnmappedCell, ...] = ()
+    legend_missing: bool = False  # cells to map and no legend on this page that the page text backs
 
 
 def _weaker(*basis: str) -> str:
@@ -188,6 +156,15 @@ def _weaker(*basis: str) -> str:
 class _Legend:
     values: dict[str, str] = field(default_factory=dict)  # normalised key or meaning -> meaning
     marks: dict[str, str] = field(default_factory=dict)  # "**" -> what the footnote says
+
+
+@dataclass
+class _Acc:
+    out: list[ReadStatement] = field(default_factory=list)
+    bad: list[Rejected] = field(default_factory=list)
+    unmapped: list[UnmappedCell] = field(default_factory=list)
+    legend: _Legend = field(default_factory=_Legend)
+    notes: list[Finding] = field(default_factory=list)
 
 
 _STARS = re.compile(r"^(.*?)\s*(\*+)$")
@@ -218,17 +195,31 @@ def _legend(reading: PageReading, pt: PageText, acc: _Acc) -> _Legend:
     return out
 
 
-def _cell(t: ReadTable, row: ReadRow, col: str, val: str, legend: _Legend) -> ReadStatement | None:
-    """One non-blank cell as a statement, or None if its value is not a legend entry. A footnote
-    marker stays with the value: "C**" is not the same statement as "C"."""
+def _mark(val: str, legend: _Legend) -> str | None:
+    """One mark as its legend wording, or None if it is not a legend entry. A footnote marker stays
+    with the value: "C**" is not the same statement as "C"."""
     found = _STARS.match(val.strip())
     base, stars = (found.group(1), found.group(2)) if found else (val, "")
     meaning = legend.values.get(norm(base))
     if meaning is None:
         return None
-    value = f"{meaning} ({legend.marks.get(stars, stars)})" if stars else meaning
-    head = f"{t.title} - " if t.title else ""
-    return ReadStatement(f"{head}{row.label} - {col}: {value}.", row.label, col, value, "")
+    return f"{meaning} ({legend.marks.get(stars, stars)})" if stars else meaning
+
+
+def _cell(
+    t: ReadTable, row: ReadRow, col: str, val: str | list[str], legend: _Legend
+) -> ReadStatement | None:
+    """One non-blank cell as a statement, or None if ANY of its marks is not a legend entry (never
+    half a cell). Several marks are kept, in order, joined by ' / '; code does not choose among them."""
+    marks = [val] if isinstance(val, str) else val
+    meanings = [_mark(m, legend) for m in marks]
+    if not meanings or None in meanings:
+        return None
+    value = " / ".join(m for m in meanings if m)
+    head = " - ".join(x for x in (t.title, " > ".join(row.group)) if x)
+    head = f"{head} - " if head else ""
+    cls = qualified_label(" > ".join(row.group), row.label)
+    return ReadStatement(f"{head}{row.label} - {col}: {value}.", cls, col, value, "")
 
 
 def _labels_are_columns(t: ReadTable) -> bool:
@@ -241,32 +232,46 @@ def _labels_are_columns(t: ReadTable) -> bool:
     return shapes[len(t.columns) - 1] > shapes[len(t.columns)]
 
 
-def _table(t: ReadTable, pt: PageText, legend: _Legend, acc: _Acc) -> None:
+def _name(row: ReadRow) -> str:
+    return " > ".join([*row.group, row.label])
+
+
+def _table(t: ReadTable, pt: PageText, acc: _Acc) -> None:
     cols = [(c, pt.support(c)) for c in t.columns]
     for c, s in cols:
         if not s:
             acc.bad.append(Rejected(f"column: {c}", "header is not on the page"))
     short = cols[1:] if _labels_are_columns(t) else None  # what a one-short row maps to
     for row in t.rows:
-        rs = pt.support(row.label)
-        if not rs:
-            acc.bad.append(Rejected(f"row: {row.label}", "label is not on the page"))
+        sup = [pt.support(x) for x in (*row.group, row.label)]
+        gone = [x for x, v in zip((*row.group, row.label), sup, strict=True) if not v]
+        if gone:
+            acc.bad.append(Rejected(f"row: {_name(row)}", f"label {gone[0]!r} is not on the page"))
             continue
+        rs = _weaker(*sup)
         use = cols if len(row.values) == len(cols) else short
         if use is None or len(row.values) != len(use):
             acc.bad.append(
-                Rejected(f"row: {row.label}", f"{len(row.values)} values for {len(cols)} columns")
+                Rejected(f"row: {_name(row)}", f"{len(row.values)} values for {len(cols)} columns")
             )
             continue
         for (col, cs), val in zip(use, row.values, strict=True):
-            if val is None or not val.strip() or not cs:
-                continue
-            st = _cell(t, row, col, val, legend)
-            if st is None:
-                msg = f"value {val!r} is not a legend meaning on the page"
-                acc.bad.append(Rejected(f"{row.label} / {col}", msg))
-            else:
-                acc.out.append(replace(st, basis=_weaker(rs, cs)))
+            _one_cell(t, row, (col, cs, rs), val, acc)
+
+
+def _one_cell(t: ReadTable, row: ReadRow, at: tuple[str, str, str], val: Any, acc: _Acc) -> None:
+    col, cs, rs = at
+    if isinstance(val, Unmapped):
+        acc.unmapped.append(UnmappedCell(_name(row), col, val.unmapped))
+        return
+    if val is None or not (val.strip() if isinstance(val, str) else val) or not cs:
+        return
+    st = _cell(t, row, col, val, acc.legend)
+    if st is None:
+        msg = f"value {val!r} is not a legend meaning on the page"
+        acc.bad.append(Rejected(f"{_name(row)} / {col}", msg))
+    else:
+        acc.out.append(replace(st, basis=_weaker(rs, cs)))
 
 
 def _list(lst: ReadList, pt: PageText, acc: _Acc) -> None:
@@ -287,12 +292,26 @@ def _list(lst: ReadList, pt: PageText, acc: _Acc) -> None:
         )
 
 
+def _no_legend(page: int) -> Finding:
+    msg = "cells to map, and no legend on this page that the page text backs up"
+    return Finding("warn", "vision_legend_missing", msg, page)
+
+
+def _has_marks(reading: PageReading) -> bool:
+    return any(
+        v is not None and not isinstance(v, Unmapped) and (v.strip() if isinstance(v, str) else v)
+        for t in reading.tables
+        for r in t.rows
+        for v in r.values
+    )
+
+
 def check_reading(reading: PageReading, page: Page) -> VisionResult:
     """Keep only what the page itself backs up; say what was dropped and why."""
     pt, acc = PageText.of(page), _Acc()
-    legend = _legend(reading, pt, acc)
+    acc.legend = legend = _legend(reading, pt, acc)
     for t in reading.tables:
-        again = repeated_labels(norm(r.label) for r in t.rows)
+        again = repeated_labels(norm(_name(r)) for r in t.rows)
         if again:
             acc.bad.append(Rejected(f"table: {t.title}", f"row labels repeat: {', '.join(again)}"))
             acc.notes.append(
@@ -304,7 +323,7 @@ def check_reading(reading: PageReading, page: Page) -> VisionResult:
                 )
             )
             continue
-        _table(t, pt, legend, acc)
+        _table(t, pt, acc)
     for lst in reading.lists:
         _list(lst, pt, acc)
     if acc.bad:
@@ -316,6 +335,9 @@ def check_reading(reading: PageReading, page: Page) -> VisionResult:
                 page.number,
             )
         )
+    missing = not legend.values and _has_marks(reading)
+    if missing:
+        acc.notes.append(_no_legend(page.number))
     if not acc.out:
         acc.notes.append(
             Finding(
@@ -325,4 +347,6 @@ def check_reading(reading: PageReading, page: Page) -> VisionResult:
                 page.number,
             )
         )
-    return VisionResult(tuple(acc.out), tuple(acc.bad), tuple(acc.notes))
+    return VisionResult(
+        tuple(acc.out), tuple(acc.bad), tuple(acc.notes), True, tuple(acc.unmapped), missing
+    )
