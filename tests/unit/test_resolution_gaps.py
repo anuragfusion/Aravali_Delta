@@ -52,8 +52,14 @@ def test_only_blocked_or_unknown_scope_is_scope_unresolved():
     assert g.code == "scope_unresolved"
 
 
-def test_a_row_with_unresolved_scope_is_also_scope_unresolved():
+def test_a_row_with_unresolved_scope_is_not_a_gap_its_verdict_carries_the_qualifier():
+    # owner ruling 2026-12-07 (test_resolution_unqualified.py): it says what it writes, minus the states
     row = st("r", "target", coverage="unresolved", jurisdiction=None)
+    assert find_gap(KEY, [row], []) is None
+
+
+def test_a_row_with_unresolved_scope_and_no_value_is_still_scope_unresolved():
+    row = st("r", "unknown", coverage="unresolved", jurisdiction=None)
     assert find_gap(KEY, [row], []).code == "scope_unresolved"
 
 
