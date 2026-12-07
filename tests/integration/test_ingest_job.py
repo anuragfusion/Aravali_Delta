@@ -8,7 +8,7 @@ from sqlalchemy import text
 import core.ingest as ingest_mod
 from core.config.settings import DbRole, Settings
 from core.db import plain_session
-from core.ingest import run_ingest
+from core.ingest import run_ingest, run_ingest_bounded
 from core.models.runs import Queue
 from tests.factories import make_carrier, make_source, make_tenant
 from tests.ingest_helpers import CountingClassifier, MemStore, deps, start_run, table_document
@@ -325,3 +325,63 @@ async def test_a_level_two_email_run_embeds_nothing_until_a_human_confirms(
     run = await start_run(engines, store, tenant=tenant, queue=Queue.TENANT, source=source)
     await run_ingest(deps(engines, settings, Queue.TENANT, store, gw), run)
     assert gw.embed_calls == [] and (await vectors_of(engines, source))[0][0] == 0
+
+
+class HangingClassifier(CountingClassifier):
+    """A gateway call that never answers: what a 60-page guide looked like to the worker."""
+
+    async def llm_classify(self, system: str, data: str, schema: Any, scope: Any) -> Any:
+        import asyncio
+
+        await asyncio.sleep(30)
+
+
+async def test_a_run_cut_off_by_the_queue_stays_pending_which_is_the_bug(
+    engines: Any, settings: Settings, docs: dict[bytes, Any]
+) -> None:
+    # The root cause, pinned: arq cancels the task, CancelledError is not an Exception, so
+    # run_ingest's `except Exception` never records anything and the run reads `pending` forever.
+    import asyncio
+
+    docs[b"v1"] = table_document(3)
+    tenant, source = await world(engines)
+    store, gw = MemStore(), HangingClassifier()
+    run = await start_run(engines, store, tenant=tenant, queue=Queue.GLOBAL, source=source)
+    d = deps(engines, settings, Queue.GLOBAL, store, gw)
+    with pytest.raises(TimeoutError):
+        await asyncio.wait_for(run_ingest(d, run), 0.3)
+    (row,) = await q(
+        engines, "SELECT outcome, halt_reason FROM ingestion_runs WHERE run_id = :r", r=run
+    )
+    assert row == ("pending", None)
+
+
+async def test_a_run_that_outlives_its_time_budget_is_recorded_as_a_timeout_not_left_pending(
+    engines: Any, settings: Settings, docs: dict[bytes, Any]
+) -> None:
+    docs[b"v1"] = table_document(3)
+    tenant, source = await world(engines)
+    store, gw = MemStore(), HangingClassifier()
+    run = await start_run(engines, store, tenant=tenant, queue=Queue.GLOBAL, source=source)
+    d = deps(engines, settings, Queue.GLOBAL, store, gw)
+    result = await run_ingest_bounded(d, run, 0.3)
+    assert (result.outcome, result.halt_reason) == ("error", "timeout")
+    (row,) = await q(
+        engines, "SELECT outcome, halt_reason FROM ingestion_runs WHERE run_id = :r", r=run
+    )
+    assert row == ("error", "timeout")
+    # a timed-out run stores nothing: no chunk, no hash on the source (docs/04: a failed run is not a change)
+    assert (await q(engines, "SELECT count(*) FROM chunk_ledger WHERE source_id = :s", s=source))[
+        0
+    ][0] == 0
+
+
+async def test_a_run_that_finishes_inside_its_budget_is_unaffected(
+    engines: Any, settings: Settings, docs: dict[bytes, Any]
+) -> None:
+    docs[b"v1"] = table_document(3)
+    tenant, source = await world(engines)
+    store, gw = MemStore(), CountingClassifier()
+    run = await start_run(engines, store, tenant=tenant, queue=Queue.GLOBAL, source=source)
+    result = await run_ingest_bounded(deps(engines, settings, Queue.GLOBAL, store, gw), run, 60)
+    assert result.outcome == "ok"
