@@ -103,6 +103,7 @@ A test lands in the phase that first makes it meaningful (ADR 0010 C9).
 | D | `test_a_chunk_with_no_citation_page_is_quarantined_not_written_with_a_null` (invariant 6) |
 | D | `test_null_reference_value_is_not_false` |
 | E | `test_different_tenants_never_share_a_key` (invariant 14) |
+| G | `test_tenant_cannot_read_other_tenant_via_every_endpoint` (`/v1/retrieve` and the appetite read; G2 endpoints add to it) |
 
 ### Planned: not yet written
 
@@ -117,7 +118,6 @@ A phase written `D/E` is due when both are done.
 | D/E | `test_exclusion_not_satisfied_by_expanded_concept` (ontology owner phase) |
 | E | `test_tenant_group_sharing_denied_when_not_enabled` (invariant 15; moved from H) |
 | E | `test_tenant_group_sharing_scoped_to_enabled_content_kinds` (invariant 15; moved from H) |
-| G | `test_tenant_cannot_read_other_tenant_via_every_endpoint` |
 | G | `test_tenant_deletion_removes_vectors_and_ledger_rows` (counts rows before and after) |
 | G | `test_tier3_content_never_enters_vector_store` |
 | H | `test_level2_never_auto_promotes_to_global`, `test_level2_unconfirmed_is_quarantined` |

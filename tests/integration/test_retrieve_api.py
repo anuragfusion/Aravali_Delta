@@ -1,0 +1,144 @@
+"""POST /v1/retrieve and GET /v1/carriers/{id}/appetite through the real app and Postgres (docs/03).
+Vectors come from the fake gateway, so what is asserted is the contract, not ranking."""
+
+from typing import Any
+from uuid import uuid4
+
+import httpx
+import pytest
+import pytest_asyncio
+
+from core.config.settings import Settings
+from tests.fakes import FakeLitellm, make_app, token_for
+from tests.integration.test_assemble import licence
+from tests.integration.test_route import put
+from tests.search_helpers import GLOBAL, World, axis
+
+pytestmark = pytest.mark.integration
+BODY = {"query": "who writes this", "filters": {"jurisdictions": ["US-TX"]}}
+
+
+@pytest_asyncio.fixture
+async def env(settings: Settings, engines: Any) -> Any:
+    w = await World(engines, settings).build()
+    app = make_app(w.settings, FakeLitellm())
+    http = httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://t")
+    label = f"Fictitious class {uuid4().hex[:8]}"
+    yield {"http": http, "w": w, "label": label, "settings": w.settings, "engines": engines}
+    await http.aclose()
+    await app.state.engine.dispose()
+
+
+def auth(env: Any, who: str = "a") -> dict[str, str]:
+    return {"Authorization": "Bearer " + token_for(env["settings"], env["w"].t[who])}
+
+
+def body(env: Any, **filters: Any) -> dict[str, Any]:
+    f = {
+        "jurisdictions": ["US-TX"],
+        "carrier_ids": [str(env["w"].carrier)],
+        "class_label": env["label"],
+    }
+    return {"query": "who writes this", "filters": {**f, **filters}}
+
+
+async def post(env: Any, b: dict[str, Any], who: str = "a", **h: str) -> httpx.Response:
+    return await env["http"].post("/v1/retrieve", json=b, headers={**auth(env, who), **h})
+
+
+async def test_no_token_is_401(env: Any) -> None:
+    assert (await env["http"].post("/v1/retrieve", json=BODY)).status_code == 401
+
+
+async def test_a_tenant_in_the_body_is_a_403_not_ignored(env: Any) -> None:
+    r = await post(env, {**body(env), "tenant_id": "agy_x"})
+    assert r.status_code == 403
+
+
+async def test_class_codes_is_refused_with_400_never_answered_empty(env: Any) -> None:
+    r = await post(env, body(env, class_codes=["NAICS:238160"]))
+    assert r.status_code == 400
+
+
+async def test_k_zero_is_422(env: Any) -> None:
+    assert (await post(env, {**body(env), "k": 0})).status_code == 422
+
+
+async def test_an_unknown_field_is_422_not_silently_dropped(env: Any) -> None:
+    assert (await post(env, {**body(env), "wat": 1})).status_code == 422
+
+
+async def test_the_whole_contract_in_one_response(env: Any) -> None:
+    w = env["w"]
+    await w.add("g", "global guide row", axis(0))
+    await put(env["engines"], GLOBAL, w.carrier, label=env["label"])
+    await licence(env["engines"], w.t["a"], "US-TX")
+    r = await post(env, body(env), **{"X-Trace-Id": "6f1d8f3a-1b2c-4d5e-8f90-a1b2c3d4e5f6"})
+    assert r.status_code == 200
+    j = r.json()
+    assert j["trace_id"] == "6f1d8f3a-1b2c-4d5e-8f90-a1b2c3d4e5f6"
+    assert len(j["cache_token"]) == 64
+    (chunk,) = j["chunks"]
+    assert chunk["text"] == "global guide row" and chunk["scope"] == "global"
+    assert chunk["authority"] == {"level": 3, "kind": "carrier_published", "rank": 10}
+    assert {"source_id", "document_id", "page", "structural_path"} <= set(chunk["citation"])
+    res = j["resolution"]
+    assert res["jurisdiction_basis"] == "request"
+    assert (res["truncated"], res["skipped"]) == (None, None)
+    (line,) = res["lines"]
+    assert line["lob_code"] == "TEST_LOB"
+    (one,) = line["results"]
+    assert (one["jurisdiction"], one["carrier_id"]) == ("US-TX", str(w.carrier))
+    assert one["fact"]["verdict"] == "writes" and one["fact"]["winner"]
+    assert one["recommendation"]["verdict"] == "no_rule"
+    assert set(one["placement"]) == {
+        "licence", "appointment", "loa", "appointment_type", "paper", "warnings",
+    }  # fmt: skip
+    assert one["placement"]["licence"] == "held"
+    assert one["placement"]["appointment"] == "not_recorded"  # a missing record is never "not held"
+    assert one["underwriting_fit"] == {"status": "not_evaluable", "reasons": ["no_profile"]}
+    assert line["intersection"] == [str(w.carrier)]
+    assert (line["gaps"], line["conflicts"], line["notices"]) == ([], [], [])
+    assert set(j["timings_ms"]) >= {"assemble", "resolve"}
+
+
+async def test_an_empty_chunk_list_with_a_gap_is_a_successful_response(env: Any) -> None:
+    r = await post(env, body(env, lob_codes=["TEST_LOB"]))
+    j = r.json()
+    assert (r.status_code, j["chunks"]) == (200, [])
+    (gap,) = j["resolution"]["lines"][0]["gaps"]
+    assert gap == {
+        "code": "no_appetite_established", "jurisdiction": "US-TX",
+        "carrier_id": str(env["w"].carrier),
+    }  # fmt: skip
+
+
+async def test_no_class_label_is_a_skipped_resolution_with_a_reason(env: Any) -> None:
+    b = body(env)
+    b["filters"].pop("class_label")
+    j = (await post(env, b)).json()
+    assert (j["resolution"]["skipped"], j["resolution"]["lines"]) == ("no_class_label", [])
+
+
+async def test_the_appetite_endpoint_returns_the_same_resolution_object(env: Any) -> None:
+    w = env["w"]
+    await put(env["engines"], GLOBAL, w.carrier, label=env["label"])
+    r = await env["http"].get(
+        f"/v1/carriers/{w.carrier}/appetite",
+        params={"class_label": env["label"], "jurisdiction": "US-TX", "lob": "TEST_LOB"},
+        headers=auth(env),
+    )
+    assert r.status_code == 200
+    j = r.json()
+    (line,) = j["resolution"]["lines"]
+    assert line["results"][0]["fact"]["verdict"] == "writes"
+    assert j["rows"][0]["source_chunk_id"]  # the structured rows' citations ride along
+
+
+async def test_the_appetite_endpoint_refuses_a_tenant_in_the_query(env: Any) -> None:
+    r = await env["http"].get(
+        f"/v1/carriers/{env['w'].carrier}/appetite",
+        params={"class_label": env["label"], "tenant_id": "agy_x"},
+        headers=auth(env),
+    )
+    assert r.status_code == 403

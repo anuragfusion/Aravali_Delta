@@ -49,14 +49,16 @@ Response:
   "chunks": [{
     "chunk_id":"…", "text":"…", "score":0.0,
     "authority": {"level":1, "kind":"agency_sop", "rank":100},
-    "citation": {"carrier":"…","document":"…","page":12,
-                 "structural_path":"§3 > Table 2 > row 14",
-                 "effective_date":"2026-04-01","effective_date_is_inferred":false,
-                 "fetched_at":"…"},
+    "citation": {"source_id":"…","document_id":"…","page":12,
+                 "structural_path":"§3 > Table 2 > row 14"},
     "scope": "global | tenant | group"
   }],
   "resolution": {
     "jurisdiction_basis": "request | tenant_licensed_set",
+    "skipped": null,        // "no_class_label" | "no_lob_rows": why nothing was resolved
+    "truncated": null,      // {"matched": 25, "resolved": 20}: carriers cut by the cap, never silent
+    "lines": [{             // one per line of business; a line is never merged into another
+    "lob_code": "GL",
     "results": [{
       "jurisdiction": "US-TX",
       "carrier_id": "…",
@@ -76,18 +78,20 @@ Response:
       "underwriting_fit": {"status":"fits|outside|not_evaluable",
                          "reasons":["revenue_above_max", "profile_missing:tiv", "no_profile"]},
     }],
-    "intersection": ["carrier_id"],
+    "matrix": {"carrier_id": {"US-TX": "writes"}},
+    "intersection": ["carrier_id"], "order": ["carrier_id"],
     "conflicts": [{"axis":"fact|recommendation","winner":"id","loser":"id",
                    "reason":"authority|recency|specificity|restrictiveness|confidence|sop_overrides_recommendation"}],
     "gaps": [{"code":"no_appetite_established|scope_unresolved","jurisdiction":"US-WY","carrier_id":"…"}],
     "notices": [{"code":"commission_disclosure|sop_stale|binding_warning|compliance_warning|submission_checklist",
                  "must_display":true, "rule_id":"…", "params":{}}]
+    }]
   },
-  "timings_ms": {"route":0,"search":0,"rerank":0,"assemble":0,"resolve":0}
+  "timings_ms": {"embed":0,"search":0,"fetch":0,"assemble":0,"resolve":0}
 }
 ```
 
-`resolution.notices[*].must_display = true` is a contract: the consumer must
+`resolution.lines[*].notices[*].must_display = true` is a contract: the consumer must
 surface it (`compliance_warning` and `commission_disclosure` are always true).
 All free-text `reason` fields are for humans; machines act on `code`/`verdict`.
 
@@ -122,7 +126,8 @@ Rules:
 `POST /v1/submissions` — ingest a tier-3 document, return a profile.
 `GET /v1/carriers/{id}/appetite?class_label=&jurisdiction=&lob=&as_of=` — structured, no vector
 search. **Response is the same `resolution` object as above** (it runs through
-the same resolver), plus the structured rows' citations.
+the same resolver), plus the structured rows (`rows`, each `relation = matched | unscoped | excluded`, with
+`source_chunk_id`, page and `document_id`) and the `cache_token`.
 `POST /v1/feedback` — a confirmation signal about a retrieval (which chunks were
 cited, thumbs up/down). It carries no answer text.
 `GET /healthz`, `GET /readyz` — readyz fails if the corpus has not been
@@ -132,3 +137,13 @@ Endpoints for documents, jobs, changes, tenant onboarding and offboarding, the
 review queue and the GLOBAL ingestion trigger are required by Phase G and H and
 are specified in those phases (`PLAN.md`); they need a service-role JWT and are
 never reachable with an agency token.
+
+**What `resolution` does when a request is incomplete (ADR 0029, owner rulings 2026-12-07):**
+- No `class_label`: resolution is skipped (`skipped: "no_class_label"`), the chunks still come back.
+- No `carrier_ids`: the carriers are those with a live `appetite_rows` row for the class and states (exact
+  SQL, never chunks), at most `max_resolved_carriers`, best appetite first then carrier id; a cut is
+  reported as `truncated`.
+- No `lob_codes`: each line of the matching rows is resolved on its own; no rows at all is
+  `skipped: "no_lob_rows"`.
+- `citation` carries `source_id`, `document_id` (the document version), page and path.
+  `effective_date` and `fetched_at` are not yet on the chunk read.

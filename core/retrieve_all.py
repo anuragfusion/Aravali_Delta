@@ -4,12 +4,13 @@ carrier or class out of the question (ADR 0010 G3). Not a route (20-line rule) a
 
 import hashlib
 import json
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date
 from uuid import UUID
 
 from core.assemble import AssembleRequest, assemble
-from core.db import tenant_session
+from core.config.settings import Settings
+from core.db import AsyncEngine, tenant_session
 from core.db.repositories import resolution_inputs as q
 from core.models.context import TenantContext
 from core.models.resolution import SopContext
@@ -45,12 +46,19 @@ class RetrieveRequest:
 
 
 @dataclass(frozen=True)
-class Retrieved:
-    result: SearchResult
+class Resolved:
     resolution: Resolution
+    jurisdictions: tuple[str, ...]
     jurisdiction_basis: str
     cache_token: str
+    carriers: tuple[str, ...]
     timings_ms: dict[str, float]
+
+
+@dataclass(frozen=True)
+class Retrieved:
+    result: SearchResult
+    resolved: Resolved
 
 
 def _token(epochs: dict[str, int], rule_ids: list[str]) -> str:
@@ -60,37 +68,42 @@ def _token(epochs: dict[str, int], rule_ids: list[str]) -> str:
     return hashlib.sha256(blob.encode()).hexdigest()
 
 
+def _lob(req: RetrieveRequest) -> str | None:
+    """One named line is fetched by name; none or several are fetched whole and resolved per line."""
+    return req.lob_codes[0] if len(req.lob_codes) == 1 else None
+
+
+async def resolve_request(
+    engine: AsyncEngine, settings: Settings, ctx: TenantContext, req: RetrieveRequest
+) -> Resolved:
+    """Assemble and resolve, with no search: what GET /carriers/{id}/appetite returns on its own."""
+    timer, on = Timer(), req.as_of or date.today()
+    with timer.stage("assemble"):
+        b = await assemble(
+            engine, ctx,
+            AssembleRequest(req.carrier_ids, req.jurisdictions, _lob(req), req.class_label,
+                            req.as_of, settings.max_resolved_carriers),
+        )  # fmt: skip
+    with timer.stage("resolve"):
+        ctx_sop = SopContext(on, settings.sop_stale_months)
+        res = resolve_all(b, b.carriers, req.lob_codes, req.class_label, ctx_sop)
+    if b.matched is not None and b.matched > len(b.carriers):
+        res = Resolution(res.by_lob, res.skipped, Truncated(b.matched, len(b.carriers)))
+    async with tenant_session(engine, ctx) as sess:
+        epochs = await q.fetch_epochs(sess, ctx.tenant_id, b.carriers)
+    token = _token(epochs, [r.rule_id for r in b.sop_rules])
+    return Resolved(res, b.jurisdictions, b.basis, token, b.carriers, timer.ms)
+
+
 async def retrieve_resolved(
     deps: RetrievalDeps, ctx: TenantContext, req: RetrieveRequest, trace_id: str
 ) -> Retrieved:
-    s, timer = deps.settings, Timer()
-    with timer.stage("assemble"):
-        bundle = await assemble(
-            deps.engine, ctx,
-            AssembleRequest(
-                req.carrier_ids, req.jurisdictions, (req.lob_codes or (None,))[0]
-                if len(req.lob_codes) <= 1 else None, req.class_label, req.as_of, s.max_resolved_carriers,
-            ),
-        )  # fmt: skip
+    r = await resolve_request(deps.engine, deps.settings, ctx, req)
     # "no state" is the licensed set, never all states: with none, nothing is searched either
     hits = SearchResult((), {})
-    if bundle.jurisdictions:
+    if r.jurisdictions:
         sr = SearchRequest(
-            req.query, Filters(bundle.jurisdictions, req.carrier_ids), req.k, req.include_global
+            req.query, Filters(r.jurisdictions, req.carrier_ids), req.k, req.include_global
         )
         hits = await retrieve(deps, ctx, sr, trace_id)
-    with timer.stage("resolve"):
-        on = req.as_of or date.today()
-        res = resolve_all(
-            bundle,
-            bundle.carriers,
-            req.lob_codes,
-            req.class_label,
-            SopContext(on, s.sop_stale_months),
-        )
-    if bundle.matched is not None and bundle.matched > len(bundle.carriers):
-        res = Resolution(res.by_lob, res.skipped, Truncated(bundle.matched, len(bundle.carriers)))
-    async with tenant_session(deps.engine, ctx) as sess:
-        epochs = await q.fetch_epochs(sess, ctx.tenant_id, bundle.carriers)
-    token = _token(epochs, [r.rule_id for r in bundle.sop_rules])
-    return Retrieved(hits, res, bundle.basis, token, {**hits.timings_ms, **timer.ms})
+    return Retrieved(hits, replace(r, timings_ms={**hits.timings_ms, **r.timings_ms}))

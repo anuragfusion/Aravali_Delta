@@ -13,6 +13,7 @@ from core.llm.errors import (
     UnknownCatalogEntryError,
 )
 from core.models.review import ReviewRefused
+from core.retrieve_all import ClassCodesNotSupportedError
 
 _STATUS: dict[type[Exception], int] = {
     InvalidCredentialsError: 422,
@@ -48,7 +49,13 @@ async def _gateway(_: Request, exc: Exception) -> JSONResponse:
     return JSONResponse({"detail": "the model service is unavailable, try again"}, status_code=502)
 
 
+async def _class_codes(_: Request, exc: Exception) -> JSONResponse:
+    # reserved, never answered empty: an empty answer would read as a coverage gap (ADR 0029 item 2)
+    return JSONResponse({"detail": str(exc)}, status_code=400)
+
+
 def register_error_handlers(app: FastAPI) -> None:
+    app.add_exception_handler(ClassCodesNotSupportedError, _class_codes)
     app.add_exception_handler(ByoError, _byo)
     app.add_exception_handler(GatewayError, _gateway)
     app.add_exception_handler(ReviewRefused, _review)

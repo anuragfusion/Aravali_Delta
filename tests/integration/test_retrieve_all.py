@@ -56,9 +56,9 @@ async def test_chunks_and_resolution_come_back_together(engines: Any, settings: 
     await put(engines, GLOBAL, w.carrier, label=label)
     out = await go(deps, w.t["a"], ask(label, jurisdictions=("US-TX",), carrier_ids=(w.carrier,)))
     assert [h.chunk_id for h in out.result.hits] == [chunk]
-    ms = out.resolution.by_lob["TEST_LOB"]
+    ms = out.resolved.resolution.by_lob["TEST_LOB"]
     assert ms.matrix == {str(w.carrier): {"US-TX": "writes"}}
-    assert out.jurisdiction_basis == "request"
+    assert out.resolved.jurisdiction_basis == "request"
 
 
 async def test_no_state_means_the_licensed_set_and_says_so(
@@ -68,8 +68,8 @@ async def test_no_state_means_the_licensed_set_and_says_so(
     await put(engines, GLOBAL, w.carrier, label=label)
     await licence(engines, w.t["a"], "US-TX")
     out = await go(deps, w.t["a"], ask(label, carrier_ids=(w.carrier,)))
-    assert out.jurisdiction_basis == "tenant_licensed_set"
-    assert out.resolution.by_lob["TEST_LOB"].states == ("US-TX",)
+    assert out.resolved.jurisdiction_basis == "tenant_licensed_set"
+    assert out.resolved.resolution.by_lob["TEST_LOB"].states == ("US-TX",)
 
 
 async def test_no_state_and_no_licence_is_an_empty_answer_never_all_states(
@@ -79,8 +79,8 @@ async def test_no_state_and_no_licence_is_an_empty_answer_never_all_states(
     await put(engines, GLOBAL, w.carrier, label=label)
     out = await go(deps, w.t["a"], ask(label, carrier_ids=(w.carrier,)))
     assert (
-        out.resolution.by_lob.get("TEST_LOB") is None
-        or not out.resolution.by_lob["TEST_LOB"].states
+        out.resolved.resolution.by_lob.get("TEST_LOB") is None
+        or not out.resolved.resolution.by_lob["TEST_LOB"].states
     )
 
 
@@ -90,7 +90,10 @@ async def test_no_class_label_skips_resolution_and_still_returns_chunks(
     w, deps, _ = await setup(engines, settings)
     chunk = await w.add("g", "global guide row", axis(0))
     out = await go(deps, w.t["a"], ask(None, jurisdictions=("US-TX",), carrier_ids=(w.carrier,)))
-    assert (out.resolution.skipped, out.resolution.by_lob) == ("no_class_label", {})
+    assert (out.resolved.resolution.skipped, out.resolved.resolution.by_lob) == (
+        "no_class_label",
+        {},
+    )
     assert [h.chunk_id for h in out.result.hits] == [chunk]
 
 
@@ -104,7 +107,9 @@ async def test_a_chunkless_answer_with_a_gap_is_a_successful_response(
         ask(label, jurisdictions=("US-TX",), carrier_ids=(w.carrier,), lob_codes=("TEST_LOB",)),
     )
     assert out.result.hits == ()
-    assert [g.code for g in out.resolution.by_lob["TEST_LOB"].gaps] == ["no_appetite_established"]
+    assert [g.code for g in out.resolved.resolution.by_lob["TEST_LOB"].gaps] == [
+        "no_appetite_established"
+    ]
 
 
 async def test_no_carrier_derives_them_from_the_rows_and_reports_nothing_cut(
@@ -115,8 +120,8 @@ async def test_no_carrier_derives_them_from_the_rows_and_reports_nothing_cut(
     await put(engines, GLOBAL, w.carrier, label=label)
     await put(engines, GLOBAL, other, label=label)
     out = await go(deps, w.t["a"], ask(label, jurisdictions=("US-TX",)))
-    assert set(out.resolution.by_lob["TEST_LOB"].matrix) == {str(w.carrier), str(other)}
-    assert out.resolution.truncated is None
+    assert set(out.resolved.resolution.by_lob["TEST_LOB"].matrix) == {str(w.carrier), str(other)}
+    assert out.resolved.resolution.truncated is None
 
 
 async def test_a_cut_is_reported_never_silent(engines: Any, settings: Settings) -> None:
@@ -125,8 +130,8 @@ async def test_a_cut_is_reported_never_silent(engines: Any, settings: Settings) 
     await put(engines, GLOBAL, w.carrier, label=label)
     await put(engines, GLOBAL, other, label=label)
     out = await go(deps, w.t["a"], ask(label, jurisdictions=("US-TX",)))
-    assert out.resolution.truncated == Truncated(matched=2, resolved=1)
-    assert len(out.resolution.by_lob["TEST_LOB"].matrix) == 1
+    assert out.resolved.resolution.truncated == Truncated(matched=2, resolved=1)
+    assert len(out.resolved.resolution.by_lob["TEST_LOB"].matrix) == 1
 
 
 async def test_no_line_resolves_over_the_lines_of_the_matching_rows(
@@ -135,7 +140,7 @@ async def test_no_line_resolves_over_the_lines_of_the_matching_rows(
     w, deps, label = await setup(engines, settings)
     await put(engines, GLOBAL, w.carrier, label=label)
     out = await go(deps, w.t["a"], ask(label, jurisdictions=("US-TX",), carrier_ids=(w.carrier,)))
-    assert list(out.resolution.by_lob) == ["TEST_LOB"]
+    assert list(out.resolved.resolution.by_lob) == ["TEST_LOB"]
 
 
 async def test_as_of_is_honoured_by_the_resolution(engines: Any, settings: Settings) -> None:
@@ -143,7 +148,10 @@ async def test_as_of_is_honoured_by_the_resolution(engines: Any, settings: Setti
     await put(engines, GLOBAL, w.carrier, label=label, valid_to="2025-12-31")
     r = ask(label, jurisdictions=("US-TX",), carrier_ids=(w.carrier,), lob_codes=("TEST_LOB",))
     out = await go(deps, w.t["a"], r)
-    assert out.resolution.by_lob["TEST_LOB"].matrix[str(w.carrier)]["US-TX"] == "not_established"
+    assert (
+        out.resolved.resolution.by_lob["TEST_LOB"].matrix[str(w.carrier)]["US-TX"]
+        == "not_established"
+    )
 
 
 async def test_another_agencys_chunks_and_rows_never_reach_the_answer(
@@ -155,7 +163,10 @@ async def test_another_agencys_chunks_and_rows_never_reach_the_answer(
     r = ask(label, jurisdictions=("US-TX",), carrier_ids=(w.carrier,), lob_codes=("TEST_LOB",))
     out = await go(deps, w.t["a"], r)
     assert theirs not in [h.chunk_id for h in out.result.hits]
-    assert out.resolution.by_lob["TEST_LOB"].matrix[str(w.carrier)]["US-TX"] == "not_established"
+    assert (
+        out.resolved.resolution.by_lob["TEST_LOB"].matrix[str(w.carrier)]["US-TX"]
+        == "not_established"
+    )
 
 
 async def test_without_global_no_global_chunk_is_returned(engines: Any, settings: Settings) -> None:
@@ -170,15 +181,15 @@ async def test_the_cache_token_moves_when_a_scope_read_changes_and_not_otherwise
 ) -> None:
     w, deps, label = await setup(engines, settings)
     r = ask(label, jurisdictions=("US-TX",), carrier_ids=(w.carrier,))
-    first = (await go(deps, w.t["a"], r)).cache_token
-    assert (await go(deps, w.t["a"], r)).cache_token == first
+    first = (await go(deps, w.t["a"], r)).resolved.cache_token
+    assert (await go(deps, w.t["a"], r)).resolved.cache_token == first
     await bump(engines, w.t["b"], w.t["b"])  # another agency's write
-    assert (await go(deps, w.t["a"], r)).cache_token == first
+    assert (await go(deps, w.t["a"], r)).resolved.cache_token == first
     await bump(engines, w.t["a"], w.t["a"])
-    assert (await go(deps, w.t["a"], r)).cache_token != first
-    mid = (await go(deps, w.t["a"], r)).cache_token
+    assert (await go(deps, w.t["a"], r)).resolved.cache_token != first
+    mid = (await go(deps, w.t["a"], r)).resolved.cache_token
     await bump(engines, f"GLOBAL:{w.carrier}", GLOBAL)  # a carrier it read
-    assert (await go(deps, w.t["a"], r)).cache_token != mid
+    assert (await go(deps, w.t["a"], r)).resolved.cache_token != mid
 
 
 async def test_the_token_is_opaque_and_does_not_expose_a_counter(
@@ -188,7 +199,7 @@ async def test_the_token_is_opaque_and_does_not_expose_a_counter(
     await bump(engines, f"GLOBAL:{w.carrier}", GLOBAL)
     tok = (
         await go(deps, w.t["a"], ask(label, jurisdictions=("US-TX",), carrier_ids=(w.carrier,)))
-    ).cache_token
+    ).resolved.cache_token
     assert len(tok) == 64 and tok == tok.lower()  # a digest, not "GLOBAL:...=3"
 
 
