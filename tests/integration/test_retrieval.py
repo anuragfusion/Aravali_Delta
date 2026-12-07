@@ -241,3 +241,83 @@ async def test_every_hit_says_licence_and_appointment_were_not_evaluated(
     assert {(h.licence_status, h.appointment_status) for h in result.hits} == {
         ("not_evaluated", "not_evaluated")
     }
+
+
+# Level-2 gets reserved slots (k * level2_reserve_fraction), not unbounded inclusion: the carrier's email
+# must not be cut by score, and the published baseline must not disappear (ADR 0029).
+
+
+async def test_a_level2_chunk_is_never_cut_by_score_against_published_chunks(
+    engines: Any, settings: Settings
+) -> None:
+    w, deps = await world(engines, settings)
+    for i in range(8):
+        await w.add("g", f"global guide row {i}", vec({0: 1.0, i + 1: 0.2 * i}))
+    email = await w.add("a", "zzz private note", axis(40))
+    result = await search_scopes(
+        deps, TenantContext(w.t["a"]), w.probe("guide row", vec({0: 1.0})), k=4
+    )
+    assert email in ids(result)
+    assert [h.scope for h in result.hits].count("global") == 3  # the baseline is still there
+
+
+async def test_more_level2_hits_than_the_reserve_keep_the_best_by_score_and_leave_a_baseline(
+    engines: Any, settings: Settings
+) -> None:
+    w, deps = await world(engines, settings)
+    for i in range(6):
+        await w.add("g", f"global guide row {i}", vec({0: 1.0, i + 1: 0.2 * i}))
+    # six level-2 chunks, best first: only k/2 = 2 slots are reserved for them
+    mine = [
+        await w.add("a", f"guide row note {i}", vec({0: 1.0, 30 + i: 0.3 * i})) for i in range(6)
+    ]
+    result = await search_scopes(
+        deps, TenantContext(w.t["a"]), w.probe("guide row", vec({0: 1.0})), k=4
+    )
+    own = [h.chunk_id for h in result.hits if h.scope == "tenant"]
+    assert own == mine[:2]  # the top two by score among level-2
+    assert [h.scope for h in result.hits].count("global") == 2  # a published baseline survives
+
+
+async def test_unused_level2_slots_go_to_published_rows(engines: Any, settings: Settings) -> None:
+    w, deps = await world(engines, settings)
+    for i in range(6):
+        await w.add("g", f"global guide row {i}", vec({0: 1.0, i + 1: 0.2 * i}))
+    await w.add("a", "zzz private note", axis(40))
+    result = await search_scopes(
+        deps, TenantContext(w.t["a"]), w.probe("guide row", vec({0: 1.0})), k=4
+    )
+    assert len(result.hits) == 4
+    assert [h.scope for h in result.hits].count("tenant") == 1  # 1 used of 2 reserved
+
+
+async def test_spare_slots_with_no_published_rows_go_to_more_level2(
+    engines: Any, settings: Settings
+) -> None:
+    w, deps = await world(engines, settings)
+    mine = [await w.add("a", f"agency note {i}", axis(40 + i)) for i in range(4)]
+    result = await search_scopes(deps, TenantContext(w.t["a"]), w.probe("note", axis(40)), k=4)
+    assert set(ids(result)) == set(mine)  # nothing is wasted
+
+
+async def test_published_rows_are_still_cut_by_score(engines: Any, settings: Settings) -> None:
+    w, deps = await world(engines, settings)
+    rows = [
+        await w.add("g", f"global guide row {i}", vec({0: 1.0, i + 1: 0.2 * i})) for i in range(6)
+    ]
+    result = await search_scopes(
+        deps, TenantContext(w.t["a"]), w.probe("guide row", vec({0: 1.0})), k=3
+    )
+    assert ids(result) == rows[:3]
+
+
+async def test_another_agencys_level2_chunk_is_never_pulled_in(
+    engines: Any, settings: Settings
+) -> None:
+    w, deps = await world(engines, settings)
+    await w.add("g", "global guide row", vec({0: 1.0}))
+    theirs = await w.add("b", "zzz their note", axis(40))
+    result = await search_scopes(
+        deps, TenantContext(w.t["a"]), w.probe("guide row", vec({0: 1.0})), k=3
+    )
+    assert theirs not in ids(result)

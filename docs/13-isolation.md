@@ -85,6 +85,8 @@ A test lands in the phase that first makes it meaningful (ADR 0010 C9).
 | B | `test_a_live_level2_fact_cannot_rest_on_an_unconfirmed_chunk` (invariant 19, ADR 0012) |
 | B | `test_a_chunk_cannot_be_unconfirmed_while_a_live_fact_relies_on_it` (ADR 0012) |
 | B | `test_ingest_roles_cannot_confirm_anything` (ADR 0012) |
+| B | `test_no_role_but_the_service_can_update_any_column_of_an_authority_table`, `test_a_confirmed_live_row_cannot_be_edited_by_the_ingest_role` (invariants 5 and 19, migration 0025) |
+| B | `test_the_ingest_role_cannot_insert_a_live_row_on_an_unconfirmed_chunk` (invariant 19, migration 0015) |
 | B | `test_a_quarantined_chunk_cannot_be_indexed_however_the_row_is_labelled` (migration 0016) |
 | B | `test_a_chunk_cannot_leave_live_while_it_is_indexed` (migration 0016) |
 | B | `test_the_request_path_never_sees_a_quarantined_fact` (ADR 0013) |

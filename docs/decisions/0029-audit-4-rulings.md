@@ -58,6 +58,17 @@ come separately, tests first.
 13. **Ambiguity shows more, never less.** A false no is never reported by anyone (the producer does not
     submit); a false yes is caught when they call the carrier. Where a rule is ambiguous (band ends are
     inclusive), pick the reading that keeps the carrier visible.
+14. **No application role UPDATEs an authority-bearing table (migration 0025).** The review of
+    invariant 19 showed 0015 already stops a row going live on an unconfirmed chunk; what stayed open was
+    editing a CONFIRMED row's content. `appetite_rows`, `carrier_jurisdiction_status`,
+    `underwriting_predicates` and `sop_rules` lose UPDATE for the tenant and global ingest roles. When
+    withdrawal or SOP supersession arrives, grant one column (`effective_to`, `valid_to`,
+    `superseded_by`), never the table.
+15. **Level-2 chunks get reserved slots in retrieval, not unbounded inclusion.** `k * level2_reserve_fraction`
+    (0.5, in settings) slots go to the agency's own level-2 chunks, best by score among them; the rest
+    go to everything else by score; unused slots go to the remaining level-2. A score cut must not drop
+    the carrier's email, and the published baseline must not vanish (the spec returns every applicable
+    level with citations).
 
 ## Done and still to do
 
