@@ -2,11 +2,11 @@
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from fastapi import APIRouter, Depends, HTTPException, Request
 
 from api.auth.claims import Principal
 from api.deps.auth import get_service
-from api.schemas.tenants import ConfirmIn, OffboardOut, OnboardIn
+from api.schemas.tenants import ConfirmIn, OffboardOut, OnboardIn, OnboardOut
 from core import offboarding
 
 router = APIRouter(prefix="/v1/tenants", tags=["tenants"])
@@ -14,10 +14,12 @@ Svc = Annotated[Principal, Depends(get_service)]
 
 
 @router.post("", status_code=201)
-async def onboard(body: OnboardIn, request: Request, _: Svc) -> Response:
+async def onboard(body: OnboardIn, request: Request, _: Svc) -> OnboardOut:
     st = request.app.state
-    await offboarding.onboard_tenant(st.service_engine, st.kms, body.id, body.name, body.country)
-    return Response(status_code=201)
+    keys = await offboarding.onboard_tenant(
+        st.service_engine, st.onboard, body.id, body.name, body.country
+    )
+    return OnboardOut.of(keys)
 
 
 @router.delete("/{tenant_id}")

@@ -39,9 +39,18 @@ Two different stores:
   not exist yet; it must exist **before the first real tenant is onboarded**. Until then the dev stack holds
   only fictitious tenants. Not "open": a decision with a reason, a number and a deadline.
 
+## Onboarding makes a tenant that works (built after review)
+
+`POST /v1/tenants` also provisions one gateway virtual key per task, BEFORE the tenant row, stores only the
+hashes and returns the secrets once (201 body). If anything fails the keys are revoked and no tenant row
+exists: a tenant that cannot call a model is never created.
+
+## Release blockers (verify.md)
+
+The KMS stand-in and the spend-retention period are settled together, before the first real tenant: until
+then per-tenant encryption does not exist and three isolation layers are in force, not four.
+
 ## Not built
 
 - A real KMS. `core/storage/kms.py` is a local stand-in that names and "revokes" a key; it protects
   nothing (verify.md).
-- Provisioning of gateway virtual keys at onboarding (`provision_virtual_keys` exists in `core/llm`; the
-  onboarding route does not yet call it).
