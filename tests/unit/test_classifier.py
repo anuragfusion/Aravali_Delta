@@ -8,7 +8,7 @@ import pytest
 from pydantic import ValidationError
 
 from core.enrichment.reference import Context, Reference
-from core.enrichment.run import FAILED, SKIPPED, TRUNCATED, Env, KnownHashes, enrich_all
+from core.enrichment.run import FAILED, OVERSIZED, SKIPPED, TRUNCATED, Env, KnownHashes, enrich_all
 from core.enrichment.tier3_classifier import ChunkTag, TagBatch, _payload
 from core.llm.errors import GatewayError, OffSchemaError, OutputTruncatedError
 from core.models.ingest import IncomingChunk
@@ -137,7 +137,8 @@ async def test_an_id_the_model_invented_is_ignored_and_a_row_it_skipped_is_quara
 async def test_two_answers_for_one_row_are_not_trusted() -> None:
     gw = Fake(lambda rows: TagBatch(tags=[tag(0), tag(0, polarity="declined")]))
     (out,) = await enrich_all(chunks(1), KnownHashes(), env(gw))
-    assert out.is_quarantined and out.quarantine_reason == SKIPPED
+    # more tags than rows is an oversized reply (it cannot be trusted), and it never silently picks one
+    assert out.is_quarantined and out.quarantine_reason == OVERSIZED
 
 
 async def test_an_off_schema_batch_is_retried_in_halves_and_never_coerced() -> None:
@@ -148,7 +149,9 @@ async def test_an_off_schema_batch_is_retried_in_halves_and_never_coerced() -> N
 
     gw = Fake(answer)
     out = await enrich_all(chunks(4), KnownHashes(), env(gw))
-    assert gw.calls == [4, 2, 2] and all(c.document_kind == "appetite" for c in out)
+    assert gw.calls == [4, 4, 2, 2] and all(
+        c.document_kind == "appetite" for c in out
+    )  # asked twice, then halved
 
 
 async def test_a_single_row_that_stays_off_schema_is_quarantined_and_the_rest_are_kept() -> None:
@@ -232,3 +235,66 @@ async def test_a_row_whose_reply_was_cut_off_says_so_and_is_not_called_off_schem
 def test_the_three_classifier_failures_have_three_different_reasons() -> None:
     assert len({FAILED, SKIPPED, TRUNCATED}) == 3
     assert all(r.startswith("enrichment_failed: classifier") for r in (FAILED, SKIPPED, TRUNCATED))
+
+
+def fails_once(first: Answer = everything_preferred) -> Answer:
+    state = {"n": 0}
+
+    def answer(rows: list[dict[str, Any]]) -> TagBatch:
+        state["n"] += 1
+        if state["n"] == 1:
+            raise OffSchemaError("runaway reply")
+        return first(rows)
+
+    return answer
+
+
+async def test_a_batch_that_fails_once_is_asked_again_whole_not_split() -> None:
+    # the runaway reply is random (the same chunks answered fine 7 times in 8): one more call is the
+    # cheap fix; halving costs more calls and splits a batch that was never the problem
+    gw = Fake(fails_once())
+    out = await enrich_all(chunks(8), KnownHashes(), env(gw))
+    assert gw.calls == [8, 8] and all(c.document_kind == "appetite" for c in out)
+
+
+async def test_a_row_that_always_fails_costs_one_extra_call_not_a_second_round_of_halving() -> None:
+    def answer(rows: list[dict[str, Any]]) -> TagBatch:
+        if any("Row 1." in r["text"] for r in rows):
+            raise OffSchemaError("poison row")
+        return everything_preferred(rows)
+
+    gw = Fake(answer)
+    out = await enrich_all(chunks(4), KnownHashes(), env(gw))
+    assert gw.calls == [4, 4, 2, 1, 1, 2]  # asked twice at the top only, then bisected depth first
+    assert out[1].quarantine_reason == FAILED
+    assert [c.document_kind for c in (out[0], out[2], out[3])] == ["appetite"] * 3
+
+
+async def test_a_reply_with_more_tags_than_rows_is_a_failure_not_an_answer() -> None:
+    # 71 tags for 8 rows came back as valid JSON with finish=stop on the real Chubb guide
+    def flood(rows: list[dict[str, Any]]) -> TagBatch:
+        return TagBatch(tags=[tag(r["id"]) for r in rows for _ in range(3)])
+
+    gw = Fake(flood)
+    out = await enrich_all(chunks(2), KnownHashes(), env(gw))
+    assert all(c.quarantine_reason == OVERSIZED for c in out)
+    assert gw.calls[:2] == [2, 2]  # asked again whole before anything is split
+
+
+async def test_an_oversized_reply_that_does_not_repeat_is_recovered() -> None:
+    def once_flooded(rows: list[dict[str, Any]]) -> TagBatch:
+        return TagBatch(tags=[tag(r["id"]) for r in rows for _ in range(5)])
+
+    state = {"n": 0}
+
+    def answer(rows: list[dict[str, Any]]) -> TagBatch:
+        state["n"] += 1
+        return once_flooded(rows) if state["n"] == 1 else everything_preferred(rows)
+
+    gw = Fake(answer)
+    out = await enrich_all(chunks(3), KnownHashes(), env(gw))
+    assert gw.calls == [3, 3] and all(not c.is_quarantined for c in out)
+
+
+def test_the_four_classifier_failures_have_four_reasons() -> None:
+    assert len({FAILED, SKIPPED, TRUNCATED, OVERSIZED}) == 4
