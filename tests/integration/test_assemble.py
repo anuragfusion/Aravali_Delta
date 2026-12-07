@@ -11,7 +11,8 @@ from sqlalchemy import text
 
 from core.assemble import AssembleRequest, assemble
 from core.config.settings import DbRole, Settings
-from core.db import plain_session
+from core.db import plain_session, tenant_session
+from core.db.repositories import resolution_inputs as q
 from core.models.context import TenantContext
 from core.models.ids import uuid7
 from tests.factories import GLOBAL, make_carrier, make_chain
@@ -318,3 +319,12 @@ async def test_no_carrier_and_no_class_is_an_empty_bundle(engines: Any) -> None:
     _, a, _ = await two_tenants(engines)
     b = await run(engines, a, AssembleRequest((), ("US-TX",), None, None))
     assert (b.carriers, b.statements) == ((), ())
+
+
+async def test_fetch_epochs_refuses_any_engine_but_the_request_role(engines: Any) -> None:
+    # every core read of another scope's data checks its role, so nobody has to remember which ones do
+    _, a, _ = await two_tenants(engines)
+    for role in (DbRole.SERVICE, DbRole.GLOBAL, DbRole.TENANT, DbRole.OWNER):
+        async with tenant_session(engines[role], TenantContext(a)) as s:
+            with pytest.raises(PermissionError):
+                await q.fetch_epochs(s, a, [], True)

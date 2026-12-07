@@ -5,6 +5,7 @@ GLOBAL scope of other tests never reaches it."""
 from typing import Any
 from uuid import UUID, uuid4
 
+from pydantic import SecretStr
 from sqlalchemy import text
 
 from core.config.settings import DbRole, Settings
@@ -14,6 +15,7 @@ from core.models.search import Filters
 from tests.factories import make_carrier, make_chunk, make_document, make_source, make_tenant
 
 DIM = 1024
+CACHE_SECRET = "test-cache-token-secret-0123456789"  # not the JWT secret: two rotation schedules
 GLOBAL = "GLOBAL"
 
 
@@ -31,7 +33,12 @@ class World:
     def __init__(self, engines: Any, settings: Settings) -> None:
         self.engines = engines
         self.version = f"v{uuid4().hex[:10]}"
-        self.settings = settings.model_copy(update={"embedding_version": self.version})
+        self.settings = settings.model_copy(
+            update={
+                "embedding_version": self.version,
+                "cache_token_secret": SecretStr(CACHE_SECRET),
+            }
+        )
         self.t: dict[str, str] = {}
         self.src: dict[str, tuple[UUID, UUID]] = {}
         self.carrier: UUID | None = None

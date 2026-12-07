@@ -446,6 +446,13 @@ harness (E2: owner's held-back questions). Open: the state carve-out verdict (AD
 
 **Goal:** a tenant cannot reach another tenant's data by any route.
 
+**Status: G1 code-complete, not done (no phase tag yet).** G1 (agency read endpoints): `POST /v1/retrieve`
+and `GET /v1/carriers/{id}/appetite`, with resolution, carrier discovery under a reported cap, citations,
+a keyed `cache_token` and the every-endpoint isolation test (ADR 0030). One invariant-audit round ran and
+its findings are fixed; a second runs once at the end of G, not inside G1. G2 (service-role endpoints:
+documents, jobs, changes, tenant offboarding, GLOBAL ingest trigger) follows the auth decision of ADR 0031.
+Submissions are deferred (no profile producer). Domain gate for G waits on E2 like F.
+
 **Build**
 - `POST /v1/retrieve` per the contract, plus documents, jobs, submissions,
   changes, carriers, tenant deletion.

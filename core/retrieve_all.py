@@ -145,9 +145,9 @@ async def resolve_request(
     async with tenant_session(engine, ctx) as sess:
         epochs = await q.fetch_epochs(sess, ctx.tenant_id, b.carriers, searches_all)
         chunks = await fetch_chunks(sess, [UUID(c) for c in set(chunk_of.values())])
-    secret = settings.jwt_secret.get_secret_value() if settings.jwt_secret else ""
+    secret = settings.cache_token_secret.get_secret_value() if settings.cache_token_secret else ""
     if not secret:
-        raise RuntimeError("a server secret is needed to key the cache token")
+        raise RuntimeError("cache_token_secret is not set: the cache token cannot be keyed")
     token = _token(secret, ctx.tenant_id, epochs, [r.rule_id for r in b.sop_rules])
     ev = evidence_of(chunk_of, chunks)
     return Resolved(res, b.jurisdictions, b.basis, token, b.carriers, timer.ms, ev)

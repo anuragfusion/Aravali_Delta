@@ -74,6 +74,9 @@ class Settings(BaseSettings):
 
     # Signs and verifies API tokens. None means the API refuses every authenticated request.
     jwt_secret: SecretStr | None = None
+    # Keys the cache token. Its own secret, never the JWT one: a security rotation must not be postponed
+    # because it would invalidate every cache. None means /v1/retrieve refuses to run.
+    cache_token_secret: SecretStr | None = None
 
     embed_dim: int = 1024
     # What vector_store records. The model is checked against the gateway at startup (ADR 0022);
