@@ -61,7 +61,7 @@ async def test_a_source_with_no_carrier_has_no_country_so_no_state_abbreviation_
     assert with_country == 0
     assert abbreviations_read == 0
     assert quarantined == 0 and live == total  # enriched, not failed: unknown is a determined value
-    assert sum(gw.calls) == total
+    assert 0 < sum(gw.calls) < total  # table rows with cells are not classified (ADR 0035)
 
 
 @pytest.mark.skipif(
