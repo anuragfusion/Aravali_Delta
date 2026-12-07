@@ -29,3 +29,29 @@ this counts answers given, not answers right (see the accuracy check below).
 
 Quarantine count falling is not success: a skipped row is visible, a wrong tag is not. The result of
 the hand check against the rendered PDF page is recorded in the section below.
+
+### Result (2026-12-07, run 01a25056-628f-757c-aab7-cd4eccdb5a8a, CNA small-business guide, batch 20)
+
+| classifier | batch | live | quarantined |
+|---|---|---|---|
+| nemotron-nano | 20 | 56 | 22 |
+| nemotron-nano | 8 | 75 | 3 |
+| **Kimi K2.5** | **20** | **76** | **2** |
+
+One ingest took 113 s. Hand check against the rendered page 2 of the PDF (Painting, Electrical,
+Plumbing, Concrete, Paving, Flooring, Countertop, Garage, Dental, about 36 cells): every row in
+`appetite_rows` matches the printed mark under the ADR 0027 wording table (check = target, X =
+restricted, `*` = restricted, `*/check` = unknown). Dental offices: all four lines target, as printed.
+That table is itself an unconfirmed working default, so this proves the pipeline, not the mapping.
+
+What the check did NOT clear:
+- Appetite rows come from the deterministic table read, not from the classifier. The classifier tags
+  the chunk (kind, polarity, conditional). **66 of 67 appetite chunks are tagged `polarity=target`**,
+  including 19 whose own text also says "Selectively or not written". A chunk-level polarity cannot be
+  right for a chunk with mixed columns; nothing downstream should read it as the row's appetite.
+- Both quarantined chunks are mixed-column chunks with the `*` legend ("Potential P&C program
+  capability"): Kimi returned one tag PER COLUMN for one chunk id (target, target, target, avoid), the
+  schema allows one. Code rejects it, correctly. Open: a prompt or schema change for multi-column chunks.
+- The worker image still has the pre-5fe9b84 code, so the quarantine reason shows `classifier`, not the new
+  `classifier_row_skipped`. Rebuild the image to get the three reasons.
+- One document, one carrier, one run.
