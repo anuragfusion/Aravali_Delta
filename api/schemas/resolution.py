@@ -23,6 +23,10 @@ class FactOut(BaseModel):
     reason: str
     flags: list[str]
     context: list[str]
+    # `not_established`: the winning statement comes from a guide that names no states, so it is not
+    # this state's answer. The qualifier is a field of the verdict, not a footnote (docs/07).
+    jurisdiction_status: str | None
+    jurisdiction_reason: str | None
 
     @classmethod
     def of(cls, s: CarrierState) -> "FactOut":
@@ -36,6 +40,10 @@ class FactOut(BaseModel):
             reason="; ".join(x for x in (tied, lost) if x),
             flags=list(f.flags),
             context=_ids(f.context),
+            jurisdiction_status=f.jurisdiction_status,
+            jurisdiction_reason=(
+                "guide_names_no_states" if f.jurisdiction_status == "not_established" else None
+            ),
         )
 
 
@@ -117,6 +125,7 @@ class LineOut(BaseModel):
     results: list[ResultOut]
     matrix: dict[str, dict[str, str]]
     intersection: list[str]
+    unconfirmed: dict[str, list[str]]  # carrier -> states answered only by a guide naming none
     order: list[str]
     conflicts: list[dict[str, str]]
     gaps: list[GapOut]
@@ -127,6 +136,7 @@ class LineOut(BaseModel):
         return cls(
             lob_code=lob, results=[ResultOut.of(s) for s in m.results],
             matrix={c: dict(v) for c, v in m.matrix.items()}, intersection=list(m.intersection),
+            unconfirmed={c: list(v) for c, v in m.unconfirmed.items()},
             order=list(m.order), conflicts=[dict(c) for c in m.conflicts],
             gaps=[GapOut.of(g) for g in m.gaps],
             notices=[NoticeOut.of(n) for n in m.notices],

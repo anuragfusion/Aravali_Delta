@@ -44,6 +44,17 @@ def _same_subject(s: Statement, key: SubjectKey) -> bool:
     )
 
 
+# VERIFY: a guide that names no states is shown as `not_established`, not read as all states (docs/verify.md).
+def unqualified(stmts: Sequence[Statement], key: SubjectKey) -> list[Statement]:
+    """Statements for this carrier, line and class from a guide that names no state: what it writes,
+    minus where. They never satisfy a state (`applies` is False for them); they are only shown, marked
+    `not_established`, when nothing confirmed speaks for the subject. An "all states except ..." row is a
+    different expression and is left to `carve_outs`."""
+    return [
+        s for s in stmts if s.coverage == "unresolved" and not s.excluded and _same_subject(s, key)
+    ]
+
+
 def _excepted(
     stmts: Sequence[Statement], key: SubjectKey, values: Sequence[str]
 ) -> dict[tuple[object, ...], Statement]:

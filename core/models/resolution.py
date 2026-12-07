@@ -78,6 +78,9 @@ class FactVerdict:
     tied: tuple[Statement, ...]
     flags: tuple[str, ...] = ()
     context: tuple[Statement, ...] = ()  # evidence that is no verdict: a decline's exception
+    # confirmed: a statement for this state. not_established: the winner names no states (docs/07).
+    # None: there is no verdict to qualify.
+    jurisdiction_status: str | None = None
 
 
 @dataclass(frozen=True)
@@ -230,7 +233,8 @@ class CarrierState:
 class MultiState:
     results: tuple[CarrierState, ...]
     matrix: Mapping[str, Mapping[str, str]]  # carrier -> state -> fact label
-    writes_in: Mapping[str, tuple[str, ...]]
+    writes_in: Mapping[str, tuple[str, ...]]  # CONFIRMED states only
+    unconfirmed: Mapping[str, tuple[str, ...]]  # states answered only by a guide that names none
     states: tuple[str, ...]
     intersection: tuple[str, ...]  # carriers writing (or writing with conditions) in every state
     order: tuple[str, ...]  # the intersection first
