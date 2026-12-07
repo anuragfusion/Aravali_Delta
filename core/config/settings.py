@@ -95,6 +95,8 @@ class Settings(BaseSettings):
     retrieval_candidates: int = 50
     rrf_k: int = 60
     exact_scan_below: int = 10_000
+    # VERIFY: 0.5 is a guess, not measured (docs/verify.md). Share of the k slots reserved for the agency's own level-2 chunks (ADR 0029). A tuning number.
+    level2_reserve_fraction: float = 0.5
 
     # Delta engine (docs/04). These are the only place the thresholds live.
     classify_batch_size: int = 20  # chunks per classify call (docs/05, tier 3)

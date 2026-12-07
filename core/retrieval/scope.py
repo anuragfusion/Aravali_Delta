@@ -58,12 +58,27 @@ async def search_scopes(
     # Each scope's scores come from the same formula, so they can be compared; the authority rank
     # breaks a tie and the id makes the order reproducible. Resolution (Phase F) decides authority.
     merged = sorted((m for part in parts for m in part), key=lambda m: -m[1].score)
-    ids = [f.chunk_id for _, f in merged[: k * 2]]  # headroom for a chunk retired since indexing
+    # Every tenant-scope chunk is fetched, not only the top of the merge: whether one is level 2 is
+    # known only after the ledger read, and a score cut must never be what drops the carrier's email.
+    cut = [f.chunk_id for _, f in merged[: k * 2]]  # headroom for a chunk retired since indexing
+    own = [f.chunk_id for label, f in merged if label == "tenant"]
     with timer.stage("fetch"):
         async with tenant_session(deps.engine, ctx) as session:
-            rows = await search.fetch_chunks(session, ids)
-    hits = _hits(merged, rows)
-    return SearchResult(tuple(hits[:k]), dict(timer.ms))
+            rows = await search.fetch_chunks(session, list(dict.fromkeys(cut + own)))
+    hits = _pick(_hits(merged, rows), k, int(k * deps.settings.level2_reserve_fraction))
+    return SearchResult(tuple(hits), dict(timer.ms))
+
+
+def _pick(hits: list[Hit], k: int, reserve: int) -> list[Hit]:
+    """Level-2 chunks get `reserve` slots, best by score among them; the rest of the k slots go to
+    everything else by score; slots nobody used go to the remaining level-2. Neither the carrier's
+    word to this agency nor the published baseline can crowd the other out (ADR 0029)."""
+    level2 = [h for h in hits if h.authority_type == "carrier_to_agency"]
+    rest = [h for h in hits if h.authority_type != "carrier_to_agency"]
+    chosen = level2[:reserve]
+    chosen += rest[: k - len(chosen)]
+    chosen += level2[reserve : reserve + k - len(chosen)]
+    return sorted(chosen, key=lambda h: (-h.score, -h.authority_rank, str(h.chunk_id)))
 
 
 def _hits(merged: list[tuple[str, Fused]], rows: dict[UUID, Hit]) -> list[Hit]:
