@@ -11,6 +11,7 @@ from tests.probe.run_holdout import (
     parse_tables,
     report,
     summary_only,
+    unknown_carrier_id,
 )
 
 pytestmark = pytest.mark.unit
@@ -93,6 +94,19 @@ def test_an_unasked_question_is_never_an_abstention() -> None:
     assert classify(res(skipped="no_class_label")).kind == "not_asked"
 
 
+def test_discovery_that_finds_no_carrier_is_an_abstention_not_unasked() -> None:
+    """No Carrier in the row: discovery ran over the class and states and no carrier has a row.
+    That is the honest 'nothing established', not a question that could not be asked."""
+    out = classify(res(skipped="no_carriers"))
+    assert out.kind == "abstained" and out.verdicts == ("no_carriers",)
+
+
+def test_an_unknown_carrier_name_gets_the_same_id_every_run_and_per_name() -> None:
+    a = unknown_carrier_id("Carrier Z")
+    assert a == unknown_carrier_id("  carrier z ") and a.version == 5
+    assert a != unknown_carrier_id("Carrier Y")
+
+
 @pytest.mark.parametrize(
     "verdict", ["writes", "declines", "restricted", "not_written", "not_applicable"]
 )
@@ -164,3 +178,16 @@ def test_the_summary_shows_counts_and_never_a_question_or_a_row_id() -> None:
     assert "confident answers (failures): 1" in text and "not asked: 1" in text
     assert a.question not in text and c.question not in text and "Part two" not in text
     assert "note" not in text
+
+
+async def test_a_dropped_connection_is_an_error_outcome_and_the_run_goes_on() -> None:
+    import httpx
+
+    from tests.probe.run_holdout import _ask
+
+    def drop(request: httpx.Request) -> httpx.Response:
+        raise httpx.RemoteProtocolError("Server disconnected", request=request)
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(drop), base_url="http://t") as http:
+        out = await _ask(http, rows()[0], None)
+    assert out.kind == "error" and out.verdicts == ("transport: RemoteProtocolError",)

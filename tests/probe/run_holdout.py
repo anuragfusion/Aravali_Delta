@@ -18,7 +18,7 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
-from uuid import UUID, uuid4
+from uuid import NAMESPACE_URL, UUID, uuid5
 
 import httpx
 from sqlalchemy import text
@@ -121,7 +121,17 @@ def is_abstain(row: HoldoutRow) -> bool:
     return bool(_ABSTAIN_TEXT.search(row.expected))
 
 
+UNKNOWN_CARRIERS = uuid5(NAMESPACE_URL, "aravali:holdout:unknown-carrier")
+
+
+def unknown_carrier_id(name: str) -> UUID:
+    """A carrier the registry does not know is still asked about, under an id stable across runs."""
+    return uuid5(UNKNOWN_CARRIERS, " ".join(name.lower().split()))
+
+
 def classify(resolution: dict[str, Any]) -> Outcome:
+    if resolution.get("skipped") == "no_carriers":  # discovery ran (no Carrier) and found nobody
+        return Outcome("abstained", ("no_carriers",), False)
     if resolution.get("skipped"):
         return Outcome("not_asked", (resolution["skipped"],), False)
     verdicts = [
@@ -148,6 +158,7 @@ def report(graded: list[tuple[HoldoutRow, Outcome]]) -> tuple[str, bool]:
     text = [
         f"abstention rows: {len(held)}",
         f"correct not-established: {len(by['abstained'])}",
+        f"of which by discovery finding no carrier: {sum(o.verdicts == ('no_carriers',) for _, o in by['abstained'])}",
         f"confident answers (failures): {len(by['asserted'])}",
         *[_line("FAIL", r, o) for r, o in by["asserted"]],
         f"not asked: {len(by['not_asked'])} (add Carrier/State/LOB/Class filters to these rows)",
@@ -187,7 +198,10 @@ async def _carrier_ids(rows: list[HoldoutRow]) -> dict[str, UUID | None]:
 async def _ask(http: httpx.AsyncClient, row: HoldoutRow, carrier: UUID | None) -> Outcome:
     filters = {"jurisdictions": list(row.states), "lob_codes": list(row.lobs),
                "carrier_ids": [str(carrier)] if carrier else [], "class_label": row.class_label}  # fmt: skip
-    r = await http.post("/v1/retrieve", json={"query": row.question, "filters": filters})
+    try:
+        r = await http.post("/v1/retrieve", json={"query": row.question, "filters": filters})
+    except httpx.HTTPError as exc:  # one dropped request is one error row, not a lost run
+        return Outcome("error", (f"transport: {type(exc).__name__}",), False)
     if r.status_code != 200:
         return Outcome("error", (f"http {r.status_code}",), False)
     return classify(r.json()["resolution"])
@@ -202,7 +216,7 @@ async def run(path: Path, base_url: str, token: str) -> tuple[str, bool]:
         for row in rows:
             carrier = known.get(row.carrier) if row.carrier else None
             if row.carrier and carrier is None:  # an unknown carrier is asked about, never dropped
-                carrier = uuid4()
+                carrier = unknown_carrier_id(row.carrier)
                 notes.append(f"  note {row.row_id}: carrier not in registry, sent as an unknown id")
             graded.append((row, await _ask(http, row, carrier)))
     text, ok = report(graded)

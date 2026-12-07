@@ -46,3 +46,9 @@ async def test_an_unknown_carrier_and_class_is_asked_and_abstained(http: Any) ->
 async def test_a_row_with_no_filters_is_not_asked_never_abstained(http: Any) -> None:
     out = await _ask(http, row(), None)
     assert out.kind == "not_asked", out
+
+
+async def test_a_row_with_no_carrier_goes_to_discovery_and_abstains(http: Any) -> None:
+    r = row(states=("US-WY",), lobs=("GL",), class_label=f"Fictitious class {uuid4().hex[:8]}")
+    out = await _ask(http, r, None)
+    assert out.kind == "abstained" and out.verdicts == ("no_carriers",), out
