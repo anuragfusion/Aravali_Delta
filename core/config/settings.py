@@ -101,6 +101,9 @@ class Settings(BaseSettings):
     level2_reserve_fraction: float = 0.5
     # VERIFY: an SOP override older than this many months is flagged (docs/verify.md, PLAN F)
     sop_stale_months: int = 18
+    # VERIFY: 20 is a tuning number, not measured (docs/verify.md). Most carriers one request resolves when the
+    # request names none; a cut is always reported as `truncated`, never silent.
+    max_resolved_carriers: int = 20
 
     # Delta engine (docs/04). These are the only place the thresholds live.
     classify_batch_size: int = 20  # chunks per classify call (docs/05, tier 3)

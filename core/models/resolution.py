@@ -12,6 +12,11 @@ from typing import Literal
 Outcome = Literal["a", "b", "tie", "conflict"]
 
 
+def norm_label(label: str) -> str:
+    """The class as the store compares it: case and spacing do not make a different class."""
+    return " ".join(label.lower().split())
+
+
 @dataclass(frozen=True)
 class SubjectKey:
     carrier_id: str
@@ -244,3 +249,5 @@ class Bundle:
     licences: tuple[Licence, ...]
     appointments: tuple[Appointment, ...]
     chunk_scopes: tuple[ChunkScope, ...]
+    carriers: tuple[str, ...] = ()  # asked for, or discovered from appetite_rows by exact SQL
+    matched: int | None = None  # how many carriers matched when they were discovered; None: named

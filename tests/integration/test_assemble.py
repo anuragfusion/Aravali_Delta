@@ -4,7 +4,7 @@ security is the boundary. Everything is fictitious."""
 
 from datetime import date
 from typing import Any
-from uuid import UUID
+from uuid import UUID, uuid4
 
 import pytest
 from sqlalchemy import text
@@ -25,6 +25,11 @@ def req(car: UUID, *juris: str, label: str | None = LABEL, **kw: Any) -> Assembl
     return AssembleRequest(
         carrier_ids=(car,), jurisdictions=tuple(juris), lob_code="TEST_LOB", class_label=label, **kw
     )
+
+
+async def more_cars(engines: Any) -> UUID:
+    async with plain_session(engines[DbRole.SERVICE]) as s:
+        return await make_carrier(s)
 
 
 async def run(engines: Any, tenant: str, r: AssembleRequest) -> Any:
@@ -279,3 +284,37 @@ async def test_a_row_excluding_some_other_state_is_not_fetched_for_this_one(engi
     car, a, _ = await two_tenants(engines)
     await put(engines, GLOBAL, car, jur="US-OK", mode="all_except", res="expanded", excl=["US-NY"])
     assert (await run(engines, a, req(car, "US-TX"))).statements == ()
+
+
+async def test_no_carrier_means_the_carriers_that_have_rows_for_the_class(engines: Any) -> None:
+    c1, a, _ = await two_tenants(engines)
+    c2 = await more_cars(engines)
+    label = f"Fictitious class {uuid4().hex[:8]}"
+    await put(engines, GLOBAL, c1, label=label)
+    await put(engines, GLOBAL, c2, label=label)
+    r = AssembleRequest((), ("US-TX",), "TEST_LOB", label, cap=20)
+    b = await run(engines, a, r)
+    assert (set(b.carriers), b.matched) == ({str(c1), str(c2)}, 2)
+    assert {s.carrier_id for s in b.statements} == {str(c1), str(c2)}
+
+
+async def test_the_cap_cuts_and_the_bundle_says_how_many_matched(engines: Any) -> None:
+    c1, a, _ = await two_tenants(engines)
+    c2 = await more_cars(engines)
+    label = f"Fictitious class {uuid4().hex[:8]}"
+    await put(engines, GLOBAL, c1, label=label)
+    await put(engines, GLOBAL, c2, label=label)
+    b = await run(engines, a, AssembleRequest((), ("US-TX",), "TEST_LOB", label, cap=1))
+    assert (len(b.carriers), b.matched) == (1, 2)
+
+
+async def test_named_carriers_are_never_discovered_or_capped(engines: Any) -> None:
+    car, a, _ = await two_tenants(engines)
+    b = await run(engines, a, req(car, "US-TX"))
+    assert (b.carriers, b.matched) == ((str(car),), None)
+
+
+async def test_no_carrier_and_no_class_is_an_empty_bundle(engines: Any) -> None:
+    _, a, _ = await two_tenants(engines)
+    b = await run(engines, a, AssembleRequest((), ("US-TX",), None, None))
+    assert (b.carriers, b.statements) == ((), ())
