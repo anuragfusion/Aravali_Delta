@@ -9,7 +9,7 @@ from fastapi import FastAPI, Request, Response
 from fastapi.staticfiles import StaticFiles
 
 from api.errors import register_error_handlers
-from api.routes import health, models, review
+from api.routes import health, models, retrieve, review
 from core.config.catalog import load_catalog
 from core.config.settings import DbRole, Settings, get_settings
 from core.db import create_engine
@@ -42,6 +42,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(health.router)
     app.include_router(models.router)
     app.include_router(review.router)
+    app.include_router(retrieve.router)
     register_error_handlers(app)
     app.mount("/ui", StaticFiles(directory=STATIC_DIR, html=True), name="ui")
 
