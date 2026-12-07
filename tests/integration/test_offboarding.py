@@ -1,6 +1,8 @@
 """Offboarding as an ordered, resumable procedure with a receipt per store (docs/13, ADR 0034)."""
 
+from decimal import Decimal
 from typing import Any
+from uuid import uuid4
 
 import pytest
 import pytest_asyncio
@@ -10,6 +12,7 @@ from core.config.settings import DbRole, Settings
 from core.db import plain_session
 from core.db.repositories.offboarding import ERASE_ORDER
 from core.offboarding import (
+    OnboardPorts,
     Ports,
     TenantNotFoundError,
     TenantProtectedError,
@@ -111,22 +114,49 @@ async def test_a_failure_part_way_leaves_it_resumable_not_half_forgotten(
     assert again.completed and await tenant_status(engines, a) is None
 
 
-async def test_onboarding_creates_an_active_tenant_with_its_epoch_row_and_key(engines: Any) -> None:
-    stores = FakeStores()
-    tid = "agy_onb" + __import__("uuid").uuid4().hex[:8]
-    await onboard_tenant(engines[DbRole.SERVICE], stores_as_kms(stores), tid, "Fictitious Agency")
+def onboard_ports(stores: FakeStores) -> OnboardPorts:
+    return OnboardPorts(kms=stores, keys=stores, limits=(60, Decimal("5.00")))
+
+
+async def key_rows(engines: Any, tenant: str) -> list[tuple[str, str]]:
+    async with plain_session(engines[DbRole.SERVICE]) as s:
+        q = text("SELECT task, key_hash FROM virtual_keys WHERE tenant_id = :t ORDER BY task")
+        return [tuple(r) for r in await s.execute(q, {"t": tenant})]
+
+
+async def test_onboarding_creates_an_active_tenant_with_its_epoch_row_key_and_virtual_keys(
+    engines: Any,
+) -> None:
+    stores, tid = FakeStores(), "agy_onb" + uuid4().hex[:8]
+    keys = await onboard_tenant(engines[DbRole.SERVICE], onboard_ports(stores), tid, "Fictitious")
     assert await tenant_status(engines, tid) == "active"
     async with plain_session(engines[DbRole.SERVICE]) as s:
         q = text("SELECT count(*) FROM corpus_epochs WHERE scope_key = :t")
         assert (await s.execute(q, {"t": tid})).scalar_one() == 1
+    # the caller gets the secrets once; the database holds only their hashes
+    assert {k.task for k in keys} == {"classify", "extract"}
+    assert await key_rows(engines, tid) == [
+        ("classify", f"hash-classify-{tid}"), ("extract", f"hash-extract-{tid}"),
+    ]  # fmt: skip
+    async with plain_session(engines[DbRole.SERVICE]) as s:
+        dump = (
+            await s.execute(
+                text("SELECT string_agg(key_hash, ',') FROM virtual_keys WHERE tenant_id = :t"),
+                {"t": tid},
+            )
+        ).scalar_one()
+    assert "sk-" not in dump
 
 
-def stores_as_kms(stores: FakeStores) -> Any:
-    class Kms:
-        async def create_key(self, tenant_id: str) -> str:
-            return f"key-{tenant_id}"
-
-    return Kms()
+async def test_a_gateway_failure_leaves_no_tenant_and_revokes_what_it_may_have_made(
+    engines: Any,
+) -> None:
+    stores, tid = FakeStores(fail_provision=True), "agy_onb" + uuid4().hex[:8]
+    with pytest.raises(ConnectionError):
+        await onboard_tenant(engines[DbRole.SERVICE], onboard_ports(stores), tid, "Fictitious")
+    assert await tenant_status(engines, tid) is None  # a tenant that cannot work is never created
+    assert await key_rows(engines, tid) == []
+    assert f"keys:{tid}" in stores.calls  # keys the gateway may have made are revoked
 
 
 async def test_an_id_that_was_offboarded_can_never_be_onboarded_again(
@@ -136,9 +166,9 @@ async def test_an_id_that_was_offboarded_can_never_be_onboarded_again(
 
     a = world.t["a"]
     with pytest.raises(TenantExistsError):
-        await onboard_tenant(engines[DbRole.SERVICE], stores_as_kms(FakeStores()), a, "again")
+        await onboard_tenant(engines[DbRole.SERVICE], onboard_ports(FakeStores()), a, "again")
     await offboard_tenant(engines[DbRole.SERVICE], ports(FakeStores()), a, "ops-1")
     with pytest.raises(TenantIdRetiredError):  # old receipts must never read as the new agency's
         await onboard_tenant(
-            engines[DbRole.SERVICE], stores_as_kms(FakeStores()), a, "someone else"
+            engines[DbRole.SERVICE], onboard_ports(FakeStores()), a, "someone else"
         )

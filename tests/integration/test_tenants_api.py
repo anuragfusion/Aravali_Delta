@@ -1,5 +1,6 @@
 """POST /v1/tenants and DELETE /v1/tenants/{id}: service-role only (ADR 0031, 0034)."""
 
+from decimal import Decimal
 from typing import Any
 from uuid import uuid4
 
@@ -10,7 +11,7 @@ from sqlalchemy import text
 
 from core.config.settings import DbRole, Settings
 from core.db import plain_session
-from core.models.offboarding import Ports
+from core.models.offboarding import OnboardPorts, Ports
 from tests.fakes import FakeLitellm, make_app, service_token, token_for
 from tests.offboarding_helpers import FakeStores
 from tests.search_helpers import GLOBAL, World, axis
@@ -33,7 +34,7 @@ async def env(settings: Settings, engines: Any) -> Any:
     app = make_app(w.settings, FakeLitellm())
     stores = FakeStores()
     app.state.offboard = Ports(cache=stores, gateway_keys=stores, objects=stores, kms=Kms())
-    app.state.kms = Kms()
+    app.state.onboard = OnboardPorts(kms=Kms(), keys=stores, limits=(60, Decimal("5.00")))
     http = httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://t")
     yield {"http": http, "w": w, "stores": stores, "engines": engines}
     await http.aclose()
@@ -93,7 +94,9 @@ async def test_an_unknown_tenant_is_404(env: Any) -> None:
 async def test_onboarding_creates_a_tenant_and_a_repeat_or_a_retired_id_is_409(env: Any) -> None:
     tid = "agy_new" + uuid4().hex[:8]
     body = {"id": tid, "name": "Fictitious Agency", "country": "US"}
-    assert (await env["http"].post("/v1/tenants", json=body, headers=svc())).status_code == 201
+    r = await env["http"].post("/v1/tenants", json=body, headers=svc())
+    assert r.status_code == 201
+    assert {k["task"] for k in r.json()["keys"]} == {"classify", "extract"}  # the secrets, once
     assert (await env["http"].post("/v1/tenants", json=body, headers=svc())).status_code == 409
     await delete(env, tid, {"confirm_id": tid}, svc())
     assert (await env["http"].post("/v1/tenants", json=body, headers=svc())).status_code == 409

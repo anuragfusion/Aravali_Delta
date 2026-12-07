@@ -10,10 +10,13 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 
 from core.db import plain_session
 from core.db.repositories import offboarding as repo
+from core.db.repositories.keys import insert_virtual_key
 from core.models.context import GLOBAL, is_valid_tenant_id
 from core.models.offboarding import (
     InvalidTenantIdError,
+    NewKey,
     OffboardReceipt,
+    OnboardPorts,
     Ports,
     StoreReceipt,
     TenantExistsError,
@@ -21,9 +24,9 @@ from core.models.offboarding import (
     TenantNotFoundError,
     TenantProtectedError,
 )
-from core.storage.ports import KeyManager
 
 __all__ = [
+    "OnboardPorts",
     "Ports",
     "TenantExistsError",
     "TenantIdRetiredError",
@@ -87,9 +90,11 @@ async def offboard_tenant(
 
 
 async def onboard_tenant(
-    engine: AsyncEngine, kms: KeyManager, tenant_id: str, name: str, country: str | None = "US"
-) -> None:
-    """A new active tenant: its row, its epoch row and its KMS key. An offboarded id is never reused."""
+    engine: AsyncEngine, ports: OnboardPorts, tenant_id: str, name: str, country: str | None = "US"
+) -> list[NewKey]:
+    """A new active tenant that can work: its row, epoch row, KMS key and one virtual key per task. The
+    gateway keys are made BEFORE the row, and revoked if anything after fails, so a tenant that could
+    not call a model is never created. The secrets are returned once; only hashes are stored."""
     if tenant_id == GLOBAL or not is_valid_tenant_id(tenant_id):
         raise InvalidTenantIdError("a tenant id is agy_ followed by lowercase letters and digits")
     async with plain_session(engine) as s:
@@ -97,9 +102,24 @@ async def onboard_tenant(
             raise TenantExistsError(tenant_id)
         if await repo.fetch_is_offboarded_id(s, tenant_id):
             raise TenantIdRetiredError(tenant_id)
-    key = await kms.create_key(tenant_id)
-    async with plain_session(engine) as s:
-        await repo.insert_tenant(s, tenant_id, name, country, key)
-        await repo.insert_audit_receipt(
-            s, tenant_id, "onboarding", "tenant.onboarded", "tenants", {}
-        )
+    key = await ports.kms.create_key(tenant_id)
+    try:
+        made = await ports.keys.provision_tenant(tenant_id)
+        async with plain_session(
+            engine
+        ) as s:  # one transaction: the tenant and its keys, or neither
+            await repo.insert_tenant(s, tenant_id, name, country, key)
+            for k in made:
+                await insert_virtual_key(
+                    s, tenant_id=tenant_id, task=k.task, key_hash=k.key_hash, limits=ports.limits
+                )
+            await repo.insert_audit_receipt(
+                s, tenant_id, "onboarding", "tenant.onboarded", "tenants", {}
+            )
+    except Exception:
+        await ports.keys.revoke_tenant(
+            tenant_id
+        )  # undo: no half-made tenant, no orphan gateway keys
+        await ports.kms.revoke_key(key)
+        raise
+    return made

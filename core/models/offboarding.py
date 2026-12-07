@@ -1,6 +1,7 @@
 """Offboarding types: the ports the procedure talks to and the receipt it returns (ADR 0034)."""
 
 from dataclasses import dataclass, field
+from decimal import Decimal
 from typing import Protocol
 
 from core.storage.ports import KeyManager, ObjectStore
@@ -16,6 +17,27 @@ class GatewayKeyRevoker(Protocol):
     async def revoke_tenant(self, tenant_id: str) -> int:
         """Revoke the tenant's virtual keys at the gateway. Returns the count asked for."""
         ...
+
+
+@dataclass(frozen=True)
+class NewKey:
+    """A virtual key as created: the secret goes to the caller once, only its hash is stored."""
+
+    task: str
+    key: str
+    key_hash: str
+
+
+class GatewayKeyProvisioner(Protocol):
+    async def provision_tenant(self, tenant_id: str) -> list[NewKey]: ...
+    async def revoke_tenant(self, tenant_id: str) -> int: ...
+
+
+@dataclass(frozen=True)
+class OnboardPorts:
+    kms: KeyManager
+    keys: GatewayKeyProvisioner
+    limits: tuple[int, Decimal]  # (requests per minute, daily budget in USD) per key
 
 
 @dataclass(frozen=True)
