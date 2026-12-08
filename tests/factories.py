@@ -62,13 +62,14 @@ async def make_source(
 
 
 async def make_document(s: AsyncSession, tenant_id: str, source_id: UUID) -> UUID:
+    """Bytes unique per document: the same bytes live under two sources is refused (0029)."""
     document_id = uuid7()
     await s.execute(
         text(
             "INSERT INTO documents (document_id, tenant_id, source_id, raw_hash, content_hash, "
-            "revision, fetched_at) VALUES (:d, :t, :s, 'r', 'c', 1, now())"
+            "revision, fetched_at) VALUES (:d, :t, :s, :rh, 'c', 1, now())"
         ),
-        {"d": document_id, "t": tenant_id, "s": source_id},
+        {"d": document_id, "t": tenant_id, "s": source_id, "rh": f"r-{document_id}"},
     )
     return document_id
 
