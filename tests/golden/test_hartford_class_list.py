@@ -7,6 +7,7 @@ no gradation; the two column headers are marketing framing and mean the same) fo
 lines, carries the footer's "Certain coverages vary by state ..." as its condition, and nothing is ever
 declined: absence says nothing. The committed list of classes per guide is the regression artifact
 (GOLDEN_UPDATE=1 rewrites it); the TX duplicates are the carrier's own and are kept, not corrected.
+Names set without space glyphs are read as words from glyph advances (ADR 0042).
 """
 
 import hashlib
@@ -119,8 +120,25 @@ def test_wrapped_labels_are_one_item() -> None:
 
 
 def test_the_carriers_own_duplicates_are_kept_not_corrected() -> None:
+    """TX prints three classes under both Wholesale and Professional Services. (An earlier version of
+    this test asserted "ElectricalEquipmentDistributors" as the carrier's own: it was the parser's.)"""
     got = labels(TX)
-    assert got.count("Clothing Distributors") == 2 and "ElectricalEquipmentDistributors" in got
+    for name in (
+        "Clothing Distributors",
+        "Electrical Equipment Distributors",
+        "Janitorial Supplies Distributors",
+    ):
+        assert got.count(name) == 2, name
+
+
+def test_a_tightly_kerned_name_is_read_as_words() -> None:
+    """Words set apart by an offset and no space glyph (ADR 0042). In AL/MS this was the class's only
+    label, so the class matched no query in two states."""
+    assert "Custom Computer Programming" in labels("state_appetite_guide_al_ms.pdf")
+    every = [x for name in GUIDES for x in labels(name)]
+    assert not [x for x in every if "&" in x and " & " not in x]  # "Sound&Communication"
+    for joined in ("CustomComputerProgramming", "ElectricalEquipmentDistributors"):
+        assert joined not in every
 
 
 def test_bullets_and_codes_are_never_part_of_a_label() -> None:
