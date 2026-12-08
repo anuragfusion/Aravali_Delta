@@ -61,6 +61,16 @@ async def touch_supersede_document(session: AsyncSession, old: UUID, new: UUID) 
     )
 
 
+async def touch_document_decline(
+    session: AsyncSession, document_id: UUID, value: bool | None
+) -> None:
+    """A re-baseline keeps its document and records only what the new reading computes (0030)."""
+    await session.execute(
+        text("UPDATE documents SET can_express_decline = :v WHERE document_id = :d"),
+        {"d": document_id, "v": value},
+    )
+
+
 async def fetch_documents_page(  # noqa: PLR0913 - one filter per query parameter
     session: AsyncSession,
     *,

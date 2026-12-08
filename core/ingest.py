@@ -45,6 +45,7 @@ from core.models.ingest import (
     IncomingChunk,
     IngestRequest,
     IngestResult,
+    RebaselineRefused,
     SourceRow,
     VectorInput,
 )
@@ -203,6 +204,7 @@ def _request(
         embedding=embedding_identity(deps.settings),
         can_express_decline=prepared.can_express_decline,
         release_of=inputs.given.release_of,
+        rebaseline=inputs.given.mode == "rebaseline",
     )
 
 
@@ -238,7 +240,7 @@ async def run_ingest(deps: IngestDeps, run_id: UUID, now: datetime | None = None
             result = await ingest(s, request, deps.settings)
             log.info("ingest.stage", stage="apply", state="done", outcome=result.outcome)
             return result
-    except (IngestRefused, DuplicateBytesError) as refusal:
+    except (IngestRefused, DuplicateBytesError, RebaselineRefused) as refusal:
         await _record_error(deps, run, refusal.code)
         return IngestResult("error", halt_reason=refusal.code)
     except SourceBusyError:

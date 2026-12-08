@@ -27,6 +27,15 @@ class DuplicateBytesError(Exception):
         super().__init__(self.code)
 
 
+class RebaselineRefused(Exception):  # noqa: N818 - a refusal, recorded on the run, never retried
+    """A re-baseline that is not one (ADR 0040): the bytes changed, the versions did not, the source
+    waits for a review, or there is no document to re-read. `code` is recorded on the run."""
+
+    def __init__(self, code: str) -> None:
+        self.code = code
+        super().__init__(code)
+
+
 @dataclass(frozen=True)
 class LiveChunk:
     chunk_id: UUID
@@ -169,6 +178,7 @@ class IngestRequest:
     embedding: Embedding | None = None
     can_express_decline: bool | None = None  # computed from the legend; None is "not known"
     release_of: UUID | None = None  # the halted run this one releases; checked against the run row
+    rebaseline: bool = False  # the same bytes re-read under a new version (ADR 0040)
 
 
 @dataclass(frozen=True)

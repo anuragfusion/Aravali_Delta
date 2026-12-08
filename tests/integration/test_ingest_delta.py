@@ -80,6 +80,7 @@ class Crawler:
             vectors=opts.get("vectors", vectors_for(chunks)),
             embedding=opts.get("embedding", EMB),
             can_express_decline=opts.get("can_express_decline"),
+            rebaseline=opts.get("rebaseline", False),
         )
         async with tenant_session(self.engines[DbRole.TENANT], TenantContext(self.tenant)) as s:
             return await ingest(s, req, self.settings), run_id
