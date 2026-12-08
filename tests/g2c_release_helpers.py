@@ -33,6 +33,7 @@ from tests.ingest_helpers import (
     page,
     start_run,
     table_document,
+    unsalted,
 )
 
 GLOBAL = "GLOBAL"
@@ -66,8 +67,8 @@ def read_pdf_from(monkeypatch: pytest.MonkeyPatch) -> dict[bytes, Any]:
     imports it (core.ingest) and where the library defines it, so a route that re-derives the diff
     with the same parser sees the same document whichever of the two it imports."""
     table: dict[bytes, Any] = {}
-    monkeypatch.setattr(ingest_mod, "read_pdf", lambda data: table[data])
-    monkeypatch.setattr(pipeline_mod, "read_pdf", lambda data: table[data])
+    monkeypatch.setattr(ingest_mod, "read_pdf", lambda data: table[unsalted(data)])
+    monkeypatch.setattr(pipeline_mod, "read_pdf", lambda data: table[unsalted(data)])
     return table
 
 

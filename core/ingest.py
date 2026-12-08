@@ -41,6 +41,7 @@ from core.hashing.apply import SourceBusyError, ingest
 from core.hashing.hashes import content_hash, raw_hash
 from core.models.context import GLOBAL, CallScope
 from core.models.ingest import (
+    DuplicateBytesError,
     IncomingChunk,
     IngestRequest,
     IngestResult,
@@ -237,7 +238,7 @@ async def run_ingest(deps: IngestDeps, run_id: UUID, now: datetime | None = None
             result = await ingest(s, request, deps.settings)
             log.info("ingest.stage", stage="apply", state="done", outcome=result.outcome)
             return result
-    except IngestRefused as refusal:
+    except (IngestRefused, DuplicateBytesError) as refusal:
         await _record_error(deps, run, refusal.code)
         return IngestResult("error", halt_reason=refusal.code)
     except SourceBusyError:

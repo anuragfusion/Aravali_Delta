@@ -18,6 +18,15 @@ class HaltForReview(Exception):
         self.proposed = proposed
 
 
+class DuplicateBytesError(Exception):
+    """These exact bytes are already live under another source of the tenant (migration 0029). A
+    refusal the operator can act on: it names the source to disable, never a raw unique violation."""
+
+    def __init__(self, other_source: object) -> None:
+        self.code = f"duplicate_bytes: already live under source {other_source}"
+        super().__init__(self.code)
+
+
 @dataclass(frozen=True)
 class LiveChunk:
     chunk_id: UUID

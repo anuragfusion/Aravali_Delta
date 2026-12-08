@@ -90,12 +90,34 @@ def deps(
     return IngestDeps(queue, engines[role], gateway, store, on)
 
 
+SALT = b"\n%test-source:"  # a PDF comment after %%EOF: parsers ignore it
+
+
+def salted(data: bytes, source: Any) -> bytes:
+    """One source's copy of fixture bytes. The test DB is shared across tests, and the same bytes live
+    under two sources of one tenant are refused (migration 0029), so each source gets its own copy."""
+    return data + SALT + str(source).encode()
+
+
+def unsalted(data: bytes) -> bytes:
+    """The fixture bytes a salted copy was made from: what a read_pdf lookup is keyed on."""
+    return data.split(SALT, 1)[0]
+
+
 async def start_run(  # noqa: PLR0913 - a test helper: every field of a run, by name
-    engines: Any, store: MemStore, *, tenant: str, queue: Queue, source: Any, data: bytes = b"v1"
+    engines: Any,
+    store: MemStore,
+    *,
+    tenant: str,
+    queue: Queue,
+    source: Any,
+    data: bytes = b"v1",
+    salt: bool = True,
 ) -> Any:
-    """A pending run whose bytes are in the store under the key the run row names."""
+    """A pending run whose bytes are in the store under the key the run row names. The bytes carry
+    the source id (see `salted`): two sources never hold the same bytes, as two real guides do not."""
     run_id, key = uuid4(), f"uploads/{uuid4()}.pdf"
-    await store.put(tenant, key, data)
+    await store.put(tenant, key, salted(data, source) if salt else data)
     async with plain_session(engines[DbRole.SERVICE]) as s:
         await insert_run(
             s, run_id=run_id, tenant_id=tenant, queue=queue, trace_id=uuid4(),
