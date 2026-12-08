@@ -15,6 +15,7 @@ from core.db import plain_session, tenant_session
 from core.db.repositories import resolution_inputs as q
 from core.models.context import TenantContext
 from core.models.ids import uuid7
+from core.models.resolution import Discovery
 from tests.factories import GLOBAL, make_carrier, make_chain
 from tests.integration.test_route import LABEL, put, two_tenants
 from tests.search_helpers import World, axis
@@ -377,3 +378,23 @@ async def test_a_row_with_no_condition_has_none(engines: Any) -> None:
     await put(engines, GLOBAL, car)
     (s,) = (await run(engines, a, req(car, "US-TX"))).statements
     assert s.conditions == ()
+
+
+async def test_the_bundle_says_whether_discovery_ran(engines: Any) -> None:
+    """Owner ruling 2026-12-08: `no_carriers` only after discovery ran. The bundle carries it: named,
+    ran and found, ran and empty, or did not run with its reason. Never inferred from an empty list."""
+    car, a, _ = await two_tenants(engines)  # tenant `a` has no licence
+    label = f"Fictitious class {uuid4().hex[:8]}"
+    await put(engines, GLOBAL, car, label=label)
+    named = await run(engines, a, req(car, "US-TX"))
+    found = await run(engines, a, AssembleRequest((), ("US-TX",), "TEST_LOB", label, cap=5))
+    empty = await run(
+        engines, a, AssembleRequest((), ("US-TX",), "TEST_LOB", f"none {uuid4().hex}", cap=5)
+    )
+    no_class = await run(engines, a, AssembleRequest((), ("US-TX",), None, None, cap=5))
+    no_state = await run(engines, a, AssembleRequest((), (), "TEST_LOB", label, cap=5))
+    got = [(b.discovery, b.discovery_reason) for b in (named, found, empty, no_class, no_state)]
+    assert got == [
+        (Discovery.NAMED, None), (Discovery.RAN_AND_FOUND, None), (Discovery.RAN_AND_EMPTY, None),
+        (Discovery.DID_NOT_RUN, "no_class_label"), (Discovery.DID_NOT_RUN, "no_licensed_jurisdictions"),
+    ]  # fmt: skip

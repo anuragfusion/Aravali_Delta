@@ -10,7 +10,7 @@ from core.db import AsyncEngine, AsyncSession, tenant_session
 from core.db.repositories import resolution_inputs as q
 from core.db.repositories.reference import fetch_reference
 from core.models.context import TenantContext
-from core.models.resolution import Bundle
+from core.models.resolution import Bundle, Discovery
 from core.resolution.multistate import choose_jurisdictions
 
 
@@ -34,12 +34,19 @@ async def assemble(engine: AsyncEngine, ctx: TenantContext, req: AssembleRequest
             req.jurisdictions, await q.fetch_licensed_jurisdictions(s, on)
         )
         cars, matched = req.carrier_ids, None
-        if not cars and req.class_label and juris:
+        found, why = (
+            (Discovery.NAMED, None)
+            if cars
+            else (Discovery.DID_NOT_RUN, _cannot_discover(req, juris))
+        )
+        if found is Discovery.DID_NOT_RUN and why is None:
             if req.cap is None:
                 raise ValueError("a cap is needed to discover carriers")
             cars, matched = await _discover(s, req, juris, on)
+            found = Discovery.RAN_AND_FOUND if cars else Discovery.RAN_AND_EMPTY
         if not juris or not cars:
-            return Bundle(juris, basis, (), (), (), (), (), tuple(map(str, cars)), matched)
+            return Bundle(juris, basis, (), (), (), (), (), tuple(map(str, cars)), matched,
+                          discovery=found, discovery_reason=why)  # fmt: skip
         ref = await fetch_reference(s)
         return Bundle(
             juris, basis,
@@ -50,7 +57,18 @@ async def assemble(engine: AsyncEngine, ctx: TenantContext, req: AssembleRequest
             tuple(await q.fetch_chunk_scopes(s, cars)),
             tuple(map(str, cars)), matched,
             frozenset(ref.universe("US") + ref.universe("CA")),  # "all states": never a territory
+            found, why,
         )  # fmt: skip
+
+
+def _cannot_discover(req: AssembleRequest, juris: tuple[str, ...]) -> str | None:
+    """Why discovery cannot run, or None. It needs a class and states: it finds carriers with rows for
+    the class in those states, so without either it would claim a search it never made."""
+    if not req.class_label:
+        return "no_class_label"
+    if not juris:
+        return "no_licensed_jurisdictions"
+    return None
 
 
 async def _discover(

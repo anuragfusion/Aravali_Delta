@@ -18,6 +18,8 @@ class Truncated:
 @dataclass(frozen=True)
 class Resolution:
     by_lob: Mapping[str, MultiState]  # one answer per line of business; a line is never merged
-    skipped: str | None = None  # no_class_label | no_carriers: the question could not be asked
+    skipped: str | None = (
+        None  # no_class_label | no_licensed_jurisdictions | no_carriers (discovery ran) | a reason discovery did not run
+    )
     truncated: Truncated | None = None
     gaps: tuple[Gap, ...] = ()  # carrier-level: asked, nothing answered, no line to name
