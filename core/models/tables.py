@@ -101,6 +101,8 @@ class ClassItem:
     label: str
     page: int
     box: BBox
+    restriction: str | None = None  # printed inside the label: "Excl General Liability" (ADR 0043)
+    printed: str | None = None  # the label as printed, when `label` is its core name
 
 
 @dataclass(frozen=True)

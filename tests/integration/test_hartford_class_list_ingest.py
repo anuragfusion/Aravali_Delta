@@ -67,3 +67,49 @@ async def test_rows_are_for_the_titles_states_only_and_never_dc(
     source = await ingest_guide(engines, settings, "state_appetite_guide_md_va_wv.pdf")
     states = {r[1] for r in await rows(engines, source)}
     assert states == {"US-MD", "US-VA", "US-WV"}  # the document never says DC
+
+
+async def test_a_guide_for_part_of_new_york_writes_new_york_rows_marked_partial(
+    engines: Any, settings: Settings
+) -> None:
+    """ADR 0043: scoped US-NY (a question about another state never sees it), each row marked
+    `partial_jurisdiction` in the title's own words (so it is never confirmed)."""
+    source = await ingest_guide(engines, settings, "state_appetite_guide_ny_excludes_nyc.pdf")
+    async with plain_session(engines[DbRole.SERVICE]) as s:
+        got = (
+            await s.execute(
+                text(
+                    "SELECT DISTINCT a.jurisdiction_code, a.provenance->'conditions' FROM appetite_rows a"
+                    " JOIN chunk_ledger c ON c.chunk_id = a.source_chunk_id"
+                    " WHERE c.source_id = :s AND c.state = 'live'"
+                ),
+                {"s": source},
+            )
+        ).all()
+    assert [(j, list(c)) for j, c in got] == [
+        ("US-NY", [{"kind": "partial_jurisdiction", "text": "New York State (excludes NYC)"}])
+    ]
+
+
+async def test_a_restriction_printed_in_a_class_label_is_stored_as_a_condition(
+    engines: Any, settings: Settings
+) -> None:
+    source = await ingest_guide(engines, settings, "state_appetite_guide_ca.pdf")
+    async with plain_session(engines[DbRole.SERVICE]) as s:
+        got = (
+            await s.execute(
+                text(
+                    "SELECT a.lob_code, a.provenance->>'label_raw', a.provenance->'conditions'"
+                    " FROM appetite_rows a JOIN chunk_ledger c ON c.chunk_id = a.source_chunk_id"
+                    " WHERE c.source_id = :s AND a.class_label = 'Floor Covering Stores'"
+                ),
+                {"s": source},
+            )
+        ).all()
+    assert sorted(r[0] for r in got) == ["AUTO", "BOP", "WC"]
+    assert {(r[1], str(r[2])) for r in got} == {
+        (
+            "Floor Covering Stores (Excl General Liability)",
+            str([{"kind": "restriction", "text": "Excl General Liability"}]),
+        )
+    }

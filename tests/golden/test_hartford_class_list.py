@@ -182,3 +182,29 @@ def test_an_unmapped_line_heading_gives_no_row_and_a_finding() -> None:
 
 def test_the_class_lists_are_the_ones_approved() -> None:
     check_golden("hartford_class_list", {name: labels(name) for name in GUIDES})
+
+
+CA = "state_appetite_guide_ca.pdf"
+EXCL = "Excl General Liability"
+
+
+def test_a_restriction_in_a_class_label_is_split_from_its_name() -> None:
+    """CA prints "Floor Covering Stores (Excl General Liability)". The class is the name a producer
+    asks for; the restriction is a condition; the printed label is kept (ADR 0043, owner ruling)."""
+    (item,) = [i for i in class_list(CA).items if i.label == "Floor Covering Stores"]
+    assert (item.restriction, item.printed) == (EXCL, f"Floor Covering Stores ({EXCL})")
+    assert not [x for x in labels(CA) if "(" in x]
+
+
+def test_a_class_lists_restriction_travels_on_all_three_lines() -> None:
+    """Printed on the class, not on a line (owner ruling 2026-12-08; docs/verify.md asks whether
+    General Liability touches BOP only)."""
+    got = [d for d in drafts(CA)[0] if d.class_label == "Floor Covering Stores"]
+    assert sorted(d.lob_code for d in got) == ["AUTO", "BOP", "WC"]
+    assert {(d.restriction, d.printed_label) for d in got} == {
+        (EXCL, f"Floor Covering Stores ({EXCL})")
+    }
+
+
+def test_a_class_without_a_restriction_carries_none() -> None:
+    assert {d.restriction for d in drafts(TX)[0]} == {None}

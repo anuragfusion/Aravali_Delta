@@ -229,11 +229,22 @@ def class_list_chunks(cl: ClassList, cfg: ChunkConfig, seen: Counter[str]) -> li
     for item in cl.items:
         path = f"Class list > key:{_slug(item.label)}"
         seen[path] += 1
-        lines = [f"{item.label} | {lob}: {cl.claim}" for lob in cl.lob_labels]
-        where = (path, f"{path}|{seen[path]}", f"Class list > p{cl.page}: {item.label}")
+        printed = item.printed or item.label  # the text keeps the page's words: it is the evidence
+        lines = [f"{printed} | {lob}: {cl.claim}" for lob in cl.lob_labels]
+        where = (path, f"{path}|{seen[path]}", f"Class list > p{cl.page}: {printed}")
         row = _chunk(where, "\n".join(lines), "table_row", cfg)
         cells = tuple(
-            Cell(item.label, lob, cl.claim, line, cl.page, (), cl.condition)
+            Cell(
+                item.label,
+                lob,
+                cl.claim,
+                line,
+                cl.page,
+                (),
+                cl.condition,
+                item.restriction,
+                item.printed,
+            )
             for lob, line in zip(cl.lob_labels, lines, strict=True)
         )
         out.append(replace(row, cells=cells, page_start=cl.page))

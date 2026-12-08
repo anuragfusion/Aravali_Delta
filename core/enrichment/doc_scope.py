@@ -3,16 +3,60 @@
 The Hartford's state guides state their states once, in a 40-character title ("Small Business
 Appetite Guide - Arizona"), and the class lists that follow say nothing about states: without this a
 state filter never finds them. It is narrow on purpose: ONE short chunk on the FIRST page that names
-whole states. Two such titles, a long chunk, a title on a later page, or a part of a state ("New York
-City", "(excludes NYC)") give no scope at all, and the document is left as it was.
+whole states. Two such titles, a long chunk, or a title on a later page give no scope at all, and the
+document is left as it was.
+
+A title naming a part of a state ("New York City", "New York State (excludes NYC)") gives that state,
+marked `partial` in the title's own words: the guide speaks about the state, never for all of it, so its
+rows are never `confirmed` (ADR 0043). A part of a state named beside another state gives nothing.
 """
 
-from core.enrichment.jurisdictions import resolve
+import re
+
+from core.enrichment.jurisdictions import find_hits, resolve
 from core.enrichment.reference import Context, DocScope, Reference
 from core.models.ingest import IncomingChunk
 
 # VERIFY: a title is a chunk of at most 120 characters on the first page (docs/verify.md)
 TITLE_MAX_CHARS = 120
+# VERIFY: a part of a state as a title names it, and the state it lies in (docs/verify.md, ADR 0043)
+SUB_STATE_AREAS = {"new york city": "US-NY", "nyc": "US-NY"}
+_AREA = re.compile(
+    r"(?<![a-z])("
+    + "|".join(map(re.escape, sorted(SUB_STATE_AREAS, key=len, reverse=True)))
+    + r")(?![a-z])",
+    re.I,
+)
+
+
+def _partial(text: str, ref: Reference, ctx: Context) -> tuple[tuple[str, ...], str] | None:
+    """(the state, the title's words from where it names the place) when the title names a part of a
+    state and no other state; None when it names no part of a state, or another state too."""
+    m = _AREA.search(text)
+    if m is None:
+        return None
+    state = SUB_STATE_AREAS[m.group().lower()]
+    rest = text[: m.start()] + " " * len(m.group()) + text[m.end() :]
+    hits = find_hits(rest, ref, ctx.country)
+    if any(h.code != state for h in hits):
+        return None
+    named = [text.lower().find(j.name.lower()) for j in ref.jurisdictions if j.code == state]
+    start = min([h.start for h in hits] + [i for i in named if i >= 0] + [m.start()])
+    return (state,), text[start:].strip()
+
+
+def _title(
+    c: IncomingChunk, ref: Reference, ctx: Context
+) -> tuple[tuple[str, ...], str | None] | None:
+    part = _partial(c.text, ref, ctx)
+    if part is not None:
+        return part
+    if _AREA.search(c.text):
+        return None  # a part of a state beside another state: no scope at all
+    r = resolve(c.text, ref, ctx)
+    if r.mode == "explicit_inclusion" and r.jurisdictions and not r.exclusions:
+        return r.jurisdictions, None
+    return None
 
 
 def find_doc_scope(chunks: list[IncomingChunk], ref: Reference, ctx: Context) -> DocScope | None:
@@ -24,10 +68,9 @@ def find_doc_scope(chunks: list[IncomingChunk], ref: Reference, ctx: Context) ->
     for c in chunks:
         if c.page_start != first or c.is_quarantined or len(c.text) > TITLE_MAX_CHARS:
             continue
-        r = resolve(c.text, ref, ctx)
-        if r.mode == "explicit_inclusion" and r.jurisdictions and not r.exclusions:
-            titles.append((c, r))
+        if (found := _title(c, ref, ctx)) is not None:
+            titles.append((c, found))
     if len(titles) != 1:  # none, or two that may disagree: assume nothing
         return None
-    c, r = titles[0]
-    return DocScope(r.jurisdictions, c.text, first, c.chunk_hash)
+    c, (states, partial) = titles[0]
+    return DocScope(states, c.text, first, c.chunk_hash, partial)
