@@ -74,7 +74,7 @@ async def _finish(
     await run_repo.touch_run_result(
         r.session,
         RunResult(r.req.run_id, r.source.source_id, outcome, r.req.versions, reason, proposed,
-                  r.req.enrichment_version),
+                  r.req.enrichment_version, (r.inserted, r.retired, 0)),
     )  # fmt: skip
     return IngestResult(outcome, r.inserted, r.retired, r.touched, reason)
 

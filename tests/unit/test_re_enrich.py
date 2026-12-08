@@ -230,6 +230,9 @@ def test_the_batch_runner_stops_at_the_first_run_that_changes_anything() -> None
     assert stop_reason({r: ("ok", None)}, {r: (6, 6)}) == f"{r} inserted 6, retired 6"
     assert stop_reason({r: ("ok", None)}, {r: (0, 1)}) == f"{r} inserted 0, retired 1"
     assert stop_reason({r: ("halted", "67 of 78")}, {r: (0, 0)}) == f"{r} halted 67 of 78"
+    # a finished run with no recorded counts is unknown, never zero (invariant 17's reading)
+    assert stop_reason({r: ("ok", None)}, {r: None}) == f"{r} counts not recorded"
+    assert stop_reason({r: ("ok", None)}, {}) == f"{r} counts not recorded"
 
 
 def test_the_batch_runner_takes_one_source_at_a_time_unless_changes_are_allowed() -> None:

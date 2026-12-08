@@ -63,13 +63,16 @@ def parse(argv: list[str]) -> argparse.Namespace:
 
 
 def stop_reason(
-    outcomes: dict[UUID, tuple[str, str | None]], changes: dict[UUID, tuple[int, int]]
+    outcomes: dict[UUID, tuple[str, str | None]], changes: dict[UUID, tuple[int, int] | None]
 ) -> str | None:
     """Why the runner stops after these runs, or None: a run not ok, or one that changed anything."""
     for rid, (outcome, reason) in outcomes.items():
         if outcome != "ok":
             return f"{rid} {outcome} {reason or ''}".rstrip()
-        inserted, retired = changes.get(rid, (0, 0))
+        counts = changes.get(rid)
+        if counts is None:  # not recorded is unknown, never zero
+            return f"{rid} counts not recorded"
+        inserted, retired = counts
         if inserted or retired:
             return f"{rid} inserted {inserted}, retired {retired}"
     return None

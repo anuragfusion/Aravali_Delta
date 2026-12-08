@@ -232,7 +232,7 @@ async def test_a_quarantined_leftover_is_superseded_by_the_live_chunk_of_its_slo
     bad = chunk(3, "rule 3 new", is_quarantined=True, quarantine_reason="enrichment_failed: x")
     res, _ = await c.run([*base[:3], bad, *base[4:]], T0 + DAY, raw="v2")
     assert (res.outcome, res.retired) == ("ok", 0)  # the predecessor stays live, stale
-    res, _ = await c.run(reread(base, 4), T0 + 2 * DAY, raw="v2", version="p2", rebaseline=True)
+    res, run = await c.run(reread(base, 4), T0 + 2 * DAY, raw="v2", version="p2", rebaseline=True)
     assert (res.outcome, res.inserted, res.retired) == ("ok", 4, 4)
     left = await c.rows(
         "SELECT q.state, q.superseded_by = l.chunk_id, q.quarantine_reason FROM chunk_ledger q"
@@ -242,8 +242,9 @@ async def test_a_quarantined_leftover_is_superseded_by_the_live_chunk_of_its_slo
     )
     assert left == [("retired", True, "enrichment_failed: x")]
     assert await c.count("state = 'quarantined'") == 0
-    # what fetch_run_changes counts as a change: a retired row that was live (no quarantine reason)
-    assert await c.count("state = 'retired' AND quarantine_reason IS NULL") == 4
+    # recorded, apart: the guard counts the 4 that were live; the run's record also keeps the leftover
+    counts = "SELECT chunks_inserted, chunks_retired, leftovers_superseded FROM ingestion_runs"
+    assert await c.rows(f"{counts} WHERE run_id = :r", r=run) == [(4, 4, 1)]
 
 
 async def test_a_quarantined_chunk_this_reading_still_makes_is_never_superseded(

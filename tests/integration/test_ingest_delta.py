@@ -324,3 +324,35 @@ async def test_a_stable_login_wall_cannot_retire_a_small_source(
     assert await c.count("pending_retire_count > 0") == 0  # not even a first absence was recorded
     (r,) = await c.rows("SELECT proposed_diff FROM ingestion_runs WHERE run_id = :r", r=run)
     assert r.proposed_diff["absent"] == 3
+
+
+COUNTS = "SELECT chunks_inserted, chunks_retired, leftovers_superseded FROM ingestion_runs WHERE run_id = :r"
+
+
+async def test_a_run_records_what_it_inserted_and_retired(engines: Any, settings: Settings) -> None:
+    """The run's own record says what it did (migration 0032): never inferred from timestamps. A
+    noop and a halted run record 0, not NULL: NULL is a run from before the counts existed."""
+    c = await crawler(engines, settings)
+    base = [chunk(i) for i in range(30)]
+    _, first = await c.run(base, raw="v1")
+    edited = [chunk(i, f"rule {i} edited") if i < 2 else base[i] for i in range(30)]
+    _, ok = await c.run(edited, T0 + timedelta(hours=1), raw="v2")
+    _, noop = await c.run(edited, T0 + timedelta(hours=2), raw="v2")
+    mass = [chunk(i, f"rule {i} rewritten") if i < 20 else base[i] for i in range(30)]
+    _, halted = await c.run(mass, T0 + timedelta(hours=3), raw="v3")
+    got = {run: tuple((await c.rows(COUNTS, r=run))[0]) for run in (first, ok, noop, halted)}
+    assert got == {first: (30, 0, 0), ok: (2, 2, 0), noop: (0, 0, 0), halted: (0, 0, 0)}
+
+
+async def test_run_counts_are_recorded_together(engines: Any, settings: Settings) -> None:
+    """All three or none: a run with one count and not the others is a partial record."""
+    from sqlalchemy.exc import IntegrityError
+
+    c = await crawler(engines, settings)
+    _, run = await c.run([chunk(0)], raw="v1")
+    with pytest.raises(IntegrityError):
+        async with plain_session(engines[DbRole.SERVICE]) as s:
+            await s.execute(
+                text("UPDATE ingestion_runs SET leftovers_superseded = NULL WHERE run_id = :r"),
+                {"r": run},
+            )
