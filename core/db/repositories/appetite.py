@@ -15,7 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from core.enrichment.appetite_rows import scopes
 from core.models.appetite import AppetiteDraft, Condition, Scope
 from core.models.ids import uuid7
-from core.models.ingest import AUTHORITY_RANK, NewChunk
+from core.models.ingest import AUTHORITY_RANK, IncomingChunk, NewChunk
 
 # Queries are always as-of (docs/07). A date nobody stated is NULL and means "no limit", never "not
 # valid" (invariant 17); both ends of the window count as valid.
@@ -45,10 +45,8 @@ def row_conditions(d: AppetiteDraft, sc: Scope) -> list[Condition]:
     return out + ([Condition("partial_jurisdiction", sc.partial)] if sc.partial else [])
 
 
-async def insert_appetite_rows(session: AsyncSession, new: NewChunk, carrier_id: UUID) -> int:
-    """One row per (draft, state). The row's state is its chunk's: a quarantined chunk's rows are
-    quarantined, and nothing here confirms them (invariants 6, 19)."""
-    c = new.chunk
+def appetite_params(c: IncomingChunk) -> list[dict[str, Any]]:
+    """What a chunk's rows say, one per (draft, state), without the ids a write adds."""
     params: list[dict[str, Any]] = []
     for d in c.appetite:
         base = {"raw_label": d.raw_label, "evidence": d.evidence, "footnote": d.footnote}
@@ -58,15 +56,25 @@ async def insert_appetite_rows(session: AsyncSession, new: NewChunk, carrier_id:
             prov = base | {"conditions": [asdict(x) for x in row_conditions(d, sc)]}
             params.append(
                 {
-                    "id": uuid7(), "t": new.tenant_id, "carrier": carrier_id, "lob": d.lob_code,
-                    "label": d.class_label, "jur": sc.code, "mode": sc.mode, "res": sc.resolution,
-                    "excl": list(sc.excluded) or None, "appetite": d.appetite,
-                    "chunk": new.chunk_id, "conf": d.confidence, "page": d.page,
+                    "lob": d.lob_code, "label": d.class_label, "jur": sc.code, "mode": sc.mode,
+                    "res": sc.resolution, "excl": list(sc.excluded) or None,
+                    "appetite": d.appetite, "conf": d.confidence, "page": d.page,
                     "eff": c.effective_date, "eff_inf": c.effective_date_is_inferred,
                     "auth": c.authority_type, "rank": AUTHORITY_RANK[c.authority_type],
-                    "state": new.state, "prov": json.dumps(prov, sort_keys=True),
+                    "prov": json.dumps(prov, sort_keys=True),
                 }
             )  # fmt: skip
+    return params
+
+
+async def insert_appetite_rows(session: AsyncSession, new: NewChunk, carrier_id: UUID) -> int:
+    """One row per (draft, state). The row's state is its chunk's: a quarantined chunk's rows are
+    quarantined, and nothing here confirms them (invariants 6, 19)."""
+    params = [
+        p | {"id": uuid7(), "t": new.tenant_id, "carrier": carrier_id, "chunk": new.chunk_id,
+             "state": new.state}
+        for p in appetite_params(new.chunk)
+    ]  # fmt: skip
     if params:
         await session.execute(_INSERT, params)
     return len(params)

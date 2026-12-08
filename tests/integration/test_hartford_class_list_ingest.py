@@ -21,14 +21,16 @@ DIR = Path("tests/fixtures/samples/hartford")
 CONDITION = "Certain coverages vary by state and may not be available to all businesses"
 
 
-async def ingest_guide(engines: Any, settings: Settings, name: str) -> Any:
+async def ingest_guide(
+    engines: Any, settings: Settings, name: str, store: MemStore | None = None
+) -> Any:
     path = DIR / name
     if not path.exists():
         pytest.skip(f"{name} not fetched: run `uv run python -m ops.fetch_samples`")
     async with plain_session(engines[DbRole.SERVICE]) as s:
         carrier = await upsert_carrier(s, "The Hartford", "US")  # the wording table's key
         source = await make_source(s, "GLOBAL", "carrier_site", carrier)
-    store = MemStore()
+    store = store if store is not None else MemStore()
     run = await start_run(
         engines, store, tenant="GLOBAL", queue=Queue.GLOBAL, source=source, data=path.read_bytes()
     )
@@ -113,3 +115,41 @@ async def test_a_restriction_printed_in_a_class_label_is_stored_as_a_condition(
             str([{"kind": "restriction", "text": "Excl General Liability"}]),
         )
     }
+
+
+async def test_re_enriching_the_new_york_guides_gives_partial_rows(
+    engines: Any, settings: Settings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The dev check ADR 0043 could not make: rows written before the New York scope existed are
+    re-enriched from the stored bytes (ADR 0044). The old enrichment is the one that found no scope.
+    The halt is lifted here only because this test is about the result, not the review."""
+    import core.enrichment.run as run_mod
+    import core.enrichment.version as ev
+    from core.ingest_trigger import start_re_enrich
+    from tests.g2c_release_helpers import Enqueued
+
+    found = run_mod.find_doc_scope
+    monkeypatch.setattr(run_mod, "find_doc_scope", lambda chunks, ref, ctx: None)
+    store = MemStore()
+    source = await ingest_guide(engines, settings, "state_appetite_guide_nyc.pdf", store)
+    assert {r[1] for r in await rows(engines, source)} == {None}  # what dev holds today
+    monkeypatch.setattr(run_mod, "find_doc_scope", found)
+    monkeypatch.setattr(ev, "ENRICHMENT_VERSION", "e-test-next")
+    started = await start_re_enrich(engines[DbRole.SERVICE], Enqueued(), source, "re_enrich")
+    lifted = settings.model_copy(update={"halt_fraction": 1.0})
+    d = deps(engines, lifted, Queue.GLOBAL, store, CountingClassifier())
+    assert (await run_ingest(d, started.run_id)).outcome == "ok"
+    async with plain_session(engines[DbRole.SERVICE]) as s:
+        got = (
+            await s.execute(
+                text(
+                    "SELECT DISTINCT a.jurisdiction_code, a.provenance->'conditions' FROM appetite_rows a"
+                    " JOIN chunk_ledger c ON c.chunk_id = a.source_chunk_id"
+                    " WHERE c.source_id = :s AND c.state = 'live'"
+                ),
+                {"s": source},
+            )
+        ).all()
+    assert [(j, list(c)) for j, c in got] == [
+        ("US-NY", [{"kind": "partial_jurisdiction", "text": "New York City"}])
+    ]

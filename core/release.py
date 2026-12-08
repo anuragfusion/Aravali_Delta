@@ -13,6 +13,7 @@ from uuid import UUID, uuid4
 from core.config.settings import Settings
 from core.db import AsyncEngine, plain_session
 from core.db.repositories import release as repo
+from core.enrichment import version as enrichment_version
 from core.ingest import IngestRefused
 from core.models.release import COUNT_KEYS, HaltedRun, ReleaseError
 from core.models.runs import Queue
@@ -32,9 +33,19 @@ async def _decidable(engine: AsyncEngine, run_id: UUID) -> HaltedRun:
     return run
 
 
+def _check_enrichment(run: HaltedRun) -> None:
+    """A re-enrich changes no hash, so there is no hash diff to re-derive (ADR 0044). What can move
+    under the reviewer is the enrichment code: the one they saw must be the one deployed. The release
+    run itself re-checks the counts, the parser and this version before it writes anything."""
+    if run.enrichment_version != enrichment_version.ENRICHMENT_VERSION:
+        raise ReleaseError("drift", "the enrichment changed since the halt")
+
+
 async def _check_unchanged(
     engine: AsyncEngine, store: ObjectStore, settings: Settings, run: HaltedRun
 ) -> None:
+    if run.mode == "re_enrich":
+        return _check_enrichment(run)
     try:
         now = await rederive_diff(engine, store, settings, run.run_id)
     except BytesGone as gone:

@@ -5,6 +5,7 @@ content stays in the worker. Nothing is stored until every check has passed."""
 
 import asyncio
 from collections.abc import Awaitable, Callable
+from datetime import datetime
 from hashlib import sha256
 from uuid import UUID
 
@@ -15,6 +16,7 @@ import core.ingest as ingest_mod
 from core.config.settings import Settings
 from core.db import AsyncEngine, plain_session
 from core.db.repositories import runs
+from core.db.repositories.re_enrich import fetch_sources_due_retry
 from core.db.repositories.reference import fetch_carrier_name
 from core.db.repositories.sources import fetch_source, fetch_try_source_lock, upsert_source
 from core.models.context import GLOBAL
@@ -94,15 +96,17 @@ async def start_global_run(
     return StartedRun(run_id, source_id)
 
 
-async def _rebaseline_run(session: AsyncSession, source_id: UUID) -> tuple[UUID, Queue]:
+async def _operator_run(session: AsyncSession, source_id: UUID, mode: str) -> tuple[UUID, Queue]:
+    """The guards every re-derivation shares (ADR 0044): a named source, not halted, not disabled,
+    with a written document to re-read, and no other run open on it."""
     row = await fetch_source(session, source_id)
     if row is None:
         raise TriggerError("source_not_found", "no such source")
     if row.status in ("halted", "disabled"):
-        raise TriggerError(f"rebaseline_source_{row.status}", f"the source is {row.status}")
+        raise TriggerError(f"{mode}_source_{row.status}", f"the source is {row.status}")
     last = await runs.fetch_last_write(session, source_id)
     if last is None:
-        raise TriggerError("rebaseline_no_document", "the source has no document to re-read")
+        raise TriggerError(f"{mode}_no_document", "the source has no document to re-read")
     if not await fetch_try_source_lock(session, source_id) or await runs.fetch_open_run(
         session, source_id
     ):
@@ -110,9 +114,32 @@ async def _rebaseline_run(session: AsyncSession, source_id: UUID) -> tuple[UUID,
     run_id, queue = uuid7(), Queue.GLOBAL if row.tenant_id == GLOBAL else Queue.TENANT
     await runs.insert_run(
         session, run_id=run_id, tenant_id=row.tenant_id, queue=queue, trace_id=uuid7(),
-        source_object_key=last.object_key, source_id=source_id, mode="rebaseline",
+        source_object_key=last.object_key, source_id=source_id, mode=mode,
     )  # fmt: skip
     return run_id, queue
+
+
+async def start_re_enrich(
+    engine: AsyncEngine, enqueue: Enqueue, source_id: UUID, mode: str
+) -> StartedRun:
+    """Re-enrich (an operator's act on live chunks) or enrich-retry (the schedule's, on failed ones):
+    the stored bytes, the same parser, the enrichment deployed now (ADR 0044). Never on deploy."""
+    if mode not in ("re_enrich", "enrich_retry"):
+        raise ValueError(f"not a re-enrich mode: {mode!r}")
+    async with plain_session(engine) as session:
+        run_id, queue = await _operator_run(session, source_id, mode)
+    await _enqueue(engine, enqueue, run_id, queue)
+    return StartedRun(run_id, source_id)
+
+
+async def _enqueue(engine: AsyncEngine, enqueue: Enqueue, run_id: UUID, queue: Queue) -> None:
+    try:
+        await enqueue(run_id, queue)
+    except Exception as exc:
+        async with plain_session(engine) as session:
+            await runs.touch_run_error(session, run_id, "enqueue_failed")
+        log.error("operator_run.enqueue_failed", run_id=str(run_id))
+        raise TriggerError("enqueue_failed", "the queue is unavailable") from exc
 
 
 async def start_rebaseline(engine: AsyncEngine, enqueue: Enqueue, source_id: UUID) -> StartedRun:
@@ -120,12 +147,27 @@ async def start_rebaseline(engine: AsyncEngine, enqueue: Enqueue, source_id: UUI
     deployed now (ADR 0040). Never the default, never run on deploy. The worker refuses it if the bytes
     or the versions turn out not to qualify."""
     async with plain_session(engine) as session:
-        run_id, queue = await _rebaseline_run(session, source_id)
-    try:
-        await enqueue(run_id, queue)
-    except Exception as exc:
-        async with plain_session(engine) as session:
-            await runs.touch_run_error(session, run_id, "enqueue_failed")
-        log.error("rebaseline.enqueue_failed", run_id=str(run_id), source_id=str(source_id))
-        raise TriggerError("enqueue_failed", "the queue is unavailable") from exc
+        run_id, queue = await _operator_run(session, source_id, "rebaseline")
+    await _enqueue(engine, enqueue, run_id, queue)
     return StartedRun(run_id, source_id)
+
+
+async def start_due_retries(
+    engine: AsyncEngine, enqueue: Enqueue, settings: Settings, now: datetime
+) -> list[UUID]:
+    """The schedule's tick (ADR 0044): one enrich-retry run per source with a failed chunk now due, at
+    most `enrich_retry_max_sources`. A source that cannot take one (busy, halted, disabled) is skipped
+    and comes up at the next tick. It touches only chunks already quarantined, so it needs no operator."""
+    async with plain_session(engine) as session:
+        due = await fetch_sources_due_retry(
+            session, now, settings.enrich_retry_base_seconds, settings.enrich_retry_max_sources
+        )
+    started: list[UUID] = []
+    for source_id in due:
+        try:
+            started.append(
+                (await start_re_enrich(engine, enqueue, source_id, "enrich_retry")).run_id
+            )
+        except TriggerError as skipped:
+            log.info("enrich_retry.skipped", source_id=str(source_id), code=skipped.code)
+    return started

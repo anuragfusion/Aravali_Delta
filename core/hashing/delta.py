@@ -14,7 +14,7 @@ def compute_delta(
     live: Sequence[LiveChunk], incoming: Sequence[IncomingChunk], cfg: DeltaConfig
 ) -> Delta:
     delta = diff_chunks(live, incoming)
-    _check_halt(delta, len(live), cfg)
+    check_halt(delta, len(live), cfg)
     return delta
 
 
@@ -45,7 +45,7 @@ def diff_chunks(live: Sequence[LiveChunk], incoming: Sequence[IncomingChunk]) ->
     return Delta(tuple(to_embed), tuple(touched), tuple(replaced), tuple(leftover.values()))
 
 
-def _check_halt(delta: Delta, live_count: int, cfg: DeltaConfig) -> None:
+def check_halt(delta: Delta, live_count: int, cfg: DeltaConfig) -> None:
     """Replacements count too: a parser regression garbles text at unchanged paths.
 
     The minimum-count floor spares a tiny source from halting on a few edits, but never from
