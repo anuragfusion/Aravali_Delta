@@ -59,6 +59,15 @@ class Word:
 
 
 @dataclass(frozen=True)
+class Glyph:
+    """One character and its advance box: from the pen position to the pen position plus the
+    glyph's advance, so the gap between two boxes is the offset the PDF placed there."""
+
+    char: str
+    box: BBox
+
+
+@dataclass(frozen=True)
 class Shape:
     """A drawn path. `fill` and `stroke` are 'rrggbb' or None."""
 

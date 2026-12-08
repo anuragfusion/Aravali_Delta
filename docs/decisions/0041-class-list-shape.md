@@ -26,8 +26,16 @@ every class on it, for every line a sentence on an earlier page names. The Hartf
    absent from the list produces nothing.
 4. **The condition travels with every row** (`provenance.footnote`). It is kept off the chunk's text, where
    "vary by state" would read as a state hedge and erase the title's states.
-5. **The carrier's document is not corrected.** The TX guide lists "Clothing Distributors" twice and
-   "ElectricalEquipmentDistributors" under Professional Services; both are stored, both `acceptable`.
+5. **The carrier's document is not corrected.** The TX guide prints "Clothing Distributors", "Electrical
+   Equipment Distributors" and "Janitorial Supplies Distributors" under both Wholesale and Professional
+   Services; every printed entry is stored, all `acceptable`.
+
+   *Correction, 2026-12-08.* This ruling first read "lists ... 'ElectricalEquipmentDistributors' under
+   Professional Services", as if the carrier had printed the joined name. It had not: the page prints
+   three words set apart by an offset with no space glyph, and the parser ran them together. The owner
+   and the author both took it for the carrier's typo, and a test asserted it. The same artifact made
+   AL/MS's only "Custom Computer Programming" and nine guides' "Sound & Communication ..." unmatchable.
+   Fixed by reading word gaps from glyph advances (ADR 0042); the test now asserts what the page prints.
 6. **A printed class code is never stored** (FL's 5-digit codes): it names no system, and naming one
    would be a NAICS or NCCI guess.
 

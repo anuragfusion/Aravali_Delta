@@ -6,16 +6,22 @@ rows together. OCR is off: this is for digital PDFs, and a page with no text is 
 guess (see checks.py).
 """
 
+import bisect
 import importlib.metadata
 import tempfile
+import threading
 from typing import Any
 
+import pypdfium2 as pdfium  # type: ignore[import-untyped]
 from liteparse import LiteParse
 
-from core.models.blocks import BBox, Line, Page, ParsedDocument, Shape, Word
+from core.chunking.spacing import respace
+from core.models.blocks import BBox, Glyph, Line, Page, ParsedDocument, Shape, Word
 
 PARSER = "liteparse"
+SPACING = "s1"  # word gaps from glyph advances (ADR 0042); part of the parser version
 _BOLD_WEIGHT = 600
+_PDFIUM = threading.Lock()  # ponytail: PDFium is not thread-safe and ingest parses in threads
 
 
 def _hex(color: str | None) -> str | None:
@@ -56,11 +62,47 @@ def _shape(s: Any) -> Shape:
     )
 
 
-def _page(pg: Any) -> Page:
+def _glyphs(data: bytes) -> dict[int, list[Glyph]]:
+    """Every page's characters with their advance boxes, top-left origin like LiteParse, by x."""
+    out: dict[int, list[Glyph]] = {}
+    with _PDFIUM:
+        pdf = pdfium.PdfDocument(data)
+        try:
+            for i in range(len(pdf)):
+                page = pdf[i]
+                height, text = page.get_height(), page.get_textpage()
+                found = []
+                for k in range(text.count_chars()):
+                    left, bottom, right, top = text.get_charbox(k, loose=True)
+                    ch = text.get_text_range(k, 1)
+                    found.append(Glyph(ch, BBox(left, height - top, right, height - bottom)))
+                out[i + 1] = sorted(found, key=lambda g: g.box.cx)
+        finally:
+            pdf.close()
+    return out
+
+
+def _within(box: BBox, glyphs: list[Glyph], keys: list[float]) -> list[Glyph]:
+    """The glyphs whose centre lies inside the item's box, left to right."""
+    lo, hi = bisect.bisect_left(keys, box.x0), bisect.bisect_right(keys, box.x1)
+    return [g for g in glyphs[lo:hi] if box.y0 <= g.box.cy <= box.y1]
+
+
+def _respaced(word: Word, glyphs: list[Glyph], keys: list[float]) -> Word:
+    if word.rotation != 0.0:
+        return word
+    text = respace(word.text, _within(word.box, glyphs, keys))
+    return (
+        word if text == word.text else Word(text, word.box, word.rotation, word.bold, word.colour)
+    )
+
+
+def _page(pg: Any, glyphs: list[Glyph]) -> Page:
     vg = pg.vector_graphics
     shapes = tuple(_shape(s) for s in vg.shapes) if vg else ()
     lines = tuple(Line(ln.x1, ln.y1, ln.x2, ln.y2) for ln in vg.lines) if vg else ()
-    words = tuple(_word(it) for it in pg.text_items if it.text.strip())
+    keys = [g.box.cx for g in glyphs]
+    words = tuple(_respaced(_word(it), glyphs, keys) for it in pg.text_items if it.text.strip())
     return Page(pg.page_num, pg.width, pg.height, words, shapes, lines)
 
 
@@ -74,8 +116,10 @@ def parse_pdf(data: bytes, target_pages: str | None = None) -> ParsedDocument:
         quiet=True,
     )
     result = parser.parse(data)
-    version = importlib.metadata.version("liteparse")
-    return ParsedDocument(tuple(_page(p) for p in result.pages), PARSER, version)
+    glyphs = _glyphs(data)
+    version = f"{importlib.metadata.version('liteparse')}+{SPACING}"
+    pages = tuple(_page(p, glyphs.get(p.page_num, [])) for p in result.pages)
+    return ParsedDocument(pages, PARSER, version)
 
 
 def render_pages(data: bytes, pages: list[int], dpi: int = 100) -> dict[int, bytes]:
