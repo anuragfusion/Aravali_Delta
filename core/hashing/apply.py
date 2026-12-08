@@ -19,10 +19,12 @@ from core.db.repositories import release as release_repo
 from core.db.repositories import runs as run_repo
 from core.db.repositories import sources as src
 from core.hashing.delta import compute_delta
+from core.hashing.rebaseline import rebaseline_refusal
 from core.hashing.retirement import advance_absence
 from core.models.context import GLOBAL
 from core.models.ids import uuid7
 from core.models.ingest import (
+    AbsenceDecision,
     AbsencePolicy,
     Delta,
     DeltaConfig,
@@ -35,6 +37,7 @@ from core.models.ingest import (
     LiveChunk,
     NewChunk,
     NewDocument,
+    RebaselineRefused,
     RunResult,
     SourceRow,
     VectorInput,
@@ -118,6 +121,9 @@ async def _absence(r: _Run, chunk: LiveChunk) -> None:
     s = r.settings
     policy = AbsencePolicy(timedelta(seconds=s.crawl_interval_seconds), s.retire_confirmations)
     decision = advance_absence(chunk, r.req.now, r.versions, policy, r.source.is_upload)
+    if r.req.rebaseline:  # a new chunker is the least trusted moment to drop content (ADR 0040)
+        v = r.versions
+        decision = AbsenceDecision("record", 1, r.req.now, v.parser, v.normaliser)
     if decision.action == "retire":
         await vectors.delete_vectors(r.session, [chunk.chunk_id])
         await ledger.touch_retire(r.session, chunk.chunk_id, r.req.now)
@@ -204,6 +210,15 @@ async def _changed(r: _Run, live: list[LiveChunk], latest: DocumentRow | None) -
     )
     if latest is not None:
         await docs.touch_supersede_document(r.session, latest.document_id, r.document_id)
+    await _write(r, delta)
+    await src.touch_source_changed(
+        r.session, r.source.source_id, r.req.now, r.req.etag, r.req.last_modified
+    )
+    return await _finish(r, "ok")
+
+
+async def _write(r: _Run, delta: Delta) -> None:
+    """The chunks of an applied diff: seen, new, replaced, absent; then the epoch and the vectors."""
     seen = [old.chunk_id for old, _ in delta.to_touch]
     if seen:
         await ledger.touch_seen(r.session, seen, r.document_id, r.req.now)
@@ -223,10 +238,34 @@ async def _changed(r: _Run, live: list[LiveChunk], latest: DocumentRow | None) -
             r.live_new and r.req.embedding is not None
         ):  # every live chunk written here is searchable
             await vectors.insert_vectors(r.session, r.live_new, r.req.embedding, epoch)
-    await src.touch_source_changed(
-        r.session, r.source.source_id, r.req.now, r.req.etag, r.req.last_modified
-    )
+
+
+async def _rebaseline(r: _Run, live: list[LiveChunk], latest: DocumentRow) -> IngestResult:
+    """Exempt from the 30% halt and from nothing else (invariant 3): the vanish halt stays, a
+    replacement supersedes as in any run, an absence is only recorded. Same bytes, same document: only
+    what the new reading computes is updated; the source's crawl state is not touched."""
+    s = r.settings
+    try:
+        delta = compute_delta(
+            live, r.req.chunks, DeltaConfig(s.halt_fraction, s.halt_min_live_chunks, True)
+        )
+    except HaltForReview as halt:
+        await src.touch_source_halted(r.session, r.source.source_id)
+        return await _finish(r, "halted", halt.reason, halt.proposed)
+    r.document_id = latest.document_id
+    await docs.touch_document_decline(r.session, latest.document_id, r.req.can_express_decline)
+    await _write(r, delta)
     return await _finish(r, "ok")
+
+
+async def _start_rebaseline(r: _Run, latest: DocumentRow | None) -> IngestResult:
+    last = await run_repo.fetch_last_write(r.session, r.source.source_id)
+    refusal = rebaseline_refusal(r.req, r.source, latest, last.versions if last else None)
+    if refusal is not None or latest is None:
+        raise RebaselineRefused(refusal or "rebaseline_no_document")
+    return await _rebaseline(
+        r, await ledger.fetch_live_chunks(r.session, r.source.source_id), latest
+    )
 
 
 async def ingest(session: AsyncSession, req: IngestRequest, settings: Settings) -> IngestResult:
@@ -241,9 +280,11 @@ async def ingest(session: AsyncSession, req: IngestRequest, settings: Settings) 
         session, req.run_id, req.release_of
     ):
         raise LookupError(f"run {req.run_id} is not an approved release of {req.release_of}")
+    latest = await docs.fetch_latest_document(session, req.source_id)
+    if req.rebaseline:
+        return await _start_rebaseline(r, latest)
     if source.status == "halted" and req.release_of is None:  # waiting for a human
         return await _finish(r, "halted", "source is halted pending review")
-    latest = await docs.fetch_latest_document(session, req.source_id)
     live = await ledger.fetch_live_chunks(session, req.source_id)
     unchanged = latest is not None and (
         req.raw_hash == latest.raw_hash or req.content_hash == latest.content_hash
