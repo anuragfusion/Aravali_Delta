@@ -11,6 +11,7 @@ the document and never from a model (invariants 12, 18, 19). The order is fixed:
 
 import asyncio
 import time
+from collections import Counter
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any
@@ -111,7 +112,7 @@ async def _load(deps: IngestDeps, run: RunScope) -> Inputs:
         authority = authority_for(run.tenant_id, source.source_type)
         country = await fetch_carrier_country(s, source.carrier_id) if source.carrier_id else None
         name = await fetch_carrier_name(s, source.carrier_id) if source.carrier_id else None
-        live = frozenset(c.chunk_hash for c in await ledger.fetch_live_chunks(s, source.source_id))
+        live = Counter(c.chunk_hash for c in await ledger.fetch_live_chunks(s, source.source_id))
         stuck = frozenset(await ledger.fetch_quarantined_hashes(s, source.source_id))
         ref = await fetch_reference(s)
     return Inputs(run, given, source, authority, ref, country, KnownHashes(live, stuck), name)

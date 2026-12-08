@@ -8,7 +8,7 @@ fails with nothing written (the classifier's gateway errors behave the same way)
 from typing import Any, Protocol
 
 from core.config.settings import Settings
-from core.enrichment.run import KnownHashes
+from core.enrichment.run import KnownHashes, not_in_ledger
 from core.enrichment.tier1_structural import lexical_text
 from core.models.ingest import Embedding, IncomingChunk, VectorInput, will_be_live
 
@@ -41,8 +41,9 @@ async def embed_new(
 ) -> dict[str, VectorInput]:
     """chunk_hash -> vector, for chunks that will be live and are not already live in the ledger."""
     todo: dict[str, IncomingChunk] = {}
-    for c in chunks:
-        if will_be_live(c) and c.chunk_hash not in known.live:
+    for i in not_in_ledger(chunks, known):  # a second copy of a live hash is new, and needs one
+        c = chunks[i]
+        if will_be_live(c):
             todo.setdefault(c.chunk_hash, c)
     items = list(todo.values())
     out: dict[str, VectorInput] = {}
