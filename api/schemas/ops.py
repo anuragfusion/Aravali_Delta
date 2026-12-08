@@ -7,7 +7,10 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
 
-Health = Literal["halted", "failing", "review", "degraded", "pending", "disabled", "ok"]
+Health = Literal[
+    "halted", "failing", "review", "degraded", "blocked", "pending",
+    "unsupported_format", "parked", "disabled", "ok",
+]  # fmt: skip
 
 
 class OpsQuery(BaseModel):

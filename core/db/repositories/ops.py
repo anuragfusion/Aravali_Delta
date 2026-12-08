@@ -12,7 +12,11 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 # problems first; `review`: a chunk whose enrichment kept failing waits for a person (ADR 0044)
-HEALTH = ("halted", "failing", "review", "degraded", "pending", "disabled", "ok")
+# blocked, unsupported_format, parked: gaps in coverage, each counted apart (owner ruling 2026-12-08)
+HEALTH = (
+    "halted", "failing", "review", "degraded", "blocked", "pending",
+    "unsupported_format", "parked", "disabled", "ok",
+)  # fmt: skip
 
 _SQL = """
 WITH last_run AS (
@@ -32,8 +36,10 @@ WITH last_run AS (
          CASE WHEN s.tenant_id = 'GLOBAL' THEN s.url END AS url,
          s.status AS source_status, s.consecutive_failures, s.last_crawled_at, s.last_changed_at,
          CASE WHEN s.status = 'halted' THEN 'halted' WHEN lr.outcome = 'error' THEN 'failing'
-              WHEN c.review > 0 THEN 'review' WHEN s.status = 'degraded' THEN 'degraded' WHEN o.n > 0 THEN 'pending'
-              WHEN s.status = 'disabled' THEN 'disabled' ELSE 'ok' END AS health,
+              WHEN c.review > 0 THEN 'review' WHEN s.status = 'degraded' THEN 'degraded'
+              WHEN s.status = 'blocked' THEN 'blocked' WHEN o.n > 0 THEN 'pending'
+              WHEN s.status = 'parked' THEN 'parked' WHEN s.status = 'disabled' THEN 'disabled'
+              WHEN s.expected_format = 'html' THEN 'unsupported_format' ELSE 'ok' END AS health,
          coalesce(c.live, 0) AS live_chunks, coalesce(c.retired, 0) AS retired_chunks,
          coalesce(c.quarantined, 0) AS quarantined_chunks, coalesce(c.review, 0) AS review_chunks,
          coalesce(o.n, 0) AS open_runs, o.oldest AS oldest_open_run_at,

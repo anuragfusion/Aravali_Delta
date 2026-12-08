@@ -137,3 +137,18 @@ async def test_an_unknown_status_is_a_422_and_a_tenant_in_the_query_is_refused(e
     assert (await http.get(PATH, params={"status": "fine"}, headers=svc())).status_code == 422
     r = await http.get(PATH, params={"tenant_id": env["w"].t["a"]}, headers=svc())
     assert r.status_code in (400, 403, 422)  # invariant 18: a service token narrows by path only
+
+
+async def test_blocked_parked_and_unsupported_format_are_each_counted_apart(env: Any) -> None:
+    """Owner ruling: a gap must show. A geo-blocked source, a parked one and an HTML one we cannot read
+    yet are three different gaps, each its own health and each narrowable with status=."""
+    blocked = await source(env, "GLOBAL", "blocked", f"https://c.example/{uuid4().hex}.pdf")
+    parked = await source(env, "GLOBAL", "parked", f"https://c.example/{uuid4().hex}.pdf")
+    html = await source(env, "GLOBAL", "active", f"https://c.example/{uuid4().hex}")
+    async with plain_session(env["engines"][DbRole.SERVICE]) as s:
+        await s.execute(text("UPDATE sources_registry SET expected_format = 'html' WHERE source_id = :s"),
+                        {"s": html})  # fmt: skip
+    want = {blocked: "blocked", parked: "parked", html: "unsupported_format"}
+    for sid, health in want.items():
+        (row,) = mine(await rows(env, status=health), sid)
+        assert row["health"] == health
