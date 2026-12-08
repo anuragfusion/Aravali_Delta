@@ -146,9 +146,21 @@ chunk, never deleted (invariant 5). No retry can take such a row up, and left al
 adds a layer to the ops view's `quarantined_chunks` until a number that is never zero stops being read,
 and the day a real quarantine comes nobody sees it (as 26 pending runs sat three days unseen). A
 quarantined row the reading still makes (a replacement waiting for its retry) is never touched. Such a
-retirement is not a change to the batch runner (`fetch_run_changes` counts rows that were live). Guards:
+retirement is not a change to the batch runner, but it is on the run's record (`leftovers_superseded`, below). Guards:
 `test_a_quarantined_leftover_is_superseded_by_the_live_chunk_of_its_slot`,
 `test_a_quarantined_chunk_this_reading_still_makes_is_never_superseded`.
+
+### A run records what it did (owner, 2026-12-08; migration 0032)
+
+`ingestion_runs.chunks_inserted`, `chunks_retired` (rows that were live) and `leftovers_superseded`,
+written by every run that finishes, all three or none. The runner's guard reads `chunks_inserted` and
+`chunks_retired` from the record; it first inferred them from ledger timestamps inside the run's
+window, a guess about our own writes that broke in a test whose clock was not the database's. The
+guard's count and the run's record are two things: a leftover is not a change to any answer, so the
+guard leaves it out, but the record keeps it, or "retired 0" would read six months later as nothing
+happened. A noop or halted run records 0; NULL is a run from before 0032 or one that ended in error,
+and the runner reads it as unknown, never 0 (it stops). Guards:
+`test_a_run_records_what_it_inserted_and_retired`, `test_run_counts_are_recorded_together`.
 
 The INSERT grant on `enrichment_version` is needed, not redundant: since migration 0015 the ingest
 roles hold INSERT on a column list (42 of 45 columns on 2026-12-08), not on the table, so a new

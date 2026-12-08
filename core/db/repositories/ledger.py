@@ -169,12 +169,12 @@ async def touch_retire(
 
 async def touch_retire_quarantined_leftovers(
     session: AsyncSession, source_id: UUID, hashes: list[str], now: datetime
-) -> None:
+) -> int:
     """A quarantined row this reading does not make, at a slot whose live chunk this reading does
     make, is superseded by that live chunk: no retry can take it up (its text is in no reading), and
     left alone it only inflates the quarantined count. Nothing live or indexed is touched; the row is
-    retired with its successor named, never deleted (ADR 0044)."""
-    await session.execute(
+    retired with its successor named, never deleted (ADR 0044). Returns how many."""
+    result = await session.execute(
         text(
             "UPDATE chunk_ledger q SET state = 'retired', retired_at = :n, superseded_by = l.chunk_id "
             "FROM chunk_ledger l WHERE q.source_id = :s AND q.state = 'quarantined' "
@@ -183,6 +183,7 @@ async def touch_retire_quarantined_leftovers(
         ),
         {"s": source_id, "h": hashes, "n": now},
     )
+    return int(result.rowcount)  # type: ignore[attr-defined]
 
 
 async def touch_link_successor(session: AsyncSession, old: UUID, new: UUID) -> None:

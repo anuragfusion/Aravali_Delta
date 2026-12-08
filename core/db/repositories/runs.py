@@ -86,7 +86,8 @@ async def touch_run_result(session: AsyncSession, res: RunResult) -> None:
         text(
             "UPDATE ingestion_runs SET outcome = :o, source_id = :s, parser_version = :pv, "
             "normaliser_version = :nv, halt_reason = :hr, enrichment_version = :ev, "
-            "proposed_diff = CAST(:pd AS jsonb), finished_at = now() WHERE run_id = :r"
+            "proposed_diff = CAST(:pd AS jsonb), chunks_inserted = :ci, chunks_retired = :cr, "
+            "leftovers_superseded = :cl, finished_at = now() WHERE run_id = :r"
         ),
         {
             "r": res.run_id,
@@ -97,6 +98,9 @@ async def touch_run_result(session: AsyncSession, res: RunResult) -> None:
             "hr": res.halt_reason,
             "ev": res.enrichment_version,
             "pd": None if res.proposed_diff is None else json.dumps(res.proposed_diff),
+            "ci": res.counts[0],
+            "cr": res.counts[1],
+            "cl": res.counts[2],
         },
     )
     if result.rowcount != 1:  # type: ignore[attr-defined]
@@ -159,23 +163,16 @@ async def fetch_run_outcomes(
     return {r[0]: (r[1], r[2]) for r in rows}
 
 
-_CHANGES = """
-SELECT r.run_id,
-  (SELECT count(*) FROM chunk_ledger c WHERE c.source_id = r.source_id
-     AND c.first_seen_at >= r.created_at AND c.first_seen_at <= r.finished_at),
-  (SELECT count(*) FROM chunk_ledger c WHERE c.source_id = r.source_id
-     AND c.retired_at >= r.created_at AND c.retired_at <= r.finished_at
-     AND c.quarantine_reason IS NULL)
-FROM ingestion_runs r WHERE r.run_id = ANY(:r) AND r.finished_at IS NOT NULL
-"""
-
-
 async def fetch_run_changes(
     session: AsyncSession, run_ids: list[UUID]
-) -> dict[UUID, tuple[int, int]]:
-    """Chunks each finished run inserted and retired: what the batch runner stops on. Read from the
-    ledger within the run's own window; one run per source at a time (the advisory lock) makes the
-    window the run's alone. A retired row that was never live (it keeps its quarantine reason) is
-    not a change: no answer read it."""
-    rows = await session.execute(text(_CHANGES), {"r": run_ids})
-    return {r[0]: (r[1], r[2]) for r in rows}
+) -> dict[UUID, tuple[int, int] | None]:
+    """Chunks each run inserted and retired (rows that were live), from the run's own record
+    (migration 0032): what the batch runner stops on. None: not recorded, never read as 0."""
+    rows = await session.execute(
+        text(
+            "SELECT run_id, chunks_inserted, chunks_retired FROM ingestion_runs "
+            "WHERE run_id = ANY(:r)"
+        ),
+        {"r": run_ids},
+    )
+    return {r[0]: None if r[1] is None else (r[1], r[2]) for r in rows}

@@ -239,6 +239,8 @@ class RunResult:
     halt_reason: str | None = None
     proposed_diff: dict[str, int] | None = None
     enrichment_version: str | None = None
+    # what the run did (migration 0032): inserted, retired (rows that were live), leftovers superseded
+    counts: tuple[int, int, int] = (0, 0, 0)
 
 
 @dataclass(frozen=True)
