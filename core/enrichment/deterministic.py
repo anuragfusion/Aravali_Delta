@@ -41,14 +41,16 @@ def _mode_prov(r: Resolved) -> dict[str, Prov]:
 # VERIFY: a chunk that says nothing about states takes the document title's (docs/verify.md)
 def _inherit(chunk: IncomingChunk, r: Resolved, ctx: Context) -> Resolved:
     """A chunk that says nothing about states takes the document title's. One that says anything (it
-    varies, it refuses states, it names some, even only in a note) keeps its own statement."""
+    varies, it refuses states, it names some, even only in a note) keeps its own statement. The title
+    itself states the scope rather than inheriting it: a whole-state title reads its states from its own
+    text; a partial one ("New York City") cannot, so it takes the scope it states, not inherited."""
     scope = ctx.document_scope
     silent = r.mode == "unknown" and not r.exclusions and not r.note_mentions
-    if scope is None or not silent or chunk.chunk_hash == scope.chunk_hash:
+    if scope is None or not silent:
         return r
     return Resolved(
-        "explicit_inclusion", scope.jurisdictions, evidence=scope.evidence, inherited=True,
-        partial=scope.partial,
+        "explicit_inclusion", scope.jurisdictions, evidence=scope.evidence,
+        inherited=chunk.chunk_hash != scope.chunk_hash, partial=scope.partial,
     )  # fmt: skip
 
 

@@ -118,3 +118,22 @@ def test_a_quarantined_chunk_is_left_exactly_as_it_was() -> None:
     q = chunk("unreadable", 2, is_quarantined=True, quarantine_reason="unreadable_table: x")
     scope = find_doc_scope([chunk(TITLE), q], REF, US)
     assert enrich(q, REF, Context(country="US", document_scope=scope)) is q
+
+
+@pytest.mark.parametrize("part", ["New York City", "New York State (excludes NYC)"])
+def test_a_partial_title_states_its_own_partial_scope(part: str) -> None:
+    """The title is the guide's statement of its scope, not a chunk inheriting one. A whole-state title
+    reads its states from its own text; a partial one cannot (the part never reads as the state), and
+    the title chunk was left `unknown`, the one chunk of the guide without US-NY. Found reviewing the
+    first re-enrich halt, 2026-12-08 (ADR 0043)."""
+    title, _ = run(chunk(f"Small Business Appetite Guide - {part}"), chunk("A class list.", 2))
+    assert (title.jurisdiction_mode, title.jurisdictions) == ("explicit_inclusion", ("US-NY",))
+    assert title.mode_inherited is False  # its own words, not inherited from itself
+    assert title.provenance["jurisdiction_partial"]["value"] == part
+    assert title.provenance["scope_resolution"]["value"] == "expanded"
+
+
+def test_a_whole_state_title_still_reads_its_own_states() -> None:
+    (title,) = run(chunk(TITLE))
+    assert (title.jurisdictions, title.mode_inherited) == (("US-AZ",), False)
+    assert "jurisdiction_partial" not in title.provenance
