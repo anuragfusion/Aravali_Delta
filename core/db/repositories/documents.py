@@ -22,6 +22,20 @@ async def fetch_latest_document(session: AsyncSession, source_id: UUID) -> Docum
     return None if row is None else DocumentRow(*row)
 
 
+async def fetch_live_copy_elsewhere(
+    session: AsyncSession, tenant_id: str, raw_hash: str, source_id: UUID
+) -> UUID | None:
+    """The other source of this tenant whose live document has these exact bytes, if any (0029)."""
+    found = await session.scalar(
+        text(
+            "SELECT source_id FROM documents WHERE tenant_id = :t AND raw_hash = :r"
+            " AND superseded_by IS NULL AND source_id <> :s LIMIT 1"
+        ),
+        {"t": tenant_id, "r": raw_hash, "s": source_id},
+    )
+    return None if found is None else UUID(str(found))
+
+
 async def insert_document(session: AsyncSession, doc: NewDocument) -> None:
     await session.execute(
         text(

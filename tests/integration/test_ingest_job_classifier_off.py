@@ -8,7 +8,7 @@ import core.ingest as ingest_mod
 from core.config.settings import DbRole, Settings
 from core.ingest import IngestDeps, run_ingest
 from core.models.runs import Queue
-from tests.ingest_helpers import CountingClassifier, MemStore, start_run, table_document
+from tests.ingest_helpers import CountingClassifier, MemStore, start_run, table_document, unsalted
 from tests.integration.test_ingest_job import q, world
 
 pytestmark = pytest.mark.integration
@@ -17,7 +17,7 @@ pytestmark = pytest.mark.integration
 @pytest.fixture
 def docs(monkeypatch: pytest.MonkeyPatch) -> dict[bytes, Any]:
     table: dict[bytes, Any] = {}
-    monkeypatch.setattr(ingest_mod, "read_pdf", lambda data: table[data])
+    monkeypatch.setattr(ingest_mod, "read_pdf", lambda data: table[unsalted(data)])
     return table
 
 

@@ -65,9 +65,13 @@ async def touch_source_halted(session: AsyncSession, source_id: UUID) -> None:
 async def upsert_source(
     session: AsyncSession, tenant_id: str, url: str, source_type: str, carrier_id: UUID | None
 ) -> tuple[UUID, bool]:
-    """One source per (tenant, url). Returns its id and whether this call created it."""
+    """One source per (tenant, url without its fragment: migration 0029). Returns its id and whether
+    this call created it."""
     found = await session.scalar(
-        text("SELECT source_id FROM sources_registry WHERE tenant_id = :t AND url = :u"),
+        text(
+            "SELECT source_id FROM sources_registry"
+            " WHERE tenant_id = :t AND split_part(url, '#', 1) = split_part(:u, '#', 1)"
+        ),
         {"t": tenant_id, "u": url},
     )
     if found is not None:

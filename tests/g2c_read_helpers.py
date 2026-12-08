@@ -21,7 +21,7 @@ from core.config.settings import DbRole, Settings
 from core.db import plain_session
 from tests.factories import make_carrier, make_chunk, make_document, make_source
 from tests.fakes import FakeLitellm, make_app, service_token, token_for
-from tests.ingest_helpers import GREEN, MemStore, Spec, doc, page
+from tests.ingest_helpers import GREEN, MemStore, Spec, doc, page, unsalted
 from tests.integration.test_route import put
 from tests.search_helpers import World
 
@@ -208,8 +208,8 @@ def patch_reader(monkeypatch: pytest.MonkeyPatch) -> dict[bytes, Any]:
     the ingest job reads it AND where it is defined, so a re-read of stored bytes by any caller
     that resolves it at call time gets the same document."""
     table: dict[bytes, Any] = {}
-    monkeypatch.setattr(ingest_mod, "read_pdf", lambda data: table[data])
-    monkeypatch.setattr(pipeline_mod, "read_pdf", lambda data: table[data])
+    monkeypatch.setattr(ingest_mod, "read_pdf", lambda data: table[unsalted(data)])
+    monkeypatch.setattr(pipeline_mod, "read_pdf", lambda data: table[unsalted(data)])
     return table
 
 

@@ -15,7 +15,7 @@ from core.ingest import run_ingest
 from core.models.runs import Queue
 from tests.factories import make_carrier
 from tests.g2d_helpers import GLOBAL, PDF, body, counts, q, svc, trigger_env
-from tests.ingest_helpers import CountingClassifier, deps, table_document
+from tests.ingest_helpers import CountingClassifier, deps, table_document, unsalted
 
 pytestmark = pytest.mark.integration
 URL = "/v1/ingest/global"
@@ -165,7 +165,7 @@ async def test_a_run_made_by_the_endpoint_runs_to_ok(
     env: Any, settings: Settings, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     table = {PDF: table_document()}
-    monkeypatch.setattr(ingest_mod, "read_pdf", lambda data: table[data])
+    monkeypatch.setattr(ingest_mod, "read_pdf", lambda data: table[unsalted(data)])
     r = await post(env, source_id=str(env["source"]))
     assert r.status_code == 202
     d = deps(env["engines"], settings, Queue.GLOBAL, env["store"], CountingClassifier())

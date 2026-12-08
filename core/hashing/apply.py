@@ -27,6 +27,7 @@ from core.models.ingest import (
     Delta,
     DeltaConfig,
     DocumentRow,
+    DuplicateBytesError,
     HaltForReview,
     IncomingChunk,
     IngestRequest,
@@ -168,6 +169,15 @@ async def _drifted(r: _Run, delta: Delta, live_count: int) -> bool:
     )
 
 
+async def _refuse_duplicate_bytes(r: _Run) -> None:
+    """One document, one source (0029): name the source already holding these bytes."""
+    other = await docs.fetch_live_copy_elsewhere(
+        r.session, r.source.tenant_id, r.req.raw_hash, r.source.source_id
+    )
+    if other is not None:
+        raise DuplicateBytesError(other)
+
+
 async def _changed(r: _Run, live: list[LiveChunk], latest: DocumentRow | None) -> IngestResult:
     s = r.settings
     cfg = DeltaConfig(s.halt_fraction, s.halt_min_live_chunks, r.req.release_of is not None)
@@ -176,6 +186,7 @@ async def _changed(r: _Run, live: list[LiveChunk], latest: DocumentRow | None) -
     except HaltForReview as halt:
         await src.touch_source_halted(r.session, r.source.source_id)
         return await _finish(r, "halted", halt.reason, halt.proposed)
+    await _refuse_duplicate_bytes(r)
     if r.req.release_of is not None and await _drifted(r, delta, len(live)):
         return await _finish(r, "halted", "release_drift", delta.counts() | {"live": len(live)})
     await docs.insert_document(

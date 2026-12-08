@@ -11,7 +11,14 @@ from core.db import plain_session
 from core.ingest import run_ingest, run_ingest_bounded
 from core.models.runs import Queue
 from tests.factories import make_carrier, make_source, make_tenant
-from tests.ingest_helpers import CountingClassifier, MemStore, deps, start_run, table_document
+from tests.ingest_helpers import (
+    CountingClassifier,
+    MemStore,
+    deps,
+    start_run,
+    table_document,
+    unsalted,
+)
 
 pytestmark = pytest.mark.integration
 GLOBAL = "GLOBAL"
@@ -21,7 +28,7 @@ GLOBAL = "GLOBAL"
 def docs(monkeypatch: pytest.MonkeyPatch) -> dict[bytes, Any]:
     """read_pdf is replaced by a lookup: the bytes name a prepared document."""
     table: dict[bytes, Any] = {}
-    monkeypatch.setattr(ingest_mod, "read_pdf", lambda data: table[data])
+    monkeypatch.setattr(ingest_mod, "read_pdf", lambda data: table[unsalted(data)])
     return table
 
 
