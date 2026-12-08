@@ -53,7 +53,9 @@ we store carries `confidence` and `source`.
 
 `carrier_groups` → `carriers` → `carrier_programs`. Appetite attaches to
 `carriers` or `carrier_programs`, never to the group. `carriers` carries
-`country`, `naic_code`, `am_best_rating`, `am_best_rating_asof`.
+`country`, `naic_code`, `am_best_rating`, `am_best_rating_asof`, and `aliases TEXT[]`
+(other names the carrier is written under, e.g. PHLY; NULL, never empty; migration 0033). Carriers
+come from `seeds/carriers.csv` only; the source loader never creates one.
 
 `carrier_jurisdiction_status` — one row per carrier × jurisdiction × line.
 Columns: `status` (active/restricted/withdrawn/not_filed/unknown),
@@ -113,6 +115,13 @@ them. Adding them later is a migration of a populated ledger.
 `url`, `source_type`, `carrier_id`, `tenant_id`, `auth_required`,
 `crawl_frequency`, `etag`, `last_modified`, `last_crawled_at`,
 `last_changed_at`, `consecutive_failures`, `status`, `robots_allowed`.
+`status` is `active`, `degraded`, `halted`, `disabled`, `blocked` (a 403/451: the crawler's
+location or a WAF, not the source) or `parked` (registered, never fetched).
+From `ops/global_sources_v2.csv` (migration 0034, ADR 0045): `market TEXT[]` (`admitted`,
+`surplus_lines`; display only, VERIFY), `market_raw` (as the CSV wrote it, channels like `(MGA)`
+included), `program`, `division`, `expected_format` (`pdf`, `html`), and three notes for a person
+that no scope, retrieval or resolution code reads: `lob_hint`, `jurisdictions_hint TEXT[]`,
+`source_note`. Empty is NULL, never an empty array.
 
 `documents` — one row per fetched artefact version.
 `source_id`, `raw_hash` (SHA-256 of bytes), `content_hash` (SHA-256 of
