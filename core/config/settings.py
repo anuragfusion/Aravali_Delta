@@ -154,6 +154,12 @@ class Settings(BaseSettings):
     max_pdf_bytes: int = 50 * 1024 * 1024  # an untrusted upload is refused above this, unread
     max_pdf_pages: int = 400
 
+    # The one-time source fetcher (ops/fetch_sources.py). A generic agent: no person, no contact.
+    fetch_user_agent: str = "Aravali-fetcher/0.1"
+    fetch_timeout_seconds: float = 60.0
+    fetch_host_delay_seconds: float = 5.0  # between two requests to one host
+    fetch_failure_strikes: int = 3  # transient failures before a source is degraded
+
     otel_endpoint: str | None = None
 
     task_models: dict[Task, TaskConfig] = Field(default_factory=_default_task_models)

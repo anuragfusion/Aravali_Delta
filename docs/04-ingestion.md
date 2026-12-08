@@ -184,3 +184,14 @@ Respect `robots.txt`. Back off on 429 and 5xx with jitter. Three consecutive
 failures marks the source `degraded` and raises an alert; it does not retire
 content. An auth-walled page that starts returning a login form is a source
 failure, not an empty document — detect it by content shape, not status code.
+
+**The one-time fetcher** (`ops/fetch_sources.py`, ADR 0045) takes the active and degraded GLOBAL
+sources of carriers an operator names, never all. A generic User-Agent (`Aravali-fetcher/0.1`), a
+delay per host, a byte cap and a timeout; `%PDF-` checked before anything is stored. Every request
+is a `crawl_attempts` row and the batch never stops on one source. Failure buckets: 403/451 →
+`blocked` at once; 404/410 → `degraded` at once if the source never had a document, else a strike;
+a timeout, reset, 5xx or any other status, bytes that are not a PDF or over the cap → a strike;
+three strikes → `degraded`. A robots disallow is recorded (`robots_allowed = false`) and is not a
+strike. An `html` source is recorded `unsupported_format` and not requested. Fetched bytes go
+through `start_global_run`, the same path as `POST /v1/ingest/global`. No retry inside a run: the
+next run is the retry.
