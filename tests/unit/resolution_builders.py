@@ -3,6 +3,7 @@ fixture, seed or corpus."""
 
 from datetime import date
 
+from core.models.appetite import Condition
 from core.models.resolution import Statement, SubjectKey
 
 KEY = SubjectKey(carrier_id="carrier-A", jurisdiction="US-TX", lob_code="GL", class_label="roofing")
@@ -27,6 +28,7 @@ def st(  # noqa: PLR0913
     axis: str = "appetite",
     carrier: str = "carrier-A",
     excluded: tuple[str, ...] = (),
+    conditions: tuple[Condition, ...] = (),
 ) -> Statement:
     return Statement(
         statement_id=sid,
@@ -46,4 +48,5 @@ def st(  # noqa: PLR0913
         confidence=confidence,
         confidence_method=method,
         excluded=excluded,
+        conditions=conditions,
     )

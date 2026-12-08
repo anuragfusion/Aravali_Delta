@@ -4,6 +4,7 @@ A row follows its chunk: it has no retired state, so every read joins `chunk_led
 """
 
 import json
+from dataclasses import asdict
 from datetime import date
 from typing import Any
 from uuid import UUID
@@ -12,6 +13,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.enrichment.appetite_rows import scopes
+from core.models.appetite import AppetiteDraft, Condition, Scope
 from core.models.ids import uuid7
 from core.models.ingest import AUTHORITY_RANK, NewChunk
 
@@ -36,14 +38,24 @@ _INSERT = text(
 )
 
 
+def row_conditions(d: AppetiteDraft, sc: Scope) -> list[Condition]:
+    """What `provenance.conditions` holds (ADR 0043). A footnote stays in `provenance.footnote`, where
+    rows written before conditions existed have it; resolution reads it as a `note`."""
+    out = [Condition("restriction", d.restriction)] if d.restriction else []
+    return out + ([Condition("partial_jurisdiction", sc.partial)] if sc.partial else [])
+
+
 async def insert_appetite_rows(session: AsyncSession, new: NewChunk, carrier_id: UUID) -> int:
     """One row per (draft, state). The row's state is its chunk's: a quarantined chunk's rows are
     quarantined, and nothing here confirms them (invariants 6, 19)."""
     c = new.chunk
     params: list[dict[str, Any]] = []
     for d in c.appetite:
-        prov = {"raw_label": d.raw_label, "evidence": d.evidence, "footnote": d.footnote}
+        base = {"raw_label": d.raw_label, "evidence": d.evidence, "footnote": d.footnote}
+        if d.printed_label:  # the class as printed; class_label is its core name
+            base["label_raw"] = d.printed_label
         for sc in scopes(c):
+            prov = base | {"conditions": [asdict(x) for x in row_conditions(d, sc)]}
             params.append(
                 {
                     "id": uuid7(), "t": new.tenant_id, "carrier": carrier_id, "lob": d.lob_code,

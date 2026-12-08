@@ -6,6 +6,7 @@ from dataclasses import replace
 
 from core.models.ingest import AUTHORITY_RANK
 from core.models.resolution import FactVerdict, Loser, Statement, SubjectKey
+from core.resolution.conditions import fact_conditions, is_partial, unconfirmed_reason
 from core.resolution.jurisdiction import (
     NOT_APPLICABLE,
     NOT_WRITTEN,
@@ -25,12 +26,29 @@ def resolve_fact(key: SubjectKey, stmts: Sequence[Statement]) -> FactVerdict:
             raise ValueError(
                 f"{s.authority_type!r} is not a fact-axis level: agency_sop never appears here"
             )
-    v = _decide(stmts, [s for s in stmts if applies(s, key)] + carve_outs(stmts, key))
-    status = "confirmed" if v.state != "not_established" else None
-    if status is None:  # nothing confirmed speaks for this subject: a guide with no states may
-        v = _decide(stmts, unqualified(stmts, key))
-        status = "not_established" if v.state != "not_established" else None
-    return replace(v, context=decline_exceptions(stmts, key), jurisdiction_status=status)
+    whole = [s for s in stmts if applies(s, key) and not is_partial(s)]
+    v = _decide(stmts, whole + carve_outs(stmts, key))
+    status: str | None = "confirmed" if v.state != "not_established" else None
+    reason: str | None = None
+    if (
+        status is None
+    ):  # nothing confirmed speaks for it: a guide naming no states, or part of a state
+        v, status, reason = _unconfirmed(stmts, key)
+    said = (v.winner, *v.agreeing) if v.winner else ()
+    return replace(
+        v, context=decline_exceptions(stmts, key), jurisdiction_status=status,
+        jurisdiction_reason=reason, conditions=fact_conditions(said),
+    )  # fmt: skip
+
+
+def _unconfirmed(
+    stmts: Sequence[Statement], key: SubjectKey
+) -> tuple[FactVerdict, str | None, str | None]:
+    part = [s for s in stmts if applies(s, key) and is_partial(s)]
+    v = _decide(stmts, unqualified(stmts, key) + part)
+    if v.state == "not_established":
+        return v, None, None
+    return v, "not_established", unconfirmed_reason((v.winner, *v.tied) if v.winner else v.tied)
 
 
 def _decide(stmts: Sequence[Statement], mine: list[Statement]) -> FactVerdict:

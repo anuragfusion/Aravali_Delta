@@ -29,6 +29,8 @@ def _mode_prov(r: Resolved) -> dict[str, Prov]:
     out["scope_resolution"] = Prov(scope_resolution(r), "pattern", 1.0, r.evidence)
     if r.inherited:  # say so, with where it came from: a person can check the title
         out["jurisdiction_inherited"] = Prov(True, "pattern", 1.0, r.evidence)
+    if r.partial:  # the title covers part of the state: never confirmed (ADR 0043)
+        out["jurisdiction_partial"] = Prov(r.partial, "pattern", 1.0, r.evidence)
     if r.note_mentions:  # kept for whoever reads the note's own line of business later
         out["jurisdiction_note_mentions"] = Prov(list(r.note_mentions), "pattern", 1.0, None)
     if r.note:
@@ -45,8 +47,9 @@ def _inherit(chunk: IncomingChunk, r: Resolved, ctx: Context) -> Resolved:
     if scope is None or not silent or chunk.chunk_hash == scope.chunk_hash:
         return r
     return Resolved(
-        "explicit_inclusion", scope.jurisdictions, evidence=scope.evidence, inherited=True
-    )
+        "explicit_inclusion", scope.jurisdictions, evidence=scope.evidence, inherited=True,
+        partial=scope.partial,
+    )  # fmt: skip
 
 
 def enrich(chunk: IncomingChunk, ref: Reference, ctx: Context) -> IncomingChunk:

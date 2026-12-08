@@ -9,6 +9,8 @@ from datetime import date
 from decimal import Decimal
 from typing import Literal
 
+from core.models.appetite import Condition
+
 Outcome = Literal["a", "b", "tie", "conflict"]
 
 
@@ -48,6 +50,18 @@ class Statement:
     confidence_method: str | None = None
     excluded: tuple[str, ...] = ()  # "all states except ...": the states the statement names as out
     source_chunk_id: str | None = None  # the citation: a verdict is never shown without its source
+    conditions: tuple[
+        Condition, ...
+    ] = ()  # never part of agreement: the fact is the same (ADR 0043)
+
+
+@dataclass(frozen=True)
+class FactCondition:
+    """A condition on the verdict, and the statements that carry it."""
+
+    kind: str
+    text: str
+    statement_ids: tuple[str, ...]
 
 
 @dataclass(frozen=True)
@@ -83,6 +97,9 @@ class FactVerdict:
     # None: there is no verdict to qualify.
     jurisdiction_status: str | None = None
     agreeing: tuple[Statement, ...] = ()  # the same fact from other documents: cited, not a tie
+    # with `not_established`: guide_names_no_states | partial_jurisdiction. None otherwise.
+    jurisdiction_reason: str | None = None
+    conditions: tuple[FactCondition, ...] = ()  # the winner's and the agreeing statements', united
 
 
 @dataclass(frozen=True)

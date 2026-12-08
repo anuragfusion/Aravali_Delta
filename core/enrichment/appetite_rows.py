@@ -59,9 +59,10 @@ def _draft(cell: Cell, lob: str, level: str, conf: float, notes: str | None) -> 
     starred = cell.row_label.rstrip().endswith("*") or cell.column_label.rstrip().endswith("*")
     footnote = cell.condition or (notes if starred else None)
     confidence = max(MIN_CONFIDENCE, conf - STAR_PENALTY) if starred else conf
+    # VERIFY: a class's restriction travels on every line's row, not BOP only (docs/verify.md)
     return AppetiteDraft(
         lob, cell.row_label.replace("*", "").strip(), level, cell.meaning,
-        round(confidence, 2), cell.text, cell.page, footnote,
+        round(confidence, 2), cell.text, cell.page, footnote, cell.restriction, cell.printed_label,
     )  # fmt: skip
 
 
@@ -111,7 +112,8 @@ def scopes(chunk: IncomingChunk) -> tuple[Scope, ...]:
     resolution = (chunk.provenance.get("scope_resolution") or {}).get("value")
     excluded = tuple(chunk.jurisdiction_exclusions)
     if mode == "explicit_inclusion" and states:
-        return tuple(Scope(c, mode, "expanded") for c in states)
+        partial = (chunk.provenance.get("jurisdiction_partial") or {}).get("value")
+        return tuple(Scope(c, mode, "expanded", partial=partial) for c in states)
     if mode in EXCLUDING:
         if states and resolution == "expanded":
             return tuple(Scope(c, mode, "expanded", excluded) for c in states)

@@ -84,9 +84,33 @@ def test_only_a_short_chunk_on_the_first_page_can_be_the_title() -> None:
 
 
 @pytest.mark.parametrize(
-    "title", ["Appetite Guide - New York City", "Appetite Guide - New York State (excludes NYC)"]
+    ("title", "part"),
+    [
+        ("Appetite Guide - New York City", "New York City"),
+        ("Appetite Guide - New York State (excludes NYC)", "New York State (excludes NYC)"),
+    ],
 )
-def test_a_title_for_part_of_a_state_gives_no_scope(title: str) -> None:
+def test_a_title_for_part_of_a_state_never_gives_the_whole_state(title: str, part: str) -> None:
+    """Owner ruling 2026-12-08 (ADR 0043): the state, marked partial in the title's own words, so it is
+    never `confirmed`. Before it, such a title gave no scope and the guide answered every state."""
+    scope = find_doc_scope([chunk(title), chunk("A class list.", 2)], REF, US)
+    assert scope is not None and scope.jurisdictions == ("US-NY",) and scope.partial == part
+
+
+def test_a_chunk_under_a_partial_title_inherits_the_state_and_the_partial() -> None:
+    title = "Small Business Appetite Guide - New York State (excludes NYC)"
+    _, classes = run(chunk(title), chunk("Beauty Shops, Churches and Florists are written.", 2))
+    assert classes.jurisdictions == ("US-NY",) and classes.jurisdiction_mode == "explicit_inclusion"
+    assert classes.provenance["jurisdiction_partial"]["value"] == "New York State (excludes NYC)"
+
+
+def test_a_whole_state_title_is_not_partial() -> None:
+    scope = find_doc_scope([chunk("Appetite Guide - New York"), chunk("A list.", 2)], REF, US)
+    assert scope is not None and scope.partial is None
+
+
+def test_a_part_of_one_state_with_another_state_gives_no_scope() -> None:
+    title = "Appetite Guide - New York City and Arizona"
     assert find_doc_scope([chunk(title), chunk("A class list.", 2)], REF, US) is None
 
 

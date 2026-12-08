@@ -51,6 +51,19 @@ statement for ANOTHER state does not confirm this one. An "all states except ...
 this rule (it names an exclusion; `carve_outs` owns it). Invariant 2 holds: an unknown jurisdiction never
 satisfies a state filter and no chunk is returned for it.
 
+**A guide covering part of a state is never confirmed for it** (ADR 0043). A statement carrying a
+`partial_jurisdiction` condition ("New York City") is left out of the confirmed pass and joins the
+unconfirmed one, beside the guides naming no states: same `_unconfirmed` label, same `unconfirmed`
+listing, `jurisdiction_reason: partial_jurisdiction` instead of `guide_names_no_states`. Any whole-state
+statement wins outright. Two partial statements that disagree are decided like any other pair (today:
+restrictiveness). That is wrong for two parts of one state and is a tripwire, not a rule
+(docs/verify.md, "A GUIDE COVERING PART OF A STATE").
+
+**Conditions are shown, never applied** (ADR 0043). `conditions` on the fact verdict is the union of
+the winner's and the agreeing statements' conditions (a footnote or footer as `note`, a `restriction`
+printed in a class label, a `partial_jurisdiction`), each naming the statements carrying it. Conditions
+are not part of the agreement key: two statements that differ only by a condition agree.
+
 The caller assembles the bundle with **exact-key** queries (carrier, jurisdiction,
 LOB, class, tenant, as-of date). Applicability matching — class hierarchy,
 jurisdiction coverage, which statements share a subject key — is pure code in

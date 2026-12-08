@@ -84,6 +84,7 @@ class Resolved:
     note: str | None = None  # why an expansion did not happen
     note_mentions: tuple[str, ...] = ()  # states named only in a note: kept, not applied
     inherited: bool = False  # the states came from the document's title, not from this chunk
+    partial: str | None = None  # inherited from a title covering part of the state (ADR 0043)
 
 
 def _sentence(text: str, pos: int, end: int | None = None) -> str:

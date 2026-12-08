@@ -339,3 +339,41 @@ async def test_the_bundle_carries_where_all_states_reaches_and_never_a_territory
     bundle = await run(engines, a, req(car, "US-TX"))
     assert {"US-TX", "US-DC"} <= bundle.reach
     assert not bundle.reach & {"US-GU", "US-PR", "US-VI", "US-AS", "US-MP"}
+
+
+async def _provenance(engines: Any, chunk: UUID, prov: dict[str, Any]) -> None:
+    import json
+
+    async with plain_session(engines[DbRole.SERVICE]) as s:
+        await s.execute(
+            text(
+                "UPDATE appetite_rows SET provenance = CAST(:p AS jsonb) WHERE source_chunk_id = :c"
+            ),
+            {"p": json.dumps(prov), "c": chunk},
+        )
+
+
+async def test_a_rows_conditions_reach_its_statement_and_an_old_footnote_is_a_note(
+    engines: Any,
+) -> None:
+    """ADR 0043: `provenance.conditions` as written, and a row written before it (only
+    `provenance.footnote`, kept by every re-baseline that did not change the chunk) is read as a note."""
+    car, a, _ = await two_tenants(engines)
+    chunk = await put(engines, GLOBAL, car)
+    await _provenance(
+        engines, chunk,
+        {"footnote": "Certain coverages vary", "conditions": [
+            {"kind": "restriction", "text": "Excl General Liability"}]},
+    )  # fmt: skip
+    (s,) = (await run(engines, a, req(car, "US-TX"))).statements
+    assert {(c.kind, c.text) for c in s.conditions} == {
+        ("note", "Certain coverages vary"),
+        ("restriction", "Excl General Liability"),
+    }
+
+
+async def test_a_row_with_no_condition_has_none(engines: Any) -> None:
+    car, a, _ = await two_tenants(engines)
+    await put(engines, GLOBAL, car)
+    (s,) = (await run(engines, a, req(car, "US-TX"))).statements
+    assert s.conditions == ()

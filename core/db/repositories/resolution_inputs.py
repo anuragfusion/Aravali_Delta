@@ -2,7 +2,7 @@
 or a fact is fetched by its key every time. Row-level security already limits every table to GLOBAL
 plus the caller's own tenant, and the request role sees live facts only (0017)."""
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from datetime import date
 from typing import Any
 from uuid import UUID
@@ -11,6 +11,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.db.repositories.appetite import AS_OF
+from core.models.appetite import Condition
 from core.models.resolution import (
     Appointment,
     ChunkScope,
@@ -25,6 +26,15 @@ _LIVE_WINDOW = "(effective_from IS NULL OR effective_from <= :on) AND (effective
 
 def _rows(result: Any) -> list[Any]:
     return [r._mapping for r in result]
+
+
+def conditions_of(prov: Mapping[str, Any] | None) -> tuple[Condition, ...]:
+    """A row's conditions (ADR 0043). `footnote` is how a footnote or footer was stored before
+    `conditions` existed; a re-baseline keeps such rows when the chunk did not change, so it is read
+    as a note."""
+    p = prov or {}
+    note = (Condition("note", p["footnote"]),) if p.get("footnote") else ()
+    return note + tuple(Condition(c["kind"], c["text"]) for c in p.get("conditions") or ())
 
 
 async def fetch_statements(  # noqa: PLR0913
@@ -44,7 +54,7 @@ async def fetch_statements(  # noqa: PLR0913
         text(
             "SELECT a.appetite_row_id, a.carrier_id, a.appetite, a.authority_type, a.jurisdiction_code, "
             "a.lob_code, a.class_label, a.program_id, a.effective_date, a.effective_date_is_inferred, "
-            "a.confidence, a.jurisdiction_exclusions, a.source_chunk_id FROM appetite_rows a JOIN chunk_ledger c ON c.chunk_id = a.source_chunk_id "
+            "a.confidence, a.jurisdiction_exclusions, a.source_chunk_id, a.provenance FROM appetite_rows a JOIN chunk_ledger c ON c.chunk_id = a.source_chunk_id "
             "WHERE a.carrier_id = ANY(CAST(:cars AS uuid[])) AND a.state = 'live' AND c.state = 'live' "
             "AND (CAST(:lob AS text) IS NULL OR a.lob_code = :lob) "
             "AND lower(regexp_replace(btrim(a.class_label), '\\s+', ' ', 'g')) = :label "
@@ -72,7 +82,7 @@ async def fetch_statements(  # noqa: PLR0913
             effective_date=r["effective_date"], date_is_inferred=r["effective_date_is_inferred"],
             confidence=float(r["confidence"]) if r["confidence"] is not None else None,
             excluded=tuple(r["jurisdiction_exclusions"] or ()),
-            source_chunk_id=str(r["source_chunk_id"]),
+            source_chunk_id=str(r["source_chunk_id"]), conditions=conditions_of(r["provenance"]),
         )
         for r in _rows(rows)
     ]  # fmt: skip

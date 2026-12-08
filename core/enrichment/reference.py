@@ -18,6 +18,7 @@ class DocScope:
     evidence: str
     page: int
     chunk_hash: str
+    partial: str | None = None  # the title covers part of the state: its own words (ADR 0043)
 
 
 @dataclass(frozen=True)

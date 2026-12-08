@@ -16,6 +16,12 @@ def _ids(stmts: tuple[Statement, ...]) -> list[str]:
     return [s.statement_id for s in stmts]
 
 
+class ConditionOut(BaseModel):
+    kind: str  # note | restriction | partial_jurisdiction: where the condition came from (ADR 0043)
+    text: str  # the document's own words
+    statement_ids: list[str]
+
+
 class FactOut(BaseModel):
     verdict: str
     winner: str | None
@@ -26,7 +32,8 @@ class FactOut(BaseModel):
     # `not_established`: the winning statement comes from a guide that names no states, so it is not
     # this state's answer. The qualifier is a field of the verdict, not a footnote (docs/07).
     jurisdiction_status: str | None
-    jurisdiction_reason: str | None
+    jurisdiction_reason: str | None  # guide_names_no_states | partial_jurisdiction
+    conditions: list[ConditionOut]  # shown, never decided on: a hidden one makes a wrong placement
 
     @classmethod
     def of(cls, s: CarrierState) -> "FactOut":
@@ -43,9 +50,11 @@ class FactOut(BaseModel):
             flags=list(f.flags),
             context=_ids(f.context),
             jurisdiction_status=f.jurisdiction_status,
-            jurisdiction_reason=(
-                "guide_names_no_states" if f.jurisdiction_status == "not_established" else None
-            ),
+            jurisdiction_reason=f.jurisdiction_reason,
+            conditions=[
+                ConditionOut(kind=c.kind, text=c.text, statement_ids=list(c.statement_ids))
+                for c in f.conditions
+            ],
         )
 
 

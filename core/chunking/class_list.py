@@ -22,6 +22,9 @@ _CONDITION = re.compile(
     r"[^.]*\bvary\s+by\s+state\b[^.]*", re.I
 )  # the period may be a separate fragment
 _CODE = re.compile(r"^\d{4,6}$")  # a printed class code: it marks a start and is never kept
+# VERIFY: a trailing "(Excl ...)" in a class label restricts the class; one in the corpus (CA)
+# (docs/verify.md, ADR 0043)
+_RESTRICTION = re.compile(r"^(?P<name>.+?)\s*\((?P<what>Excl\b[^)]*)\)$", re.I)
 _BULLETS = frozenset({"•"})
 _ROW = 3.0  # points: a marker this close vertically is on the name's line
 _COLUMN = 4.0  # points: line starts this close horizontally are one column
@@ -120,7 +123,11 @@ def _item(words: list[Word], page: int) -> ClassItem:
     box = words[0].box
     for w in words[1:]:
         box = box.union(w.box)
-    return ClassItem(_text(words), page, box)
+    printed = _text(words)
+    m = _RESTRICTION.match(printed)
+    if m is None:
+        return ClassItem(printed, page, box)
+    return ClassItem(m.group("name"), page, box, " ".join(m.group("what").split()), printed)
 
 
 def _items(names: list[Word], markers: list[Word], page: int) -> tuple[list[ClassItem], list[Word]]:

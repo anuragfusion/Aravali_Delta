@@ -18893,660 +18893,848 @@
  "state_appetite_guide_nyc.pdf": [
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "Biotechnology Research Labs | Business Owner's Policy (BOP): Offer our total account solution to all of these business classes.\nBiotechnology Research Labs | Workers' Compensation: Offer our total account solution to all of these business classes.\nBiotechnology Research Labs | Business Auto: Offer our total account solution to all of these business classes."
   ],
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "Website Design | Business Owner's Policy (BOP): Offer our total account solution to all of these business classes.\nWebsite Design | Workers' Compensation: Offer our total account solution to all of these business classes.\nWebsite Design | Business Auto: Offer our total account solution to all of these business classes."
   ],
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "Custom Computer Programming | Business Owner's Policy (BOP): Offer our total account solution to all of these business classes.\nCustom Computer Programming | Workers' Compensation: Offer our total account solution to all of these business classes.\nCustom Computer Programming | Business Auto: Offer our total account solution to all of these business classes."
   ],
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "IT Staffing, including Temporary IT Staffing | Business Owner's Policy (BOP): Offer our total account solution to all of these business classes.\nIT Staffing, including Temporary IT Staffing | Workers' Compensation: Offer our total account solution to all of these business classes.\nIT Staffing, including Temporary IT Staffing | Business Auto: Offer our total account solution to all of these business classes."
   ],
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "System Integrators | Business Owner's Policy (BOP): Offer our total account solution to all of these business classes.\nSystem Integrators | Workers' Compensation: Offer our total account solution to all of these business classes.\nSystem Integrators | Business Auto: Offer our total account solution to all of these business classes."
   ],
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "Medical Device Mfg & Distributors | Business Owner's Policy (BOP): Offer our total account solution to all of these business classes.\nMedical Device Mfg & Distributors | Workers' Compensation: Offer our total account solution to all of these business classes.\nMedical Device Mfg & Distributors | Business Auto: Offer our total account solution to all of these business classes."
   ],
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "Software & Internet Design | Business Owner's Policy (BOP): Offer our total account solution to all of these business classes.\nSoftware & Internet Design | Workers' Compensation: Offer our total account solution to all of these business classes.\nSoftware & Internet Design | Business Auto: Offer our total account solution to all of these business classes."
   ],
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "Computer Data Processing | Business Owner's Policy (BOP): Offer our total account solution to all of these business classes.\nComputer Data Processing | Workers' Compensation: Offer our total account solution to all of these business classes.\nComputer Data Processing | Business Auto: Offer our total account solution to all of these business classes."
   ],
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "Internet Service Providers | Business Owner's Policy (BOP): Offer our total account solution to all of these business classes.\nInternet Service Providers | Workers' Compensation: Offer our total account solution to all of these business classes.\nInternet Service Providers | Business Auto: Offer our total account solution to all of these business classes."
   ],
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "Beauty Shops | Business Owner's Policy (BOP): Offer our total account solution to all of these business classes.\nBeauty Shops | Workers' Compensation: Offer our total account solution to all of these business classes.\nBeauty Shops | Business Auto: Offer our total account solution to all of these business classes."
   ],
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "Photographers | Business Owner's Policy (BOP): Offer our total account solution to all of these business classes.\nPhotographers | Workers' Compensation: Offer our total account solution to all of these business classes.\nPhotographers | Business Auto: Offer our total account solution to all of these business classes."
   ],
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "Museums | Business Owner's Policy (BOP): Offer our total account solution to all of these business classes.\nMuseums | Workers' Compensation: Offer our total account solution to all of these business classes.\nMuseums | Business Auto: Offer our total account solution to all of these business classes."
   ],
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "Funeral Services & Crematories | Business Owner's Policy (BOP): Offer our total account solution to all of these business classes.\nFuneral Services & Crematories | Workers' Compensation: Offer our total account solution to all of these business classes.\nFuneral Services & Crematories | Business Auto: Offer our total account solution to all of these business classes."
   ],
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "Churches | Business Owner's Policy (BOP): Offer our total account solution to all of these business classes.\nChurches | Workers' Compensation: Offer our total account solution to all of these business classes.\nChurches | Business Auto: Offer our total account solution to all of these business classes."
   ],
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "Management Consultants | Business Owner's Policy (BOP): Offer our total account solution to all of these business classes.\nManagement Consultants | Workers' Compensation: Offer our total account solution to all of these business classes.\nManagement Consultants | Business Auto: Offer our total account solution to all of these business classes."
   ],
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "Art Galleries | Business Owner's Policy (BOP): Offer our total account solution to all of these business classes.\nArt Galleries | Workers' Compensation: Offer our total account solution to all of these business classes.\nArt Galleries | Business Auto: Offer our total account solution to all of these business classes."
   ],
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "Graphic Designers | Business Owner's Policy (BOP): Offer our total account solution to all of these business classes.\nGraphic Designers | Workers' Compensation: Offer our total account solution to all of these business classes.\nGraphic Designers | Business Auto: Offer our total account solution to all of these business classes."
   ],
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "Business Consultants | Business Owner's Policy (BOP): Offer our total account solution to all of these business classes.\nBusiness Consultants | Workers' Compensation: Offer our total account solution to all of these business classes.\nBusiness Consultants | Business Auto: Offer our total account solution to all of these business classes."
   ],
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "Travel Agents | Business Owner's Policy (BOP): Offer our total account solution to all of these business classes.\nTravel Agents | Workers' Compensation: Offer our total account solution to all of these business classes.\nTravel Agents | Business Auto: Offer our total account solution to all of these business classes."
   ],
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "Advertising Agencies | Business Owner's Policy (BOP): Offer our total account solution to all of these business classes.\nAdvertising Agencies | Workers' Compensation: Offer our total account solution to all of these business classes.\nAdvertising Agencies | Business Auto: Offer our total account solution to all of these business classes."
   ],
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "Mailing Services | Business Owner's Policy (BOP): Offer our total account solution to all of these business classes.\nMailing Services | Workers' Compensation: Offer our total account solution to all of these business classes.\nMailing Services | Business Auto: Offer our total account solution to all of these business classes."
   ],
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "Hardware Distributors | Business Owner's Policy (BOP): Offer our total account solution to all of these business classes.\nHardware Distributors | Workers' Compensation: Offer our total account solution to all of these business classes.\nHardware Distributors | Business Auto: Offer our total account solution to all of these business classes."
   ],
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "Florist Distributors | Business Owner's Policy (BOP): Offer our total account solution to all of these business classes.\nFlorist Distributors | Workers' Compensation: Offer our total account solution to all of these business classes.\nFlorist Distributors | Business Auto: Offer our total account solution to all of these business classes."
   ],
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "Electrical Equipment Distributors | Business Owner's Policy (BOP): Offer our total account solution to all of these business classes.\nElectrical Equipment Distributors | Workers' Compensation: Offer our total account solution to all of these business classes.\nElectrical Equipment Distributors | Business Auto: Offer our total account solution to all of these business classes."
   ],
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "Sporting Goods Distributors | Business Owner's Policy (BOP): Offer our total account solution to all of these business classes.\nSporting Goods Distributors | Workers' Compensation: Offer our total account solution to all of these business classes.\nSporting Goods Distributors | Business Auto: Offer our total account solution to all of these business classes."
   ],
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "Auto Parts & Supplies Distributors | Business Owner's Policy (BOP): Offer our total account solution to all of these business classes.\nAuto Parts & Supplies Distributors | Workers' Compensation: Offer our total account solution to all of these business classes.\nAuto Parts & Supplies Distributors | Business Auto: Offer our total account solution to all of these business classes."
   ],
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "Gifts Distributors | Business Owner's Policy (BOP): Offer our total account solution to all of these business classes.\nGifts Distributors | Workers' Compensation: Offer our total account solution to all of these business classes.\nGifts Distributors | Business Auto: Offer our total account solution to all of these business classes."
   ],
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "Electrical Supplies Distributors | Business Owner's Policy (BOP): Offer our total account solution to all of these business classes.\nElectrical Supplies Distributors | Workers' Compensation: Offer our total account solution to all of these business classes.\nElectrical Supplies Distributors | Business Auto: Offer our total account solution to all of these business classes."
   ],
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "Janitorial Supplies Distributors | Business Owner's Policy (BOP): Offer our total account solution to all of these business classes.\nJanitorial Supplies Distributors | Workers' Compensation: Offer our total account solution to all of these business classes.\nJanitorial Supplies Distributors | Business Auto: Offer our total account solution to all of these business classes."
   ],
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "Floor Covering Distributors | Business Owner's Policy (BOP): Offer our total account solution to all of these business classes.\nFloor Covering Distributors | Workers' Compensation: Offer our total account solution to all of these business classes.\nFloor Covering Distributors | Business Auto: Offer our total account solution to all of these business classes."
   ],
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "Clothing Distributors | Business Owner's Policy (BOP): Offer our total account solution to all of these business classes.\nClothing Distributors | Workers' Compensation: Offer our total account solution to all of these business classes.\nClothing Distributors | Business Auto: Offer our total account solution to all of these business classes."
   ],
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "Accountants | Business Owner's Policy (BOP): Offer our total account solution to all of these business classes.\nAccountants | Workers' Compensation: Offer our total account solution to all of these business classes.\nAccountants | Business Auto: Offer our total account solution to all of these business classes."
   ],
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "Medical Doctors | Business Owner's Policy (BOP): Offer our total account solution to all of these business classes.\nMedical Doctors | Workers' Compensation: Offer our total account solution to all of these business classes.\nMedical Doctors | Business Auto: Offer our total account solution to all of these business classes."
   ],
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "Land Surveyors | Business Owner's Policy (BOP): Offer our total account solution to all of these business classes.\nLand Surveyors | Workers' Compensation: Offer our total account solution to all of these business classes.\nLand Surveyors | Business Auto: Offer our total account solution to all of these business classes."
   ],
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "Dental Labs | Business Owner's Policy (BOP): Offer our total account solution to all of these business classes.\nDental Labs | Workers' Compensation: Offer our total account solution to all of these business classes.\nDental Labs | Business Auto: Offer our total account solution to all of these business classes."
   ],
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "Legal Services | Business Owner's Policy (BOP): Offer our total account solution to all of these business classes.\nLegal Services | Workers' Compensation: Offer our total account solution to all of these business classes.\nLegal Services | Business Auto: Offer our total account solution to all of these business classes."
   ],
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "Chiropractors | Business Owner's Policy (BOP): Offer our total account solution to all of these business classes.\nChiropractors | Workers' Compensation: Offer our total account solution to all of these business classes.\nChiropractors | Business Auto: Offer our total account solution to all of these business classes."
   ],
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "Acupuncturists | Business Owner's Policy (BOP): Offer our total account solution to all of these business classes.\nAcupuncturists | Workers' Compensation: Offer our total account solution to all of these business classes.\nAcupuncturists | Business Auto: Offer our total account solution to all of these business classes."
   ],
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "Veterinarians | Business Owner's Policy (BOP): Offer our total account solution to all of these business classes.\nVeterinarians | Workers' Compensation: Offer our total account solution to all of these business classes.\nVeterinarians | Business Auto: Offer our total account solution to all of these business classes."
   ],
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "Architects | Business Owner's Policy (BOP): Offer our total account solution to all of these business classes.\nArchitects | Workers' Compensation: Offer our total account solution to all of these business classes.\nArchitects | Business Auto: Offer our total account solution to all of these business classes."
   ],
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "Dentists | Business Owner's Policy (BOP): Offer our total account solution to all of these business classes.\nDentists | Workers' Compensation: Offer our total account solution to all of these business classes.\nDentists | Business Auto: Offer our total account solution to all of these business classes."
   ],
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "Speech Therapists | Business Owner's Policy (BOP): Offer our total account solution to all of these business classes.\nSpeech Therapists | Workers' Compensation: Offer our total account solution to all of these business classes.\nSpeech Therapists | Business Auto: Offer our total account solution to all of these business classes."
   ],
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "Podiatrists | Business Owner's Policy (BOP): Offer our total account solution to all of these business classes.\nPodiatrists | Workers' Compensation: Offer our total account solution to all of these business classes.\nPodiatrists | Business Auto: Offer our total account solution to all of these business classes."
   ],
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "Engineers | Business Owner's Policy (BOP): Offer our total account solution to all of these business classes.\nEngineers | Workers' Compensation: Offer our total account solution to all of these business classes.\nEngineers | Business Auto: Offer our total account solution to all of these business classes."
   ],
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "Optometrists | Business Owner's Policy (BOP): Offer our total account solution to all of these business classes.\nOptometrists | Workers' Compensation: Offer our total account solution to all of these business classes.\nOptometrists | Business Auto: Offer our total account solution to all of these business classes."
   ],
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "Candy Stores | Business Owner's Policy (BOP): Offer our total account solution to all of these business classes.\nCandy Stores | Workers' Compensation: Offer our total account solution to all of these business classes.\nCandy Stores | Business Auto: Offer our total account solution to all of these business classes."
   ],
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "Stationery Stores | Business Owner's Policy (BOP): Offer our total account solution to all of these business classes.\nStationery Stores | Workers' Compensation: Offer our total account solution to all of these business classes.\nStationery Stores | Business Auto: Offer our total account solution to all of these business classes."
   ],
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "Liquor Stores | Business Owner's Policy (BOP): Offer our total account solution to all of these business classes.\nLiquor Stores | Workers' Compensation: Offer our total account solution to all of these business classes.\nLiquor Stores | Business Auto: Offer our total account solution to all of these business classes."
   ],
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "Garden Stores | Business Owner's Policy (BOP): Offer our total account solution to all of these business classes.\nGarden Stores | Workers' Compensation: Offer our total account solution to all of these business classes.\nGarden Stores | Business Auto: Offer our total account solution to all of these business classes."
   ],
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "Jewelry Stores | Business Owner's Policy (BOP): Offer our total account solution to all of these business classes.\nJewelry Stores | Workers' Compensation: Offer our total account solution to all of these business classes.\nJewelry Stores | Business Auto: Offer our total account solution to all of these business classes."
   ],
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "Hardware Stores | Business Owner's Policy (BOP): Offer our total account solution to all of these business classes.\nHardware Stores | Workers' Compensation: Offer our total account solution to all of these business classes.\nHardware Stores | Business Auto: Offer our total account solution to all of these business classes."
   ],
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "Gift/Novelty Stores | Business Owner's Policy (BOP): Offer our total account solution to all of these business classes.\nGift/Novelty Stores | Workers' Compensation: Offer our total account solution to all of these business classes.\nGift/Novelty Stores | Business Auto: Offer our total account solution to all of these business classes."
   ],
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "Floor Covering Stores | Business Owner's Policy (BOP): Offer our total account solution to all of these business classes.\nFloor Covering Stores | Workers' Compensation: Offer our total account solution to all of these business classes.\nFloor Covering Stores | Business Auto: Offer our total account solution to all of these business classes."
   ],
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "Book Stores | Business Owner's Policy (BOP): Offer our total account solution to all of these business classes.\nBook Stores | Workers' Compensation: Offer our total account solution to all of these business classes.\nBook Stores | Business Auto: Offer our total account solution to all of these business classes."
   ],
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "Shoe Stores | Business Owner's Policy (BOP): Offer our total account solution to all of these business classes.\nShoe Stores | Workers' Compensation: Offer our total account solution to all of these business classes.\nShoe Stores | Business Auto: Offer our total account solution to all of these business classes."
   ],
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "Women's Clothing Stores | Business Owner's Policy (BOP): Offer our total account solution to all of these business classes.\nWomen's Clothing Stores | Workers' Compensation: Offer our total account solution to all of these business classes.\nWomen's Clothing Stores | Business Auto: Offer our total account solution to all of these business classes."
   ],
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "Musical Instrument Stores | Business Owner's Policy (BOP): Offer our total account solution to all of these business classes.\nMusical Instrument Stores | Workers' Compensation: Offer our total account solution to all of these business classes.\nMusical Instrument Stores | Business Auto: Offer our total account solution to all of these business classes."
   ],
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "Florists | Business Owner's Policy (BOP): Offer our total account solution to all of these business classes.\nFlorists | Workers' Compensation: Offer our total account solution to all of these business classes.\nFlorists | Business Auto: Offer our total account solution to all of these business classes."
   ],
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "Furniture Stores | Business Owner's Policy (BOP): Offer our total account solution to all of these business classes.\nFurniture Stores | Workers' Compensation: Offer our total account solution to all of these business classes.\nFurniture Stores | Business Auto: Offer our total account solution to all of these business classes."
   ],
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "Caterers | Business Owner's Policy (BOP): Offer our total account solution to all of these business classes.\nCaterers | Workers' Compensation: Offer our total account solution to all of these business classes.\nCaterers | Business Auto: Offer our total account solution to all of these business classes."
   ],
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "Full Service Restaurants | Business Owner's Policy (BOP): Offer our total account solution to all of these business classes.\nFull Service Restaurants | Workers' Compensation: Offer our total account solution to all of these business classes.\nFull Service Restaurants | Business Auto: Offer our total account solution to all of these business classes."
   ],
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "Yogurt Shops | Business Owner's Policy (BOP): Offer our total account solution to all of these business classes.\nYogurt Shops | Workers' Compensation: Offer our total account solution to all of these business classes.\nYogurt Shops | Business Auto: Offer our total account solution to all of these business classes."
   ],
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "Bakeries | Business Owner's Policy (BOP): Offer our total account solution to all of these business classes.\nBakeries | Workers' Compensation: Offer our total account solution to all of these business classes.\nBakeries | Business Auto: Offer our total account solution to all of these business classes."
   ],
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "Coffee Shops | Business Owner's Policy (BOP): Offer our total account solution to all of these business classes.\nCoffee Shops | Workers' Compensation: Offer our total account solution to all of these business classes.\nCoffee Shops | Business Auto: Offer our total account solution to all of these business classes."
   ],
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "Delis | Business Owner's Policy (BOP): Offer our total account solution to all of these business classes.\nDelis | Workers' Compensation: Offer our total account solution to all of these business classes.\nDelis | Business Auto: Offer our total account solution to all of these business classes."
   ],
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "Fine Dining Restaurants | Business Owner's Policy (BOP): Offer our total account solution to all of these business classes.\nFine Dining Restaurants | Workers' Compensation: Offer our total account solution to all of these business classes.\nFine Dining Restaurants | Business Auto: Offer our total account solution to all of these business classes."
   ],
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "Fast Food Restaurants | Business Owner's Policy (BOP): Offer our total account solution to all of these business classes.\nFast Food Restaurants | Workers' Compensation: Offer our total account solution to all of these business classes.\nFast Food Restaurants | Business Auto: Offer our total account solution to all of these business classes."
   ],
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "Ice Cream Shops | Business Owner's Policy (BOP): Offer our total account solution to all of these business classes.\nIce Cream Shops | Workers' Compensation: Offer our total account solution to all of these business classes.\nIce Cream Shops | Business Auto: Offer our total account solution to all of these business classes."
   ],
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "Metal Mfg | Business Owner's Policy (BOP): Offer our total account solution to all of these business classes.\nMetal Mfg | Workers' Compensation: Offer our total account solution to all of these business classes.\nMetal Mfg | Business Auto: Offer our total account solution to all of these business classes."
   ],
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "Fasteners & Buttons Mfg | Business Owner's Policy (BOP): Offer our total account solution to all of these business classes.\nFasteners & Buttons Mfg | Workers' Compensation: Offer our total account solution to all of these business classes.\nFasteners & Buttons Mfg | Business Auto: Offer our total account solution to all of these business classes."
   ],
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "Sign Mfg | Business Owner's Policy (BOP): Offer our total account solution to all of these business classes.\nSign Mfg | Workers' Compensation: Offer our total account solution to all of these business classes.\nSign Mfg | Business Auto: Offer our total account solution to all of these business classes."
   ],
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "Bolts, Nuts, Rivet Mfg | Business Owner's Policy (BOP): Offer our total account solution to all of these business classes.\nBolts, Nuts, Rivet Mfg | Workers' Compensation: Offer our total account solution to all of these business classes.\nBolts, Nuts, Rivet Mfg | Business Auto: Offer our total account solution to all of these business classes."
   ],
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "Sheet Metal | Business Owner's Policy (BOP): Offer our total account solution to all of these business classes.\nSheet Metal | Workers' Compensation: Offer our total account solution to all of these business classes.\nSheet Metal | Business Auto: Offer our total account solution to all of these business classes."
   ],
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "Screw Machine Products | Business Owner's Policy (BOP): Offer our total account solution to all of these business classes.\nScrew Machine Products | Workers' Compensation: Offer our total account solution to all of these business classes.\nScrew Machine Products | Business Auto: Offer our total account solution to all of these business classes."
   ],
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "Trust Companies | Business Owner's Policy (BOP): Offer our total account solution to all of these business classes.\nTrust Companies | Workers' Compensation: Offer our total account solution to all of these business classes.\nTrust Companies | Business Auto: Offer our total account solution to all of these business classes."
   ],
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "Mortgage Bankers | Business Owner's Policy (BOP): Offer our total account solution to all of these business classes.\nMortgage Bankers | Workers' Compensation: Offer our total account solution to all of these business classes.\nMortgage Bankers | Business Auto: Offer our total account solution to all of these business classes."
   ],
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "Banks | Business Owner's Policy (BOP): Offer our total account solution to all of these business classes.\nBanks | Workers' Compensation: Offer our total account solution to all of these business classes.\nBanks | Business Auto: Offer our total account solution to all of these business classes."
   ],
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "Stock Brokers | Business Owner's Policy (BOP): Offer our total account solution to all of these business classes.\nStock Brokers | Workers' Compensation: Offer our total account solution to all of these business classes.\nStock Brokers | Business Auto: Offer our total account solution to all of these business classes."
   ],
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "Financial Planners | Business Owner's Policy (BOP): Offer our total account solution to all of these business classes.\nFinancial Planners | Workers' Compensation: Offer our total account solution to all of these business classes.\nFinancial Planners | Business Auto: Offer our total account solution to all of these business classes."
   ],
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "Investment Companies | Business Owner's Policy (BOP): Offer our total account solution to all of these business classes.\nInvestment Companies | Workers' Compensation: Offer our total account solution to all of these business classes.\nInvestment Companies | Business Auto: Offer our total account solution to all of these business classes."
   ],
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "Credit Unions | Business Owner's Policy (BOP): Offer our total account solution to all of these business classes.\nCredit Unions | Workers' Compensation: Offer our total account solution to all of these business classes.\nCredit Unions | Business Auto: Offer our total account solution to all of these business classes."
   ],
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "Insurance Agents | Business Owner's Policy (BOP): Offer our total account solution to all of these business classes.\nInsurance Agents | Workers' Compensation: Offer our total account solution to all of these business classes.\nInsurance Agents | Business Auto: Offer our total account solution to all of these business classes."
   ],
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "Newspapers | Business Owner's Policy (BOP): Offer our total account solution to all of these business classes.\nNewspapers | Workers' Compensation: Offer our total account solution to all of these business classes.\nNewspapers | Business Auto: Offer our total account solution to all of these business classes."
   ],
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "Mail Catalog Order Houses | Business Owner's Policy (BOP): Offer our total account solution to all of these business classes.\nMail Catalog Order Houses | Workers' Compensation: Offer our total account solution to all of these business classes.\nMail Catalog Order Houses | Business Auto: Offer our total account solution to all of these business classes."
   ],
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "Printing & Book Binding | Business Owner's Policy (BOP): Offer our total account solution to all of these business classes.\nPrinting & Book Binding | Workers' Compensation: Offer our total account solution to all of these business classes.\nPrinting & Book Binding | Business Auto: Offer our total account solution to all of these business classes."
   ],
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "Lithograph Services | Business Owner's Policy (BOP): Offer our total account solution to all of these business classes.\nLithograph Services | Workers' Compensation: Offer our total account solution to all of these business classes.\nLithograph Services | Business Auto: Offer our total account solution to all of these business classes."
   ],
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "Photocopying & Duplicating Services | Business Owner's Policy (BOP): Offer our total account solution to all of these business classes.\nPhotocopying & Duplicating Services | Workers' Compensation: Offer our total account solution to all of these business classes.\nPhotocopying & Duplicating Services | Business Auto: Offer our total account solution to all of these business classes."
   ],
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "Publishers | Business Owner's Policy (BOP): Offer our total account solution to all of these business classes.\nPublishers | Workers' Compensation: Offer our total account solution to all of these business classes.\nPublishers | Business Auto: Offer our total account solution to all of these business classes."
   ],
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "Auto Glass Replacement | Business Owner's Policy (BOP): Offer our total account solution to all of these business classes.\nAuto Glass Replacement | Workers' Compensation: Offer our total account solution to all of these business classes.\nAuto Glass Replacement | Business Auto: Offer our total account solution to all of these business classes."
   ],
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "General Auto Repair | Business Owner's Policy (BOP): Offer our total account solution to all of these business classes.\nGeneral Auto Repair | Workers' Compensation: Offer our total account solution to all of these business classes.\nGeneral Auto Repair | Business Auto: Offer our total account solution to all of these business classes."
   ],
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "Oil Change & Lubrication Service | Business Owner's Policy (BOP): Offer our total account solution to all of these business classes.\nOil Change & Lubrication Service | Workers' Compensation: Offer our total account solution to all of these business classes.\nOil Change & Lubrication Service | Business Auto: Offer our total account solution to all of these business classes."
   ],
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "Retail Tire Dealers | Business Owner's Policy (BOP): Offer our total account solution to all of these business classes.\nRetail Tire Dealers | Workers' Compensation: Offer our total account solution to all of these business classes.\nRetail Tire Dealers | Business Auto: Offer our total account solution to all of these business classes."
   ],
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "Sound & Communication Equipment, Installation & Repair | Business Owner's Policy (BOP): Offer our total account solution to all of these business classes.\nSound & Communication Equipment, Installation & Repair | Workers' Compensation: Offer our total account solution to all of these business classes.\nSound & Communication Equipment, Installation & Repair | Business Auto: Offer our total account solution to all of these business classes."
   ],
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "Body Repair & Collision Shops | Business Owner's Policy (BOP): Offer our total account solution to all of these business classes.\nBody Repair & Collision Shops | Workers' Compensation: Offer our total account solution to all of these business classes.\nBody Repair & Collision Shops | Business Auto: Offer our total account solution to all of these business classes."
   ],
   [
@@ -19558,16 +19746,20 @@
   ],
   [
    1,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "A Total Account Solution Expand into more business classes. We offer all the following When you can write for a wide array of small business categories, your business will lines for all business classes thank you. For 40+ years, we've offered industry-leading protection that fits the listed on the next page. unique needs of each business class, from technology companies to retail shops. See a sample of our appetite in the chart that follows. Our range may surprise you. Business Owner's Policy (BOP) One policy for fire, theft, Get quotes faster and more easily. liability and more.\nZero underwriting questions on 90% of quotes in: Workers' Compensation • Business, Personal & Professional Services Covers rehab expenses • Finance & Insurance and lost wages in compliance • Retail with state laws.\nSignificant increases in bindability (reflects Spectrum® and workers' comp): Business Auto • 75%+ average bindability across all small business Coverage for business vehicles owned, leased, Requesting credits (pricing) in our ICON quoting platform has rented or borrowed-on never been easier. the road and off. We absolutely want to write more of your business and we give you the tools to do so. Most bindable quotes will remain ready for immediate issue after credit is added and will not require underwriter review."
   ],
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "Offer our total account solution to all of these business classes. We write multiple lines for almost half of the small businesses we serve."
   ],
   [
@@ -19581,758 +19773,974 @@
  "state_appetite_guide_ny_excludes_nyc.pdf": [
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "Biotechnology Research Labs | Business Owner's Policy (BOP): Offer our total account solution to all of these business classes.\nBiotechnology Research Labs | Workers' Compensation: Offer our total account solution to all of these business classes.\nBiotechnology Research Labs | Business Auto: Offer our total account solution to all of these business classes."
   ],
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "Website Design | Business Owner's Policy (BOP): Offer our total account solution to all of these business classes.\nWebsite Design | Workers' Compensation: Offer our total account solution to all of these business classes.\nWebsite Design | Business Auto: Offer our total account solution to all of these business classes."
   ],
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "Custom Computer Programming | Business Owner's Policy (BOP): Offer our total account solution to all of these business classes.\nCustom Computer Programming | Workers' Compensation: Offer our total account solution to all of these business classes.\nCustom Computer Programming | Business Auto: Offer our total account solution to all of these business classes."
   ],
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "IT Staffing, including Temporary IT Staffing | Business Owner's Policy (BOP): Offer our total account solution to all of these business classes.\nIT Staffing, including Temporary IT Staffing | Workers' Compensation: Offer our total account solution to all of these business classes.\nIT Staffing, including Temporary IT Staffing | Business Auto: Offer our total account solution to all of these business classes."
   ],
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "System Integrators | Business Owner's Policy (BOP): Offer our total account solution to all of these business classes.\nSystem Integrators | Workers' Compensation: Offer our total account solution to all of these business classes.\nSystem Integrators | Business Auto: Offer our total account solution to all of these business classes."
   ],
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "Medical Device Mfg & Distributors | Business Owner's Policy (BOP): Offer our total account solution to all of these business classes.\nMedical Device Mfg & Distributors | Workers' Compensation: Offer our total account solution to all of these business classes.\nMedical Device Mfg & Distributors | Business Auto: Offer our total account solution to all of these business classes."
   ],
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "Software & Internet Design | Business Owner's Policy (BOP): Offer our total account solution to all of these business classes.\nSoftware & Internet Design | Workers' Compensation: Offer our total account solution to all of these business classes.\nSoftware & Internet Design | Business Auto: Offer our total account solution to all of these business classes."
   ],
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "Computer Data Processing | Business Owner's Policy (BOP): Offer our total account solution to all of these business classes.\nComputer Data Processing | Workers' Compensation: Offer our total account solution to all of these business classes.\nComputer Data Processing | Business Auto: Offer our total account solution to all of these business classes."
   ],
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "Internet Service Providers | Business Owner's Policy (BOP): Offer our total account solution to all of these business classes.\nInternet Service Providers | Workers' Compensation: Offer our total account solution to all of these business classes.\nInternet Service Providers | Business Auto: Offer our total account solution to all of these business classes."
   ],
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "Beauty Shops | Business Owner's Policy (BOP): Offer our total account solution to all of these business classes.\nBeauty Shops | Workers' Compensation: Offer our total account solution to all of these business classes.\nBeauty Shops | Business Auto: Offer our total account solution to all of these business classes."
   ],
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "Photographers | Business Owner's Policy (BOP): Offer our total account solution to all of these business classes.\nPhotographers | Workers' Compensation: Offer our total account solution to all of these business classes.\nPhotographers | Business Auto: Offer our total account solution to all of these business classes."
   ],
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "Museums | Business Owner's Policy (BOP): Offer our total account solution to all of these business classes.\nMuseums | Workers' Compensation: Offer our total account solution to all of these business classes.\nMuseums | Business Auto: Offer our total account solution to all of these business classes."
   ],
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "Funeral Services & Crematories | Business Owner's Policy (BOP): Offer our total account solution to all of these business classes.\nFuneral Services & Crematories | Workers' Compensation: Offer our total account solution to all of these business classes.\nFuneral Services & Crematories | Business Auto: Offer our total account solution to all of these business classes."
   ],
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "Churches | Business Owner's Policy (BOP): Offer our total account solution to all of these business classes.\nChurches | Workers' Compensation: Offer our total account solution to all of these business classes.\nChurches | Business Auto: Offer our total account solution to all of these business classes."
   ],
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "Management Consultants | Business Owner's Policy (BOP): Offer our total account solution to all of these business classes.\nManagement Consultants | Workers' Compensation: Offer our total account solution to all of these business classes.\nManagement Consultants | Business Auto: Offer our total account solution to all of these business classes."
   ],
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "Art Galleries | Business Owner's Policy (BOP): Offer our total account solution to all of these business classes.\nArt Galleries | Workers' Compensation: Offer our total account solution to all of these business classes.\nArt Galleries | Business Auto: Offer our total account solution to all of these business classes."
   ],
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "Graphic Designers | Business Owner's Policy (BOP): Offer our total account solution to all of these business classes.\nGraphic Designers | Workers' Compensation: Offer our total account solution to all of these business classes.\nGraphic Designers | Business Auto: Offer our total account solution to all of these business classes."
   ],
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "Business Consultants | Business Owner's Policy (BOP): Offer our total account solution to all of these business classes.\nBusiness Consultants | Workers' Compensation: Offer our total account solution to all of these business classes.\nBusiness Consultants | Business Auto: Offer our total account solution to all of these business classes."
   ],
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "Travel Agents | Business Owner's Policy (BOP): Offer our total account solution to all of these business classes.\nTravel Agents | Workers' Compensation: Offer our total account solution to all of these business classes.\nTravel Agents | Business Auto: Offer our total account solution to all of these business classes."
   ],
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "Advertising Agencies | Business Owner's Policy (BOP): Offer our total account solution to all of these business classes.\nAdvertising Agencies | Workers' Compensation: Offer our total account solution to all of these business classes.\nAdvertising Agencies | Business Auto: Offer our total account solution to all of these business classes."
   ],
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "Mailing Services | Business Owner's Policy (BOP): Offer our total account solution to all of these business classes.\nMailing Services | Workers' Compensation: Offer our total account solution to all of these business classes.\nMailing Services | Business Auto: Offer our total account solution to all of these business classes."
   ],
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "Hardware Distributors | Business Owner's Policy (BOP): Offer our total account solution to all of these business classes.\nHardware Distributors | Workers' Compensation: Offer our total account solution to all of these business classes.\nHardware Distributors | Business Auto: Offer our total account solution to all of these business classes."
   ],
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "Florist Distributors | Business Owner's Policy (BOP): Offer our total account solution to all of these business classes.\nFlorist Distributors | Workers' Compensation: Offer our total account solution to all of these business classes.\nFlorist Distributors | Business Auto: Offer our total account solution to all of these business classes."
   ],
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "Electrical Equipment Distributors | Business Owner's Policy (BOP): Offer our total account solution to all of these business classes.\nElectrical Equipment Distributors | Workers' Compensation: Offer our total account solution to all of these business classes.\nElectrical Equipment Distributors | Business Auto: Offer our total account solution to all of these business classes."
   ],
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "Sporting Goods Distributors | Business Owner's Policy (BOP): Offer our total account solution to all of these business classes.\nSporting Goods Distributors | Workers' Compensation: Offer our total account solution to all of these business classes.\nSporting Goods Distributors | Business Auto: Offer our total account solution to all of these business classes."
   ],
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "Auto Parts & Supplies Distributors | Business Owner's Policy (BOP): Offer our total account solution to all of these business classes.\nAuto Parts & Supplies Distributors | Workers' Compensation: Offer our total account solution to all of these business classes.\nAuto Parts & Supplies Distributors | Business Auto: Offer our total account solution to all of these business classes."
   ],
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "Gifts Distributors | Business Owner's Policy (BOP): Offer our total account solution to all of these business classes.\nGifts Distributors | Workers' Compensation: Offer our total account solution to all of these business classes.\nGifts Distributors | Business Auto: Offer our total account solution to all of these business classes."
   ],
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "Electrical Supplies Distributors | Business Owner's Policy (BOP): Offer our total account solution to all of these business classes.\nElectrical Supplies Distributors | Workers' Compensation: Offer our total account solution to all of these business classes.\nElectrical Supplies Distributors | Business Auto: Offer our total account solution to all of these business classes."
   ],
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "Janitorial Supplies Distributors | Business Owner's Policy (BOP): Offer our total account solution to all of these business classes.\nJanitorial Supplies Distributors | Workers' Compensation: Offer our total account solution to all of these business classes.\nJanitorial Supplies Distributors | Business Auto: Offer our total account solution to all of these business classes."
   ],
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "Floor Covering Distributors | Business Owner's Policy (BOP): Offer our total account solution to all of these business classes.\nFloor Covering Distributors | Workers' Compensation: Offer our total account solution to all of these business classes.\nFloor Covering Distributors | Business Auto: Offer our total account solution to all of these business classes."
   ],
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "Clothing Distributors | Business Owner's Policy (BOP): Offer our total account solution to all of these business classes.\nClothing Distributors | Workers' Compensation: Offer our total account solution to all of these business classes.\nClothing Distributors | Business Auto: Offer our total account solution to all of these business classes."
   ],
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "Accountants | Business Owner's Policy (BOP): Offer our total account solution to all of these business classes.\nAccountants | Workers' Compensation: Offer our total account solution to all of these business classes.\nAccountants | Business Auto: Offer our total account solution to all of these business classes."
   ],
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "Medical Doctors | Business Owner's Policy (BOP): Offer our total account solution to all of these business classes.\nMedical Doctors | Workers' Compensation: Offer our total account solution to all of these business classes.\nMedical Doctors | Business Auto: Offer our total account solution to all of these business classes."
   ],
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "Land Surveyors | Business Owner's Policy (BOP): Offer our total account solution to all of these business classes.\nLand Surveyors | Workers' Compensation: Offer our total account solution to all of these business classes.\nLand Surveyors | Business Auto: Offer our total account solution to all of these business classes."
   ],
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "Dental Labs | Business Owner's Policy (BOP): Offer our total account solution to all of these business classes.\nDental Labs | Workers' Compensation: Offer our total account solution to all of these business classes.\nDental Labs | Business Auto: Offer our total account solution to all of these business classes."
   ],
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "Legal Services | Business Owner's Policy (BOP): Offer our total account solution to all of these business classes.\nLegal Services | Workers' Compensation: Offer our total account solution to all of these business classes.\nLegal Services | Business Auto: Offer our total account solution to all of these business classes."
   ],
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "Chiropractors | Business Owner's Policy (BOP): Offer our total account solution to all of these business classes.\nChiropractors | Workers' Compensation: Offer our total account solution to all of these business classes.\nChiropractors | Business Auto: Offer our total account solution to all of these business classes."
   ],
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "Acupuncturists | Business Owner's Policy (BOP): Offer our total account solution to all of these business classes.\nAcupuncturists | Workers' Compensation: Offer our total account solution to all of these business classes.\nAcupuncturists | Business Auto: Offer our total account solution to all of these business classes."
   ],
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "Veterinarians | Business Owner's Policy (BOP): Offer our total account solution to all of these business classes.\nVeterinarians | Workers' Compensation: Offer our total account solution to all of these business classes.\nVeterinarians | Business Auto: Offer our total account solution to all of these business classes."
   ],
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "Architects | Business Owner's Policy (BOP): Offer our total account solution to all of these business classes.\nArchitects | Workers' Compensation: Offer our total account solution to all of these business classes.\nArchitects | Business Auto: Offer our total account solution to all of these business classes."
   ],
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "Dentists | Business Owner's Policy (BOP): Offer our total account solution to all of these business classes.\nDentists | Workers' Compensation: Offer our total account solution to all of these business classes.\nDentists | Business Auto: Offer our total account solution to all of these business classes."
   ],
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "Speech Therapists | Business Owner's Policy (BOP): Offer our total account solution to all of these business classes.\nSpeech Therapists | Workers' Compensation: Offer our total account solution to all of these business classes.\nSpeech Therapists | Business Auto: Offer our total account solution to all of these business classes."
   ],
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "Podiatrists | Business Owner's Policy (BOP): Offer our total account solution to all of these business classes.\nPodiatrists | Workers' Compensation: Offer our total account solution to all of these business classes.\nPodiatrists | Business Auto: Offer our total account solution to all of these business classes."
   ],
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "Engineers | Business Owner's Policy (BOP): Offer our total account solution to all of these business classes.\nEngineers | Workers' Compensation: Offer our total account solution to all of these business classes.\nEngineers | Business Auto: Offer our total account solution to all of these business classes."
   ],
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "Optometrists | Business Owner's Policy (BOP): Offer our total account solution to all of these business classes.\nOptometrists | Workers' Compensation: Offer our total account solution to all of these business classes.\nOptometrists | Business Auto: Offer our total account solution to all of these business classes."
   ],
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "Candy Stores | Business Owner's Policy (BOP): Offer our total account solution to all of these business classes.\nCandy Stores | Workers' Compensation: Offer our total account solution to all of these business classes.\nCandy Stores | Business Auto: Offer our total account solution to all of these business classes."
   ],
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "Stationery Stores | Business Owner's Policy (BOP): Offer our total account solution to all of these business classes.\nStationery Stores | Workers' Compensation: Offer our total account solution to all of these business classes.\nStationery Stores | Business Auto: Offer our total account solution to all of these business classes."
   ],
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "Liquor Stores | Business Owner's Policy (BOP): Offer our total account solution to all of these business classes.\nLiquor Stores | Workers' Compensation: Offer our total account solution to all of these business classes.\nLiquor Stores | Business Auto: Offer our total account solution to all of these business classes."
   ],
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "Garden Stores | Business Owner's Policy (BOP): Offer our total account solution to all of these business classes.\nGarden Stores | Workers' Compensation: Offer our total account solution to all of these business classes.\nGarden Stores | Business Auto: Offer our total account solution to all of these business classes."
   ],
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "Jewelry Stores | Business Owner's Policy (BOP): Offer our total account solution to all of these business classes.\nJewelry Stores | Workers' Compensation: Offer our total account solution to all of these business classes.\nJewelry Stores | Business Auto: Offer our total account solution to all of these business classes."
   ],
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "Hardware Stores | Business Owner's Policy (BOP): Offer our total account solution to all of these business classes.\nHardware Stores | Workers' Compensation: Offer our total account solution to all of these business classes.\nHardware Stores | Business Auto: Offer our total account solution to all of these business classes."
   ],
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "Gift/Novelty Stores | Business Owner's Policy (BOP): Offer our total account solution to all of these business classes.\nGift/Novelty Stores | Workers' Compensation: Offer our total account solution to all of these business classes.\nGift/Novelty Stores | Business Auto: Offer our total account solution to all of these business classes."
   ],
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "Floor Covering Stores | Business Owner's Policy (BOP): Offer our total account solution to all of these business classes.\nFloor Covering Stores | Workers' Compensation: Offer our total account solution to all of these business classes.\nFloor Covering Stores | Business Auto: Offer our total account solution to all of these business classes."
   ],
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "Book Stores | Business Owner's Policy (BOP): Offer our total account solution to all of these business classes.\nBook Stores | Workers' Compensation: Offer our total account solution to all of these business classes.\nBook Stores | Business Auto: Offer our total account solution to all of these business classes."
   ],
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "Shoe Stores | Business Owner's Policy (BOP): Offer our total account solution to all of these business classes.\nShoe Stores | Workers' Compensation: Offer our total account solution to all of these business classes.\nShoe Stores | Business Auto: Offer our total account solution to all of these business classes."
   ],
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "Women's Clothing Stores | Business Owner's Policy (BOP): Offer our total account solution to all of these business classes.\nWomen's Clothing Stores | Workers' Compensation: Offer our total account solution to all of these business classes.\nWomen's Clothing Stores | Business Auto: Offer our total account solution to all of these business classes."
   ],
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "Musical Instrument Stores | Business Owner's Policy (BOP): Offer our total account solution to all of these business classes.\nMusical Instrument Stores | Workers' Compensation: Offer our total account solution to all of these business classes.\nMusical Instrument Stores | Business Auto: Offer our total account solution to all of these business classes."
   ],
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "Florists | Business Owner's Policy (BOP): Offer our total account solution to all of these business classes.\nFlorists | Workers' Compensation: Offer our total account solution to all of these business classes.\nFlorists | Business Auto: Offer our total account solution to all of these business classes."
   ],
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "Furniture Stores | Business Owner's Policy (BOP): Offer our total account solution to all of these business classes.\nFurniture Stores | Workers' Compensation: Offer our total account solution to all of these business classes.\nFurniture Stores | Business Auto: Offer our total account solution to all of these business classes."
   ],
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "Caterers | Business Owner's Policy (BOP): Offer our total account solution to all of these business classes.\nCaterers | Workers' Compensation: Offer our total account solution to all of these business classes.\nCaterers | Business Auto: Offer our total account solution to all of these business classes."
   ],
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "Full Service Restaurants | Business Owner's Policy (BOP): Offer our total account solution to all of these business classes.\nFull Service Restaurants | Workers' Compensation: Offer our total account solution to all of these business classes.\nFull Service Restaurants | Business Auto: Offer our total account solution to all of these business classes."
   ],
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "Yogurt Shops | Business Owner's Policy (BOP): Offer our total account solution to all of these business classes.\nYogurt Shops | Workers' Compensation: Offer our total account solution to all of these business classes.\nYogurt Shops | Business Auto: Offer our total account solution to all of these business classes."
   ],
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "Bakeries | Business Owner's Policy (BOP): Offer our total account solution to all of these business classes.\nBakeries | Workers' Compensation: Offer our total account solution to all of these business classes.\nBakeries | Business Auto: Offer our total account solution to all of these business classes."
   ],
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "Coffee Shops | Business Owner's Policy (BOP): Offer our total account solution to all of these business classes.\nCoffee Shops | Workers' Compensation: Offer our total account solution to all of these business classes.\nCoffee Shops | Business Auto: Offer our total account solution to all of these business classes."
   ],
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "Delis | Business Owner's Policy (BOP): Offer our total account solution to all of these business classes.\nDelis | Workers' Compensation: Offer our total account solution to all of these business classes.\nDelis | Business Auto: Offer our total account solution to all of these business classes."
   ],
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "Fine Dining Restaurants | Business Owner's Policy (BOP): Offer our total account solution to all of these business classes.\nFine Dining Restaurants | Workers' Compensation: Offer our total account solution to all of these business classes.\nFine Dining Restaurants | Business Auto: Offer our total account solution to all of these business classes."
   ],
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "Fast Food Restaurants | Business Owner's Policy (BOP): Offer our total account solution to all of these business classes.\nFast Food Restaurants | Workers' Compensation: Offer our total account solution to all of these business classes.\nFast Food Restaurants | Business Auto: Offer our total account solution to all of these business classes."
   ],
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "Ice Cream Shops | Business Owner's Policy (BOP): Offer our total account solution to all of these business classes.\nIce Cream Shops | Workers' Compensation: Offer our total account solution to all of these business classes.\nIce Cream Shops | Business Auto: Offer our total account solution to all of these business classes."
   ],
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "Metal Mfg | Business Owner's Policy (BOP): Offer our total account solution to all of these business classes.\nMetal Mfg | Workers' Compensation: Offer our total account solution to all of these business classes.\nMetal Mfg | Business Auto: Offer our total account solution to all of these business classes."
   ],
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "Fasteners & Buttons Mfg | Business Owner's Policy (BOP): Offer our total account solution to all of these business classes.\nFasteners & Buttons Mfg | Workers' Compensation: Offer our total account solution to all of these business classes.\nFasteners & Buttons Mfg | Business Auto: Offer our total account solution to all of these business classes."
   ],
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "Sign Mfg | Business Owner's Policy (BOP): Offer our total account solution to all of these business classes.\nSign Mfg | Workers' Compensation: Offer our total account solution to all of these business classes.\nSign Mfg | Business Auto: Offer our total account solution to all of these business classes."
   ],
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "Bolts, Nuts, Rivet Mfg | Business Owner's Policy (BOP): Offer our total account solution to all of these business classes.\nBolts, Nuts, Rivet Mfg | Workers' Compensation: Offer our total account solution to all of these business classes.\nBolts, Nuts, Rivet Mfg | Business Auto: Offer our total account solution to all of these business classes."
   ],
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "Sheet Metal | Business Owner's Policy (BOP): Offer our total account solution to all of these business classes.\nSheet Metal | Workers' Compensation: Offer our total account solution to all of these business classes.\nSheet Metal | Business Auto: Offer our total account solution to all of these business classes."
   ],
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "Screw Machine Products | Business Owner's Policy (BOP): Offer our total account solution to all of these business classes.\nScrew Machine Products | Workers' Compensation: Offer our total account solution to all of these business classes.\nScrew Machine Products | Business Auto: Offer our total account solution to all of these business classes."
   ],
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "Electricians | Business Owner's Policy (BOP): Offer our total account solution to all of these business classes.\nElectricians | Workers' Compensation: Offer our total account solution to all of these business classes.\nElectricians | Business Auto: Offer our total account solution to all of these business classes."
   ],
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "Landscapers | Business Owner's Policy (BOP): Offer our total account solution to all of these business classes.\nLandscapers | Workers' Compensation: Offer our total account solution to all of these business classes.\nLandscapers | Business Auto: Offer our total account solution to all of these business classes."
   ],
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "Fence Installation | Business Owner's Policy (BOP): Offer our total account solution to all of these business classes.\nFence Installation | Workers' Compensation: Offer our total account solution to all of these business classes.\nFence Installation | Business Auto: Offer our total account solution to all of these business classes."
   ],
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "Cable/Home Theater Installation | Business Owner's Policy (BOP): Offer our total account solution to all of these business classes.\nCable/Home Theater Installation | Workers' Compensation: Offer our total account solution to all of these business classes.\nCable/Home Theater Installation | Business Auto: Offer our total account solution to all of these business classes."
   ],
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "Floor Laying/Floor Work | Business Owner's Policy (BOP): Offer our total account solution to all of these business classes.\nFloor Laying/Floor Work | Workers' Compensation: Offer our total account solution to all of these business classes.\nFloor Laying/Floor Work | Business Auto: Offer our total account solution to all of these business classes."
   ],
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "Janitors | Business Owner's Policy (BOP): Offer our total account solution to all of these business classes.\nJanitors | Workers' Compensation: Offer our total account solution to all of these business classes.\nJanitors | Business Auto: Offer our total account solution to all of these business classes."
   ],
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "Glass Work | Business Owner's Policy (BOP): Offer our total account solution to all of these business classes.\nGlass Work | Workers' Compensation: Offer our total account solution to all of these business classes.\nGlass Work | Business Auto: Offer our total account solution to all of these business classes."
   ],
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "Lawn Care | Business Owner's Policy (BOP): Offer our total account solution to all of these business classes.\nLawn Care | Workers' Compensation: Offer our total account solution to all of these business classes.\nLawn Care | Business Auto: Offer our total account solution to all of these business classes."
   ],
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "Real Estate Agents | Business Owner's Policy (BOP): Offer our total account solution to all of these business classes.\nReal Estate Agents | Workers' Compensation: Offer our total account solution to all of these business classes.\nReal Estate Agents | Business Auto: Offer our total account solution to all of these business classes."
   ],
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "Habitational Condo Associations & Apartments | Business Owner's Policy (BOP): Offer our total account solution to all of these business classes.\nHabitational Condo Associations & Apartments | Workers' Compensation: Offer our total account solution to all of these business classes.\nHabitational Condo Associations & Apartments | Business Auto: Offer our total account solution to all of these business classes."
   ],
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "Title Search Offices | Business Owner's Policy (BOP): Offer our total account solution to all of these business classes.\nTitle Search Offices | Workers' Compensation: Offer our total account solution to all of these business classes.\nTitle Search Offices | Business Auto: Offer our total account solution to all of these business classes."
   ],
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "Office Buildings | Business Owner's Policy (BOP): Offer our total account solution to all of these business classes.\nOffice Buildings | Workers' Compensation: Offer our total account solution to all of these business classes.\nOffice Buildings | Business Auto: Offer our total account solution to all of these business classes."
   ],
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "LROs | Business Owner's Policy (BOP): Offer our total account solution to all of these business classes.\nLROs | Workers' Compensation: Offer our total account solution to all of these business classes.\nLROs | Business Auto: Offer our total account solution to all of these business classes."
   ],
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "Commercial Condo Associations | Business Owner's Policy (BOP): Offer our total account solution to all of these business classes.\nCommercial Condo Associations | Workers' Compensation: Offer our total account solution to all of these business classes.\nCommercial Condo Associations | Business Auto: Offer our total account solution to all of these business classes."
   ],
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "Trust Companies | Business Owner's Policy (BOP): Offer our total account solution to all of these business classes.\nTrust Companies | Workers' Compensation: Offer our total account solution to all of these business classes.\nTrust Companies | Business Auto: Offer our total account solution to all of these business classes."
   ],
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "Mortgage Bankers | Business Owner's Policy (BOP): Offer our total account solution to all of these business classes.\nMortgage Bankers | Workers' Compensation: Offer our total account solution to all of these business classes.\nMortgage Bankers | Business Auto: Offer our total account solution to all of these business classes."
   ],
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "Banks | Business Owner's Policy (BOP): Offer our total account solution to all of these business classes.\nBanks | Workers' Compensation: Offer our total account solution to all of these business classes.\nBanks | Business Auto: Offer our total account solution to all of these business classes."
   ],
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "Stock Brokers | Business Owner's Policy (BOP): Offer our total account solution to all of these business classes.\nStock Brokers | Workers' Compensation: Offer our total account solution to all of these business classes.\nStock Brokers | Business Auto: Offer our total account solution to all of these business classes."
   ],
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "Financial Planners | Business Owner's Policy (BOP): Offer our total account solution to all of these business classes.\nFinancial Planners | Workers' Compensation: Offer our total account solution to all of these business classes.\nFinancial Planners | Business Auto: Offer our total account solution to all of these business classes."
   ],
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "Investment Companies | Business Owner's Policy (BOP): Offer our total account solution to all of these business classes.\nInvestment Companies | Workers' Compensation: Offer our total account solution to all of these business classes.\nInvestment Companies | Business Auto: Offer our total account solution to all of these business classes."
   ],
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "Credit Unions | Business Owner's Policy (BOP): Offer our total account solution to all of these business classes.\nCredit Unions | Workers' Compensation: Offer our total account solution to all of these business classes.\nCredit Unions | Business Auto: Offer our total account solution to all of these business classes."
   ],
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "Insurance Agents | Business Owner's Policy (BOP): Offer our total account solution to all of these business classes.\nInsurance Agents | Workers' Compensation: Offer our total account solution to all of these business classes.\nInsurance Agents | Business Auto: Offer our total account solution to all of these business classes."
   ],
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "Newspapers | Business Owner's Policy (BOP): Offer our total account solution to all of these business classes.\nNewspapers | Workers' Compensation: Offer our total account solution to all of these business classes.\nNewspapers | Business Auto: Offer our total account solution to all of these business classes."
   ],
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "Mail Catalog Order Houses | Business Owner's Policy (BOP): Offer our total account solution to all of these business classes.\nMail Catalog Order Houses | Workers' Compensation: Offer our total account solution to all of these business classes.\nMail Catalog Order Houses | Business Auto: Offer our total account solution to all of these business classes."
   ],
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "Printing & Book Binding | Business Owner's Policy (BOP): Offer our total account solution to all of these business classes.\nPrinting & Book Binding | Workers' Compensation: Offer our total account solution to all of these business classes.\nPrinting & Book Binding | Business Auto: Offer our total account solution to all of these business classes."
   ],
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "Lithograph Services | Business Owner's Policy (BOP): Offer our total account solution to all of these business classes.\nLithograph Services | Workers' Compensation: Offer our total account solution to all of these business classes.\nLithograph Services | Business Auto: Offer our total account solution to all of these business classes."
   ],
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "Photocopying & Duplicating Services | Business Owner's Policy (BOP): Offer our total account solution to all of these business classes.\nPhotocopying & Duplicating Services | Workers' Compensation: Offer our total account solution to all of these business classes.\nPhotocopying & Duplicating Services | Business Auto: Offer our total account solution to all of these business classes."
   ],
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "Publishers | Business Owner's Policy (BOP): Offer our total account solution to all of these business classes.\nPublishers | Workers' Compensation: Offer our total account solution to all of these business classes.\nPublishers | Business Auto: Offer our total account solution to all of these business classes."
   ],
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "Auto Glass Replacement | Business Owner's Policy (BOP): Offer our total account solution to all of these business classes.\nAuto Glass Replacement | Workers' Compensation: Offer our total account solution to all of these business classes.\nAuto Glass Replacement | Business Auto: Offer our total account solution to all of these business classes."
   ],
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "General Auto Repair | Business Owner's Policy (BOP): Offer our total account solution to all of these business classes.\nGeneral Auto Repair | Workers' Compensation: Offer our total account solution to all of these business classes.\nGeneral Auto Repair | Business Auto: Offer our total account solution to all of these business classes."
   ],
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "Oil Change & Lubrication Service | Business Owner's Policy (BOP): Offer our total account solution to all of these business classes.\nOil Change & Lubrication Service | Workers' Compensation: Offer our total account solution to all of these business classes.\nOil Change & Lubrication Service | Business Auto: Offer our total account solution to all of these business classes."
   ],
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "Retail Tire Dealers | Business Owner's Policy (BOP): Offer our total account solution to all of these business classes.\nRetail Tire Dealers | Workers' Compensation: Offer our total account solution to all of these business classes.\nRetail Tire Dealers | Business Auto: Offer our total account solution to all of these business classes."
   ],
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "Sound & Communication Equipment, Installation & Repair | Business Owner's Policy (BOP): Offer our total account solution to all of these business classes.\nSound & Communication Equipment, Installation & Repair | Workers' Compensation: Offer our total account solution to all of these business classes.\nSound & Communication Equipment, Installation & Repair | Business Auto: Offer our total account solution to all of these business classes."
   ],
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "Body Repair & Collision Shops | Business Owner's Policy (BOP): Offer our total account solution to all of these business classes.\nBody Repair & Collision Shops | Workers' Compensation: Offer our total account solution to all of these business classes.\nBody Repair & Collision Shops | Business Auto: Offer our total account solution to all of these business classes."
   ],
   [
@@ -20344,16 +20752,20 @@
   ],
   [
    1,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "A Total Account Solution Expand into more business classes. We offer all the following When you can write for a wide array of small business categories, your business will lines for all business classes thank you. For 40+ years, we've offered industry-leading protection that fits the listed on the next page. unique needs of each business class, from technology companies to retail shops. See a sample of our appetite in the chart that follows. Our range may surprise you. Business Owner's Policy (BOP) One policy for fire, theft, Get quotes faster and more easily. liability and more.\nZero underwriting questions on 90% of quotes in: Workers' Compensation • Business, Personal & Professional Services Covers rehab expenses • Finance & Insurance and lost wages in compliance • Retail with state laws.\nSignificant increases in bindability (reflects Spectrum® and workers' comp): Business Auto • 75%+ average bindability across all small business Coverage for business vehicles owned, leased, Requesting credits (pricing) in our ICON quoting platform has rented or borrowed-on never been easier. the road and off. We absolutely want to write more of your business and we give you the tools to do so. Most bindable quotes will remain ready for immediate issue after credit is added and will not require underwriter review."
   ],
   [
    2,
-   "unknown",
-   [],
-   false,
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
+   true,
    "Offer our total account solution to all of these business classes. We write multiple lines for almost half of the small businesses we serve."
   ],
   [

@@ -4,6 +4,16 @@ from dataclasses import dataclass
 
 
 @dataclass(frozen=True)
+class Condition:
+    """A condition the document puts on a row, in the document's own words (ADR 0043). `kind` says
+    where it came from: note (a footnote or a footer), restriction (printed inside the class label),
+    partial_jurisdiction (the guide covers part of a state)."""
+
+    kind: str
+    text: str
+
+
+@dataclass(frozen=True)
 class Cell:
     """One populated table cell, as the chunker read it. `text` is the cell's own sentence, which is
     verbatim inside the chunk's text (it is the evidence of every row made from the cell)."""
@@ -15,6 +25,10 @@ class Cell:
     page: int
     modifiers: tuple[str, ...] = ()
     condition: str | None = None  # a condition the page puts on every row (a class list's footer)
+    restriction: str | None = None  # printed inside the class label: "Excl General Liability"
+    printed_label: str | None = (
+        None  # the class label as printed, when `row_label` is its core name
+    )
 
 
 @dataclass(frozen=True)
@@ -30,6 +44,8 @@ class AppetiteDraft:
     evidence: str
     page: int
     footnote: str | None = None
+    restriction: str | None = None
+    printed_label: str | None = None  # `class_label` is the core name a producer asks for
 
 
 @dataclass(frozen=True)
@@ -42,6 +58,7 @@ class Scope:
     mode: str
     resolution: str  # expanded | blocked_on_reference | unknown
     excluded: tuple[str, ...] = ()
+    partial: str | None = None  # the guide covers part of this state: the title's own words
 
 
 @dataclass(frozen=True)

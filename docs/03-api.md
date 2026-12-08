@@ -83,7 +83,9 @@ Response:
                          "flags":["applicability_conflict"],
                          "context":["chunk_id|row_id"],    // evidence that is no verdict (a decline's exception)
                          "jurisdiction_status":"confirmed|not_established|null",
-                         "jurisdiction_reason":"guide_names_no_states|null"},
+                         "jurisdiction_reason":"guide_names_no_states|partial_jurisdiction|null",
+                         "conditions":[{"kind":"note|restriction|partial_jurisdiction",
+                                        "text":"…", "statement_ids":["row_id"]}]},
       "recommendation": {"verdict":"submit|do_not_submit|prefer|no_rule|unresolved",
                          "rules":["sop_rule_id"], "reason":"…"},
       "placement":      {"licence":"held|lapsed|not_held|not_recorded",
@@ -97,7 +99,7 @@ Response:
     }],
     "matrix": {"carrier_id": {"US-TX": "writes|writes_unconfirmed|…"}},
     "intersection": ["carrier_id"], "order": ["carrier_id"],
-    "unconfirmed": {"carrier_id": ["US-TX"]},   // answered only by a guide that names no states
+    "unconfirmed": {"carrier_id": ["US-TX"]},   // answered only by a guide that names no states, or covers part of the state
     "conflicts": [{"axis":"fact|recommendation","winner":"id","loser":"id",
                    "reason":"authority|recency|specificity|restrictiveness|confidence|sop_overrides_recommendation"}],
     "gaps": [{"code":"no_appetite_established|scope_unresolved","jurisdiction":"US-WY","carrier_id":"…"}],
@@ -112,6 +114,14 @@ Response:
 `resolution.lines[*].notices[*].must_display = true` is a contract: the consumer must
 surface it (`compliance_warning` and `commission_disclosure` are always true).
 All free-text `reason` fields are for humans; machines act on `code`/`verdict`.
+
+`fact.conditions` is what the document attaches to the answer, in its own words (ADR 0043): `note` (a
+footnote or footer), `restriction` (printed inside a class label, e.g. "Excl General Liability"),
+`partial_jurisdiction` (the guide covers part of the state, e.g. "New York City"). It is the union over
+the winner and the statements that agree with it, each condition naming the statements that carry it;
+a loser's conditions are not shown. A condition is surfaced, never applied: it does not change the
+verdict. `jurisdiction_reason: partial_jurisdiction` means the state is named but the coverage inside
+it is not whole, so the verdict is `*_unconfirmed`, never `confirmed`.
 
 `placement` is three facts, not one string: licence, appointment and line of authority are separate
 fields because they are separate facts (invariant 13). `not_recorded` means "we cannot say"; it is
