@@ -152,3 +152,14 @@ async def test_blocked_parked_and_unsupported_format_are_each_counted_apart(env:
     for sid, health in want.items():
         (row,) = mine(await rows(env, status=health), sid)
         assert row["health"] == health
+
+
+async def test_a_disabled_source_is_disabled_whatever_its_last_run_did(env: Any) -> None:
+    """Dev, 2026-12-08: two disabled sources (a cleanup duplicate, a duplicate-bytes source) showed as
+    failing for ever, because their last run was an error. Disabled is an operator's decision; it
+    outranks a run that can never run again."""
+    t = env["w"].t["a"]
+    sid = await source(env, t, "disabled")
+    await run_for(env, t, sid, "error", "duplicate_bytes")
+    (row,) = mine(await rows(env), sid)
+    assert row["health"] == "disabled"

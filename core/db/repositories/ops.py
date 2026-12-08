@@ -2,7 +2,8 @@
 
 Never selected: chunk or SOP text, document names, proposed diffs, and a tenant source's URL (an
 upload's URL can carry the agency's document name). A GLOBAL source's URL is the public carrier page.
-Problems first: halted, then a failing last run, degraded, an open run, disabled, ok. This view is
+Problems first: halted, then a failing last run, degraded, an open run, disabled, ok. A disabled
+source is disabled whatever its last run did. This view is
 not an alert; nothing here tells anyone.
 """
 
@@ -35,10 +36,11 @@ WITH last_run AS (
   SELECT s.tenant_id, s.source_id, s.source_type, s.carrier_id,
          CASE WHEN s.tenant_id = 'GLOBAL' THEN s.url END AS url,
          s.status AS source_status, s.consecutive_failures, s.last_crawled_at, s.last_changed_at,
-         CASE WHEN s.status = 'halted' THEN 'halted' WHEN lr.outcome = 'error' THEN 'failing'
+         CASE WHEN s.status = 'disabled' THEN 'disabled'  -- an operator's decision outranks any run
+              WHEN s.status = 'halted' THEN 'halted' WHEN lr.outcome = 'error' THEN 'failing'
               WHEN c.review > 0 THEN 'review' WHEN s.status = 'degraded' THEN 'degraded'
               WHEN s.status = 'blocked' THEN 'blocked' WHEN o.n > 0 THEN 'pending'
-              WHEN s.status = 'parked' THEN 'parked' WHEN s.status = 'disabled' THEN 'disabled'
+              WHEN s.status = 'parked' THEN 'parked'
               WHEN s.expected_format = 'html' THEN 'unsupported_format' ELSE 'ok' END AS health,
          coalesce(c.live, 0) AS live_chunks, coalesce(c.retired, 0) AS retired_chunks,
          coalesce(c.quarantined, 0) AS quarantined_chunks, coalesce(c.review, 0) AS review_chunks,
