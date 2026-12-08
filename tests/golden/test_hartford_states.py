@@ -58,7 +58,7 @@ def test_each_guide_names_the_states_the_owners_list_says_except_where_the_docum
     }
     expected = set(ORACLE[name]["named_in_title"]) - NOT_IN_THE_DOCUMENT.get(name, set())
     if name in PART_OF_A_STATE:
-        expected = set()  # a part of a state is not read as the state
+        expected = {"US-NY"}  # the state, marked partial: never confirmed (ADR 0043)
     assert read == expected, f"{name}: read {sorted(read)}, expected {sorted(expected)}"
 
 
@@ -74,12 +74,15 @@ def test_the_legal_footer_listing_other_states_is_not_read_as_coverage(name: str
 
 
 @pytest.mark.parametrize("name", sorted(PART_OF_A_STATE))
-def test_a_guide_for_part_of_new_york_claims_no_state_at_all(name: str) -> None:
-    """New York City only, or New York State excluding it: neither is "New York", and a filter for
-    US-NY must not return either as if it covered the state. The cost is a gap, not a wrong answer.
-    (The footer still says "varies by state"; that is its own statement.)"""
-    chunks = enriched(name)
-    assert all(not c.jurisdictions and not c.mode_inherited for c in chunks)
+def test_a_guide_for_part_of_new_york_claims_the_state_only_as_partial(name: str) -> None:
+    """New York City only, or New York State excluding it: neither is all of New York. Owner ruling
+    2026-12-08 (ADR 0043): scoped US-NY so a California question never sees it, but every scoped chunk
+    is marked partial in the title's own words, so its rows are never `confirmed`. (Until that ruling
+    this test asserted no state at all; the guides then answered every state, unconfirmed.)"""
+    scoped = [c for c in enriched(name) if c.jurisdictions]
+    assert scoped and all(c.jurisdictions == ("US-NY",) for c in scoped)
+    inherited = [c for c in scoped if c.mode_inherited]
+    assert inherited and all(c.provenance.get("jurisdiction_partial") for c in inherited)
 
 
 @pytest.mark.parametrize("name", [n for n in ORACLE if n not in PART_OF_A_STATE])
