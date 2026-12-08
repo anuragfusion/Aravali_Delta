@@ -145,7 +145,7 @@ Never update a document row in place. Insert the new revision and set
 | `document_kind` | appetite / guideline / rate / marketing |
 | `state` | `live` / `quarantined` / `retired`. See below |
 | `pending_retire_count` | |
-| `parser_version`, `normaliser_version` | which code produced this chunk |
+| `parser_version`, `normaliser_version` | which code WROTE this revision, not which parser last read the source. A re-baseline keeps a chunk whose text did not change as it is, old versions included, so a chunk saying `c1` may have been re-read under every later parser. What a source was last read under is on `ingestion_runs` (`parser_version`, `normaliser_version` of its last `ok` write) |
 | `revision`, `superseded_by` | chunk-level, per invariant 5 |
 | `first_seen_at`, `last_seen_at`, `retired_at` | |
 | `tenant_id` | |
