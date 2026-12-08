@@ -73,3 +73,15 @@ async def upsert_carrier(session: AsyncSession, name: str, country: str) -> UUID
         {"i": carrier_id, "n": name, "c": country},
     )
     return carrier_id
+
+
+async def upsert_carriers(session: AsyncSession, rows: list[dict[str, str]]) -> None:
+    """seeds/carriers.csv: name, country, aliases (';'-separated). The aliases are the seed's; an
+    empty list is NULL (migration 0033)."""
+    for r in rows:
+        cid = await upsert_carrier(session, r["name"], r["country"])
+        aliases = [a.strip() for a in (r.get("aliases") or "").split(";") if a.strip()]
+        await session.execute(
+            text("UPDATE carriers SET aliases = :a WHERE carrier_id = :i"),
+            {"a": aliases or None, "i": cid},
+        )
