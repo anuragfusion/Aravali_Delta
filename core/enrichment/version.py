@@ -7,4 +7,5 @@ Read it as `version.ENRICHMENT_VERSION` at call time, never copied at import.
 """
 
 # e1: the first recorded version (conditions and partial jurisdictions, ADR 0043)
-ENRICHMENT_VERSION = "e1"
+# e2: a partial title chunk states its own partial scope instead of staying unknown (ADR 0043)
+ENRICHMENT_VERSION = "e2"

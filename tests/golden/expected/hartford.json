@@ -19739,8 +19739,10 @@
   ],
   [
    1,
-   "unknown",
-   [],
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
    false,
    "Small Business Appetite Guide - New York City"
   ],
@@ -20745,8 +20747,10 @@
   ],
   [
    1,
-   "unknown",
-   [],
+   "explicit_inclusion",
+   [
+    "US-NY"
+   ],
    false,
    "Small Business Appetite Guide - New York State (excludes NYC)"
   ],
