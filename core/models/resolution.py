@@ -259,3 +259,6 @@ class Bundle:
     chunk_scopes: tuple[ChunkScope, ...]
     carriers: tuple[str, ...] = ()  # asked for, or discovered from appetite_rows by exact SQL
     matched: int | None = None  # how many carriers matched when they were discovered; None: named
+    # Where "all states" reaches: states, the district, provinces; never a territory (docs/05). A guide
+    # naming no states answers, qualified, only here. Empty: it answers nowhere (fails safe).
+    reach: frozenset[str] = frozenset()
