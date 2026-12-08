@@ -63,6 +63,7 @@ class _Run:
     inserted: int = 0
     retired: int = 0
     touched: int = 0
+    leftovers: int = 0
     live_new: list[tuple[UUID, VectorInput]] = field(default_factory=list)
 
     def __post_init__(self) -> None:
@@ -152,6 +153,7 @@ async def _finish(
             reason,
             proposed,
             r.req.enrichment_version,
+            (r.inserted, r.retired, r.leftovers),
         ),  # fmt: skip
     )
     return IngestResult(outcome, r.inserted, r.retired, r.touched, reason)
@@ -239,7 +241,7 @@ async def _write(r: _Run, delta: Delta) -> None:
         await _replace(r, old, new)
     for gone in delta.absent:
         await _absence(r, gone)
-    await ledger.touch_retire_quarantined_leftovers(
+    r.leftovers = await ledger.touch_retire_quarantined_leftovers(
         r.session, r.source.source_id, [c.chunk_hash for c in r.req.chunks], r.req.now
     )
     if r.inserted or r.retired:
