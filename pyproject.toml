@@ -27,6 +27,8 @@ core = [
   "liteparse==2.21.5",
   # Reads the rendered page to verify what the vector data claims (docs/decisions/0016).
   "pillow",
+  # The engine under LiteParse, for glyph advances it does not expose (docs/decisions/0042). Pinned.
+  "pypdfium2==5.15.2",
 ]
 api = [
     "fastapi",
