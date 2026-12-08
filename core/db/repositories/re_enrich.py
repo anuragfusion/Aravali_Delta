@@ -2,7 +2,7 @@
 enrichment wrote, in a form that compares equal to a re-enrichment that would write the same."""
 
 import json
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from datetime import date, datetime
 from decimal import Decimal
 from typing import Any
@@ -11,7 +11,7 @@ from uuid import UUID
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from core.db.repositories.appetite import appetite_params
+from core.db.repositories.appetite import appetite_params, stored_conditions
 from core.db.repositories.ledger import FAILED, _enrichment_params
 from core.models.ingest import IncomingChunk
 
@@ -107,8 +107,17 @@ FROM chunk_ledger c WHERE c.chunk_id = ANY(CAST(:ids AS uuid[]))
 """
 
 
-def _rows(rows: Sequence[dict[str, Any]]) -> list[Any]:
-    return sorted((_norm(r) for r in rows), key=lambda r: json.dumps(r, sort_keys=True))
+def row_form(r: Mapping[str, Any]) -> Any:
+    """An appetite row as its reader reads it (ADR 0044, "Compared as read"): raw JSON would count two
+    spellings of one meaning as a change. The only one today: no `conditions` key is `[]`, read through
+    `stored_conditions`. Another entry needs its own reason in the ADR, never "it was missing"."""
+    n = _norm(r)
+    prov = n.get("prov") or {}
+    return n | {"prov": prov | {"conditions": stored_conditions(prov)}}
+
+
+def _rows(rows: Sequence[Mapping[str, Any]]) -> list[Any]:
+    return sorted((row_form(r) for r in rows), key=lambda r: json.dumps(r, sort_keys=True))
 
 
 async def fetch_enrichment_forms(
