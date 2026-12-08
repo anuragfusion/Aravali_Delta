@@ -180,6 +180,19 @@ def test_the_summary_shows_counts_and_never_a_question_or_a_row_id() -> None:
     assert "note" not in text
 
 
+def test_the_ids_only_report_names_the_failing_row_and_its_verdict_never_its_question() -> None:
+    """The owner reads the failing row by its number; the builder never sees the question."""
+    a, _, c = rows()
+    graded = [
+        (a, Outcome("asserted", ("writes_unconfirmed",), True)),
+        (c, Outcome("not_asked", ("x",), False)),
+    ]
+    text = report(graded, questions=False)[0]
+    assert f"FAIL {a.row_id} -> writes_unconfirmed (hedged" in text
+    assert f"NOT ASKED {c.row_id} -> x" in text
+    assert a.question not in text and c.question not in text
+
+
 async def test_a_dropped_connection_is_an_error_outcome_and_the_run_goes_on() -> None:
     import httpx
 
