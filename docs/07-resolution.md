@@ -229,6 +229,9 @@ behaviour:
 
 - A request with empty `filters.jurisdictions` uses the tenant's licensed set,
   and says so (`jurisdiction_basis`). Aravali does not infer states from text.
+  No state asked, and no licensed jurisdiction in the searched scope →
+  `no_licensed_jurisdictions`: not a carrier gap, a configuration fact. Never
+  an empty answer: an empty answer reads as "nothing found".
 - A question naming several states returns a per-state answer, never a
   merged one. "Carrier A writes this in 3 of your 5 states" with the three
   named.

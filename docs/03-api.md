@@ -67,7 +67,7 @@ Response:
   }],
   "resolution": {
     "jurisdiction_basis": "request | tenant_licensed_set",
-    "skipped": null,        // "no_class_label" | "no_carriers": the question could not be asked
+    "skipped": null,        // "no_class_label" | "no_licensed_jurisdictions" | "no_carriers": the question could not be asked
     "gaps": [],             // carrier-level, when no line is named and no row names one; each carries
                             // "evidence": [chunk_id] when a chunk may hold the answer (scope_unresolved)
     "citations": [],        // the chunk behind every statement a verdict names (see include_global)
@@ -188,9 +188,13 @@ which revives the same release row.
 
 **What `resolution` does when a request is incomplete (ADR 0029, owner rulings 2026-12-07):**
 - No `class_label`: resolution is skipped (`skipped: "no_class_label"`), the chunks still come back.
+- No state asked, and no licensed jurisdiction in the searched scope: `skipped:
+  "no_licensed_jurisdictions"`. Not a carrier gap: a configuration fact (owner ruling 2026-12-08).
+  Checked before carriers, because discovery needs states.
 - No `carrier_ids`: the carriers are those with a live `appetite_rows` row for the class and states (exact
   SQL, never chunks), at most `max_resolved_carriers`, best appetite first then carrier id; a cut is
-  reported as `truncated`.
+  reported as `truncated`. `skipped: "no_carriers"` only when that discovery ran and found none: the
+  bundle records whether it ran (`Discovery`), and an empty carrier list alone never says so.
 - No `lob_codes`: each line of the matching rows is resolved on its own. If no row names a line, the
   question was still asked and nothing answered it: a carrier-level `gaps` entry per carrier and state,
   by the same two checks as any gap (no row, and no covering chunk; a covering chunk with no line tag is

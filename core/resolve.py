@@ -8,6 +8,7 @@ from core.models.resolution import (
     Bands,
     Bundle,
     CarrierState,
+    Discovery,
     Gap,
     SopContext,
     SubjectKey,
@@ -78,8 +79,16 @@ def resolve_all(
     """`lobs` empty means the request named no line: resolve over the lines of the matching rows."""
     if class_label is None:
         return Resolution({}, "no_class_label")
+    if not b.jurisdictions:
+        # Only the licensed set can be empty: requested states pass through unchanged and are never
+        # cut by it (choose_jurisdictions; a state the agency is not licensed in is answered, and its
+        # placement says licence not_recorded: invariant 13). Not a carrier gap: a configuration fact.
+        return Resolution({}, "no_licensed_jurisdictions")
     if not carriers:
-        return Resolution({}, "no_carriers")
+        # `no_carriers` claims discovery looked and found nobody: only a bundle that says so may.
+        if b.discovery is Discovery.RAN_AND_EMPTY:
+            return Resolution({}, "no_carriers")
+        return Resolution({}, b.discovery_reason or "discovery_not_run")
     lines = sorted(set(lobs) or {s.lob_code for s in b.statements if s.lob_code})
     if not lines:  # asked, and nothing answered: a gap, found by the same two checks as any other
         return Resolution({}, None, None, _lineless_gaps(b, carriers, class_label))
