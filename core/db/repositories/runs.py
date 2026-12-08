@@ -164,7 +164,8 @@ SELECT r.run_id,
   (SELECT count(*) FROM chunk_ledger c WHERE c.source_id = r.source_id
      AND c.first_seen_at >= r.created_at AND c.first_seen_at <= r.finished_at),
   (SELECT count(*) FROM chunk_ledger c WHERE c.source_id = r.source_id
-     AND c.retired_at >= r.created_at AND c.retired_at <= r.finished_at)
+     AND c.retired_at >= r.created_at AND c.retired_at <= r.finished_at
+     AND c.quarantine_reason IS NULL)
 FROM ingestion_runs r WHERE r.run_id = ANY(:r) AND r.finished_at IS NOT NULL
 """
 
@@ -174,6 +175,7 @@ async def fetch_run_changes(
 ) -> dict[UUID, tuple[int, int]]:
     """Chunks each finished run inserted and retired: what the batch runner stops on. Read from the
     ledger within the run's own window; one run per source at a time (the advisory lock) makes the
-    window the run's alone."""
+    window the run's alone. A retired row that was never live (it keeps its quarantine reason) is
+    not a change: no answer read it."""
     rows = await session.execute(text(_CHANGES), {"r": run_ids})
     return {r[0]: (r[1], r[2]) for r in rows}
