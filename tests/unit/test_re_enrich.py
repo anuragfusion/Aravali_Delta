@@ -177,3 +177,25 @@ def test_provenance_conditions_has_one_reader() -> None:
         if read.search(p.read_text())
     ]
     assert found == ["core/db/repositories/appetite.py"]
+
+
+def test_the_batch_runner_stops_at_the_first_run_that_changes_anything() -> None:
+    """The guard is code, not discipline: 6 Chubb chunks were superseded, 2026-12-08, by an `ok` run
+    the batch did not stop for (the check was after the batch)."""
+    from ops.rebaseline import stop_reason
+
+    r = uuid4()
+    assert stop_reason({r: ("ok", None)}, {r: (0, 0)}) is None
+    assert stop_reason({r: ("ok", None)}, {r: (6, 6)}) == f"{r} inserted 6, retired 6"
+    assert stop_reason({r: ("ok", None)}, {r: (0, 1)}) == f"{r} inserted 0, retired 1"
+    assert stop_reason({r: ("halted", "67 of 78")}, {r: (0, 0)}) == f"{r} halted 67 of 78"
+
+
+def test_the_batch_runner_takes_one_source_at_a_time_unless_changes_are_allowed() -> None:
+    from ops.rebaseline import parse
+
+    sid = str(uuid4())
+    assert parse([sid, "--mode", "re_enrich", "--batch", "6"]).batch == 1
+    assert parse([sid, "--batch", "6"]).batch == 1
+    assert parse([sid, "--batch", "6", "--allow-changes"]).batch == 6
+    assert parse([sid, "--mode", "enrich_retry", "--batch", "6"]).batch == 6  # changes are its job
