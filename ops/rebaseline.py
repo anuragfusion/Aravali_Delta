@@ -1,8 +1,11 @@
-"""Re-baseline named sources: re-read the bytes already stored for each, under the versions deployed now
-(ADR 0040). An operator's explicit action: there is no "all sources" default and it never runs on deploy.
+"""Re-baseline or re-enrich named sources: re-derive from the bytes already stored for each (ADR 0040,
+ADR 0044). `--mode re_enrich` keeps the parser and redoes the enrichment; it halts like a crawl when
+the enrichment changes more than 30% of a source, and a person releases it. An operator's explicit
+action: there is no "all sources" default and it never runs on deploy.
 
     uv run python -m ops.rebaseline --carrier "The Hartford" [--url-contains state_appetite] [--batch 6]
     uv run python -m ops.rebaseline SOURCE_ID [SOURCE_ID ...]
+    uv run python -m ops.rebaseline --mode re_enrich --carrier "The Hartford" --url-contains _ny
 
 Runs go out in batches; each batch is waited for and its outcomes printed before the next starts, so a
 lost run is seen at once, not days later. Exit 1 if any run ended other than `ok` or never finished.
@@ -13,6 +16,7 @@ import argparse
 import asyncio
 import sys
 import time
+from typing import Any
 from uuid import UUID
 
 from arq import create_pool
@@ -22,7 +26,7 @@ from core.config.settings import DbRole, get_settings
 from core.db import AsyncEngine, create_engine, plain_session
 from core.db.repositories.runs import fetch_run_outcomes
 from core.db.repositories.sources import fetch_carrier_source_ids
-from core.ingest_trigger import start_rebaseline
+from core.ingest_trigger import start_re_enrich, start_rebaseline
 from core.models.context import GLOBAL
 from core.models.runs import Queue, TriggerError
 
@@ -36,6 +40,13 @@ def parse(argv: list[str]) -> argparse.Namespace:
     p.add_argument("--url-contains", default="")
     p.add_argument("--batch", type=int, default=6)
     p.add_argument("--wait", type=int, default=900, help="seconds to wait for one batch")
+    p.add_argument(
+        "--mode",
+        choices=("rebaseline", "re_enrich", "enrich_retry"),
+        default="rebaseline",
+        help="rebaseline: a new parser on the stored bytes (ADR 0040); re_enrich: the same parser, "
+        "the enrichment deployed now, on live chunks (ADR 0044); enrich_retry: failed chunks now",
+    )
     args = p.parse_args(argv)
     if bool(args.sources) == bool(args.carrier):
         p.error("name the sources: either source ids or --carrier, not both, never neither")
@@ -52,6 +63,12 @@ async def _wait(
         if all(o != "pending" for o, _ in out.values()) or time.monotonic() > deadline:
             return out
         await asyncio.sleep(POLL_SECONDS)
+
+
+async def _start(engine: AsyncEngine, enqueue: Any, sid: UUID, mode: str) -> Any:
+    if mode == "rebaseline":
+        return await start_rebaseline(engine, enqueue, sid)
+    return await start_re_enrich(engine, enqueue, sid, mode)
 
 
 async def run(args: argparse.Namespace) -> bool:
@@ -74,7 +91,7 @@ async def run(args: argparse.Namespace) -> bool:
             started: list[UUID] = []
             for sid in sources[i : i + args.batch]:
                 try:
-                    started.append((await start_rebaseline(engine, enqueue, sid)).run_id)
+                    started.append((await _start(engine, enqueue, sid, args.mode)).run_id)
                 except TriggerError as refused:
                     print(f"  {sid} refused: {refused.code}")
                     ok = False

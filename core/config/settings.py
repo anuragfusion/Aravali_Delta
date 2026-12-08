@@ -130,6 +130,15 @@ class Settings(BaseSettings):
     halt_min_live_chunks: int = 20
     retire_confirmations: int = 2
     crawl_interval_seconds: int = 21600
+    # Enrichment retry (ADR 0044): a chunk quarantined because enrichment failed is tried again after
+    # base, 2x, 4x ... and handed to a person after max attempts. Caps stop a corpus-wide failure from
+    # becoming a retry storm: chunks per run, sources per tick.
+    # VERIFY: tuning numbers, not measured (docs/verify.md)
+    enrich_retry_base_seconds: int = 900
+    enrich_retry_max_attempts: int = 5
+    enrich_retry_max_chunks: int = 200
+    enrich_retry_max_sources: int = 10
+    enrich_retry_every_minutes: int = 15
     classify_max_tokens: int = (
         2000  # a normal 20-row reply was seen at 60-213 tokens; a runaway reply must be cut off
     )

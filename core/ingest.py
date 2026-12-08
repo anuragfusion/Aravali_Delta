@@ -33,6 +33,7 @@ from core.db.repositories.reference import (
 )
 from core.db.repositories.sources import fetch_source
 from core.db.session import queue_session
+from core.enrichment import version as enrichment_version
 from core.enrichment.appetite_rows import attach_appetite
 from core.enrichment.decline import can_express_decline, legend_entries
 from core.enrichment.embed import embed_new, embedding_identity
@@ -47,6 +48,7 @@ from core.models.ingest import (
     IngestRequest,
     IngestResult,
     RebaselineRefused,
+    ReEnrichRefused,
     SourceRow,
     VectorInput,
 )
@@ -206,10 +208,19 @@ def _request(
         can_express_decline=prepared.can_express_decline,
         release_of=inputs.given.release_of,
         rebaseline=inputs.given.mode == "rebaseline",
+        enrichment_version=enrichment_version.ENRICHMENT_VERSION,
     )
 
 
 TIMEOUT = "timeout"
+RE_ENRICH = ("re_enrich", "enrich_retry")
+
+
+async def _kind(deps: IngestDeps, run: RunScope) -> str | None:
+    """What the run does: its mode, or for a release the mode of the run it releases (ADR 0044)."""
+    async with queue_session(deps.engine, deps.queue, run.tenant_id) as s:
+        given = await runs.fetch_run_input(s, run.run_id)
+    return None if given is None else given.released_mode or given.mode
 
 
 async def _record_error(deps: IngestDeps, run: RunScope, reason: str) -> None:
@@ -229,6 +240,11 @@ async def run_ingest(deps: IngestDeps, run_id: UUID, now: datetime | None = None
     check_run_scope(deps.queue, run)
     bind_trace(str(run.trace_id), run.tenant_id)
     try:
+        kind = await _kind(deps, run)
+        if kind in RE_ENRICH:  # the sibling, ADR 0044 (imported late: it imports this module)
+            from core.re_enrich import run_re_enrich
+
+            return await run_re_enrich(deps, run, kind, now or datetime.now(UTC))
         inputs = await _load(deps, run)
         structlog.contextvars.bind_contextvars(source_id=str(inputs.source.source_id))
         log.info("ingest.stage", stage="load", state="done", run_id=str(run_id))
@@ -241,7 +257,7 @@ async def run_ingest(deps: IngestDeps, run_id: UUID, now: datetime | None = None
             result = await ingest(s, request, deps.settings)
             log.info("ingest.stage", stage="apply", state="done", outcome=result.outcome)
             return result
-    except (IngestRefused, DuplicateBytesError, RebaselineRefused) as refusal:
+    except (IngestRefused, DuplicateBytesError, RebaselineRefused, ReEnrichRefused) as refusal:
         await _record_error(deps, run, refusal.code)
         return IngestResult("error", halt_reason=refusal.code)
     except SourceBusyError:

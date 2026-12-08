@@ -7,7 +7,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
 
-Health = Literal["halted", "failing", "degraded", "pending", "disabled", "ok"]
+Health = Literal["halted", "failing", "review", "degraded", "pending", "disabled", "ok"]
 
 
 class OpsQuery(BaseModel):
@@ -32,6 +32,7 @@ class OpsRowOut(BaseModel):
     live_chunks: int
     retired_chunks: int
     quarantined_chunks: int
+    review_chunks: int  # enrichment failed every retry: a person looks (ADR 0044)
     open_runs: int
     oldest_open_run_at: datetime | None
     last_run_id: UUID | None

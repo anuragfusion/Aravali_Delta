@@ -27,3 +27,5 @@ class HaltedRun:
     parser_version: str | None
     normaliser_version: str | None
     proposed: dict[str, Any]
+    mode: str = "normal"  # the halted run's: a re-enrich halt is released through re-enrich
+    enrichment_version: str | None = None
