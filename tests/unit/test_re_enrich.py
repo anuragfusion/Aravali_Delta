@@ -124,3 +124,56 @@ def test_retry_waits_longer_each_attempt() -> None:
 
 def test_after_n_attempts_a_chunk_goes_to_review() -> None:
     assert retry_delay(4, BASE, 5) == BASE * 16 and retry_delay(5, BASE, 5) is None
+
+
+# What a row's enrichment wrote is compared the way its reader reads it (ADR 0044, "Compared as read").
+OLD_ROW = {"lob": "BOP", "label": "Row 7", "prov": {"evidence": "Row 7 | BOP", "footnote": "f"}}
+
+
+def _with(prov: dict[str, object]) -> dict[str, object]:
+    return OLD_ROW | {"prov": OLD_ROW["prov"] | prov}  # type: ignore[operator]
+
+
+def test_a_row_written_before_conditions_compares_equal_to_empty_conditions() -> None:
+    """No `conditions` key and `conditions: []` both mean "no conditions" to the one reader, so a
+    re-enrich that writes `[]` over a row written before c3 changes nothing and supersedes nothing."""
+    from core.db.repositories.re_enrich import row_form
+
+    assert row_form(OLD_ROW) == row_form(_with({"conditions": []}))
+
+
+def test_a_real_condition_still_compares_different() -> None:
+    from core.db.repositories.re_enrich import row_form
+
+    restricted = _with(
+        {"conditions": [{"kind": "restriction", "text": "Excl GL", "statement_ids": []}]}
+    )
+    assert row_form(OLD_ROW) != row_form(restricted)
+
+
+def test_no_key_but_conditions_is_read_absent_as_empty() -> None:
+    """The tripwire for the list: absent-vs-empty holds for `conditions` alone. A second key needs its
+    own reason in ADR 0044, then a change to this test."""
+    from core.db.repositories.re_enrich import row_form
+
+    for key in ("footnote", "raw_label", "evidence"):
+        missing = {"lob": "BOP", "label": "Row 7", "prov": {}}
+        assert row_form(missing) != row_form(missing | {"prov": {key: ""}}), key
+        assert row_form(missing) != row_form(missing | {"prov": {key: []}}), key
+
+
+def test_provenance_conditions_has_one_reader() -> None:
+    """`stored_conditions` is the contract: rows written before c3 have no key, so `prov["conditions"]`
+    raises on them. Any other read of the key in the application is a second path."""
+    import re
+    from pathlib import Path
+
+    read = re.compile(r"""\[\s*["']conditions["']\s*\]|\.get\(\s*["']conditions["']""")
+    root = Path(__file__).resolve().parents[2]
+    found = [
+        str(p.relative_to(root))
+        for pkg in ("core", "api", "worker", "ops")
+        for p in (root / pkg).rglob("*.py")
+        if read.search(p.read_text())
+    ]
+    assert found == ["core/db/repositories/appetite.py"]

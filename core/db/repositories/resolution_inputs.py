@@ -10,7 +10,7 @@ from uuid import UUID
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from core.db.repositories.appetite import AS_OF
+from core.db.repositories.appetite import AS_OF, stored_conditions
 from core.models.appetite import Condition
 from core.models.resolution import (
     Appointment,
@@ -34,7 +34,7 @@ def conditions_of(prov: Mapping[str, Any] | None) -> tuple[Condition, ...]:
     as a note."""
     p = prov or {}
     note = (Condition("note", p["footnote"]),) if p.get("footnote") else ()
-    return note + tuple(Condition(c["kind"], c["text"]) for c in p.get("conditions") or ())
+    return note + tuple(Condition(c["kind"], c["text"]) for c in stored_conditions(p))
 
 
 async def fetch_statements(  # noqa: PLR0913

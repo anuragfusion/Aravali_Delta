@@ -153,3 +153,33 @@ async def test_re_enriching_the_new_york_guides_gives_partial_rows(
     assert [(j, list(c)) for j, c in got] == [
         ("US-NY", [{"kind": "partial_jurisdiction", "text": "New York City"}])
     ]
+
+
+async def test_rows_written_before_conditions_are_marked_not_superseded(
+    engines: Any, settings: Settings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Dev, 2026-12-08: Hartford CA halted 96 of 102 on rows a re-baseline kept from before c3 (no
+    `conditions` key) against a re-enrichment writing `conditions: []`. The same answers, so it does
+    not halt and supersedes nothing; and the old rows' provenance is not rewritten in place (the
+    fence, ADR 0044). The halt is NOT lifted: not halting is part of what this proves."""
+    import core.enrichment.version as ev
+    from core.ingest_trigger import start_re_enrich
+    from tests.g2c_release_helpers import Enqueued, q
+
+    store = MemStore()
+    source = await ingest_guide(engines, settings, "state_appetite_guide_ar_la_ok_tx.pdf", store)
+    old = await q(engines, "UPDATE appetite_rows SET provenance = provenance - 'conditions'"
+                  " WHERE source_chunk_id IN (SELECT chunk_id FROM chunk_ledger WHERE source_id = :s)"
+                  " AND provenance->'conditions' = '[]'::jsonb RETURNING appetite_row_id",
+                  s=source)  # fmt: skip
+    assert len(old) > 100
+    monkeypatch.setattr(ev, "ENRICHMENT_VERSION", "e-test-next")
+    started = await start_re_enrich(engines[DbRole.SERVICE], Enqueued(), source, "re_enrich")
+    d = deps(engines, settings, Queue.GLOBAL, store, CountingClassifier())
+    result = await run_ingest(d, started.run_id)
+    assert (result.outcome, result.inserted, result.retired) == ("ok", 0, 0)
+    stale = await q(engines, "SELECT count(*) FROM chunk_ledger WHERE source_id = :s AND state = 'live'"
+                    " AND enrichment_version IS DISTINCT FROM 'e-test-next'", s=source)  # fmt: skip
+    kept = await q(engines, "SELECT count(*) FROM appetite_rows WHERE appetite_row_id = ANY(:ids)"
+                   " AND NOT provenance ? 'conditions'", ids=[r for (r,) in old])  # fmt: skip
+    assert (stale[0][0], kept[0][0]) == (0, len(old))

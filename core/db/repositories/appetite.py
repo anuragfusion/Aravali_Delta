@@ -4,6 +4,7 @@ A row follows its chunk: it has no retired state, so every read joins `chunk_led
 """
 
 import json
+from collections.abc import Mapping
 from dataclasses import asdict
 from datetime import date
 from typing import Any
@@ -36,6 +37,13 @@ _INSERT = text(
       :eff_inf, :auth, :rank, :state, false, CAST(:prov AS jsonb))
     """
 )
+
+
+def stored_conditions(prov: Mapping[str, Any] | None) -> list[Any]:
+    """The ONE reader of `provenance.conditions` (ADR 0043, ADR 0044 "Compared as read"). A row
+    written before conditions existed has no key, and that means none, the same as `[]`; those rows
+    are never backfilled (the fence), so `prov["conditions"]` raises on them. Read it only here."""
+    return list((prov or {}).get("conditions") or [])
 
 
 def row_conditions(d: AppetiteDraft, sc: Scope) -> list[Condition]:

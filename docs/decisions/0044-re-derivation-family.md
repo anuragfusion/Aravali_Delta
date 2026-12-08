@@ -87,6 +87,30 @@ Anything else a re-enrich changes is a new revision. The guard on the fourth is
 written field supersedes, one that does not only marks. A future change that wants a fifth in-place
 column needs its own ADR, not a grant.
 
+### Compared as read (owner, 2026-12-08)
+
+"Identical" means identical as the reader reads it, not as raw JSON spells it: the same principle as
+`chunk_hash`, which hashes normalised text so a meaningless difference of representation is not a
+change. This is a fix to the comparison, not an exception to the fence: raw JSON was comparing the
+wrong thing.
+
+Found on dev: the first re-enrich of Hartford CA halted 96 of 102. Every one differed only in
+`appetite_rows.provenance`: rows a re-baseline kept from before c3 have no `conditions` key, and the
+re-enrichment writes `conditions: []`. Both mean "no conditions" and give the same answers. Approving
+would have been ~2,700 revisions and ~21 reviews that change no answer: a drill, not a review, and the
+reviewer who learns to approve those approves the real parser regression the same way.
+
+- **One entry today: an absent `conditions` key is `[]`** (`row_form`). It is for absent-vs-empty of
+  that one collection key and nothing else. Every new entry needs its own reason written here; "the key
+  was missing" is not one. The place this comparison normalises must not become a list of "if X is
+  missing assume Y", because that is where a real change would hide.
+  `test_no_key_but_conditions_is_read_absent_as_empty` is the tripwire.
+- **One reader.** `stored_conditions` (core/db/repositories/appetite.py) is the contract for
+  `provenance.conditions`, used by resolution and by this comparison. `prov["conditions"]` raises
+  on the rows written before c3. `test_provenance_conditions_has_one_reader` fails on a second read.
+- **No backfill.** Writing the key into the old rows would update live provenance in place, which the
+  fence above forbids. The old rows keep no key and are marked with the version that checked them.
+
 The INSERT grant on `enrichment_version` is needed, not redundant: since migration 0015 the ingest
 roles hold INSERT on a column list (42 of 45 columns on 2026-12-08), not on the table, so a new
 column is not insertable until granted.
