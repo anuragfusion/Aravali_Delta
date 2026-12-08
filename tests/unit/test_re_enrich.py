@@ -179,6 +179,47 @@ def test_provenance_conditions_has_one_reader() -> None:
     assert found == ["core/db/repositories/appetite.py"]
 
 
+# Re-enrich re-derives only the deterministic tiers; what a model wrote is carried (ADR 0044).
+def _p(value: object, method: str) -> dict[str, object]:
+    return {"value": value, "method": method, "confidence": 1.0, "evidence_span": "e"}
+
+
+def test_re_enrich_carries_what_a_model_wrote_and_rederives_the_rest() -> None:
+    from dataclasses import replace
+
+    from core.enrichment.run import carry_model_output
+
+    new = replace(
+        read("a|1", "h1"),
+        provenance={"jurisdiction_mode": _p("explicit_inclusion", "pattern")},
+    )
+    held = {
+        "dk": "appetite", "cond": False,
+        "prov": {
+            "jurisdiction_mode": _p("unknown", "pattern"),  # deterministic: re-derived, not carried
+            "document_kind": _p("appetite", "classifier"),
+            "polarity": _p("target", "classifier"),
+            "conditionality": _p(False, "classifier"),
+        },
+    }  # fmt: skip
+    out = carry_model_output(new, held)
+    assert out.provenance["jurisdiction_mode"]["value"] == "explicit_inclusion"
+    assert {k: v["value"] for k, v in out.provenance.items() if k != "jurisdiction_mode"} == {
+        "document_kind": "appetite", "polarity": "target", "conditionality": False,
+    }  # fmt: skip
+    assert (out.document_kind, out.conditionality) == ("appetite", False)
+
+
+def test_only_deterministic_and_pattern_output_is_rederived() -> None:
+    """The carried set is every method that is not code: a model's ("classifier", "llm") and a
+    person's ("human"). A new method lands carried unless it is named deterministic here."""
+    from typing import get_args
+
+    from core.enrichment.provenance import CARRIED, Method
+
+    assert set(get_args(Method)) - CARRIED == {"deterministic", "pattern"}
+
+
 def test_the_batch_runner_stops_at_the_first_run_that_changes_anything() -> None:
     """The guard is code, not discipline: 6 Chubb chunks were superseded, 2026-12-08, by an `ok` run
     the batch did not stop for (the check was after the batch)."""

@@ -6,6 +6,7 @@ matched to the ledger BEFORE any model is asked, so a reading that is not the le
 """
 
 from datetime import datetime
+from uuid import UUID
 
 import structlog
 
@@ -17,7 +18,7 @@ from core.enrichment import version as enrichment_version
 from core.enrichment.appetite_rows import attach_appetite
 from core.enrichment.embed import embed_new, embedding_identity
 from core.enrichment.reference import Context
-from core.enrichment.run import Env, KnownHashes, enrich_all
+from core.enrichment.run import Env, KnownHashes, carry_model_output, enrich_all
 from core.enrichment.tier1_structural import lexical_text
 from core.hashing.apply_re_enrich import apply_re_enrich
 from core.hashing.hashes import raw_hash
@@ -45,9 +46,10 @@ async def _todo(  # noqa: PLR0913 - the run, its reading and its clock, by name
     versions: Versions,
     mode: str,
     now: datetime,
-) -> list[int]:
-    """Which chunks to enrich: every live one (re-enrich), or the failed ones now due, up to the cap
-    (retry). Refused here, before a model call, if the reading is not the ledger's."""
+) -> dict[int, UUID]:
+    """Which chunks to enrich, by index, with the ledger chunk each re-reads: every live one
+    (re-enrich), or the failed ones now due, up to the cap (retry). Refused here, before a model call,
+    if the reading is not the ledger's."""
     sid, s = inputs.source.source_id, deps.settings
     async with queue_session(deps.engine, deps.queue, inputs.run.tenant_id) as session:
         live = await ledger.fetch_live_chunks(session, sid)
@@ -60,8 +62,20 @@ async def _todo(  # noqa: PLR0913 - the run, its reading and its clock, by name
     if m is None:
         raise ReEnrichRefused(f"{mode}_content_differs")
     if mode == "re_enrich":
-        return [i for _, i in m.live]
-    return [i for c, i in m.retry if c.chunk_id in due]
+        return {i: c.chunk_id for c, i in m.live}
+    return {i: c.chunk_id for c, i in m.retry if c.chunk_id in due}
+
+
+async def _carried(
+    deps: IngestDeps, run: RunScope, out: list[IncomingChunk], todo: dict[int, UUID]
+) -> list[IncomingChunk]:
+    """A re-enrich never asks the model again: what it wrote on the live revision is carried."""
+    async with queue_session(deps.engine, deps.queue, run.tenant_id) as session:
+        held = await repo.fetch_enrichment_forms(session, list(todo.values()))
+    out = list(out)
+    for i, chunk_id in todo.items():
+        out[i] = carry_model_output(out[i], held[chunk_id])
+    return out
 
 
 async def run_re_enrich(deps: IngestDeps, run: RunScope, mode: str, now: datetime) -> IngestResult:
@@ -75,9 +89,13 @@ async def run_re_enrich(deps: IngestDeps, run: RunScope, mode: str, now: datetim
     s = deps.settings
     env = Env(deps.gateway, inputs.ref, Context(country=inputs.country), scope,
               s.classify_batch_size, s.classify_enabled)  # fmt: skip
-    enriched, _ = attach_appetite(
-        await enrich_all(chunks, KnownHashes(), env, todo), inputs.carrier_name
-    )
+    redo = (
+        mode == "enrich_retry"
+    )  # a retry's job is the model call that failed; a re-enrich carries it
+    out = await enrich_all(chunks, KnownHashes(), env, list(todo), classify=redo)
+    if not redo:
+        out = await _carried(deps, run, out, todo)
+    enriched, _ = attach_appetite(out, inputs.carrier_name)
     log.info("re_enrich.enriched", mode=mode, chunks=len(todo))
     mine = [enriched[i] for i in todo]
     vectors: dict[str, VectorInput] = {}

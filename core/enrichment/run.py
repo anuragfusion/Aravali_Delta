@@ -10,7 +10,7 @@ import structlog
 
 from core.enrichment.deterministic import enrich
 from core.enrichment.doc_scope import find_doc_scope
-from core.enrichment.provenance import Prov, to_json
+from core.enrichment.provenance import CARRIED, Prov, to_json
 from core.enrichment.reference import Context, Reference
 from core.enrichment.tier3_classifier import (
     Classifier,
@@ -123,11 +123,14 @@ async def enrich_all(
     known: KnownHashes,
     env: Env,
     todo: Sequence[int] | None = None,
+    *,
+    classify: bool = True,
 ) -> list[IncomingChunk]:
     """Tiers 1 to 3. A chunk the ledger already holds comes back untouched (the delta engine only
     marks it seen). Everything else is enriched deterministically, then the rest go to the
     classifier `batch_size` at a time. A chunk quarantined on the way never reaches the model.
-    `todo` names the chunks to enrich instead (a re-enrich, ADR 0044); the rest come back untouched."""
+    `todo` names the chunks to enrich instead (a re-enrich, ADR 0044); the rest come back untouched.
+    `classify=False` never asks the model: a re-enrich carries what it wrote (`carry_model_output`)."""
     out = list(chunks)
     # the title is found among ALL chunks (an unchanged title chunk is not re-enriched, but it still
     # names the scope of the chunks that are)
@@ -136,7 +139,9 @@ async def enrich_all(
     for i in todo:
         out[i] = enrich(chunks[i], env.ref, ctx)
     ready = [
-        i for i in todo if env.enabled and not out[i].is_quarantined and is_classifiable(out[i])
+        i
+        for i in todo
+        if classify and env.enabled and not out[i].is_quarantined and is_classifiable(out[i])
     ]
     log.info("enrich.classify", state="start", todo=len(todo), to_classify=len(ready))
     t0 = time.monotonic()
@@ -153,3 +158,14 @@ async def enrich_all(
         for i, tag in zip(part, tags, strict=True):
             out[i] = _apply(out[i], tag)
     return out
+
+
+def carry_model_output(chunk: IncomingChunk, held: Mapping[str, Any]) -> IncomingChunk:
+    """A re-enriched chunk with what a model (or a person) wrote on its live revision carried over
+    unchanged (ADR 0044): re-enrich re-derives the deterministic tiers only. `held` is the live
+    revision's enrichment form (`fetch_enrichment_forms`): `dk`, `cond`, `prov`."""
+    old = held.get("prov") or {}
+    prov = {k: v for k, v in chunk.provenance.items() if (v or {}).get("method") not in CARRIED}
+    prov |= {k: v for k, v in old.items() if (v or {}).get("method") in CARRIED}
+    return replace(chunk, document_kind=held.get("dk"), conditionality=held.get("cond"),
+                   provenance=prov)  # fmt: skip

@@ -111,6 +111,32 @@ reviewer who learns to approve those approves the real parser regression the sam
 - **No backfill.** Writing the key into the old rows would update live provenance in place, which the
   fence above forbids. The old rows keep no key and are marked with the version that checked them.
 
+### Re-enrich re-derives the deterministic tiers only (owner, 2026-12-08)
+
+> Re-enrich re-derives only the **deterministic** tiers. What a model produced is carried, never asked
+> for again. Running the model again is its own explicit decision.
+
+Tier 3 is a model call, and a model's output is not deterministic. With the classifier on, every
+re-enrich would come out slightly different and supersede everything; `classify_enabled` being off
+today (ADR 0035) was only the first way it showed. The rule does not rest on that setting: it stays
+right the day the classifier is turned back on.
+
+- A re-enrich calls no model (`enrich_all(..., classify=False)`) and carries every provenance entry
+  whose method is in `CARRIED` (`classifier`, `llm`, `human`: everything code did not produce), with the
+  `document_kind` and `conditionality` columns, from the live revision (`carry_model_output`). Guards:
+  `test_re_enrich_never_erases_classifier_output_it_did_not_rerun` (classifier off and on: nothing
+  superseded, the model never called) and `test_only_deterministic_and_pattern_output_is_rederived`.
+- An enrich-retry still runs tier 3: the failed model call is what it retries.
+- Found on dev: CNA `#kimi20` halted 67 of 78 (rejected by anurag); Chubb `#retry1`, run
+  `01a255b5-fc0e-70eb-a0d0-3dafd60f1316`, was under 30% and **superseded 6 chunks** (5 prose, 1
+  table_block) that now have no classifier output, unlike the rest of their source. Nothing reads those
+  fields (grep of core/retrieval, core/resolution, api, 2026-12-08); the tags survive on the retired
+  revisions. Left as they are: restoring them is 6 more revisions changing no answer.
+- **The batch runner stops at the first change**, in code: by default `ops/rebaseline.py` takes one
+  source at a time and stops at the first run that is not `ok` or that inserted or retired anything
+  (`fetch_run_changes`), before the next source. `--allow-changes` lifts it; an enrich-retry is exempt,
+  since changes are its job. The 6 above were applied because the check ran after the batch.
+
 The INSERT grant on `enrichment_version` is needed, not redundant: since migration 0015 the ingest
 roles hold INSERT on a column list (42 of 45 columns on 2026-12-08), not on the table, so a new
 column is not insertable until granted.
