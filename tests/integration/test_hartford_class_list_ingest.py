@@ -183,3 +183,33 @@ async def test_rows_written_before_conditions_are_marked_not_superseded(
     kept = await q(engines, "SELECT count(*) FROM appetite_rows WHERE appetite_row_id = ANY(:ids)"
                    " AND NOT provenance ? 'conditions'", ids=[r for (r,) in old])  # fmt: skip
     assert (stale[0][0], kept[0][0]) == (0, len(old))
+
+
+@pytest.mark.parametrize("enabled", [False, True], ids=["classifier_off", "classifier_on"])
+async def test_re_enrich_never_erases_classifier_output_it_did_not_rerun(
+    engines: Any, settings: Settings, monkeypatch: pytest.MonkeyPatch, enabled: bool
+) -> None:
+    """Dev, 2026-12-08: CNA halted 67 of 78 and Chubb retry1 superseded 6 because a re-enrich with the
+    classifier off wrote no tier-3 output over chunks the classifier had tagged. A model's output is not
+    deterministic: re-asking it would supersede on noise even with it on. Re-enrich carries it and
+    never calls the model; re-running it is its own decision (ADR 0044)."""
+    import core.enrichment.version as ev
+    from core.ingest_trigger import start_re_enrich
+    from tests.g2c_release_helpers import Enqueued, q
+
+    on = settings.model_copy(update={"classify_enabled": True})
+    store = MemStore()
+    source = await ingest_guide(engines, on, "state_appetite_guide_ar_la_ok_tx.pdf", store)
+    tagged = "SELECT count(*) FROM chunk_ledger WHERE source_id = :s AND state = 'live'" \
+             " AND provenance->'document_kind'->>'method' = 'classifier' AND document_kind IS NOT NULL"  # fmt: skip
+    (before,) = (await q(engines, tagged, s=source))[0]
+    assert before > 0
+    monkeypatch.setattr(ev, "ENRICHMENT_VERSION", "e-test-next")
+    started = await start_re_enrich(engines[DbRole.SERVICE], Enqueued(), source, "re_enrich")
+    model = CountingClassifier()
+    d = deps(engines, settings, Queue.GLOBAL, store, model)  # the helper turns the classifier on
+    d.settings = d.settings.model_copy(update={"classify_enabled": enabled})
+    result = await run_ingest(d, started.run_id)
+    assert (result.outcome, result.inserted, result.retired) == ("ok", 0, 0)
+    assert model.calls == []
+    assert (await q(engines, tagged, s=source))[0][0] == before
