@@ -1,7 +1,9 @@
 """Enrich only what changed: the call count follows the edit, not the size of the document."""
 
 import time
-from dataclasses import dataclass, replace
+from collections import Counter
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass, field, replace
 from typing import Any
 
 import structlog
@@ -31,10 +33,26 @@ log = structlog.get_logger()
 
 @dataclass(frozen=True)
 class KnownHashes:
-    """Read before the transaction: chunks the ledger already holds need no enrichment at all."""
+    """Read before the transaction: chunks the ledger already holds need no enrichment at all.
+    `live` COUNTS copies: one key printed twice is two live rows with one hash (docs/02 `slot_key`)."""
 
-    live: frozenset[str] = frozenset()
+    live: Mapping[str, int] = field(default_factory=Counter)
     quarantined: frozenset[str] = frozenset()  # quarantined for a reason a retry cannot fix
+
+
+def not_in_ledger(chunks: Sequence[IncomingChunk], known: KnownHashes) -> list[int]:
+    """Indices of the chunks the ledger does not already hold, counted as the delta engine pairs
+    them: per hash, the first `live[hash]` copies are held, every later copy is new."""
+    held = Counter(known.live)
+    out: list[int] = []
+    for i, c in enumerate(chunks):
+        if c.chunk_hash in known.quarantined:
+            continue
+        if held[c.chunk_hash] > 0:
+            held[c.chunk_hash] -= 1
+        else:
+            out.append(i)
+    return out
 
 
 @dataclass(frozen=True)
@@ -110,7 +128,7 @@ async def enrich_all(
     # the title is found among ALL chunks (an unchanged title chunk is not re-enriched, but it still
     # names the scope of the chunks that are)
     ctx = replace(env.ctx, document_scope=find_doc_scope(chunks, env.ref, env.ctx))
-    todo = [i for i, c in enumerate(chunks) if c.chunk_hash not in known.live | known.quarantined]
+    todo = not_in_ledger(chunks, known)
     for i in todo:
         out[i] = enrich(chunks[i], env.ref, ctx)
     ready = [
