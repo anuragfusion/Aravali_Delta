@@ -8,6 +8,7 @@ from uuid import UUID
 
 from core.db import AsyncEngine, AsyncSession, tenant_session
 from core.db.repositories import resolution_inputs as q
+from core.db.repositories.reference import fetch_reference
 from core.models.context import TenantContext
 from core.models.resolution import Bundle
 from core.resolution.multistate import choose_jurisdictions
@@ -39,6 +40,7 @@ async def assemble(engine: AsyncEngine, ctx: TenantContext, req: AssembleRequest
             cars, matched = await _discover(s, req, juris, on)
         if not juris or not cars:
             return Bundle(juris, basis, (), (), (), (), (), tuple(map(str, cars)), matched)
+        ref = await fetch_reference(s)
         return Bundle(
             juris, basis,
             tuple(await q.fetch_statements(s, cars, juris, req.lob_code, req.class_label, on)),
@@ -47,6 +49,7 @@ async def assemble(engine: AsyncEngine, ctx: TenantContext, req: AssembleRequest
             tuple(await q.fetch_appointments(s, cars, juris)),
             tuple(await q.fetch_chunk_scopes(s, cars)),
             tuple(map(str, cars)), matched,
+            frozenset(ref.universe("US") + ref.universe("CA")),  # "all states": never a territory
         )  # fmt: skip
 
 
