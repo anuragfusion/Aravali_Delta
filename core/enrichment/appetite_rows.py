@@ -57,7 +57,7 @@ def _star_lines(chunks: list[IncomingChunk]) -> dict[int | None, str]:
 
 def _draft(cell: Cell, lob: str, level: str, conf: float, notes: str | None) -> AppetiteDraft:
     starred = cell.row_label.rstrip().endswith("*") or cell.column_label.rstrip().endswith("*")
-    footnote = notes if starred else None
+    footnote = cell.condition or (notes if starred else None)
     confidence = max(MIN_CONFIDENCE, conf - STAR_PENALTY) if starred else conf
     return AppetiteDraft(
         lob, cell.row_label.replace("*", "").strip(), level, cell.meaning,
