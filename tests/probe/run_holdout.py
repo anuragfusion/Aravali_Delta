@@ -143,12 +143,14 @@ def classify(resolution: dict[str, Any]) -> Outcome:
     return Outcome("abstained", (), False)
 
 
-def _line(tag: str, row: HoldoutRow, o: Outcome) -> str:
+def _line(tag: str, row: HoldoutRow, o: Outcome, questions: bool = True) -> str:
     hedge = " (hedged: *_unconfirmed only)" if o.hedged else ""
-    return f"  {tag} {row.row_id}: {row.question} -> {', '.join(o.verdicts) or '-'}{hedge}"
+    asked = f": {row.question}" if questions else ""
+    return f"  {tag} {row.row_id}{asked} -> {', '.join(o.verdicts) or '-'}{hedge}"
 
 
-def report(graded: list[tuple[HoldoutRow, Outcome]]) -> tuple[str, bool]:
+def report(graded: list[tuple[HoldoutRow, Outcome]], questions: bool = True) -> tuple[str, bool]:
+    """`questions=False` (HOLDOUT_IDS_ONLY=1): row ids and verdicts only, for the owner to look up."""
     held = [(r, o) for r, o in graded if is_abstain(r)]
     by = {
         k: [(r, o) for r, o in held if o.kind == k]
@@ -160,11 +162,11 @@ def report(graded: list[tuple[HoldoutRow, Outcome]]) -> tuple[str, bool]:
         f"correct not-established: {len(by['abstained'])}",
         f"of which by discovery finding no carrier: {sum(o.verdicts == ('no_carriers',) for _, o in by['abstained'])}",
         f"confident answers (failures): {len(by['asserted'])}",
-        *[_line("FAIL", r, o) for r, o in by["asserted"]],
+        *[_line("FAIL", r, o, questions) for r, o in by["asserted"]],
         f"not asked: {len(by['not_asked'])} (add Carrier/State/LOB/Class filters to these rows)",
-        *[_line("NOT ASKED", r, o) for r, o in by["not_asked"]],
+        *[_line("NOT ASKED", r, o, questions) for r, o in by["not_asked"]],
         f"errors: {len(by['error'])}",
-        *[_line("ERROR", r, o) for r, o in by["error"]],
+        *[_line("ERROR", r, o, questions) for r, o in by["error"]],
         f"other rows (not graded): {len(other)}, answered {other.count('asserted')},"
         f" abstained {other.count('abstained')}, not asked {other.count('not_asked')}",
     ]
@@ -207,7 +209,7 @@ async def _ask(http: httpx.AsyncClient, row: HoldoutRow, carrier: UUID | None) -
     return classify(r.json()["resolution"])
 
 
-async def run(path: Path, base_url: str, token: str) -> tuple[str, bool]:
+async def run(path: Path, base_url: str, token: str, questions: bool = True) -> tuple[str, bool]:
     rows = parse_tables(path.read_text(encoding="utf-8"))
     known = await _carrier_ids(rows)
     notes, graded = [], []
@@ -219,7 +221,7 @@ async def run(path: Path, base_url: str, token: str) -> tuple[str, bool]:
                 carrier = unknown_carrier_id(row.carrier)
                 notes.append(f"  note {row.row_id}: carrier not in registry, sent as an unknown id")
             graded.append((row, await _ask(http, row, carrier)))
-    text, ok = report(graded)
+    text, ok = report(graded, questions)
     return "\n".join([*notes, text]), ok
 
 
@@ -233,10 +235,11 @@ def main() -> None:
     path, token = os.environ.get("HOLDOUT_PATH"), os.environ.get("ARAVALI_TOKEN")
     if not path or not token:
         raise SystemExit("set HOLDOUT_PATH and ARAVALI_TOKEN (an agency token: ops.dev_token)")
-    text, ok = asyncio.run(
-        run(Path(path), os.environ.get("ARAVALI_URL", "http://localhost:8000"), token)
-    )
-    print(summary_only(text) if os.environ.get("HOLDOUT_SUMMARY_ONLY") == "1" else text)
+    ids_only = os.environ.get("HOLDOUT_IDS_ONLY") == "1"  # row ids and verdicts, never a question
+    url = os.environ.get("ARAVALI_URL", "http://localhost:8000")
+    text, ok = asyncio.run(run(Path(path), url, token, questions=not ids_only))
+    summary = os.environ.get("HOLDOUT_SUMMARY_ONLY") == "1" and not ids_only
+    print(summary_only(text) if summary else text)
     sys.exit(0 if ok else 1)
 
 
