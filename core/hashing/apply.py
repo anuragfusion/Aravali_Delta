@@ -92,6 +92,7 @@ async def _insert(r: _Run, chunk: IncomingChunk, lineage: UUID, revision: int) -
         reason,
         r.versions,
         r.req.now,
+        r.req.enrichment_version,
     )
     await ledger.insert_chunk(r.session, new)
     await ledger.touch_retire_failed_attempts(r.session, new)
@@ -143,7 +144,15 @@ async def _finish(
 ) -> IngestResult:
     await run_repo.touch_run_result(
         r.session,
-        RunResult(r.req.run_id, r.source.source_id, outcome, r.versions, reason, proposed),
+        RunResult(
+            r.req.run_id,
+            r.source.source_id,
+            outcome,
+            r.versions,
+            reason,
+            proposed,
+            r.req.enrichment_version,
+        ),  # fmt: skip
     )
     return IngestResult(outcome, r.inserted, r.retired, r.touched, reason)
 

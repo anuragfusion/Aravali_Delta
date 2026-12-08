@@ -53,7 +53,9 @@ async def fetch_run_input(session: AsyncSession, run_id: UUID) -> RunInput | Non
     row = (
         await session.execute(
             text(
-                "SELECT source_id, source_object_key, mode, release_of FROM ingestion_runs WHERE run_id = :r"
+                "SELECT r.source_id, r.source_object_key, r.mode, r.release_of, h.mode AS released"
+                " FROM ingestion_runs r LEFT JOIN ingestion_runs h ON h.run_id = r.release_of"
+                " WHERE r.run_id = :r"
             ),
             {"r": run_id},
         )
@@ -61,7 +63,7 @@ async def fetch_run_input(session: AsyncSession, run_id: UUID) -> RunInput | Non
     return (
         None
         if row is None
-        else RunInput(row.source_id, row.source_object_key, row.mode, row.release_of)
+        else RunInput(row.source_id, row.source_object_key, row.mode, row.release_of, row.released)
     )
 
 
@@ -83,7 +85,7 @@ async def touch_run_result(session: AsyncSession, res: RunResult) -> None:
     result = await session.execute(
         text(
             "UPDATE ingestion_runs SET outcome = :o, source_id = :s, parser_version = :pv, "
-            "normaliser_version = :nv, halt_reason = :hr, "
+            "normaliser_version = :nv, halt_reason = :hr, enrichment_version = :ev, "
             "proposed_diff = CAST(:pd AS jsonb), finished_at = now() WHERE run_id = :r"
         ),
         {
@@ -93,6 +95,7 @@ async def touch_run_result(session: AsyncSession, res: RunResult) -> None:
             "pv": res.versions.parser,
             "nv": res.versions.normaliser,
             "hr": res.halt_reason,
+            "ev": res.enrichment_version,
             "pd": None if res.proposed_diff is None else json.dumps(res.proposed_diff),
         },
     )

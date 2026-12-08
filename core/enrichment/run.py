@@ -119,16 +119,20 @@ def _apply(chunk: IncomingChunk, tag: Tagged | str) -> IncomingChunk:
 
 
 async def enrich_all(
-    chunks: list[IncomingChunk], known: KnownHashes, env: Env
+    chunks: list[IncomingChunk],
+    known: KnownHashes,
+    env: Env,
+    todo: Sequence[int] | None = None,
 ) -> list[IncomingChunk]:
     """Tiers 1 to 3. A chunk the ledger already holds comes back untouched (the delta engine only
     marks it seen). Everything else is enriched deterministically, then the rest go to the
-    classifier `batch_size` at a time. A chunk quarantined on the way never reaches the model."""
+    classifier `batch_size` at a time. A chunk quarantined on the way never reaches the model.
+    `todo` names the chunks to enrich instead (a re-enrich, ADR 0044); the rest come back untouched."""
     out = list(chunks)
     # the title is found among ALL chunks (an unchanged title chunk is not re-enriched, but it still
     # names the scope of the chunks that are)
     ctx = replace(env.ctx, document_scope=find_doc_scope(chunks, env.ref, env.ctx))
-    todo = not_in_ledger(chunks, known)
+    todo = not_in_ledger(chunks, known) if todo is None else list(todo)
     for i in todo:
         out[i] = enrich(chunks[i], env.ref, ctx)
     ready = [

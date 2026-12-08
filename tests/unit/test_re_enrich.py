@@ -1,0 +1,126 @@
+"""Re-enrich and enrich-retry, the pure parts (ADR 0044): matching a re-reading of the stored bytes to
+the ledger, the refusals, and the retry schedule. Hashes and slots are fictitious."""
+
+from datetime import timedelta
+from uuid import uuid4
+
+import pytest
+
+from core.hashing.re_enrich import match, refusal, retry_delay
+from core.models.ingest import IncomingChunk, LiveChunk, Versions
+
+pytestmark = pytest.mark.unit
+NOW = Versions("p1", "n1")
+OTHER = Versions("p2", "n1")
+
+
+def held(slot: str, h: str, *, absent: Versions | None = None) -> LiveChunk:
+    return LiveChunk(
+        uuid4(), uuid4(), h, slot, 1, 1 if absent else 0, None,
+        absent.parser if absent else None, absent.normaliser if absent else None,
+    )  # fmt: skip
+
+
+def read(slot: str, h: str) -> IncomingChunk:
+    return IncomingChunk(h, slot, "Path", "Path", 0, "text", 1, "table_row", "carrier_published")
+
+
+def test_the_same_reading_pairs_every_live_chunk() -> None:
+    live = [held("a|1", "h1"), held("b|1", "h2")]
+    m = match(live, [], frozenset(), [read("a|1", "h1"), read("b|1", "h2")], NOW)
+    assert m is not None and [(c.slot_key, i) for c, i in m.live] == [("a|1", 0), ("b|1", 1)]
+
+
+def test_a_differing_content_is_refused_not_re_enriched() -> None:
+    """The guard that proves the parse gave the same chunks: otherwise a re-baseline comes first."""
+    assert match([held("a|1", "h1")], [], frozenset(), [read("a|1", "CHANGED")], NOW) is None
+
+
+def test_a_chunk_the_reading_does_not_hold_is_refused() -> None:
+    assert match([], [], frozenset(), [read("a|1", "h1")], NOW) is None
+
+
+def test_a_key_printed_twice_is_paired_twice() -> None:
+    """One hash, two slots (docs/02 slot_key): each copy is its own chunk."""
+    live = [held("k|1", "h"), held("k|2", "h")]
+    m = match(live, [], frozenset(), [read("k|1", "h"), read("k|2", "h")], NOW)
+    assert m is not None and sorted(c.slot_key for c, _ in m.live) == ["k|1", "k|2"]
+
+
+def test_a_chunk_already_recorded_absent_under_these_versions_is_left_alone() -> None:
+    """Waiting for its confirming crawl: not in this reading, and that is already known."""
+    live = [held("a|1", "h1"), held("gone|1", "h9", absent=NOW)]
+    m = match(live, [], frozenset(), [read("a|1", "h1")], NOW)
+    assert m is not None and [c.slot_key for c, _ in m.live] == ["a|1"]
+
+
+def test_a_chunk_absent_under_another_version_means_the_content_differs() -> None:
+    live = [held("a|1", "h1"), held("gone|1", "h9", absent=OTHER)]
+    assert match(live, [], frozenset(), [read("a|1", "h1")], NOW) is None
+
+
+def test_a_chunk_quarantined_because_enrichment_failed_is_a_retry() -> None:
+    failed = held("a|1", "h1")
+    m = match([], [failed], frozenset(), [read("a|1", "h1")], NOW)
+    assert m is not None and m.live == () and m.retry == ((failed, 0),)
+
+
+def test_a_retry_names_the_live_predecessor_it_would_replace() -> None:
+    """A replacement whose enrichment failed left its predecessor live and stale (invariant 3)."""
+    old, failed = held("a|1", "h-old"), held("a|1", "h-new")
+    m = match([old], [failed], frozenset(), [read("a|1", "h-new")], NOW)
+    assert m is not None and m.retry == ((failed, 0),) and m.displaced == {"a|1": old}
+
+
+def test_a_chunk_quarantined_for_good_is_left_as_the_crawl_left_it() -> None:
+    m = match([], [], frozenset({"h1"}), [read("a|1", "h1")], NOW)
+    assert m is not None and m.live == () and m.retry == ()
+
+
+def _refused(**kw: object) -> str | None:
+    args: dict[str, object] = {
+        "mode": "re_enrich", "status": "active", "latest_raw": "r1", "raw": "r1",
+        "last": NOW, "now": NOW,
+    } | kw  # fmt: skip
+    return refusal(**args)  # type: ignore[arg-type]
+
+
+def test_re_enrich_is_allowed_on_the_same_bytes_under_the_same_versions() -> None:
+    assert _refused() is None
+
+
+def test_re_enrich_refuses_a_halted_source() -> None:
+    assert _refused(status="halted") == "re_enrich_source_halted"
+
+
+def test_re_enrich_refuses_a_disabled_source() -> None:
+    assert _refused(status="disabled") == "re_enrich_source_disabled"
+
+
+def test_re_enrich_refuses_a_source_with_no_document() -> None:
+    assert _refused(latest_raw=None) == "re_enrich_no_document"
+
+
+def test_re_enrich_refuses_changed_bytes() -> None:
+    assert _refused(raw="r2") == "re_enrich_bytes_changed"
+
+
+def test_re_enrich_refuses_changed_versions() -> None:
+    """A new parser reads other chunks: that is a re-baseline's job, first."""
+    assert _refused(now=OTHER) == "re_enrich_versions_differ"
+
+
+def test_a_refusal_names_its_mode() -> None:
+    assert _refused(mode="enrich_retry", status="halted") == "enrich_retry_source_halted"
+
+
+BASE = timedelta(minutes=15)
+
+
+def test_retry_waits_longer_each_attempt() -> None:
+    waits = [retry_delay(n, BASE, 5) for n in (1, 2, 3)]
+    assert waits == [BASE * 2, BASE * 4, BASE * 8]
+
+
+def test_after_n_attempts_a_chunk_goes_to_review() -> None:
+    assert retry_delay(4, BASE, 5) == BASE * 16 and retry_delay(5, BASE, 5) is None

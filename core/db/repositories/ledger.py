@@ -19,13 +19,24 @@ from core.models.ingest import (
 _IDS = "CAST(:ids AS uuid[])"
 
 
+_ROW = (
+    "SELECT chunk_id, lineage_id, chunk_hash, slot_key, revision, pending_retire_count, "
+    "first_absent_at, absent_parser_version, absent_normaliser_version FROM chunk_ledger "
+)
+FAILED = "state = 'quarantined' AND quarantine_reason LIKE 'enrichment\\_%'"
+
+
 async def fetch_live_chunks(session: AsyncSession, source_id: UUID) -> list[LiveChunk]:
     rows = await session.execute(
-        text(
-            "SELECT chunk_id, lineage_id, chunk_hash, slot_key, revision, pending_retire_count, "
-            "first_absent_at, absent_parser_version, absent_normaliser_version "
-            "FROM chunk_ledger WHERE source_id = :s AND state = 'live' ORDER BY slot_key"
-        ),
+        text(_ROW + "WHERE source_id = :s AND state = 'live' ORDER BY slot_key"), {"s": source_id}
+    )
+    return [LiveChunk(*r) for r in rows]
+
+
+async def fetch_failed_enrichments(session: AsyncSession, source_id: UUID) -> list[LiveChunk]:
+    """Every chunk quarantined because enrichment failed, due or not, given up or not (ADR 0044)."""
+    rows = await session.execute(
+        text(_ROW + f"WHERE source_id = :s AND {FAILED} ORDER BY slot_key, revision"),
         {"s": source_id},
     )
     return [LiveChunk(*r) for r in rows]
@@ -69,10 +80,10 @@ async def insert_chunk(session: AsyncSession, new: NewChunk) -> None:
               authority_type, authority_rank, state, quarantine_reason, parser_version,
               normaliser_version, revision, first_seen_at, last_seen_at, page_start, effective_date,
               effective_date_is_inferred, jurisdiction_expression, jurisdiction_exclusions,
-              mode_inherited, provenance, document_kind, conditionality)
+              mode_inherited, provenance, document_kind, conditionality, enrichment_version)
             VALUES (:id, :t, :lin, :s, :d, :d, :h, :sp, :dp, :o, :slot, :txt, :tok, :kind,
               CAST(:jur AS text[]), :mode, :auth, :rank, :state, :reason, :pv, :nv, :rev, :n, :n, :page,
-              :eff, :eff_inf, :expr, CAST(:excl AS text[]), :inh, CAST(:prov AS jsonb), :dk, :cond)
+              :eff, :eff_inf, :expr, CAST(:excl AS text[]), :inh, CAST(:prov AS jsonb), :dk, :cond, :ev)
             """
         ),
         {
@@ -99,6 +110,7 @@ async def insert_chunk(session: AsyncSession, new: NewChunk) -> None:
             "nv": new.versions.normaliser,
             "rev": new.revision,
             "n": new.now,
+            "ev": new.enrichment_version,
         }
         | _enrichment_params(c),
     )

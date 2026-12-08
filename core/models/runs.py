@@ -41,8 +41,9 @@ class RunInput:
 
     source_id: UUID | None
     object_key: str
-    mode: str  # 'normal' | 'rebaseline' | 'release'
+    mode: str  # 'normal' | 'rebaseline' | 'release' | 're_enrich' | 'enrich_retry'
     release_of: UUID | None = None
+    released_mode: str | None = None  # a release run's: the mode of the halted run it releases
 
 
 @dataclass(frozen=True)

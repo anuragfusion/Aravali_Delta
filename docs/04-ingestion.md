@@ -103,6 +103,22 @@ new by `slot_key`, carries `lineage_id` and embeddings across where the
 normalised text is unchanged, and does not retire or halt. It is never the
 default and never runs implicitly on deploy.
 
+**Re-enriching** (ADR 0044) is re-baselining's sibling: the same stored bytes, the SAME parser, the
+enrichment deployed now. Every chunk records the `enrichment_version` that wrote it. The run first
+proves the reading is the ledger's, slot for slot and hash for hash (else `re_enrich_content_differs`:
+the parser moved, re-baseline first), before any model call. A chunk whose enrichment comes out the same
+is only marked current; one that changed is superseded by its next revision (same hash, same slot, same
+lineage), its vector carried, never re-embedded; one whose enrichment fails is left as it was. Unlike a
+re-baseline it keeps the 30% halt: its output is meant to differ, and a bad enrichment change can turn
+thousands of answers. A release of a re-enrich halt checks the enrichment version too. Operator only,
+named sources, never on deploy, refused on a halted or disabled source.
+
+**Enrichment retry** (ADR 0044) is the scheduled part: a chunk quarantined because enrichment failed is
+re-derived the same way and tried again after base, 2x, 4x ... and given to a person (`health =
+review` in the ops view) after the last attempt. It retires nothing live except the stale predecessor its
+own crawl meant to replace, so it is never halted. Per-run and per-tick caps stop a corpus-wide outage from
+becoming a retry storm. It runs on the GLOBAL worker only.
+
 **A halted run stores nothing** — not the new hashes, not the etag, not
 `last_changed_at`. It records `ingestion_runs.halt_reason` and
 `ingestion_runs.proposed_diff` for review, and sets

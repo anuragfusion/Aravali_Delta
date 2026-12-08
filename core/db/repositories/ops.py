@@ -11,7 +11,8 @@ from typing import Any
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-HEALTH = ("halted", "failing", "degraded", "pending", "disabled", "ok")  # problems first
+# problems first; `review`: a chunk whose enrichment kept failing waits for a person (ADR 0044)
+HEALTH = ("halted", "failing", "review", "degraded", "pending", "disabled", "ok")
 
 _SQL = """
 WITH last_run AS (
@@ -23,17 +24,18 @@ WITH last_run AS (
 ), counts AS (
   SELECT source_id, count(*) FILTER (WHERE state = 'live') AS live,
          count(*) FILTER (WHERE state = 'retired') AS retired,
-         count(*) FILTER (WHERE state = 'quarantined') AS quarantined
+         count(*) FILTER (WHERE state = 'quarantined') AS quarantined,
+         count(*) FILTER (WHERE state = 'quarantined' AND enrich_given_up_at IS NOT NULL) AS review
   FROM chunk_ledger GROUP BY source_id
 ), view AS (
   SELECT s.tenant_id, s.source_id, s.source_type, s.carrier_id,
          CASE WHEN s.tenant_id = 'GLOBAL' THEN s.url END AS url,
          s.status AS source_status, s.consecutive_failures, s.last_crawled_at, s.last_changed_at,
          CASE WHEN s.status = 'halted' THEN 'halted' WHEN lr.outcome = 'error' THEN 'failing'
-              WHEN s.status = 'degraded' THEN 'degraded' WHEN o.n > 0 THEN 'pending'
+              WHEN c.review > 0 THEN 'review' WHEN s.status = 'degraded' THEN 'degraded' WHEN o.n > 0 THEN 'pending'
               WHEN s.status = 'disabled' THEN 'disabled' ELSE 'ok' END AS health,
          coalesce(c.live, 0) AS live_chunks, coalesce(c.retired, 0) AS retired_chunks,
-         coalesce(c.quarantined, 0) AS quarantined_chunks,
+         coalesce(c.quarantined, 0) AS quarantined_chunks, coalesce(c.review, 0) AS review_chunks,
          coalesce(o.n, 0) AS open_runs, o.oldest AS oldest_open_run_at,
          lr.run_id AS last_run_id, lr.outcome AS last_run_outcome,
          lr.halt_reason AS last_halt_reason, lr.finished_at AS last_run_finished_at

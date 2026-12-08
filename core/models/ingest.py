@@ -36,6 +36,15 @@ class RebaselineRefused(Exception):  # noqa: N818 - a refusal, recorded on the r
         super().__init__(code)
 
 
+class ReEnrichRefused(Exception):  # noqa: N818 - a refusal, recorded on the run, never retried
+    """A re-enrich or retry that is not one (ADR 0044): the bytes or the versions moved, the reading is
+    not the ledger's, or the source waits for a review. `code` is recorded on the run."""
+
+    def __init__(self, code: str) -> None:
+        self.code = code
+        super().__init__(code)
+
+
 @dataclass(frozen=True)
 class LiveChunk:
     chunk_id: UUID
@@ -179,6 +188,7 @@ class IngestRequest:
     can_express_decline: bool | None = None  # computed from the legend; None is "not known"
     release_of: UUID | None = None  # the halted run this one releases; checked against the run row
     rebaseline: bool = False  # the same bytes re-read under a new version (ADR 0040)
+    enrichment_version: str | None = None  # the enrichment code that enriched `chunks` (ADR 0044)
 
 
 @dataclass(frozen=True)
@@ -217,6 +227,7 @@ class NewChunk:
     reason: str | None
     versions: Versions
     now: datetime
+    enrichment_version: str | None = None
 
 
 @dataclass(frozen=True)
@@ -227,6 +238,7 @@ class RunResult:
     versions: Versions
     halt_reason: str | None = None
     proposed_diff: dict[str, int] | None = None
+    enrichment_version: str | None = None
 
 
 @dataclass(frozen=True)
@@ -267,3 +279,22 @@ def initial_state(chunk: IncomingChunk, has_vector: bool) -> tuple[str, str | No
 def will_be_live(chunk: IncomingChunk) -> bool:
     """True if the chunk would go live once it has a vector: the ones worth embedding."""
     return initial_state(chunk, True)[0] == "live"
+
+
+@dataclass(frozen=True)
+class ReEnrichRequest:
+    """One re-enrich or retry, fully prepared: the stored bytes re-read and the chosen chunks enriched
+    (and, for a retry, embedded) BEFORE the transaction opened (ADR 0044)."""
+
+    run_id: UUID
+    source_id: UUID
+    mode: str  # 're_enrich' | 'enrich_retry'
+    raw_hash: str
+    chunks: tuple[IncomingChunk, ...]
+    versions: Versions
+    enrichment_version: str
+    now: datetime
+    lexical: Mapping[str, str] = field(default_factory=dict)  # chunk_hash -> lexical text
+    vectors: Mapping[str, VectorInput] = field(default_factory=dict)  # a retry's new vectors
+    embedding: Embedding | None = None
+    release_of: UUID | None = None

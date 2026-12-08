@@ -20,7 +20,8 @@ PATH = "/v1/admin/ops"
 ALLOWED = {
     "tenant_id", "source_id", "source_type", "carrier_id", "url", "source_status",
     "consecutive_failures", "last_crawled_at", "last_changed_at", "health",
-    "live_chunks", "retired_chunks", "quarantined_chunks", "open_runs", "oldest_open_run_at",
+    "live_chunks", "retired_chunks", "quarantined_chunks", "review_chunks", "open_runs",
+    "oldest_open_run_at",
     "last_run_id", "last_run_outcome", "last_halt_reason", "last_run_finished_at",
 }  # fmt: skip
 SECRET = "agency-private-sop-name"

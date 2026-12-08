@@ -15,7 +15,7 @@ async def fetch_halted_run(session: AsyncSession, run_id: UUID) -> HaltedRun | N
         await session.execute(
             text(
                 "SELECT r.run_id, r.tenant_id, r.queue, r.source_id, r.source_object_key,"
-                " r.parser_version, r.normaliser_version, r.proposed_diff,"
+                " r.parser_version, r.normaliser_version, r.proposed_diff, r.mode, r.enrichment_version,"
                 " (r.outcome = 'halted' AND r.mode <> 'release'"
                 "  AND (r.review_decision IS NULL OR (r.review_decision = 'approved' AND EXISTS"
                 "   (SELECT 1 FROM ingestion_runs f WHERE f.release_of = r.run_id"
@@ -37,6 +37,7 @@ async def fetch_halted_run(session: AsyncSession, run_id: UUID) -> HaltedRun | N
     return HaltedRun(
         row.run_id, row.tenant_id, row.queue, row.source_id, row.source_object_key,
         bool(row.is_decidable), row.parser_version, row.normaliser_version, row.proposed_diff or {},
+        row.mode, row.enrichment_version,
     )  # fmt: skip
 
 
