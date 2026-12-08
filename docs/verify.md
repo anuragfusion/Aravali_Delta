@@ -99,7 +99,7 @@ where the claim *will* be used.
 
 | Claim | Where | What would confirm or refute it | Depends now? |
 |---|---|---|---|
-| "All states" means the 50 states plus DC (51), never territories | `seeds/jurisdictions.py` `kind` values, `tests/unit/test_seed_data.py` | Carrier or regulator usage of "all states" and "nationwide" (see the DC/AK/HI row above) | Test only; retrieval does not exist yet |
+| "All states" means the 50 states plus DC (51), never territories | `seeds/jurisdictions.py` `kind` values, `tests/unit/test_seed_data.py` | Carrier or regulator usage of "all states" and "nationwide" (see the DC/AK/HI row above) | Expansion of "all states" (`core/enrichment/jurisdictions.py`), and since 2026-12-08 where a guide naming no states may answer, qualified (`Bundle.reach`, `core/resolution/jurisdiction.within_reach`, ADR 0033 amendment): a territory wrongly in the set would get such a guide's answer |
 | DC is a `district`, the five territories are `territory`, Canada has 10 provinces and 3 territories | `seeds/jurisdictions.py` | ISO 3166-2 and Statistics Canada (geography, low risk) | Test only |
 | There are exactly five filing regimes: prior approval, file and use, use and file, flex rating, no file | `migrations/versions/0003_reference.py` CHECK (already listed above as "complete enumeration") | NAIC or state material | Schema constraint: a sixth regime is rejected by the database, not mapped wrongly |
 | Class systems are exactly NAICS, SIC, NCCI, ISO_GL, state_wc | `0003_reference.py`, `0006_structured.py` CHECKs | Rating bureau and carrier guide usage | Schema constraint |

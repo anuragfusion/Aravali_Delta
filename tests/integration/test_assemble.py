@@ -328,3 +328,14 @@ async def test_fetch_epochs_refuses_any_engine_but_the_request_role(engines: Any
         async with tenant_session(engines[role], TenantContext(a)) as s:
             with pytest.raises(PermissionError):
                 await q.fetch_epochs(s, a, [], True)
+
+
+async def test_the_bundle_carries_where_all_states_reaches_and_never_a_territory(
+    engines: Any,
+) -> None:
+    """A guide naming no states answers, qualified, only there (docs/05; holdout Part A row 25)."""
+    car, a, _ = await two_tenants(engines)
+    await put(engines, GLOBAL, car)
+    bundle = await run(engines, a, req(car, "US-TX"))
+    assert {"US-TX", "US-DC"} <= bundle.reach
+    assert not bundle.reach & {"US-GU", "US-PR", "US-VI", "US-AS", "US-MP"}

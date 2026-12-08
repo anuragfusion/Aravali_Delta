@@ -26,6 +26,16 @@ jurisdiction was unknown. The fix is in resolution, not enrichment: enrichment w
 6. Invariant 2 intact: no chunk is returned for an unknown scope; the state filter is unchanged.
 7. "all states except ..." rows (excluded states named) stay with `carve_outs`; not used here.
 
+## Amended 2026-12-08: only where "all states" reaches
+
+Decision 1 met docs/05 ("All states does not mean all 56 rows") and answered a territory: holdout Part A
+row 25 asked for roofing, GL, in Guam, and a roofing row from a guide naming no states came back
+`writes_unconfirmed`. The guide never named Guam. Owner ruling: a guide naming no states gives a
+qualified verdict only where expansion reaches, `kind IN ('state','district')` (provinces in Canada);
+in a territory it is no answer, and its chunk is cited by the `scope_unresolved` gap. The bundle
+carries that set (`Bundle.reach`, from `Reference.universe`); an empty set answers nowhere. Texas,
+the CNA case, is unchanged. `core/resolution/jurisdiction.within_reach`, tests `test_reach.py`.
+
 ## Not decided
 
 - Whether CNA writes this guide in all states (verify.md): the system does not wait for it.

@@ -17,6 +17,7 @@ from core.models.resolve import Resolution
 from core.resolution.authority import resolve_fact
 from core.resolution.fit import underwriting_fit
 from core.resolution.gaps import covering_chunks, find_gap
+from core.resolution.jurisdiction import within_reach
 from core.resolution.multistate import resolve_multistate
 from core.resolution.placement import placement_status
 from core.resolution.sop import apply_sop
@@ -24,7 +25,8 @@ from core.resolution.sop import apply_sop
 
 # VERIFY: no producer fills Profile, Bands or paper, so fit is `not_evaluable` and paper `unknown` (docs/verify.md).
 def _one(b: Bundle, key: SubjectKey, ctx: SopContext) -> CarrierState:
-    own = [s for s in b.statements if s.carrier_id == key.carrier_id]
+    mine = [s for s in b.statements if s.carrier_id == key.carrier_id]
+    own = within_reach(mine, key.jurisdiction, b.reach)
     fact = resolve_fact(key, own)
     return CarrierState(
         key.carrier_id,

@@ -55,6 +55,17 @@ def unqualified(stmts: Sequence[Statement], key: SubjectKey) -> list[Statement]:
     ]
 
 
+def within_reach(
+    stmts: Sequence[Statement], jurisdiction: str, reach: frozenset[str]
+) -> list[Statement]:
+    """The statements that may speak for this jurisdiction. Outside the reach of "all states" (a
+    territory), a guide naming no states is dropped: it never named the territory, so it is no answer
+    there, qualified or not (docs/05). Its chunk is still cited by the gap."""
+    if jurisdiction in reach:
+        return list(stmts)
+    return [s for s in stmts if not (s.coverage == "unresolved" and not s.excluded)]
+
+
 def _excepted(
     stmts: Sequence[Statement], key: SubjectKey, values: Sequence[str]
 ) -> dict[tuple[object, ...], Statement]:
