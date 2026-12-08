@@ -95,6 +95,33 @@ class Statement:
 
 
 @dataclass(frozen=True)
+class ClassItem:
+    """One class a list names, as printed (a wrapped name joined into one)."""
+
+    label: str
+    page: int
+    box: BBox
+
+
+@dataclass(frozen=True)
+class ClassList:
+    """A page that lists classes with no marks (ADR 0041). No cell rates a class: the list page's own
+    sentence (`claim`) speaks for all of them, for every line the scope sentence on an earlier page names.
+    So there is one level for the whole list and never a decline: absence from a list says nothing."""
+
+    page: int
+    claim: str  # e.g. "Offer our total account solution to all of these business classes."
+    scope_page: int
+    scope_sentence: (
+        str  # e.g. "We offer all the following lines for all business classes listed ..."
+    )
+    lob_labels: tuple[str, ...]  # the bold lines under the scope sentence, as printed
+    condition: str | None  # the page's "vary by state" sentence, carried on every row
+    items: tuple[ClassItem, ...]
+    consumed: tuple[BBox, ...]  # the words the list accounts for, left out of prose
+
+
+@dataclass(frozen=True)
 class ParseReport:
     """What a person reads to decide whether to trust a parse (and what a test pins)."""
 

@@ -1,0 +1,69 @@
+"""A Hartford state guide through the whole job, real parser (ADR 0041). Its classes become appetite rows
+for the title's states only, `acceptable` for the three lines page 1 names, with the footer's condition.
+Skipped if the samples are absent (ops/fetch_samples.py)."""
+
+from pathlib import Path
+from typing import Any
+
+import pytest
+from sqlalchemy import text
+
+from core.config.settings import DbRole, Settings
+from core.db import plain_session
+from core.db.repositories.reference import upsert_carrier
+from core.ingest import run_ingest
+from core.models.runs import Queue
+from tests.factories import make_source
+from tests.ingest_helpers import CountingClassifier, MemStore, deps, start_run
+
+pytestmark = pytest.mark.integration
+DIR = Path("tests/fixtures/samples/hartford")
+CONDITION = "Certain coverages vary by state and may not be available to all businesses"
+
+
+async def ingest_guide(engines: Any, settings: Settings, name: str) -> Any:
+    path = DIR / name
+    if not path.exists():
+        pytest.skip(f"{name} not fetched: run `uv run python -m ops.fetch_samples`")
+    async with plain_session(engines[DbRole.SERVICE]) as s:
+        carrier = await upsert_carrier(s, "The Hartford", "US")  # the wording table's key
+        source = await make_source(s, "GLOBAL", "carrier_site", carrier)
+    store = MemStore()
+    run = await start_run(
+        engines, store, tenant="GLOBAL", queue=Queue.GLOBAL, source=source, data=path.read_bytes()
+    )
+    d = deps(engines, settings, Queue.GLOBAL, store, CountingClassifier())
+    assert (await run_ingest(d, run)).outcome == "ok"
+    return source
+
+
+async def rows(engines: Any, source: Any, where: str = "true") -> list[Any]:
+    async with plain_session(engines[DbRole.SERVICE]) as s:
+        sql = (
+            "SELECT a.lob_code, a.jurisdiction_code, a.jurisdiction_mode, a.appetite,"
+            " a.provenance->>'footnote', a.page_start FROM appetite_rows a"
+            " JOIN chunk_ledger c ON c.chunk_id = a.source_chunk_id"
+            f" WHERE c.source_id = :s AND c.state = 'live' AND {where}"
+        )
+        return list((await s.execute(text(sql), {"s": source})).all())
+
+
+async def test_electricians_in_texas_are_acceptable_for_bop_wc_and_auto(
+    engines: Any, settings: Settings
+) -> None:
+    source = await ingest_guide(engines, settings, "state_appetite_guide_ar_la_ok_tx.pdf")
+    got = await rows(
+        engines, source, "a.class_label = 'Electricians' AND a.jurisdiction_code = 'US-TX'"
+    )
+    assert sorted(r[0] for r in got) == ["AUTO", "BOP", "WC"]
+    assert {(r[2], r[3], r[4], r[5]) for r in got} == {
+        ("explicit_inclusion", "acceptable", CONDITION, 2)
+    }
+
+
+async def test_rows_are_for_the_titles_states_only_and_never_dc(
+    engines: Any, settings: Settings
+) -> None:
+    source = await ingest_guide(engines, settings, "state_appetite_guide_md_va_wv.pdf")
+    states = {r[1] for r in await rows(engines, source)}
+    assert states == {"US-MD", "US-VA", "US-WV"}  # the document never says DC

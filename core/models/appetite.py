@@ -14,6 +14,7 @@ class Cell:
     text: str
     page: int
     modifiers: tuple[str, ...] = ()
+    condition: str | None = None  # a condition the page puts on every row (a class list's footer)
 
 
 @dataclass(frozen=True)
