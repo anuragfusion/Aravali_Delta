@@ -58,7 +58,8 @@ positively replaced. The new text is evidence, not absence. Retire the old
 chunk in the same transaction that inserts the new one. **If the replacement is
 quarantined, the predecessor stays `live` and is marked `is_stale`**; a
 quarantined replacement never retires anything (`02-schema.md`, invariants 3
-and 6). This amends ADR 0006: a replacement can retire in one crawl; an absence
+and 6). The reverse holds once a later reading makes the slot's text live: a quarantined row that
+reading no longer makes is superseded by the live chunk, never deleted (ADR 0044). This amends ADR 0006: a replacement can retire in one crawl; an absence
 cannot. Waiting two crawls here means "roofing: declined"
 and "roofing: target" are both live at the same path at the same authority
 level for a full crawl cycle, and resolution has no basis to choose — it ties

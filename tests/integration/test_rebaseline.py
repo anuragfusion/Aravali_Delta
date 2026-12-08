@@ -218,3 +218,46 @@ async def test_a_rebaseline_of_a_disabled_source_is_refused(
         )
     with pytest.raises(RebaselineRefused, match="rebaseline_source_disabled"):
         await rebaseline(c, reread(base, 20))
+
+
+async def test_a_quarantined_leftover_is_superseded_by_the_live_chunk_of_its_slot(
+    engines: Any, settings: Settings
+) -> None:
+    """Dev, 2026-12-08: 25 Chubb #retry1 rows quarantined by a crawl stayed quarantined for good after
+    the s1 re-baseline made new text live at their slots: their text is in no reading any more, so no
+    retry can take them up, and the ops view's quarantined count grows with every parser change until it
+    stops being read. When a slot's live chunk is from this reading, a quarantined row at that slot that
+    this reading does not make is superseded by it (retired, `superseded_by`; nothing deleted)."""
+    c, base = await based(engines, settings, n=10)
+    bad = chunk(3, "rule 3 new", is_quarantined=True, quarantine_reason="enrichment_failed: x")
+    res, _ = await c.run([*base[:3], bad, *base[4:]], T0 + DAY, raw="v2")
+    assert (res.outcome, res.retired) == ("ok", 0)  # the predecessor stays live, stale
+    res, _ = await c.run(reread(base, 4), T0 + 2 * DAY, raw="v2", version="p2", rebaseline=True)
+    assert (res.outcome, res.inserted, res.retired) == ("ok", 4, 4)
+    left = await c.rows(
+        "SELECT q.state, q.superseded_by = l.chunk_id, q.quarantine_reason FROM chunk_ledger q"
+        " JOIN chunk_ledger l ON l.source_id = q.source_id AND l.slot_key = q.slot_key"
+        " AND l.state = 'live' WHERE q.source_id = :s AND q.chunk_hash = :h",
+        h=bad.chunk_hash,
+    )
+    assert left == [("retired", True, "enrichment_failed: x")]
+    assert await c.count("state = 'quarantined'") == 0
+    # what fetch_run_changes counts as a change: a retired row that was live (no quarantine reason)
+    assert await c.count("state = 'retired' AND quarantine_reason IS NULL") == 4
+
+
+async def test_a_quarantined_chunk_this_reading_still_makes_is_never_superseded(
+    engines: Any, settings: Settings
+) -> None:
+    """The quarantined replacement waiting for its retry is the reading's own text: it stays, and its
+    stale predecessor stays live (invariants 3 and 6)."""
+    c, base = await based(engines, settings, n=10)
+    bad = chunk(3, "rule 3 new", is_quarantined=True, quarantine_reason="enrichment_failed: x")
+    await c.run([*base[:3], bad, *base[4:]], T0 + DAY, raw="v2")
+    res, _ = await c.run([*base[:3], bad, *base[4:]], T0 + 2 * DAY, raw="v2", version="p2",
+                         rebaseline=True)  # fmt: skip
+    assert res.outcome == "ok"
+    assert await c.count("state = 'quarantined'") == 1
+    assert await c.rows(
+        "SELECT is_stale FROM chunk_ledger WHERE source_id = :s AND state = 'live' AND slot_key = 'slot-3'"
+    ) == [(True,)]

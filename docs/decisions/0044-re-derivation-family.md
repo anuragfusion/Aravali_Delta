@@ -137,6 +137,19 @@ right the day the classifier is turned back on.
   (`fetch_run_changes`), before the next source. `--allow-changes` lifts it; an enrich-retry is exempt,
   since changes are its job. The 6 above were applied because the check ran after the batch.
 
+### A quarantined leftover is superseded by its slot's live chunk (owner, 2026-12-08)
+
+A quarantined row whose text no reading makes any more, at a slot whose live chunk this reading does
+make, is superseded by that live chunk in the same write (`touch_retire_quarantined_leftovers`, in
+`_write`: crawls, uploads, releases and re-baselines alike): retired, `superseded_by` naming the live
+chunk, never deleted (invariant 5). No retry can take such a row up, and left alone every parser change
+adds a layer to the ops view's `quarantined_chunks` until a number that is never zero stops being read,
+and the day a real quarantine comes nobody sees it (as 26 pending runs sat three days unseen). A
+quarantined row the reading still makes (a replacement waiting for its retry) is never touched. Such a
+retirement is not a change to the batch runner (`fetch_run_changes` counts rows that were live). Guards:
+`test_a_quarantined_leftover_is_superseded_by_the_live_chunk_of_its_slot`,
+`test_a_quarantined_chunk_this_reading_still_makes_is_never_superseded`.
+
 The INSERT grant on `enrichment_version` is needed, not redundant: since migration 0015 the ingest
 roles hold INSERT on a column list (42 of 45 columns on 2026-12-08), not on the table, so a new
 column is not insertable until granted.

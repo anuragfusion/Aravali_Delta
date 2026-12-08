@@ -239,6 +239,9 @@ async def _write(r: _Run, delta: Delta) -> None:
         await _replace(r, old, new)
     for gone in delta.absent:
         await _absence(r, gone)
+    await ledger.touch_retire_quarantined_leftovers(
+        r.session, r.source.source_id, [c.chunk_hash for c in r.req.chunks], r.req.now
+    )
     if r.inserted or r.retired:
         epoch = await ledger.touch_corpus_epoch(
             r.session, _epoch_scope(r.source), r.source.tenant_id
