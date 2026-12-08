@@ -269,3 +269,22 @@ async def test_a_state_confirmed_verdict_says_confirmed_and_has_no_reason(env: A
     fact = line["results"][0]["fact"]
     assert (fact["jurisdiction_status"], fact["jurisdiction_reason"]) == ("confirmed", None)
     assert line["unconfirmed"] == {} and line["intersection"] == [str(w.carrier)]
+
+
+async def test_no_state_and_no_licensed_state_is_skipped_as_no_licensed_jurisdictions(
+    env: Any,
+) -> None:
+    """Dev probe, 2026-12-08: the same request answered `lines: [], gaps: []`, a silence a producer
+    cannot tell from "nothing found". The agency has no licence on record: that is what it says."""
+    j = (await post(env, body(env, jurisdictions=[]))).json()
+    res = j["resolution"]
+    assert (res["skipped"], res["lines"], res["gaps"]) == ("no_licensed_jurisdictions", [], [])
+    assert res["jurisdiction_basis"] == "tenant_licensed_set"
+
+
+async def test_no_carrier_and_no_state_with_none_licensed_is_never_no_carriers(env: Any) -> None:
+    """Discovery needs states; with none it never ran, so `no_carriers` would claim a search that never
+    happened (dev probe row 22, 2026-12-08)."""
+    b = body(env, jurisdictions=[], carrier_ids=[])
+    res = (await post(env, b)).json()["resolution"]
+    assert (res["skipped"], res["lines"], res["gaps"]) == ("no_licensed_jurisdictions", [], [])

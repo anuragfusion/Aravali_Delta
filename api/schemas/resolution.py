@@ -161,7 +161,9 @@ class TruncatedOut(BaseModel):
 
 class ResolutionOut(BaseModel):
     jurisdiction_basis: str
-    skipped: str | None  # no_class_label | no_carriers: why nothing was resolved
+    skipped: (
+        str | None
+    )  # no_class_label | no_licensed_jurisdictions | no_carriers: why nothing was resolved
     truncated: TruncatedOut | None  # carriers matched against carriers resolved; never silent
     lines: list[LineOut]
     gaps: list[GapOut]  # carrier-level: asked, nothing answered, no line to name

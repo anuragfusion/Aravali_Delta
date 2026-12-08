@@ -4,7 +4,15 @@ dropped for lack of data, nothing invented. Pure: the bundle is built by hand wi
 from dataclasses import replace
 from datetime import date
 
-from core.models.resolution import Appointment, Bundle, ChunkScope, Licence, SopContext, SopRule
+from core.models.resolution import (
+    Appointment,
+    Bundle,
+    ChunkScope,
+    Discovery,
+    Licence,
+    SopContext,
+    SopRule,
+)
 from core.resolve import resolve_all
 from tests.unit.resolution_builders import st
 
@@ -129,7 +137,8 @@ def test_another_carriers_chunk_or_an_sop_chunk_hides_nothing():
 
 
 def test_nothing_named_and_nothing_found_is_skipped_for_want_of_a_carrier():
-    res = run(bundle([]), carriers=(), lobs=())
+    # "found": discovery ran (2026-12-08: the bundle now says so; an empty list alone never did)
+    res = run(replace(bundle([]), discovery=Discovery.RAN_AND_EMPTY), carriers=(), lobs=())
     assert (res.by_lob, res.gaps, res.skipped) == ({}, (), "no_carriers")
 
 
@@ -161,3 +170,39 @@ def test_the_asked_class_matches_the_stored_one_whatever_its_case_and_spacing():
 def test_a_plain_no_evidence_gap_cites_nothing():
     (g,) = run(bundle([]), lobs=()).gaps
     assert (g.code, g.evidence) == ("no_appetite_established", ())
+
+
+def test_no_state_asked_and_none_licensed_says_no_licensed_jurisdictions_never_silence():
+    """Owner ruling 2026-12-08 (dev probe): no state in the request and an agency with no licensed
+    state resolved to no line, no result and no gap. Not a coverage gap either: that would say the
+    carrier's guide is silent, when the fault is the agency's configuration. Its own outcome."""
+    b = replace(bundle([st()], juris=()), basis="tenant_licensed_set")
+    res = run(b)
+    assert (res.by_lob, res.gaps, res.skipped) == ({}, (), "no_licensed_jurisdictions")
+
+
+def test_a_licensed_set_with_states_is_resolved_as_before():
+    b = replace(bundle([st()], juris=("US-TX",)), basis="tenant_licensed_set")
+    res = run(b)
+    assert res.skipped is None and only(res).results
+
+
+def test_no_carriers_is_said_only_when_discovery_ran_and_found_none():
+    """Owner ruling 2026-12-08, the invariant, not the order of checks: an empty carrier list is not
+    evidence that discovery looked. A bundle that never says discovery ran (the default) cannot be
+    answered `no_carriers`; one that did not run says why."""
+    ran = replace(bundle([]), discovery=Discovery.RAN_AND_EMPTY)
+    assert run(ran, carriers=(), lobs=()).skipped == "no_carriers"
+    never = replace(bundle([]), discovery=Discovery.DID_NOT_RUN, discovery_reason="no_class_label")
+    assert run(never, carriers=(), lobs=()).skipped == "no_class_label"
+    for d in (Discovery.DID_NOT_RUN, Discovery.NAMED, Discovery.RAN_AND_FOUND):
+        res = run(replace(bundle([]), discovery=d), carriers=(), lobs=())
+        assert res.skipped != "no_carriers", d
+
+
+def test_no_carrier_no_state_and_none_licensed_is_no_licensed_jurisdictions_not_no_carriers():
+    """Discovery needs states: with none asked and none licensed it never ran. Dev probe row 22 (no
+    carrier, no state) was counted a correct abstention on `no_carriers` while nothing was looked at."""
+    b = replace(bundle([], juris=()), basis="tenant_licensed_set",
+                discovery=Discovery.DID_NOT_RUN, discovery_reason="no_licensed_jurisdictions")  # fmt: skip
+    assert run(b, carriers=(), lobs=()).skipped == "no_licensed_jurisdictions"

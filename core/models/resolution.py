@@ -7,6 +7,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
+from enum import StrEnum
 from typing import Literal
 
 from core.models.appetite import Condition
@@ -263,6 +264,16 @@ class MultiState:
     basis: str  # request | tenant_licensed_set
 
 
+class Discovery(StrEnum):
+    """Where a bundle's carriers came from. `no_carriers` may be said ONLY after RAN_AND_EMPTY: an
+    empty carrier list is not evidence that discovery looked (owner ruling 2026-12-08)."""
+
+    NAMED = "named"  # the request named them; discovery was not needed
+    RAN_AND_FOUND = "ran_and_found"
+    RAN_AND_EMPTY = "ran_and_empty"
+    DID_NOT_RUN = "did_not_run"  # `discovery_reason` says why
+
+
 @dataclass(frozen=True)
 class Bundle:
     """What `core/assemble.py` hands to resolution (docs/07 input contract)."""
@@ -279,3 +290,8 @@ class Bundle:
     # Where "all states" reaches: states, the district, provinces; never a territory (docs/05). A guide
     # naming no states answers, qualified, only here. Empty: it answers nowhere (fails safe).
     reach: frozenset[str] = frozenset()
+    # The default is DID_NOT_RUN: a path that never says discovery ran can never claim it found nothing.
+    discovery: Discovery = Discovery.DID_NOT_RUN
+    discovery_reason: str | None = (
+        None  # why it did not run (no_class_label, no_licensed_jurisdictions)
+    )
