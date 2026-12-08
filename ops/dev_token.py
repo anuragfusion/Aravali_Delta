@@ -4,7 +4,7 @@
     python -m http.server -d .dev 8099                    # serves the PUBLIC keys at /jwks.json
     # then set JWT_ISSUER=https://dev.issuer.local and JWKS_URL=http://localhost:8099/jwks.json
     uv run python -m ops.dev_token agency agy_demo --create [--reviewer NAME]
-    uv run python -m ops.dev_token service | fbspl-reviewer
+    uv run python -m ops.dev_token service | fbspl-reviewer NAME
 
 Dev only. The private key never leaves `.dev/` (git-ignored) and is never read by Aravali: it only
 verifies, with the public half. Production tokens come from the real issuer.
@@ -81,8 +81,10 @@ def main() -> None:
     a.add_argument("tenant_id")
     a.add_argument("--create", action="store_true", help="also insert the tenant row")
     a.add_argument("--reviewer", metavar="NAME", help="an agency_reviewer token for NAME")
-    for name in ("service", "fbspl-reviewer"):
-        sub.add_parser(name)
+    sub.add_parser("service")
+    # The reviewer is a named person: the audit log records who approved a release, never a default
+    # and never automation (owner ruling 2026-12-08).
+    sub.add_parser("fbspl-reviewer").add_argument("name", help="the person deciding, e.g. anurag")
     p.add_argument("--hours", type=int, default=8)
     args = p.parse_args()
     if args.cmd == "keygen":
@@ -93,8 +95,10 @@ def main() -> None:
             asyncio.run(_create(args.tenant_id))
         role = "agency_reviewer" if args.reviewer else "agency_user"
         print(_mint(role, args.reviewer or "dev-user", args.tenant_id, args.hours))
+    elif args.cmd == "fbspl-reviewer":
+        print(_mint("fbspl_reviewer", args.name, None, args.hours))
     else:
-        print(_mint(args.cmd.replace("-", "_"), f"dev-{args.cmd}", None, args.hours))
+        print(_mint("service", "dev-service", None, args.hours))
 
 
 if __name__ == "__main__":
