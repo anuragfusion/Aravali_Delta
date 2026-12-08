@@ -24,7 +24,7 @@ from arq.connections import RedisSettings
 
 from core.config.settings import DbRole, get_settings
 from core.db import AsyncEngine, create_engine, plain_session
-from core.db.repositories.runs import fetch_run_outcomes
+from core.db.repositories.runs import fetch_run_changes, fetch_run_outcomes
 from core.db.repositories.sources import fetch_carrier_source_ids
 from core.ingest_trigger import start_re_enrich, start_rebaseline
 from core.models.context import GLOBAL
@@ -47,10 +47,32 @@ def parse(argv: list[str]) -> argparse.Namespace:
         help="rebaseline: a new parser on the stored bytes (ADR 0040); re_enrich: the same parser, "
         "the enrichment deployed now, on live chunks (ADR 0044); enrich_retry: failed chunks now",
     )
+    p.add_argument(
+        "--allow-changes",
+        action="store_true",
+        help="run in batches and do not stop when a run inserts or retires; by default one source "
+        "at a time, stopping at the first run that is not ok or changes anything",
+    )
     args = p.parse_args(argv)
     if bool(args.sources) == bool(args.carrier):
         p.error("name the sources: either source ids or --carrier, not both, never neither")
+    args.stop_on_change = not args.allow_changes and args.mode != "enrich_retry"  # a retry's job
+    if args.stop_on_change:
+        args.batch = 1  # stop BEFORE the next source, not after a batch (2026-12-08, Chubb retry1)
     return args
+
+
+def stop_reason(
+    outcomes: dict[UUID, tuple[str, str | None]], changes: dict[UUID, tuple[int, int]]
+) -> str | None:
+    """Why the runner stops after these runs, or None: a run not ok, or one that changed anything."""
+    for rid, (outcome, reason) in outcomes.items():
+        if outcome != "ok":
+            return f"{rid} {outcome} {reason or ''}".rstrip()
+        inserted, retired = changes.get(rid, (0, 0))
+        if inserted or retired:
+            return f"{rid} inserted {inserted}, retired {retired}"
+    return None
 
 
 async def _wait(
@@ -69,6 +91,26 @@ async def _start(engine: AsyncEngine, enqueue: Any, sid: UUID, mode: str) -> Any
     if mode == "rebaseline":
         return await start_rebaseline(engine, enqueue, sid)
     return await start_re_enrich(engine, enqueue, sid, mode)
+
+
+async def _go_on(
+    engine: AsyncEngine,
+    args: argparse.Namespace,
+    started: list[UUID],
+    outcomes: dict[UUID, tuple[str, str | None]],
+) -> bool:
+    """False, saying why, when the runner must stop before the next batch."""
+    if any(o == "pending" for o, _ in outcomes.values()):
+        print("STOPPING: a run did not finish in time")
+        return False
+    if not args.stop_on_change:
+        return True
+    async with plain_session(engine) as s:
+        changes = await fetch_run_changes(s, started)
+    if why := stop_reason(outcomes, changes):
+        print(f"STOPPING: {why}")
+        return False
+    return True
 
 
 async def run(args: argparse.Namespace) -> bool:
@@ -100,8 +142,7 @@ async def run(args: argparse.Namespace) -> bool:
             for rid, (outcome, reason) in outcomes.items():
                 print(f"  {rid} {outcome} {reason or ''}")
                 ok = ok and outcome == "ok"
-            if any(o == "pending" for o, _ in outcomes.values()):
-                print("STOPPING: a run did not finish in time")
+            if not await _go_on(engine, args, started, outcomes):
                 return False
     finally:
         await pool.aclose()

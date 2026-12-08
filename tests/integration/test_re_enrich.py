@@ -295,3 +295,21 @@ async def test_a_re_enrich_halt_is_not_approved_under_another_enrichment_version
             run_id=run, decision="approve", actor="reviewer-test", note="scope fix",
         )  # fmt: skip
     assert refused.value.code == "drift"
+
+
+async def test_fetch_run_changes_counts_what_a_run_inserted_and_retired(
+    engines: Any, settings: Settings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """What the batch runner stops on (ops/rebaseline.py): a run's own inserts and retirements."""
+    from core.db.repositories.runs import fetch_run_changes
+
+    d, source, _ = await ingested(engines, settings, read_pdf_from(monkeypatch))
+    monkeypatch.setattr(ev, "ENRICHMENT_VERSION", NEXT)
+    quiet, _ = await re_enrich(engines, d, source)
+    changing(monkeypatch, 5)
+    monkeypatch.setattr(ev, "ENRICHMENT_VERSION", NEXT + "2")
+    loud, result = await re_enrich(engines, d, source)
+    assert (result.outcome, result.inserted) == ("ok", 5)
+    async with plain_session(engines[DbRole.SERVICE]) as s:
+        got = await fetch_run_changes(s, [quiet, loud])
+    assert got == {quiet: (0, 0), loud: (5, 5)}
