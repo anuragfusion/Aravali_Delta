@@ -92,3 +92,40 @@ async def start_global_run(
         log.error("ingest_trigger.enqueue_failed", run_id=str(run_id), source_id=str(source_id))
         raise TriggerError("enqueue_failed", "the queue is unavailable") from exc
     return StartedRun(run_id, source_id)
+
+
+async def _rebaseline_run(session: AsyncSession, source_id: UUID) -> tuple[UUID, Queue]:
+    row = await fetch_source(session, source_id)
+    if row is None:
+        raise TriggerError("source_not_found", "no such source")
+    if row.status in ("halted", "disabled"):
+        raise TriggerError(f"rebaseline_source_{row.status}", f"the source is {row.status}")
+    last = await runs.fetch_last_write(session, source_id)
+    if last is None:
+        raise TriggerError("rebaseline_no_document", "the source has no document to re-read")
+    if not await fetch_try_source_lock(session, source_id) or await runs.fetch_open_run(
+        session, source_id
+    ):
+        raise TriggerError("source_busy", "source_busy: a run is already open on this source")
+    run_id, queue = uuid7(), Queue.GLOBAL if row.tenant_id == GLOBAL else Queue.TENANT
+    await runs.insert_run(
+        session, run_id=run_id, tenant_id=row.tenant_id, queue=queue, trace_id=uuid7(),
+        source_object_key=last.object_key, source_id=source_id, mode="rebaseline",
+    )  # fmt: skip
+    return run_id, queue
+
+
+async def start_rebaseline(engine: AsyncEngine, enqueue: Enqueue, source_id: UUID) -> StartedRun:
+    """An operator's explicit re-read of the bytes ALREADY stored for a source, under the versions
+    deployed now (ADR 0040). Never the default, never run on deploy. The worker refuses it if the bytes
+    or the versions turn out not to qualify."""
+    async with plain_session(engine) as session:
+        run_id, queue = await _rebaseline_run(session, source_id)
+    try:
+        await enqueue(run_id, queue)
+    except Exception as exc:
+        async with plain_session(engine) as session:
+            await runs.touch_run_error(session, run_id, "enqueue_failed")
+        log.error("rebaseline.enqueue_failed", run_id=str(run_id), source_id=str(source_id))
+        raise TriggerError("enqueue_failed", "the queue is unavailable") from exc
+    return StartedRun(run_id, source_id)

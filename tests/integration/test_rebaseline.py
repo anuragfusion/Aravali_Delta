@@ -1,0 +1,220 @@
+"""Re-baseline (docs/04, ADR 0040; invariant 3 as amended 2026-12-08): the SAME bytes read again under a
+new parser or normaliser version. The carrier changed nothing; we did. So it is exempt from the 30% halt
+and from nothing else: an absent chunk is not retired in its run (a new chunker is the least trusted
+moment to drop content), the vanish halt stays, and it is refused when the bytes changed, when the
+versions did not, or when the source waits for a review. Synthetic text only ("rule 3")."""
+
+from datetime import timedelta
+from typing import Any
+
+import pytest
+from sqlalchemy import text
+
+from core.config.settings import DbRole, Settings
+from core.db import plain_session
+from core.models.ingest import IncomingChunk, RebaselineRefused
+from tests.integration.test_ingest_delta import T0, Crawler, chunk, crawler
+
+pytestmark = pytest.mark.integration
+RAW = "the same bytes"
+DAY = timedelta(days=1)
+
+
+async def based(
+    engines: Any, settings: Settings, n: int = 30
+) -> tuple[Crawler, list[IncomingChunk]]:
+    c = await crawler(engines, settings)
+    base = [chunk(i) for i in range(n)]
+    res, _ = await c.run(base, raw=RAW)
+    assert res.outcome == "ok"
+    return c, base
+
+
+def reread(base: list[IncomingChunk], changed: int) -> list[IncomingChunk]:
+    """What a new chunker makes of the same bytes: the first `changed` chunks read differently."""
+    return [
+        chunk(i, f"rule {i} as the new chunker reads it") if i < changed else base[i]
+        for i in range(len(base))
+    ]
+
+
+async def rebaseline(c: Crawler, chunks: list[IncomingChunk], **opts: Any) -> Any:
+    opts = {"raw": RAW, "version": "p2", "rebaseline": True} | opts
+    res, _ = await c.run(chunks, opts.pop("now", T0 + DAY), **opts)
+    return res
+
+
+async def test_a_rebaseline_on_unchanged_bytes_under_a_new_chunker_does_not_halt(
+    engines: Any, settings: Settings
+) -> None:
+    c, base = await based(engines, settings)
+    res = await rebaseline(c, reread(base, 20))  # 20 of 30 replaced: a normal run halts at 30%
+    assert (res.outcome, res.inserted, res.retired) == ("ok", 20, 20)
+    assert await c.count("state = 'live'") == 30
+    (src,) = await c.rows("SELECT status FROM sources_registry WHERE source_id = :s")
+    assert src.status != "halted"
+
+
+async def test_without_the_mode_the_same_change_on_new_bytes_still_halts(
+    engines: Any, settings: Settings
+) -> None:
+    c, base = await based(engines, settings)
+    res = await rebaseline(c, reread(base, 20), raw="other bytes", rebaseline=False)
+    assert res.outcome == "halted" and "20 of 30" in (res.halt_reason or "")
+
+
+async def test_a_normal_run_on_the_same_bytes_never_reaches_the_new_chunker(
+    engines: Any, settings: Settings
+) -> None:
+    """Why the mode exists: Gate 1 sees the same bytes and stops, whatever the chunker would say."""
+    c, base = await based(engines, settings)
+    res = await rebaseline(c, reread(base, 20), rebaseline=False)
+    assert (res.outcome, res.inserted) == ("noop", 0)
+
+
+async def test_a_rebaseline_never_retires_an_absent_chunk(engines: Any, settings: Settings) -> None:
+    c, base = await based(engines, settings)
+    res = await rebaseline(c, base[:20])  # 10 chunks the new chunker no longer makes
+    assert (res.outcome, res.retired) == ("ok", 0)
+    assert await c.count("state = 'live'") == 30
+    pending = await c.rows(
+        "SELECT pending_retire_count, absent_parser_version FROM chunk_ledger "
+        "WHERE source_id = :s AND state = 'live' AND pending_retire_count > 0"
+    )
+    assert len(pending) == 10 and all((p[0], p[1]) == (1, "p2") for p in pending)
+
+
+async def test_a_later_spaced_crawl_confirms_a_rebaseline_absence(
+    engines: Any, settings: Settings
+) -> None:
+    c, base = await based(engines, settings)
+    await rebaseline(c, base[:20])
+    later = T0 + DAY + timedelta(seconds=settings.crawl_interval_seconds + 60)
+    res, _ = await c.run(base[:20], later, raw=RAW, version="p2")  # a normal crawl: Gate 1
+    assert (res.outcome, res.retired) == ("noop", 10)
+    assert await c.count("state = 'live'") == 20 and await c.count() == 30  # retired, not deleted
+
+
+async def test_a_replaced_slot_carries_lineage_and_is_superseded(
+    engines: Any, settings: Settings
+) -> None:
+    c, base = await based(engines, settings)
+    await rebaseline(c, reread(base, 20))
+    old, new = await c.rows(
+        "SELECT chunk_id, state, revision, lineage_id, superseded_by FROM chunk_ledger "
+        "WHERE source_id = :s AND slot_key = 'slot-0' ORDER BY revision"
+    )
+    assert (old.state, new.state, old.revision, new.revision) == ("retired", "live", 1, 2)
+    assert old.lineage_id == new.lineage_id and old.superseded_by == new.chunk_id
+
+
+async def test_an_unchanged_chunk_keeps_its_id_and_vector(engines: Any, settings: Settings) -> None:
+    c, base = await based(engines, settings)
+    sql = "SELECT chunk_id FROM chunk_ledger WHERE source_id = :s AND slot_key = 'slot-25'"
+    ((before,),) = await c.rows(sql)
+    await rebaseline(c, reread(base, 20))
+    ((after,),) = await c.rows(sql)
+    vectors = await c.rows("SELECT count(*) FROM vector_store WHERE chunk_id = :c", c=before)
+    assert after == before and vectors[0][0] == 1
+
+
+async def test_a_rebaseline_reuses_the_document_and_updates_can_express_decline(
+    engines: Any, settings: Settings
+) -> None:
+    c, base = await based(engines, settings)
+    ((first,),) = await c.rows("SELECT document_id FROM documents WHERE source_id = :s")
+    await rebaseline(c, reread(base, 20), can_express_decline=False)
+    docs = await c.rows(
+        "SELECT document_id, superseded_by, can_express_decline FROM documents WHERE source_id = :s"
+    )
+    assert [(d.document_id, d.superseded_by, d.can_express_decline) for d in docs] == [
+        (first, None, False)
+    ]
+    elsewhere = await c.rows(
+        "SELECT count(*) FROM chunk_ledger WHERE source_id = :s AND state = 'live'"
+        " AND last_seen_document_id <> :d",
+        d=first,
+    )
+    assert elsewhere[0][0] == 0
+
+
+async def test_a_quarantined_replacement_in_a_rebaseline_never_retires_its_predecessor(
+    engines: Any, settings: Settings
+) -> None:
+    c, base = await based(engines, settings, n=10)
+    bad = chunk(3, "rule 3 new", is_quarantined=True, quarantine_reason="enrichment_failed")
+    res = await rebaseline(c, [*base[:3], bad, *base[4:]])
+    assert res.retired == 0
+    live = await c.rows(
+        "SELECT is_stale FROM chunk_ledger WHERE source_id = :s AND state = 'live' AND slot_key = 'slot-3'"
+    )
+    assert live == [(True,)]
+
+
+async def test_a_rebaseline_whose_bytes_changed_is_refused_and_stores_nothing(
+    engines: Any, settings: Settings
+) -> None:
+    c, base = await based(engines, settings)
+    with pytest.raises(RebaselineRefused, match="rebaseline_bytes_changed"):
+        await rebaseline(c, reread(base, 20), raw="other bytes")
+    assert await c.count() == 30
+    assert (await c.rows("SELECT count(*) FROM documents WHERE source_id = :s"))[0][0] == 1
+
+
+async def test_a_rebaseline_under_the_same_versions_is_refused(
+    engines: Any, settings: Settings
+) -> None:
+    c, base = await based(engines, settings)
+    with pytest.raises(RebaselineRefused, match="rebaseline_same_versions"):
+        await rebaseline(c, reread(base, 20), version="p1")
+    assert await c.count() == 30
+
+
+async def test_a_noop_crawl_under_the_new_version_does_not_block_the_rebaseline(
+    engines: Any, settings: Settings
+) -> None:
+    """After a deploy the first crawl hits Gate 1 and records the new version while writing nothing.
+    The versions compared are those of the last run that WROTE chunks."""
+    c, base = await based(engines, settings)
+    await rebaseline(c, base, rebaseline=False, now=T0 + timedelta(hours=1))  # noop under p2
+    res = await rebaseline(c, reread(base, 20))
+    assert res.outcome == "ok"
+
+
+async def test_a_rebaseline_of_a_halted_source_is_refused(engines: Any, settings: Settings) -> None:
+    c, base = await based(engines, settings)
+    await rebaseline(c, reread(base, 20), raw="other bytes", rebaseline=False)  # halts
+    with pytest.raises(RebaselineRefused, match="rebaseline_source_halted"):
+        await rebaseline(c, reread(base, 20), now=T0 + 2 * DAY)
+
+
+async def test_a_rebaseline_of_a_source_with_no_document_is_refused(
+    engines: Any, settings: Settings
+) -> None:
+    c = await crawler(engines, settings)
+    with pytest.raises(RebaselineRefused, match="rebaseline_no_document"):
+        await rebaseline(c, [chunk(i) for i in range(3)])
+
+
+async def test_a_rebaseline_that_recognises_no_old_chunk_still_halts(
+    engines: Any, settings: Settings
+) -> None:
+    """The vanish halt stays: a chunker whose output matches nothing at all is a bug."""
+    c, _ = await based(engines, settings)
+    res = await rebaseline(c, [chunk(100 + i) for i in range(5)])
+    assert res.outcome == "halted" and "every one of 30" in (res.halt_reason or "")
+    assert await c.count() == 30
+
+
+async def test_a_rebaseline_of_a_disabled_source_is_refused(
+    engines: Any, settings: Settings
+) -> None:
+    """A disabled source serves nothing; re-reading it would bring its chunks back live."""
+    c, base = await based(engines, settings)
+    async with plain_session(engines[DbRole.SERVICE]) as s:
+        await s.execute(
+            text("UPDATE sources_registry SET status = 'disabled' WHERE source_id = :s"),
+            {"s": c.source},
+        )
+    with pytest.raises(RebaselineRefused, match="rebaseline_source_disabled"):
+        await rebaseline(c, reread(base, 20))

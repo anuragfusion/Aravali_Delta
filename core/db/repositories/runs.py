@@ -1,17 +1,18 @@
 import json
+from typing import NamedTuple
 from uuid import UUID
 
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from core.models.ingest import RunResult
+from core.models.ingest import RunResult, Versions
 from core.models.runs import Queue, RunInput, RunScope
 
 _INSERT = text(
     """
     INSERT INTO ingestion_runs (run_id, tenant_id, queue, trace_id, source_id, source_object_key,
-      outcome, created_at)
-    VALUES (:run_id, :tenant_id, :queue, :trace_id, :source_id, :key, 'pending', now())
+      outcome, created_at, mode)
+    VALUES (:run_id, :tenant_id, :queue, :trace_id, :source_id, :key, 'pending', now(), :mode)
     """
 )
 # SECURITY DEFINER function (migration 0011): a worker must read its scope BEFORE it can set a
@@ -31,10 +32,12 @@ async def insert_run(  # noqa: PLR0913 - one row, every column required by name
     trace_id: UUID,
     source_object_key: str,
     source_id: UUID | None = None,
+    mode: str = "normal",
 ) -> None:
     await session.execute(
         _INSERT,
         {
+            "mode": mode,
             "run_id": run_id,
             "tenant_id": tenant_id,
             "queue": queue.value,
@@ -118,3 +121,36 @@ async def fetch_open_run(session: AsyncSession, source_id: UUID) -> UUID | None:
         {"s": source_id},
     )
     return None if found is None else UUID(str(found))
+
+
+class LastWrite(NamedTuple):
+    """The last run that WROTE chunks for a source: its bytes and the versions that read them."""
+
+    object_key: str
+    versions: Versions
+
+
+async def fetch_last_write(session: AsyncSession, source_id: UUID) -> LastWrite | None:
+    """Only an `ok` run wrote chunks. A `noop` after a deploy records the new version while writing
+    nothing, so it never counts as "already read under this version" (ADR 0040)."""
+    row = (
+        await session.execute(
+            text(
+                "SELECT source_object_key, parser_version, normaliser_version FROM ingestion_runs "
+                "WHERE source_id = :s AND outcome = 'ok' ORDER BY finished_at DESC, run_id DESC LIMIT 1"
+            ),
+            {"s": source_id},
+        )
+    ).first()
+    return None if row is None else LastWrite(row[0], Versions(row[1], row[2]))
+
+
+async def fetch_run_outcomes(
+    session: AsyncSession, run_ids: list[UUID]
+) -> dict[UUID, tuple[str, str | None]]:
+    """Outcome and reason per run; `pending` means not finished."""
+    rows = await session.execute(
+        text("SELECT run_id, outcome, halt_reason FROM ingestion_runs WHERE run_id = ANY(:r)"),
+        {"r": run_ids},
+    )
+    return {r[0]: (r[1], r[2]) for r in rows}

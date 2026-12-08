@@ -85,3 +85,18 @@ async def upsert_source(
         {"i": source_id, "t": tenant_id, "u": url, "ty": source_type, "c": carrier_id},
     )
     return source_id, True
+
+
+async def fetch_carrier_source_ids(
+    session: AsyncSession, tenant_id: str, carrier_name: str, url_contains: str = ""
+) -> list[UUID]:
+    """A carrier's sources that still serve (not disabled), oldest first: what an operator names."""
+    rows = await session.execute(
+        text(
+            "SELECT s.source_id FROM sources_registry s JOIN carriers k USING (carrier_id) "
+            "WHERE s.tenant_id = :t AND k.name = :n AND s.status <> 'disabled' "
+            "AND coalesce(s.url, '') LIKE '%' || :u || '%' ORDER BY s.source_id"
+        ),
+        {"t": tenant_id, "n": carrier_name, "u": url_contains},
+    )
+    return [r[0] for r in rows]
