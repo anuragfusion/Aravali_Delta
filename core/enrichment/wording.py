@@ -40,6 +40,11 @@ LEVELS: dict[str, dict[str, tuple[str, float]]] = {
         # another company's paper (Northfield E&S), not Travelers' own: it needs its own program
         "wholesalers and distributors northfield excess & surplus": ("unknown", 0.5),
     },
+    # A class list, not a legend (ADR 0041): the list page's one sentence speaks for every class on it.
+    # One list, no gradation, so `acceptable`, not `target` (owner ruling 2026-12-08, from the pages).
+    "the hartford": {
+        "offer our total account solution to all of these business classes.": ("acceptable", 0.9),
+    },
 }
 UNKNOWN_CONFIDENCE = 0.9  # an `unknown` level is a statement that nothing is established
 BOTH_MARKS = "both marks are shown"  # a cell marked twice: the guide resolves neither
@@ -68,6 +73,11 @@ LOBS: dict[str, tuple[str, ...]] = {
     "fiduciary liability": ("FIDUCIARY",),
     "directors & officers": ("DO",),
     "crime": ("CRIME",),
+    # The Hartford's page 1, under "We offer all the following lines for all business classes listed on
+    # the next page" (owner ruling 2026-12-08). "(BOP)" is dropped by column_key.
+    "business owner's policy": ("BOP",),
+    "workers' compensation": ("WC",),
+    "business auto": ("AUTO",),
 }
 E_AND_O_MODIFIER = "Indicates E&O"  # the "+" on Chubb's Cyber column: that class also has E&O
 

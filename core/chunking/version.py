@@ -9,7 +9,7 @@ from core.hashing.normalise import NORMALISER_VERSION
 from core.models.blocks import ParsedDocument
 from core.models.ingest import Versions
 
-CHUNKER_VERSION = "c1"
+CHUNKER_VERSION = "c2"  # c2: class lists become one row per class (ADR 0041)
 
 
 def versions_for(doc: ParsedDocument) -> Versions:

@@ -5,13 +5,14 @@ from collections.abc import Mapping
 from dataclasses import dataclass, replace
 
 from core.chunking.checks import check_matrix, page_findings, summarise
+from core.chunking.class_list import read_class_list
 from core.chunking.legend import find_marks_and_legend, legend_for
 from core.chunking.marks import glyph_marks, group_marks, symbol_marks
 from core.chunking.matrix import build_matrix
 from core.chunking.render import PageImage, verify_render
 from core.chunking.statements import linearise
 from core.models.blocks import Page, ParsedDocument
-from core.models.tables import Finding, Legend, Mark, Matrix, ParseReport, Statement
+from core.models.tables import ClassList, Finding, Legend, Mark, Matrix, ParseReport, Statement
 
 
 @dataclass(frozen=True)
@@ -27,6 +28,7 @@ class Analysis:
     matrices: tuple[Matrix, ...]
     statements: tuple[tuple[Matrix, tuple[Statement, ...]], ...]
     report: ParseReport
+    class_list: ClassList | None = None  # a list with no marks (ADR 0041)
 
 
 BOILERPLATE_SHARE = 0.4  # text on at least this share of pages (and 3+) is page furniture
@@ -157,7 +159,10 @@ def analyse(doc: ParsedDocument, images: Mapping[int, PageImage] | None = None) 
         for m, b in zip(matrices, built, strict=True)
     ]
     stmts = tuple((m, tuple(linearise(m))) for m in matrices)
+    classes, found = read_class_list(doc)
+    extra += found
     count = sum(len(x) for _, x in stmts)
+    count += len(classes.items) * len(classes.lob_labels) if classes else 0
     if count == 0 and any(len(p.words) >= 5 for p in doc.pages):
         extra.append(
             Finding(
@@ -168,5 +173,8 @@ def analyse(doc: ParsedDocument, images: Mapping[int, PageImage] | None = None) 
             )
         )
     return Analysis(
-        tuple(matrices), stmts, summarise(len(doc.pages), matrices, coverages, count, extra)
+        tuple(matrices),
+        stmts,
+        summarise(len(doc.pages), matrices, coverages, count, extra),
+        classes,
     )

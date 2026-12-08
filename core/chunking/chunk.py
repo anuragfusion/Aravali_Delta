@@ -18,7 +18,7 @@ from core.hashing.normalise import normalise
 from core.models.appetite import Cell
 from core.models.blocks import BBox, Page, ParsedDocument, Word
 from core.models.ingest import IncomingChunk
-from core.models.tables import Matrix, Statement
+from core.models.tables import ClassList, Matrix, Statement
 
 _SLUG = re.compile(r"[^a-z0-9]+")
 _CONTINUED = re.compile(r"\s*\((continued|cont\.?)\)\s*$", re.I)
@@ -177,9 +177,12 @@ def prose_chunks(
 
 def _boxes(a: Analysis, page_no: int) -> list[BBox]:
     """Where tables and their legends sit: text inside is accounted for by them, not by prose."""
-    return [m.box for m in a.matrices if m.page == page_no] + [
-        b for m in a.matrices if m.page == page_no and m.legend for b in m.legend.text_boxes
-    ]
+    listed = list(a.class_list.consumed) if a.class_list and a.class_list.page == page_no else []
+    return (
+        [m.box for m in a.matrices if m.page == page_no]
+        + [b for m in a.matrices if m.page == page_no and m.legend for b in m.legend.text_boxes]
+        + listed
+    )
 
 
 # VERIFY: every line repeated on 40%+ of pages is kept once as one chunk, however much is furniture (docs/verify.md)
@@ -219,6 +222,24 @@ def _flush(
     return out
 
 
+def class_list_chunks(cl: ClassList, cfg: ChunkConfig, seen: Counter[str]) -> list[IncomingChunk]:
+    """One row chunk per class, one cell per line the scope sentence names (ADR 0041). The condition
+    rides on the cells, never in the text: "vary by state" in the text would read as a state hedge."""
+    out = []
+    for item in cl.items:
+        path = f"Class list > key:{_slug(item.label)}"
+        seen[path] += 1
+        lines = [f"{item.label} | {lob}: {cl.claim}" for lob in cl.lob_labels]
+        where = (path, f"{path}|{seen[path]}", f"Class list > p{cl.page}: {item.label}")
+        row = _chunk(where, "\n".join(lines), "table_row", cfg)
+        cells = tuple(
+            Cell(item.label, lob, cl.claim, line, cl.page, (), cl.condition)
+            for lob, line in zip(cl.lob_labels, lines, strict=True)
+        )
+        out.append(replace(row, cells=cells, page_start=cl.page))
+    return out
+
+
 def chunk_document(
     doc: ParsedDocument, a: Analysis, cfg: ChunkConfig, boilerplate: frozenset[str] = frozenset()
 ) -> list[IncomingChunk]:
@@ -226,4 +247,6 @@ def chunk_document(
     chunks: list[IncomingChunk] = []
     for m, stmts in a.statements:
         chunks += table_chunks(m, stmts, cfg, seen)
+    if a.class_list is not None:
+        chunks += class_list_chunks(a.class_list, cfg, seen)
     return chunks + prose_chunks(doc, a, cfg, boilerplate, seen)
