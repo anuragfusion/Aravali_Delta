@@ -515,6 +515,8 @@ carrier flyer, and each part lands with the right authority.
 | Email connector | No Graph or mailbox consent | Consent exists |
 | Bedrock Knowledge Bases | No chunk-level delta hashing | Never, for the ledger |
 | Ontology graph | Needs real extracted concepts | After Phase D |
+| ADR 0028 extraction schema, the unbuilt part (ADR 0047): `size_bands` kinds, `size_segment`, `completeness_note`, `meaning_text`, conditionality kinds, document `lob_scope` | Answer is less complete, not wrong; each is a column or a field plus a reader | **Review date: after Wave 2 ships**, then built or removed from the spec, nothing else (ADR 0047) |
+| Row-level `review_reasons` (ADR 0047 bucket 3) | Not a backlog item: it is the place "I do not know" goes. Fix before the above | Next, needs a plan |
 | Canada content | Carry the column, not the content | Launch decision |
 | Book-of-business analytics | Different problem, different tool | After Phase G |
 
