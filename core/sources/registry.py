@@ -8,9 +8,9 @@ code reads them).
 
 import re
 from collections import Counter
-from collections.abc import Iterable, Mapping
+from collections.abc import Collection, Iterable, Mapping
 from dataclasses import dataclass
-from datetime import timedelta
+from datetime import date, timedelta
 
 # VERIFY: display only. Placement must not read `market` until surplus-lines rules in
 # jurisdiction_line_rules are verified (docs/verify.md).
@@ -18,6 +18,7 @@ MARKETS = {"admitted": "admitted", "e&s": "surplus_lines"}
 FORMATS = frozenset({"pdf", "html"})
 FREQUENCIES = {"weekly": timedelta(days=7)}
 PARKED = "parked"
+DECLARABLE = "prose"  # the only shape a person may declare (ADR 0048); the rest are detected
 
 
 class SourceListError(ValueError):
@@ -38,6 +39,10 @@ class SourceSpec:
     jurisdictions_hint: tuple[str, ...] | None
     source_note: str | None
     is_parked: bool
+    expected_shape: str | None = None  # a person's declaration, with who, what and when (ADR 0048)
+    expected_shape_note: str | None = None
+    expected_shape_by: str | None = None
+    expected_shape_at: date | None = None
 
 
 def _blank(v: str | None) -> str | None:
@@ -59,7 +64,33 @@ def normalise_market(raw: str | None) -> tuple[str, ...] | None:
     return tuple(sorted(out))
 
 
-def _spec(row: Mapping[str, str]) -> SourceSpec:
+def _declaration(
+    row: Mapping[str, str], url: str, declarers: Collection[str]
+) -> tuple[str | None, str | None, str | None, date | None]:
+    """Only 'prose', and then a note, a person and a date, all three. Only a named person declares
+    (settings), never a model: with no list given, nobody does."""
+    shape, note = _blank(row.get("expected_shape")), _blank(row.get("shape_note"))
+    by, when = _blank(row.get("shape_by")), _blank(row.get("shape_date"))
+    if shape is None:
+        if note or by or when:
+            raise SourceListError(f"{url}: shape_note/shape_by/shape_date but no expected_shape")
+        return None, None, None, None
+    if shape != DECLARABLE:
+        raise SourceListError(f"{url}: only {DECLARABLE!r} can be declared, not {shape!r}")
+    for name, value in (("shape_note", note), ("shape_by", by), ("shape_date", when)):
+        if value is None:
+            raise SourceListError(f"{url}: a declared shape needs {name} (who looked, what, when)")
+    assert note and by and when
+    if by not in declarers:
+        raise SourceListError(f"{url}: shape_by must be a person who may declare, not {by!r}")
+    try:
+        day = date.fromisoformat(when)
+    except ValueError:
+        raise SourceListError(f"{url}: shape_date {when!r} is not YYYY-MM-DD") from None
+    return shape, note, by, day
+
+
+def _spec(row: Mapping[str, str], declarers: Collection[str]) -> SourceSpec:
     url = (row.get("url") or "").strip().split("#", 1)[0]
     fmt, freq = (row.get("source_type") or "").strip(), (row.get("crawl_frequency") or "").strip()
     status = _blank(row.get("status"))
@@ -71,6 +102,7 @@ def _spec(row: Mapping[str, str]) -> SourceSpec:
     if carrier is None and status != PARKED:
         raise SourceListError(f"{url}: no carrier and not parked")
     jur = [j.strip() for j in (row.get("jurisdictions") or "").split(";") if j.strip()]
+    shape, shape_note, shape_by, shape_at = _declaration(row, url, declarers)
     return SourceSpec(
         url=url,
         carrier=carrier,
@@ -84,11 +116,17 @@ def _spec(row: Mapping[str, str]) -> SourceSpec:
         jurisdictions_hint=tuple(jur) or None,
         source_note=_blank(row.get("notes")),
         is_parked=status == PARKED,
+        expected_shape=shape,
+        expected_shape_note=shape_note,
+        expected_shape_by=shape_by,
+        expected_shape_at=shape_at,
     )
 
 
-def parse_sources(rows: Iterable[Mapping[str, str]]) -> list[SourceSpec]:
-    specs = [_spec(r) for r in rows]
+def parse_sources(
+    rows: Iterable[Mapping[str, str]], declarers: Collection[str] = ()
+) -> list[SourceSpec]:
+    specs = [_spec(r, declarers) for r in rows]
     twice = sorted(u for u, n in Counter(s.url for s in specs).items() if n > 1)
     if twice:
         raise SourceListError(f"the same URL twice (fragment ignored): {twice}")

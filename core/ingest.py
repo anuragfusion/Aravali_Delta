@@ -22,6 +22,7 @@ import structlog
 from core.chunking.chunk import ChunkConfig, chunk_document
 from core.chunking.document import boilerplate
 from core.chunking.pipeline import read_pdf
+from core.chunking.shape import detect_shapes
 from core.chunking.version import versions_for
 from core.config.settings import Settings
 from core.db import AsyncEngine, plain_session
@@ -54,6 +55,7 @@ from core.models.ingest import (
 )
 from core.models.reference import Reference
 from core.models.runs import Queue, RunInput, RunScope, ScopeError, check_run_scope
+from core.models.shape import PageShape
 from core.observability.trace import bind_trace
 from core.storage.ports import ObjectStore
 
@@ -137,6 +139,7 @@ class Prepared:
     chunks: list[IncomingChunk]
     vectors: dict[str, VectorInput]
     can_express_decline: bool | None = None
+    shapes: tuple[PageShape, ...] = ()
 
 
 def _since(t: float) -> float:
@@ -186,7 +189,16 @@ async def _prepare(deps: IngestDeps, data: bytes, inputs: Inputs) -> Prepared:
     )
     log.info("ingest.stage", stage="embed", state="done", vectors=len(vectors), s=_since(t))
     decline = can_express_decline(legend_entries(analysis.matrices, inputs.carrier_name))
-    return Prepared(doc, enriched, vectors, decline)
+    return Prepared(doc, enriched, vectors, decline, _shapes(doc, analysis))
+
+
+def _shapes(doc: Any, analysis: Any) -> tuple[PageShape, ...]:
+    cl = analysis.class_list
+    return detect_shapes(
+        [p.number for p in doc.pages],
+        frozenset(m.page for m in analysis.matrices),
+        cl.page if cl is not None else None,
+    )
 
 
 def _request(
@@ -209,6 +221,7 @@ def _request(
         release_of=inputs.given.release_of,
         rebaseline=inputs.given.mode == "rebaseline",
         enrichment_version=enrichment_version.ENRICHMENT_VERSION,
+        shapes=prepared.shapes,
     )
 
 

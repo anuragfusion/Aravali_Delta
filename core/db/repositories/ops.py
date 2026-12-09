@@ -15,7 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 # problems first; `review`: a chunk whose enrichment kept failing waits for a person (ADR 0044)
 # blocked, unsupported_format, parked: gaps in coverage, each counted apart (owner ruling 2026-12-08)
 HEALTH = (
-    "halted", "failing", "review", "degraded", "blocked", "pending",
+    "halted", "failing", "review", "no_rows", "rows_dropped", "degraded", "blocked", "pending",
     "unsupported_format", "parked", "no_document", "disabled", "ok",
 )  # fmt: skip
 
@@ -32,13 +32,29 @@ WITH last_run AS (
          count(*) FILTER (WHERE state = 'quarantined') AS quarantined,
          count(*) FILTER (WHERE state = 'quarantined' AND enrich_given_up_at IS NOT NULL) AS review
   FROM chunk_ledger GROUP BY source_id
+), live_rows AS (
+  SELECT c.source_id, count(*) AS n FROM appetite_rows a
+  JOIN chunk_ledger c ON c.chunk_id = a.source_chunk_id
+  WHERE c.state = 'live' AND a.state = 'live' GROUP BY c.source_id
+), doc AS (  -- the latest document of a source and the one it superseded (ADR 0048)
+  SELECT d.source_id, d.row_count AS now_rows, p.row_count AS prev_rows
+  FROM documents d LEFT JOIN documents p ON p.superseded_by = d.document_id
+  WHERE d.superseded_by IS NULL
 ), view AS (
   SELECT s.tenant_id, s.source_id, s.source_type, s.carrier_id,
          CASE WHEN s.tenant_id = 'GLOBAL' THEN s.url END AS url,
          s.status AS source_status, s.consecutive_failures, s.last_crawled_at, s.last_changed_at,
          CASE WHEN s.status = 'disabled' THEN 'disabled'  -- an operator's decision outranks any run
               WHEN s.status = 'halted' THEN 'halted' WHEN lr.outcome = 'error' THEN 'failing'
-              WHEN c.review > 0 THEN 'review' WHEN s.status = 'degraded' THEN 'degraded'
+              WHEN c.review > 0 THEN 'review'
+              -- a GLOBAL source with a live document and no rows, and nobody said it is prose: the
+              -- first-day case a delta alarm cannot see. A person's declaration is the one way out.
+              WHEN s.tenant_id = 'GLOBAL' AND dc.source_id IS NOT NULL AND coalesce(lr2.n, 0) = 0
+                   AND s.expected_shape IS NULL THEN 'no_rows'
+              -- NULL is never zero (invariant 17): a document with no recorded count is not compared
+              WHEN s.tenant_id = 'GLOBAL' AND dc.prev_rows > 0
+                   AND dc.now_rows < dc.prev_rows * CAST(:ratio AS float) THEN 'rows_dropped'
+              WHEN s.status = 'degraded' THEN 'degraded'
               WHEN s.status = 'blocked' THEN 'blocked' WHEN o.n > 0 THEN 'pending'
               WHEN s.status = 'parked' THEN 'parked'
               WHEN s.expected_format = 'html' THEN 'unsupported_format'
@@ -56,6 +72,8 @@ WITH last_run AS (
   LEFT JOIN last_run lr ON lr.source_id = s.source_id
   LEFT JOIN open_run o ON o.source_id = s.source_id
   LEFT JOIN counts c ON c.source_id = s.source_id
+  LEFT JOIN live_rows lr2 ON lr2.source_id = s.source_id
+  LEFT JOIN doc dc ON dc.source_id = s.source_id
 )
 SELECT * FROM view WHERE CAST(:health AS text) IS NULL OR health = :health
 ORDER BY array_position(CAST(:order AS text[]), health), tenant_id, source_id
@@ -84,12 +102,57 @@ async def fetch_appetite_conflicts(session: AsyncSession, limit: int = 200) -> l
 
 
 async def fetch_ops_rows(
-    session: AsyncSession, health: str | None, limit: int, offset: int
+    session: AsyncSession, health: str | None, limit: int, offset: int, rows_fell_ratio: float
 ) -> list[dict[str, Any]]:
     """Service role only (it reads every tenant). ponytail: offset paging; a cursor if ops ever pages
     past a few thousand sources."""
     rows = await session.execute(
         text(_SQL),
-        {"health": health, "order": list(HEALTH), "limit": limit, "offset": offset},
+        {
+            "health": health,
+            "order": list(HEALTH),
+            "limit": limit,
+            "offset": offset,
+            "ratio": rows_fell_ratio,
+        },
     )
     return [dict(r._mapping) for r in rows]
+
+
+async def fetch_prose_declared_count(session: AsyncSession) -> int:
+    """Sources a person declared prose. Every escape hatch is counted (ADR 0048): the number rising is
+    a signal in itself, because 0 rows -> alarm -> "mark it prose" -> alarm gone is how a hatch becomes a cure."""
+    return int(
+        await session.scalar(
+            text(
+                "SELECT count(*) FROM sources_registry WHERE expected_shape = 'prose' AND status <> 'disabled'"
+            )
+        )
+        or 0
+    )
+
+
+_SHAPES = """
+SELECT count(*) FILTER (WHERE jsonb_path_exists(shapes, '$[*] ? (@.shape == "none")')) AS shapes_none,
+       count(*) FILTER (WHERE shapes IS NULL) AS shapes_unrecorded
+FROM documents WHERE tenant_id = 'GLOBAL' AND superseded_by IS NULL
+"""
+
+
+async def fetch_batch_signals(session: AsyncSession, rows_fell_ratio: float) -> dict[str, int]:
+    """What is printed after every ingest batch (owner ruling 2026-12-09). `no_rows` and `rows_dropped`
+    count each source once, under the health that outranks them (a halted source is `halted`).
+    ponytail: reads the whole ops view; a count query of its own if sources pass a few thousand."""
+    health = [r["health"] for r in await fetch_ops_rows(session, None, 100000, 0, rows_fell_ratio)]
+    shapes = (await session.execute(text(_SHAPES))).one()
+    quarantined = await session.scalar(
+        text("SELECT count(*) FROM chunk_ledger WHERE state = 'quarantined'")
+    )
+    return {
+        "no_rows": health.count("no_rows"),
+        "rows_dropped": health.count("rows_dropped"),
+        "shapes_none": int(shapes.shapes_none),
+        "shapes_unrecorded": int(shapes.shapes_unrecorded),
+        "quarantined": int(quarantined or 0),
+        "prose_declared": await fetch_prose_declared_count(session),
+    }
