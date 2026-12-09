@@ -57,3 +57,11 @@ the last version") cannot see it either: there was no last version. The failure 
 - The re-enrich path (ADR 0044) does not run the rows guard: it compares chunks at the same slots and
   rewrites rows, and a re-enrich that lost every row is not caught. Recorded in `docs/verify.md`.
 - A second count beside the 30% halt (verdict changes) is still not built.
+
+## Addendum 2026-12-09: the guard also sits on the re-enrich path
+
+A re-enrich (`apply_re_enrich._rows_guard`) counts the live rows now, takes away the rows of the chunks it
+would replace and adds the drafts of their replacements (a quarantined replacement retires nothing, so it
+counts for nothing). Rows before and none after HALTS `rows_vanished`; a release does not lift it. Tests:
+`tests/integration/test_rows_guard_re_enrich.py`. The batch signals gain `retry_orphans`: enrichment-failed
+chunks on a disabled or halted source, which the retry cron skips for ever (65 on 2026-12-09).

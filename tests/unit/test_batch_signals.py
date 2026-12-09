@@ -12,7 +12,8 @@ ZERO = dict.fromkeys(SIGNALS, 0)
 
 def test_the_signals_are_the_ones_the_owner_named() -> None:
     assert SIGNALS == (
-        "no_rows", "rows_dropped", "shapes_none", "shapes_unrecorded", "quarantined", "prose_declared",
+        "no_rows", "rows_dropped", "shapes_none", "shapes_unrecorded", "quarantined", "retry_orphans",
+        "prose_declared",
     )  # fmt: skip
 
 

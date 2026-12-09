@@ -41,3 +41,29 @@ async def test_every_signal_is_present_in_the_counts(engines: Any) -> None:
     from ops.batch_signals import SIGNALS
 
     assert set(await counts(engines)) == set(SIGNALS)
+
+
+async def _fail_enrichment(s: Any, chunk: Any, source: Any, status: str) -> None:
+    await s.execute(text("UPDATE sources_registry SET status = :t WHERE source_id = :s"),
+                    {"t": status, "s": source})  # fmt: skip
+    await s.execute(
+        text(
+            "UPDATE chunk_ledger SET state = 'quarantined', "
+            "quarantine_reason = 'enrichment_failed: test' WHERE chunk_id = :c"
+        ),
+        {"c": chunk},
+    )
+
+
+async def test_a_failed_enrichment_on_a_disabled_source_is_a_retry_orphan_and_on_an_active_one_is_not(
+    engines: Any,
+) -> None:
+    """The retry cron skips a disabled source for ever (65 chunks on 2026-12-09): that wait is a gap."""
+    before = await counts(engines)
+    async with plain_session(engines[DbRole.SERVICE]) as s:
+        src_off, _, chunk_off = await make_chain(s, GLOBAL)
+        src_on, _, chunk_on = await make_chain(s, GLOBAL)
+        await _fail_enrichment(s, chunk_off, src_off, "disabled")
+        await _fail_enrichment(s, chunk_on, src_on, "active")
+    after = await counts(engines)
+    assert after["retry_orphans"] == before["retry_orphans"] + 1

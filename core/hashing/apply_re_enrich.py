@@ -24,6 +24,7 @@ from core.db.repositories import sources as src
 from core.hashing.apply import SourceBusyError
 from core.hashing.delta import check_halt
 from core.hashing.re_enrich import Matched, match, refusal, retry_delay
+from core.hashing.rows_fell import check_rows_halt
 from core.models.context import GLOBAL
 from core.models.ids import uuid7
 from core.models.ingest import (
@@ -146,6 +147,16 @@ async def _drifted(r: _Run, proposed: dict[str, int]) -> bool:
     )  # fmt: skip
 
 
+async def _rows_guard(r: _Run, changed: list[tuple[LiveChunk, IncomingChunk]]) -> None:
+    """A re-enrich that leaves a source with rows and none HALTS (ADR 0048), a release does not lift
+    it: this is the reader breaking, not a volume. A quarantined replacement retires nothing."""
+    live = [(o, n) for o, n in changed if not n.is_quarantined]
+    before = await appetite_repo.fetch_live_row_count(r.session, r.source.source_id)
+    lost = await appetite_repo.fetch_chunk_row_count(r.session, [o.chunk_id for o, _ in live])
+    check_rows_halt(before, before - lost + sum(len(n.appetite) for _, n in live),
+                    r.settings.rows_fell_ratio)  # fmt: skip
+
+
 async def _re_enrich(r: _Run, m: Matched, live_count: int) -> IngestResult:
     same, changed = await _split(r, m)
     delta = Delta(
@@ -156,6 +167,7 @@ async def _re_enrich(r: _Run, m: Matched, live_count: int) -> IngestResult:
     try:
         check_halt(delta, live_count, DeltaConfig(s.halt_fraction, s.halt_min_live_chunks,
                                                   r.req.release_of is not None))  # fmt: skip
+        await _rows_guard(r, changed)
     except HaltForReview as halt:
         await src.touch_source_halted(r.session, r.source.source_id)
         return await _finish(r, "halted", halt.reason, proposed)

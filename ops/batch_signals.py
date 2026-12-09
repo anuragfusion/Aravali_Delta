@@ -13,7 +13,8 @@ from core.db import plain_session
 from core.db.repositories.ops import fetch_batch_signals
 
 SIGNALS = (
-    "no_rows", "rows_dropped", "shapes_none", "shapes_unrecorded", "quarantined", "prose_declared",
+    "no_rows", "rows_dropped", "shapes_none", "shapes_unrecorded", "quarantined", "retry_orphans",
+    "prose_declared",
 )  # fmt: skip
 
 
