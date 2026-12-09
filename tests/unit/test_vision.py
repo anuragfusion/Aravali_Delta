@@ -12,6 +12,7 @@ from core.chunking.vision import (
     check_reading,
     norm,
     read_page,
+    reading_order_text,
 )
 from core.models.blocks import Page
 from core.models.context import CallScope
@@ -183,6 +184,14 @@ async def test_read_page_sends_the_png_through_the_gateway_as_data() -> None:
     await read_page(g, b"\x89PNG", CallScope("GLOBAL", "0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b"))  # type: ignore[arg-type]
     system, text, schema, images = g.calls[0]
     assert images == (b"\x89PNG",) and schema is PageReading and "never infer" in system
+
+
+async def test_read_page_can_add_the_parsed_text_as_data_and_still_sends_the_image() -> None:
+    g = Recorder()
+    scope = CallScope("GLOBAL", "0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b")
+    await read_page(g, b"\x89PNG", scope, page_text=reading_order_text(PAGE))  # type: ignore[arg-type]
+    _, text, _, images = g.calls[0]
+    assert images == (b"\x89PNG",) and "Row 1" in text and "may be wrong" in text
 
 
 def test_a_label_listed_as_a_column_is_dropped_and_a_key_letter_is_a_value() -> None:
