@@ -59,6 +59,16 @@ def aliases() -> list[str]:
     return [m["model_name"] for m in cfg["model_list"] if m["model_name"].startswith("bakeoff-")]
 
 
+def model_info() -> dict[str, dict[str, Any]]:
+    """Per alias facts about a provider (`text_only`, `max_output_tokens`): data in the config, not code."""
+    cfg = yaml.safe_load(Path("ops/litellm/config.yaml").read_text())
+    return {
+        m["model_name"]: m.get("model_info") or {}
+        for m in cfg["model_list"]
+        if m["model_name"].startswith("bakeoff-")
+    }
+
+
 def golden(file: str, page: int) -> set[tuple[str, str, str]]:
     doc, analysis = read_pdf((SAMPLES / file).read_bytes())
     chunks = chunk_document(doc, analysis, ChunkConfig("carrier_published"), boilerplate(doc))

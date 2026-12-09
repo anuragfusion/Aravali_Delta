@@ -5,6 +5,8 @@ Every count is a different claim and none is called "accuracy":
                      free of any key and any person. It says nothing about what the model left out.
   spacing_only       named labels that fail to verify only because of spacing or a hyphen join: kept
                      apart so a join does not hide inside the fabrication rate.
+  empty              labels that are blank: a reader that emits them is off-schema in spirit, and they
+                     stay out of the verify rate (Pixtral's 0 of 24 was 24 blanks, not 24 inventions).
   uncertain          what the model said it could not place. A model that never uses it cannot doubt.
   agreement          with the CURRENT reader's list, which is its own output and not the truth.
 A rate with nothing under it is None, never 0.0.
@@ -26,6 +28,7 @@ class PageScore:
     spacing_only: int
     uncertain: int
     verified_labels: tuple[str, ...]
+    empty: int = 0  # labels that are blank: not named, not a fabrication, not off-schema-silent
 
 
 def named_labels(reading: PageReading) -> list[str]:
@@ -41,10 +44,12 @@ def _squash(text: str) -> str:
 def score_page(reading: PageReading, page: Page) -> PageScore:
     pt = PageText.of(page)
     flat = pt.text.replace(" ", "")
-    labels = named_labels(reading)
+    everything = named_labels(reading)
+    labels = [x for x in everything if norm(x)]
     ok = [x for x in labels if pt.support(x)]
     spacing = [x for x in labels if not pt.support(x) and _squash(x) and _squash(x) in flat]
-    return PageScore(len(labels), len(ok), len(spacing), len(reading.uncertain), tuple(ok))
+    return PageScore(len(labels), len(ok), len(spacing), len(reading.uncertain), tuple(ok),
+                     len(everything) - len(labels))  # fmt: skip
 
 
 def rate(num: int, den: int) -> float | None:
