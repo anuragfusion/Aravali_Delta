@@ -147,14 +147,15 @@ async def _drifted(r: _Run, proposed: dict[str, int]) -> bool:
     )  # fmt: skip
 
 
-async def _rows_guard(r: _Run, changed: list[tuple[LiveChunk, IncomingChunk]]) -> None:
+async def _rows_guard(r: _Run, changed: list[tuple[LiveChunk, IncomingChunk]]) -> dict[str, int]:
     """A re-enrich that leaves a source with rows and none HALTS (ADR 0048), a release does not lift
     it: this is the reader breaking, not a volume. A quarantined replacement retires nothing."""
     live = [(o, n) for o, n in changed if not n.is_quarantined]
     before = await appetite_repo.fetch_live_row_count(r.session, r.source.source_id)
     lost = await appetite_repo.fetch_chunk_row_count(r.session, [o.chunk_id for o, _ in live])
-    check_rows_halt(before, before - lost + sum(len(n.appetite) for _, n in live),
-                    r.settings.rows_fell_ratio)  # fmt: skip
+    after = before - lost + sum(len(n.appetite) for _, n in live)
+    check_rows_halt(before, after, r.settings.rows_fell_ratio)
+    return {"rows_before": before, "rows_after": after}  # the ops view flags a fall (rows_dropped)
 
 
 async def _re_enrich(r: _Run, m: Matched, live_count: int) -> IngestResult:
@@ -167,7 +168,7 @@ async def _re_enrich(r: _Run, m: Matched, live_count: int) -> IngestResult:
     try:
         check_halt(delta, live_count, DeltaConfig(s.halt_fraction, s.halt_min_live_chunks,
                                                   r.req.release_of is not None))  # fmt: skip
-        await _rows_guard(r, changed)
+        rows = await _rows_guard(r, changed)
     except HaltForReview as halt:
         await src.touch_source_halted(r.session, r.source.source_id)
         return await _finish(r, "halted", halt.reason, proposed)
@@ -179,7 +180,7 @@ async def _re_enrich(r: _Run, m: Matched, live_count: int) -> IngestResult:
         await _supersede(r, old, new)
     if r.req.release_of is not None:
         await release_repo.touch_source_active(r.session, r.source.source_id)
-    return await _finish(r, "ok")
+    return await _finish(r, "ok", proposed=rows)
 
 
 async def _failed_again(r: _Run, chunk_id: UUID, attempts: int) -> None:
