@@ -11,7 +11,9 @@ import pytest
 
 import core.ingest as ingest_mod
 import core.re_enrich as re_enrich_mod
-from core.config.settings import Settings
+from core.config.settings import DbRole, Settings
+from core.db import plain_session
+from core.db.repositories.ops import fetch_ops_rows
 from core.models.appetite import AppetiteDraft
 from core.models.ingest import IncomingChunk
 from tests.g2c_release_helpers import one, read_pdf_from
@@ -103,3 +105,33 @@ async def test_a_re_enrich_of_a_source_that_never_had_rows_is_not_halted_for_hav
     changing(monkeypatch, RUN_ROWS)
     _, result = await re_enrich(engines, d, source)
     assert result.outcome == "ok"
+
+
+async def health(engines: Any, source: Any) -> str:
+    async with plain_session(engines[DbRole.SERVICE]) as s:
+        found = await fetch_ops_rows(s, None, 100000, 0, 0.5)
+    return next(r["health"] for r in found if str(r["source_id"]) == str(source))
+
+
+async def test_a_re_enrich_that_drops_rows_under_the_ratio_is_flagged_rows_dropped(
+    engines: Any, settings: Settings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Same bytes, so the carrier changed nothing: rows falling is always our code (owner 2026-12-09)."""
+    rows_on(monkeypatch, RUN_ROWS)
+    d, source, _ = await ingested(engines, settings, read_pdf_from(monkeypatch))
+    changing(monkeypatch, RUN_ROWS)
+    rows_on(monkeypatch, 2)  # 5 -> 2 is under 0.5 of 5
+    _, result = await re_enrich(engines, d, source)
+    assert result.outcome == "ok" and await live_rows(engines, source) == 2
+    assert await health(engines, source) == "rows_dropped"
+
+
+async def test_a_re_enrich_that_keeps_rows_over_the_ratio_is_not_flagged(
+    engines: Any, settings: Settings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    rows_on(monkeypatch, RUN_ROWS)
+    d, source, _ = await ingested(engines, settings, read_pdf_from(monkeypatch))
+    changing(monkeypatch, RUN_ROWS)
+    rows_on(monkeypatch, 3)
+    await re_enrich(engines, d, source)
+    assert await health(engines, source) != "rows_dropped"
