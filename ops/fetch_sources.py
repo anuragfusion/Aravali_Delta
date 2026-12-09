@@ -34,7 +34,7 @@ from core.db.repositories.crawl import (
     insert_crawl_attempt,
     touch_source_fetch_result,
 )
-from core.ingest_trigger import start_global_run
+from core.ingest_trigger import start_global_run, store_global_pdf
 from core.models.runs import GlobalRunRequest, Queue, TriggerError
 from core.sources.fetch import Bucket, Fetched, FetchLimits, Robots, after_failure, fetch_pdf
 from core.storage.s3 import S3Store
@@ -50,6 +50,8 @@ def parse(argv: list[str]) -> argparse.Namespace:
     p.add_argument("--carrier", action="append", required=True)
     p.add_argument("--has-document", action="store_true",
                    help="only sources that already have a document: a re-fetch, expected to noop")  # fmt: skip
+    p.add_argument("--no-ingest", action="store_true",
+                   help="store the bytes and open no run: ingest later with ops.ingest_stored")  # fmt: skip
     p.add_argument("--dry-run", action="store_true")
     return p.parse_args(argv)
 
@@ -60,8 +62,10 @@ def chosen(targets: list[FetchTarget], has_document: bool) -> list[FetchTarget]:
 
 class Fetcher:
     def __init__(self, settings: Settings, engine: AsyncEngine, client: httpx.AsyncClient,
-                 start: Callable[[GlobalRunRequest], Awaitable[object]]) -> None:  # fmt: skip
+                 start: Callable[[GlobalRunRequest], Awaitable[object]],
+                 keep: Callable[[UUID, bytes], Awaitable[str]] | None = None) -> None:  # fmt: skip
         self.settings, self.engine, self.client, self.start = settings, engine, client, start
+        self.keep = keep  # bytes only: store them, open no run
         self.limits = FetchLimits(settings.max_pdf_bytes, settings.fetch_timeout_seconds,
                                   settings.fetch_user_agent)  # fmt: skip
         self.robots = Robots()
@@ -97,8 +101,12 @@ class Fetcher:
 
     async def _ingest(self, t: FetchTarget, got: Fetched, now: datetime) -> str:
         assert got.body is not None
+        key: str | None = None
         try:
-            await self.start(GlobalRunRequest(pdf=got.body, source_id=t.source_id))
+            if self.keep:
+                key = await self.keep(t.source_id, got.body)
+            else:
+                await self.start(GlobalRunRequest(pdf=got.body, source_id=t.source_id))
         except TriggerError as refused:
             bucket = STRIKES_ON.get(refused.code)
             state = self._after(t, bucket) if bucket else (None, t.consecutive_failures)
@@ -107,14 +115,15 @@ class Fetcher:
         except Exception as exc:  # noqa: BLE001 - our side failed (store, queue): an attempt, no strike
             await self._record(t, f"error_{type(exc).__name__}", now, got, None)
             return f"error_{type(exc).__name__}"
-        await self._record(t, "fetched", now, got, (None, t.consecutive_failures))
-        return "fetched"
+        done = "fetched_stored" if key else "fetched"
+        await self._record(t, done, now, got, (None, t.consecutive_failures), key)
+        return done
 
-    async def _record(self, t: FetchTarget, status: str, now: datetime, got: Fetched | None,
-                      state: tuple[str | None, int] | None) -> None:  # fmt: skip
+    async def _record(self, t: FetchTarget, status: str, now: datetime, got: Fetched | None,  # noqa: PLR0913
+                      state: tuple[str | None, int] | None, key: str | None = None) -> None:  # fmt: skip
         size = len(got.body) if got and got.body else None
         async with plain_session(self.engine) as s:
-            await insert_crawl_attempt(s, t.source_id, status, now, size)
+            await insert_crawl_attempt(s, t.source_id, status, now, size, key)
             if state is not None and got is not None:
                 await touch_source_fetch_result(s, t.source_id, state[0], state[1],
                                                 robots_allowed=got.robots_allowed)  # fmt: skip
@@ -133,10 +142,13 @@ async def run(args: argparse.Namespace) -> bool:
     async def start(req: GlobalRunRequest) -> object:
         return await start_global_run(engine, store, enqueue, settings, req)
 
+    async def keep(source_id: UUID, pdf: bytes) -> str:
+        return await store_global_pdf(store, settings, source_id, pdf)
+
     tally: Counter[str] = Counter()
     try:
         async with httpx.AsyncClient() as client:
-            f = Fetcher(settings, engine, client, start)
+            f = Fetcher(settings, engine, client, start, keep if args.no_ingest else None)
             for carrier in args.carrier:
                 async with plain_session(engine) as s:
                     targets = chosen(await fetch_fetch_targets(s, carrier), args.has_document)
@@ -149,7 +161,12 @@ async def run(args: argparse.Namespace) -> bool:
         await pool.aclose()
         await engine.dispose()
     print(dict(tally))
-    return bool(tally) and set(tally) <= {"fetched", "unsupported_format", "dry_run"}
+    return bool(tally) and set(tally) <= {
+        "fetched",
+        "fetched_stored",
+        "unsupported_format",
+        "dry_run",
+    }
 
 
 async def _each(f: Fetcher, t: FetchTarget, dry: bool) -> str:
