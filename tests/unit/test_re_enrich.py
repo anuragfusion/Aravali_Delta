@@ -226,10 +226,20 @@ def test_the_batch_runner_stops_at_the_first_run_that_changes_anything() -> None
     from ops.rebaseline import stop_reason
 
     r = uuid4()
-    assert stop_reason({r: ("ok", None)}, {r: (0, 0)}) is None
-    assert stop_reason({r: ("ok", None)}, {r: (6, 6)}) == f"{r} inserted 6, retired 6"
-    assert stop_reason({r: ("ok", None)}, {r: (0, 1)}) == f"{r} inserted 0, retired 1"
-    assert stop_reason({r: ("halted", "67 of 78")}, {r: (0, 0)}) == f"{r} halted 67 of 78"
+    assert stop_reason({r: ("ok", None)}, {r: (0, 0, 0)}) is None
+    assert (
+        stop_reason({r: ("ok", None)}, {r: (6, 6, 0)}) == f"{r} inserted 6, retired 6, leftovers 0"
+    )
+    assert (
+        stop_reason({r: ("ok", None)}, {r: (0, 1, 0)}) == f"{r} inserted 0, retired 1, leftovers 0"
+    )
+    # the sweep of quarantined leftovers is a change too: 25 Chubb chunks left `quarantined` on
+    # 2026-12-09 in a run that said 0 and 0, and the batch did not stop
+    assert (
+        stop_reason({r: ("ok", None)}, {r: (0, 0, 25)})
+        == f"{r} inserted 0, retired 0, leftovers 25"
+    )
+    assert stop_reason({r: ("halted", "67 of 78")}, {r: (0, 0, 0)}) == f"{r} halted 67 of 78"
     # a finished run with no recorded counts is unknown, never zero (invariant 17's reading)
     assert stop_reason({r: ("ok", None)}, {r: None}) == f"{r} counts not recorded"
     assert stop_reason({r: ("ok", None)}, {}) == f"{r} counts not recorded"

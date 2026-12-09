@@ -312,4 +312,4 @@ async def test_fetch_run_changes_counts_what_a_run_inserted_and_retired(
     assert (result.outcome, result.inserted) == ("ok", 5)
     async with plain_session(engines[DbRole.SERVICE]) as s:
         got = await fetch_run_changes(s, [quiet, loud])
-    assert got == {quiet: (0, 0), loud: (5, 5)}
+    assert got == {quiet: (0, 0, 0), loud: (5, 5, 0)}
