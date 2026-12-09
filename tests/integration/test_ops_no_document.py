@@ -53,6 +53,16 @@ async def test_html_and_parked_keep_their_own_health_and_are_not_counted_twice(e
     assert got == {str(html): "unsupported_format", str(parked): "parked"}
 
 
+async def test_a_parked_source_with_a_document_and_no_rows_is_parked_not_no_rows(env: Any) -> None:
+    """Owner 2026-12-09: the Chubb tool brochure is not an appetite document. A person parked it with a
+    note, so it must not keep counting as `no_rows` (that count is the work; parked is a decision)."""
+    sid = await registered(env, status="parked")
+    doc = await new_document(env["engines"], "GLOBAL", sid)
+    await new_chunks(env["engines"], "GLOBAL", sid, doc, live=1)
+    (row,) = mine(await rows(env), sid)
+    assert row["health"] == "parked"
+
+
 async def test_the_gap_can_be_asked_for_by_name(env: Any) -> None:
     sid = await registered(env)
     names = {r["source_id"] for r in await rows(env, status="no_document")}
