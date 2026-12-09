@@ -53,7 +53,7 @@ def wave(specs: list[SourceSpec], args: argparse.Namespace) -> list[SourceSpec]:
 
 async def run(args: argparse.Namespace) -> None:
     with args.csv.open(newline="") as f:
-        specs = parse_sources(csv.DictReader(f))
+        specs = parse_sources(csv.DictReader(f), get_settings().shape_declarers)
     todo = wave(specs, args)
     engine = create_engine(get_settings(), DbRole.GLOBAL)
     try:
