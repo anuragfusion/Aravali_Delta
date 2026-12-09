@@ -51,6 +51,8 @@ WITH last_run AS (
          CASE WHEN s.status = 'disabled' THEN 'disabled'  -- an operator's decision outranks any run
               WHEN s.status = 'halted' THEN 'halted' WHEN lr.outcome = 'error' THEN 'failing'
               WHEN c.review > 0 THEN 'review'
+              -- a person parked it (not an appetite document, say): a decision, not work still to do
+              WHEN s.status = 'parked' THEN 'parked'
               -- a GLOBAL source with a live document and no rows, and nobody said it is prose: the
               -- first-day case a delta alarm cannot see. A person's declaration is the one way out.
               WHEN s.tenant_id = 'GLOBAL' AND dc.source_id IS NOT NULL AND coalesce(lr2.n, 0) = 0
@@ -60,7 +62,6 @@ WITH last_run AS (
                    AND dc.now_rows < dc.prev_rows * CAST(:ratio AS float) THEN 'rows_dropped'
               WHEN s.status = 'degraded' THEN 'degraded'
               WHEN s.status = 'blocked' THEN 'blocked' WHEN o.n > 0 THEN 'pending'
-              WHEN s.status = 'parked' THEN 'parked'
               WHEN s.expected_format = 'html' THEN 'unsupported_format'
               -- registered from the source list, active, and no document ever came of it: it looks fine
               WHEN s.tenant_id = 'GLOBAL' AND s.expected_format IS NOT NULL
