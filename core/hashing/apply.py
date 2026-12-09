@@ -21,6 +21,7 @@ from core.db.repositories import sources as src
 from core.hashing.delta import compute_delta
 from core.hashing.rebaseline import rebaseline_refusal
 from core.hashing.retirement import advance_absence
+from core.hashing.rows_fell import check_rows_halt
 from core.models.context import GLOBAL
 from core.models.ids import uuid7
 from core.models.ingest import (
@@ -195,11 +196,23 @@ async def _refuse_duplicate_bytes(r: _Run) -> None:
         raise DuplicateBytesError(other)
 
 
+async def _rows_guard(r: _Run, latest: DocumentRow | None) -> None:
+    """A document that had appetite rows and reads none halts (ADR 0048). A release does not lift it:
+    it lifts the 30% fraction only (invariant 3), and this is the reader breaking, not a volume."""
+    if latest is None:
+        return
+    prev = latest.row_count  # None: written before the count existed; then ask the data
+    if prev is None:
+        prev = await appetite_repo.fetch_live_row_count(r.session, r.req.source_id)
+    check_rows_halt(prev, r.req.row_count, r.settings.rows_fell_ratio)
+
+
 async def _changed(r: _Run, live: list[LiveChunk], latest: DocumentRow | None) -> IngestResult:
     s = r.settings
     cfg = DeltaConfig(s.halt_fraction, s.halt_min_live_chunks, r.req.release_of is not None)
     try:
         delta = compute_delta(live, r.req.chunks, cfg)
+        await _rows_guard(r, latest)
     except HaltForReview as halt:
         await src.touch_source_halted(r.session, r.source.source_id)
         return await _finish(r, "halted", halt.reason, halt.proposed)
@@ -217,6 +230,8 @@ async def _changed(r: _Run, live: list[LiveChunk], latest: DocumentRow | None) -
             1 if latest is None else latest.revision + 1,
             r.req.now,
             r.req.can_express_decline,
+            r.req.shapes,
+            r.req.row_count,
         ),
     )
     if latest is not None:
@@ -263,11 +278,14 @@ async def _rebaseline(r: _Run, live: list[LiveChunk], latest: DocumentRow) -> In
         delta = compute_delta(
             live, r.req.chunks, DeltaConfig(s.halt_fraction, s.halt_min_live_chunks, True)
         )
+        await _rows_guard(r, latest)
     except HaltForReview as halt:
         await src.touch_source_halted(r.session, r.source.source_id)
         return await _finish(r, "halted", halt.reason, halt.proposed)
     r.document_id = latest.document_id
-    await docs.touch_document_decline(r.session, latest.document_id, r.req.can_express_decline)
+    await docs.touch_document_read(
+        r.session, latest.document_id, r.req.can_express_decline, r.req.shapes, r.req.row_count
+    )
     await _write(r, delta)
     return await _finish(r, "ok")
 

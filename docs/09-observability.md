@@ -33,6 +33,9 @@ holding your logs.
 ## Alerts worth having
 
 - Ingestion halted by the 30% rule
+- Ingestion halted `rows_vanished`: a document that had appetite rows reads none (ADR 0048)
+- A source `rows_dropped`: a new document yielded under `rows_fell_ratio` of the previous one's rows
+- A source `no_rows`: a live GLOBAL document with no rows that nobody declared prose
 - A source `degraded` for 48 hours
 - Gap rate for a carrier rising week over week
 - p95 TTFT over budget for 15 minutes

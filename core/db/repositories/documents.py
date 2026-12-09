@@ -1,3 +1,5 @@
+import json
+from dataclasses import asdict
 from datetime import datetime
 from typing import Any
 from uuid import UUID
@@ -12,7 +14,7 @@ async def fetch_latest_document(session: AsyncSession, source_id: UUID) -> Docum
     row = (
         await session.execute(
             text(
-                "SELECT document_id, raw_hash, content_hash, revision FROM documents "
+                "SELECT document_id, raw_hash, content_hash, revision, row_count FROM documents "
                 "WHERE source_id = :s AND superseded_by IS NULL "
                 "ORDER BY revision DESC LIMIT 1"
             ),
@@ -40,7 +42,8 @@ async def insert_document(session: AsyncSession, doc: NewDocument) -> None:
     await session.execute(
         text(
             "INSERT INTO documents (document_id, tenant_id, source_id, raw_hash, content_hash, "
-            "revision, fetched_at, can_express_decline) VALUES (:d, :t, :s, :r, :c, :v, :n, :x)"
+            "revision, fetched_at, can_express_decline, shapes, row_count) "
+            "VALUES (:d, :t, :s, :r, :c, :v, :n, :x, CAST(:sh AS jsonb), :rc)"
         ),
         {
             "d": doc.document_id,
@@ -51,6 +54,8 @@ async def insert_document(session: AsyncSession, doc: NewDocument) -> None:
             "v": doc.revision,
             "n": doc.now,
             "x": doc.can_express_decline,
+            "sh": _shapes_json(doc.shapes),
+            "rc": doc.row_count,
         },
     )
 
@@ -61,13 +66,21 @@ async def touch_supersede_document(session: AsyncSession, old: UUID, new: UUID) 
     )
 
 
-async def touch_document_decline(
-    session: AsyncSession, document_id: UUID, value: bool | None
+def _shapes_json(shapes: Any) -> str | None:
+    """No shapes recorded is NULL, never `[]`: an empty list would read as "no page" (invariant 17)."""
+    return json.dumps([asdict(s) for s in shapes]) if shapes else None
+
+
+async def touch_document_read(
+    session: AsyncSession, document_id: UUID, decline: bool | None, shapes: Any, row_count: int
 ) -> None:
-    """A re-baseline keeps its document and records only what the new reading computes (0030)."""
+    """A re-baseline keeps its document and records only what the new reading computes (0030, 0036)."""
     await session.execute(
-        text("UPDATE documents SET can_express_decline = :v WHERE document_id = :d"),
-        {"d": document_id, "v": value},
+        text(
+            "UPDATE documents SET can_express_decline = :v, shapes = CAST(:sh AS jsonb), "
+            "row_count = :rc WHERE document_id = :d"
+        ),
+        {"d": document_id, "v": decline, "sh": _shapes_json(shapes), "rc": row_count},
     )
 
 

@@ -12,6 +12,7 @@ GLOBAL = "GLOBAL"
 META = (
     "program", "division", "expected_format", "crawl_frequency", "market", "market_raw",
     "lob_hint", "jurisdictions_hint", "source_note",
+    "expected_shape", "expected_shape_note", "expected_shape_by", "expected_shape_at",
 )  # fmt: skip
 
 

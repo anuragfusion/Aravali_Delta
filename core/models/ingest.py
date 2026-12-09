@@ -7,6 +7,7 @@ from typing import Any
 from uuid import UUID
 
 from core.models.appetite import AppetiteDraft, Cell
+from core.models.shape import PageShape
 
 
 class HaltForReview(Exception):
@@ -146,6 +147,7 @@ class DocumentRow:
     raw_hash: str
     content_hash: str
     revision: int
+    row_count: int | None = None  # appetite rows its reading drafted; None: never recorded
 
 
 @dataclass(frozen=True)
@@ -189,6 +191,12 @@ class IngestRequest:
     release_of: UUID | None = None  # the halted run this one releases; checked against the run row
     rebaseline: bool = False  # the same bytes re-read under a new version (ADR 0040)
     enrichment_version: str | None = None  # the enrichment code that enriched `chunks` (ADR 0044)
+    shapes: tuple[PageShape, ...] = ()  # what each page's reader matched (ADR 0048)
+
+    @property
+    def row_count(self) -> int:
+        """The appetite rows this reading drafted, before scope expansion."""
+        return sum(len(c.appetite) for c in self.chunks)
 
 
 @dataclass(frozen=True)
@@ -253,6 +261,8 @@ class NewDocument:
     revision: int
     now: datetime
     can_express_decline: bool | None = None
+    shapes: tuple[PageShape, ...] = ()
+    row_count: int | None = None
 
 
 SCOPES = frozenset({"expanded", "blocked_on_reference", "unknown"})

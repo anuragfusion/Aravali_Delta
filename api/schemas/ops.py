@@ -8,7 +8,7 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field
 
 Health = Literal[
-    "halted", "failing", "review", "degraded", "blocked", "pending",
+    "halted", "failing", "review", "no_rows", "rows_dropped", "degraded", "blocked", "pending",
     "unsupported_format", "parked", "no_document", "disabled", "ok",
 ]  # fmt: skip
 
@@ -59,3 +59,4 @@ class ConflictOut(BaseModel):
 class OpsPage(BaseModel):
     items: list[OpsRowOut]
     appetite_conflicts: list[ConflictOut]  # [] is the expected answer
+    prose_declared_sources: int  # sources a person declared prose: every escape hatch is counted

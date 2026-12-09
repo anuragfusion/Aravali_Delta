@@ -23,6 +23,7 @@ from core.db.repositories.crawl import fetch_stored_unrun
 from core.db.repositories.runs import fetch_run_outcomes
 from core.ingest_trigger import start_run_from_key
 from core.models.runs import Queue, TriggerError
+from ops.batch_signals import print_signals
 
 POLL_SECONDS = 10
 
@@ -76,6 +77,7 @@ async def run(args: argparse.Namespace) -> bool:
                 ok = ok and outcome in ("ok", "noop")
     finally:
         await pool.aclose()
+        await print_signals(engine, settings.rows_fell_ratio)
         await engine.dispose()
     return ok
 

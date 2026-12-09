@@ -29,6 +29,7 @@ from core.db.repositories.sources import fetch_carrier_source_ids
 from core.ingest_trigger import start_re_enrich, start_rebaseline
 from core.models.context import GLOBAL
 from core.models.runs import Queue, TriggerError
+from ops.batch_signals import print_signals
 
 POLL_SECONDS = 10
 
@@ -149,6 +150,7 @@ async def run(args: argparse.Namespace) -> bool:
                 return False
     finally:
         await pool.aclose()
+        await print_signals(engine, settings.rows_fell_ratio)
         await engine.dispose()
     return ok
 

@@ -128,6 +128,11 @@ class Settings(BaseSettings):
     classify_enabled: bool = False
     halt_fraction: float = 0.30
     halt_min_live_chunks: int = 20
+    # VERIFY: 0.5 is a guess, not measured (docs/verify.md; ADR 0048). A new document whose appetite rows
+    # fell under this share of the previous one's is `rows_dropped` in the ops view. Measure after the census.
+    rows_fell_ratio: float = 0.5
+    # People who may declare a source prose (ADR 0048). A person's name, never a model's.
+    shape_declarers: tuple[str, ...] = ("anurag",)
     retire_confirmations: int = 2
     crawl_interval_seconds: int = 21600
     # Enrichment retry (ADR 0044): a chunk quarantined because enrichment failed is tried again after

@@ -37,12 +37,14 @@ async def test_an_active_registered_source_with_no_document_is_a_gap_of_its_own(
     assert row["health"] == "no_document"
 
 
-async def test_a_registered_source_that_has_a_document_is_ok(env: Any) -> None:
+async def test_a_registered_source_that_has_a_document_is_no_longer_no_document(env: Any) -> None:
+    """It has a document, so the gap is not "no document". It has no rows either, which is its own flag
+    now (`no_rows`, ADR 0048): a document is not coverage."""
     sid = await registered(env)
     doc = await new_document(env["engines"], "GLOBAL", sid)
     await new_chunks(env["engines"], "GLOBAL", sid, doc, live=1)
     (row,) = mine(await rows(env), sid)
-    assert row["health"] == "ok"
+    assert row["health"] == "no_rows"
 
 
 async def test_html_and_parked_keep_their_own_health_and_are_not_counted_twice(env: Any) -> None:

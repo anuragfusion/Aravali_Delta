@@ -75,7 +75,7 @@ async def test_a_failed_retry_waits_longer_and_then_goes_to_review(
     assert waits == [base * 2 ** (n + 1) for n in range(len(waits))]
     assert row[0] == s.enrich_retry_max_attempts and row[2] is not None
     async with plain_session(engines[DbRole.SERVICE]) as session:
-        review = await fetch_ops_rows(session, "review", 500, 0)
+        review = await fetch_ops_rows(session, "review", 500, 0, 0.5)
     (mine,) = [r for r in review if r["source_id"] == source]
     assert mine["review_chunks"] == 1
     _, result = await re_enrich(engines, d, source, "enrich_retry", now + timedelta(days=30))

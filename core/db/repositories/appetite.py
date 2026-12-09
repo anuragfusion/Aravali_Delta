@@ -158,3 +158,19 @@ async def fetch_structured(
         },
     )
     return [dict(r._mapping) for r in rows]
+
+
+async def fetch_live_row_count(session: AsyncSession, source_id: UUID) -> int:
+    """The appetite rows a source's live chunks carry. A row of a retired chunk is not counted:
+    `appetite_rows.state` has no retired value, so every reader joins the live chunk (ADR 0029)."""
+    return int(
+        await session.scalar(
+            text(
+                "SELECT count(*) FROM appetite_rows a JOIN chunk_ledger c "
+                "ON c.chunk_id = a.source_chunk_id "
+                "WHERE c.source_id = :s AND c.state = 'live' AND a.state = 'live'"
+            ),
+            {"s": source_id},
+        )
+        or 0
+    )

@@ -116,3 +116,61 @@ def test_the_source_notes_are_never_read_by_scope_or_placement_code() -> None:
                     words.update(n.value.replace(",", " ").split())  # SQL names a column as a word
             found += [f"{py.relative_to(ROOT)}: {h}" for h in HINTS if h in words]
     assert found == []
+
+
+# ---- a declaration is a record: only prose, with who looked, what they saw, and when (ADR 0048) ------
+
+PEOPLE = frozenset({"anurag"})
+DECLARED = {
+    "expected_shape": "prose",
+    "shape_note": "read p1-3: sentences, no table or list",
+    "shape_by": "anurag",
+    "shape_date": "2026-12-09",
+}
+
+
+def test_a_declared_prose_row_reads_all_four_parts() -> None:
+    (spec,) = parse_sources([row(**DECLARED)], PEOPLE)
+    assert (spec.expected_shape, spec.expected_shape_by) == ("prose", "anurag")
+    assert spec.expected_shape_note == DECLARED["shape_note"]
+    assert str(spec.expected_shape_at) == "2026-12-09"
+
+
+def test_a_row_that_declares_nothing_carries_no_declaration() -> None:
+    (spec,) = parse_sources([row()])
+    assert spec.expected_shape is None and spec.expected_shape_note is None
+
+
+@pytest.mark.parametrize("shape", ["class_list", "matrix", "none", "table"])
+def test_only_prose_may_be_declared(shape: str) -> None:
+    """Every other shape is detected, never declared: a declaration would hide a detection failure."""
+    with pytest.raises(SourceListError, match="only 'prose'"):
+        parse_sources([row(**DECLARED | {"expected_shape": shape})], PEOPLE)
+
+
+@pytest.mark.parametrize("missing", ["shape_note", "shape_by", "shape_date"])
+def test_a_declaration_needs_who_what_and_when(missing: str) -> None:
+    with pytest.raises(SourceListError, match=missing):
+        parse_sources([row(**DECLARED | {missing: ""})], PEOPLE)
+
+
+def test_declaration_text_without_a_declared_shape_is_refused() -> None:
+    with pytest.raises(SourceListError, match="no expected_shape"):
+        parse_sources([row(shape_note="a stray note")], PEOPLE)
+
+
+@pytest.mark.parametrize("who", ["assistant", "someone-else", "the reviewer"])
+def test_a_declaration_by_someone_not_on_the_list_is_refused(who: str) -> None:
+    with pytest.raises(SourceListError, match="person who may declare"):
+        parse_sources([row(**DECLARED | {"shape_by": who})], PEOPLE)
+
+
+def test_with_no_list_of_people_nobody_may_declare() -> None:
+    """Fails closed: forgetting to pass the list refuses the declaration, it does not allow it."""
+    with pytest.raises(SourceListError, match="person who may declare"):
+        parse_sources([row(**DECLARED)])
+
+
+def test_an_unreadable_declaration_date_is_refused() -> None:
+    with pytest.raises(SourceListError, match="shape_date"):
+        parse_sources([row(**DECLARED | {"shape_date": "last week"})], PEOPLE)
