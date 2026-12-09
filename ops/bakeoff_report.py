@@ -49,17 +49,31 @@ def _line(label: str, value: str, per_repeat: list[float | None]) -> str:
     return f"    {label:<26}{value:<16}{_spread(per_repeat)}"
 
 
+def _screen(calls: list[Call]) -> str:
+    """The counts phase 1 may decide on: none of them depends on what a 'class' is."""
+    errors = [str(c.get("error") or "") for c in calls if not c["ok"]]
+    off = sum(e.startswith("OffSchemaError") for e in errors)
+    cut = sum(e.startswith("OutputTruncatedError") for e in errors)
+    ok = [c for c in calls if c["ok"]]
+    blank = sum(c.get("empty", 0) for c in ok)
+    return (f"    screen: off-schema {off}, truncated {cut}, crashed {len(errors) - off - cut}, "
+            f"no output on {sum(c['named'] == 0 for c in ok)} of {len(ok)} pages, blank labels {blank}")  # fmt: skip
+
+
 def _model_block(
     model: str, variant: str, calls: list[Call], empty: set[tuple[str, int]] | None
 ) -> list[str]:
     ok = [c for c in calls if c["ok"]]
     out = [f"  {model}  [{variant}]  failed {len(calls) - len(ok)} of {len(calls)} calls"]
+    out.append(_screen(calls))
     out.append(_line("span verify rate", _pct(_verify(ok)), _by_repeat(ok, _verify)))
     out.append(_line("reach (pages with output)", _pct(_reach(ok)), _by_repeat(ok, _reach)))
     spacing = rate(sum(c["spacing_only"] for c in ok), sum(c["named"] for c in ok))
     out.append(f"    {'failed by spacing only':<26}{_pct(spacing)}")
     per = sum(c["named"] for c in ok) / len(ok) if ok else 0.0
-    out.append(f"    {'classes per page':<26}{per:.1f}")
+    out.append(
+        f"    {'labels named per page':<26}{per:.1f}  (granularity differs by model: never compare)"
+    )
     used = sum(1 for c in ok if c["uncertain"] > 0)
     said = f"yes ({used} of {len(ok)} calls)" if used else "no"
     out.append(f"    uncertain used: {said}")

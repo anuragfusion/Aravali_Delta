@@ -4,9 +4,10 @@ uncertain call is written as what it is. No model, no network."""
 import pytest
 
 from core.chunking.vision_schema import PageReading, ReadList
+from core.config.settings import Settings
 from core.models.context import CallScope
 from ops.bakeoff_pages import PageRef
-from ops.bakeoff_run import VARIANTS, estimate, read_and_score, record
+from ops.bakeoff_run import VARIANTS, estimate, model_settings, read_and_score, record, variants_for
 from tests.unit.pdf_builders import text_page
 
 pytestmark = pytest.mark.unit
@@ -18,8 +19,9 @@ class Fake:
     def __init__(self, reading: PageReading) -> None:
         self.reading, self.calls = reading, []
 
-    async def llm_extract(self, system, text, schema, scope, images=()):  # type: ignore[no-untyped-def]
+    async def llm_extract_page(self, system, text, schema, scope, images=()):  # type: ignore[no-untyped-def]
         self.calls.append(text)
+        self.images = images
         return self.reading
 
 
@@ -58,3 +60,32 @@ async def test_a_record_keeps_what_the_model_named_what_verified_and_what_it_dou
     out = record({"model": "m"}, reading, score, None, None)
     assert (out["named"], out["verified"], out["uncertain"]) == (2, 1, 1)
     assert out["labels"] == ["Row 2", "Row 99"] and out["uncertain_text"] == ["blur"]
+
+
+async def test_the_text_variant_sends_no_image_at_all() -> None:
+    g = Fake(PageReading(lists=[ReadList(heading="Row 1", items=["Row 2"])]))
+    _, score = await read_and_score(g, b"png", PAGE, "text", SCOPE)
+    assert g.images == () and "extracted text" in g.calls[0] and score.verified == 1
+
+
+def test_a_text_only_model_runs_the_text_variant_and_never_an_image_one() -> None:
+    only = {"bakeoff-text-only"}
+    assert variants_for("bakeoff-text-only", ("image", "text+image", "text"), only) == ("text",)
+    assert variants_for("bakeoff-sees", ("image", "text+image", "text"), only) == (
+        "image",
+        "text+image",
+    )
+
+
+def test_a_model_with_a_lower_output_limit_is_capped_and_the_others_keep_the_default() -> None:
+    base, caps = Settings(), {"bakeoff-small": 10000}
+    assert model_settings(base, "bakeoff-small", caps).vision_max_tokens == 10000
+    assert model_settings(base, "bakeoff-other", caps).vision_max_tokens == base.vision_max_tokens
+
+
+def test_the_config_marks_the_models_that_cannot_see_and_the_one_with_a_lower_limit() -> None:
+    from ops.model_bakeoff import model_info
+
+    info = model_info()
+    assert sum(bool(i.get("text_only")) for i in info.values()) == 2
+    assert [i["max_output_tokens"] for i in info.values() if "max_output_tokens" in i] == [10000]
