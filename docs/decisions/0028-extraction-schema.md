@@ -44,14 +44,14 @@ Cost scales with cells, not pages.
   "statements": [{
     "class": {"label_raw": "", "label_core": "", "parents": [], "restrictions": [], "codes": []},
     "lob": {"label": ""},
-    "carrier_label": "",
+    "raw_label": "",
     "raw_marks": [], "legend_missing": false,
     "appetite": "unknown",
     "conditionality": null,
     "size_bands": [],
     "routed_to": null,
     "jurisdictions": {"mode": null, "included": [], "excluded": [], "expression": null,
-                      "scope": "row | document | ambiguous"},
+                      "scope": "row | document"},
     "review_reasons": [],
     "provenance": {"page": 1, "evidence_span": "", "method": "deterministic | pattern | llm | vision",
                    "confidence": 0.0}
@@ -75,7 +75,7 @@ Shared shapes:
 
 | Read (parser, pattern, or a model where the layout is not recognised) | Decided (code only) |
 |---|---|
-| `meaning_text`, symbol, fill colour, letter; `carrier_label`; class and column labels; the verbatim state sentence; size sentences; evidence span and page | `legend.level` and `statement.appetite` from the **confirmed** wording table (ADR 0027); LOB codes; state codes (the jurisdiction parser); `can_express_decline`; `review_reasons`; whether evidence is on the page |
+| `meaning_text`, symbol, fill colour, letter; `raw_label`; class and column labels; the verbatim state sentence; size sentences; evidence span and page | `legend.level` and `statement.appetite` from the **confirmed** wording table (ADR 0027); LOB codes; state codes (the jurisdiction parser); `can_express_decline`; `review_reasons`; whether evidence is on the page |
 
 A model's output never sets `level`, `appetite`, tenant, authority or scope (invariant 12). A label not
 in the confirmed table gives `appetite: "unknown"` and is queued as a proposed wording.
@@ -139,11 +139,11 @@ in the confirmed table gives `appetite: "unknown"` and is queued as a proposed w
      with numbers only when the guide defines them. "Small" means different numbers to different
      carriers, and we never supply one.
    - Fixed shapes for conditionality and `method`.
-   - A scope of `ambiguous` keeps `included` empty and adds a review reason.
+   - A note whose scope cannot be told is not a scope value: it is an `unresolved_notes` entry carrying its own review reason, and the row stays live (ADR 0046 amends this decision).
    - A statement's `jurisdictions.mode: null` with `scope: "document"` means the document's scope
      applies. It never means "no state".
-7. **`carrier_label` stays.** On biBERK there is no symbol: the word ("Yes", "No", "Maybe") **is** the
-   mark. Dropping it leaves the row with nothing to cite. It becomes `raw_label` in the row's provenance.
+7. **`raw_label` stays** (this schema first called it `carrier_label`; one name, renamed in this ADR 2026-12-09, ADR 0047). On biBERK there is no symbol: the word ("Yes", "No", "Maybe") **is** the
+   mark. Dropping it leaves the row with nothing to cite. It is `raw_label` in the row's provenance.
 
 ## What must not be extracted
 

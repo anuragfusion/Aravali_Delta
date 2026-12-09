@@ -110,22 +110,25 @@ A test lands in the phase that first makes it meaningful (ADR 0010 C9).
 | G | `test_tenant_cannot_read_other_tenant_via_every_endpoint` (`/v1/retrieve` and the appetite read; G2 endpoints add to it) |
 | G | `test_tier3_content_never_enters_vector_store` (`tests/isolation/test_tier3.py`: structural today, no submission producer exists; extend when one does) |
 | G | `test_tenant_deletion_removes_vectors_and_ledger_rows` (`tests/isolation/test_offboarding.py`: counts every tenant table before and after; another agency and GLOBAL unchanged) |
+| H | `test_level2_never_auto_promotes_to_global`, `test_level2_unconfirmed_is_quarantined` (`tests/isolation/test_level2_ingest.py`; written 2026-12-09 when the gate found the level-2 code live) |
 
 ### Planned: not yet written
 
-These names are promises, not tests. Each is due when `PLAN.md` marks its phase done
-(`ops/checks/never_deleted.py` reads the "Phases done" line there and fails `make lint` for a due
-test that does not exist). A planned test that now exists must move up into the table above.
-A phase written `D/E` is due when both are done.
+These names are promises, not tests. Each is due when the CODE it guards exists, not when a
+hand-written line says a phase is done: the third cell is `glob` :: `regex`, and
+`ops/checks/never_deleted.py` fails `make lint` for a due test that does not exist. A planned test
+that now exists must move up into the table above. A row with no such cell fails too.
 
-| Phase | Test |
-|---|---|
-| D2 | `test_withdrawal_indexes_immediately` |
-| D/E | `test_exclusion_not_satisfied_by_expanded_concept` (ontology owner phase) |
-| E | `test_tenant_group_sharing_denied_when_not_enabled` (invariant 15; moved from H) |
-| E | `test_tenant_group_sharing_scoped_to_enabled_content_kinds` (invariant 15; moved from H) |
-| H | `test_level2_never_auto_promotes_to_global`, `test_level2_unconfirmed_is_quarantined` |
-| H | `test_tenant_data_never_trains_a_shared_model` |
+| Phase | Test | Due when |
+|---|---|---|
+| D2 | `test_withdrawal_indexes_immediately` | `core/**/*.py` :: `INSERT INTO carrier_jurisdiction_status` |
+| D/E | `test_exclusion_not_satisfied_by_expanded_concept` (ontology owner phase; invariant 9) | `core/ontology/[!_]*.py` :: `.` |
+| E | `test_tenant_group_sharing_denied_when_not_enabled` (invariant 15; moved from H) | `core/**/*.py` :: `[A-Z]+\s+tenant_group_sharing` |
+| E | `test_tenant_group_sharing_scoped_to_enabled_content_kinds` (invariant 15; moved from H) | `core/**/*.py` :: `[A-Z]+\s+tenant_group_sharing` |
+| H | `test_tenant_data_never_trains_a_shared_model` | `core/capture/[!_]*.py` :: `.` |
+
+Invariants 9 and 15 have no code today (`core/ontology/` is empty; nothing fills `group_scopes`,
+`docs/verify.md`). Their tests become due the moment a module appears there.
 
 "Fails closed" is the standard throughout: a missing tenant context raises,
 it never defaults to GLOBAL and never defaults to no filter.

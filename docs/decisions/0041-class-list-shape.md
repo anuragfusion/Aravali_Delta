@@ -22,7 +22,7 @@ every class on it, for every line a sentence on an earlier page names. The Hartf
    know about these" are marketing framing; they mean the same and are not two things.
 2. **The lines come from page 1** (the document-level `lob_scope`). A line not named there (Umbrella,
    Cyber) gets no row: a gap, never a guess.
-3. **Never a decline**: `has_negative_signal: false`, `can_express_decline = false` (no legend). A class
+3. **Never a decline**: `can_express_decline = false` (no legend). A class
    absent from the list produces nothing.
 4. **The condition travels with every row** (`provenance.footnote`). It is kept off the chunk's text, where
    "vary by state" would read as a state hedge and erase the title's states.
