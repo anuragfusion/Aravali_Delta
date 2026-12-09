@@ -165,14 +165,15 @@ async def fetch_run_outcomes(
 
 async def fetch_run_changes(
     session: AsyncSession, run_ids: list[UUID]
-) -> dict[UUID, tuple[int, int] | None]:
-    """Chunks each run inserted and retired (rows that were live), from the run's own record
+) -> dict[UUID, tuple[int, int, int] | None]:
+    """Chunks each run inserted, retired (rows that were live) and swept (quarantined leftovers
+    superseded), from the run's own record
     (migration 0032): what the batch runner stops on. None: not recorded, never read as 0."""
     rows = await session.execute(
         text(
-            "SELECT run_id, chunks_inserted, chunks_retired FROM ingestion_runs "
+            "SELECT run_id, chunks_inserted, chunks_retired, leftovers_superseded FROM ingestion_runs "
             "WHERE run_id = ANY(:r)"
         ),
         {"r": run_ids},
     )
-    return {r[0]: None if r[1] is None else (r[1], r[2]) for r in rows}
+    return {r[0]: None if r[1] is None else (r[1], r[2], r[3] or 0) for r in rows}
