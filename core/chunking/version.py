@@ -11,7 +11,9 @@ from core.models.ingest import Versions
 
 # c2: class lists become one row per class (ADR 0041)
 # c3: a restriction printed in a class label is split from its name (ADR 0043)
-CHUNKER_VERSION = "c3"
+# c4: the shape each page was read as is recorded on the document (ADR 0048); chunk output is unchanged,
+#     the bump is what lets a re-baseline of the same bytes record it
+CHUNKER_VERSION = "c4"
 
 
 def versions_for(doc: ParsedDocument) -> Versions:
