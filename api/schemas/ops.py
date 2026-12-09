@@ -9,7 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 Health = Literal[
     "halted", "failing", "review", "degraded", "blocked", "pending",
-    "unsupported_format", "parked", "disabled", "ok",
+    "unsupported_format", "parked", "no_document", "disabled", "ok",
 ]  # fmt: skip
 
 
@@ -44,5 +44,18 @@ class OpsRowOut(BaseModel):
     last_run_finished_at: datetime | None
 
 
+class ConflictOut(BaseModel):
+    """One question two live statements answer differently (never expected; shown first when not)."""
+
+    model_config = ConfigDict(extra="forbid")
+    carrier_id: UUID
+    class_label: str | None
+    lob_code: str
+    jurisdiction_code: str
+    appetites: list[str]
+    statements: int
+
+
 class OpsPage(BaseModel):
     items: list[OpsRowOut]
+    appetite_conflicts: list[ConflictOut]  # [] is the expected answer

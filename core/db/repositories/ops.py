@@ -16,7 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 # blocked, unsupported_format, parked: gaps in coverage, each counted apart (owner ruling 2026-12-08)
 HEALTH = (
     "halted", "failing", "review", "degraded", "blocked", "pending",
-    "unsupported_format", "parked", "disabled", "ok",
+    "unsupported_format", "parked", "no_document", "disabled", "ok",
 )  # fmt: skip
 
 _SQL = """
@@ -41,7 +41,12 @@ WITH last_run AS (
               WHEN c.review > 0 THEN 'review' WHEN s.status = 'degraded' THEN 'degraded'
               WHEN s.status = 'blocked' THEN 'blocked' WHEN o.n > 0 THEN 'pending'
               WHEN s.status = 'parked' THEN 'parked'
-              WHEN s.expected_format = 'html' THEN 'unsupported_format' ELSE 'ok' END AS health,
+              WHEN s.expected_format = 'html' THEN 'unsupported_format'
+              -- registered from the source list, active, and no document ever came of it: it looks fine
+              WHEN s.tenant_id = 'GLOBAL' AND s.expected_format IS NOT NULL
+                   AND NOT EXISTS (SELECT 1 FROM documents d WHERE d.source_id = s.source_id)
+                   THEN 'no_document'
+              ELSE 'ok' END AS health,
          coalesce(c.live, 0) AS live_chunks, coalesce(c.retired, 0) AS retired_chunks,
          coalesce(c.quarantined, 0) AS quarantined_chunks, coalesce(c.review, 0) AS review_chunks,
          coalesce(o.n, 0) AS open_runs, o.oldest AS oldest_open_run_at,
@@ -56,6 +61,26 @@ SELECT * FROM view WHERE CAST(:health AS text) IS NULL OR health = :health
 ORDER BY array_position(CAST(:order AS text[]), health), tenant_id, source_id
 LIMIT :limit OFFSET :offset
 """
+
+
+_CONFLICTS = """
+SELECT a.carrier_id, min(a.class_label) AS class_label, a.lob_code, a.jurisdiction_code,
+       array_agg(DISTINCT a.appetite ORDER BY a.appetite) AS appetites, count(*) AS statements
+FROM appetite_rows a JOIN chunk_ledger c ON c.chunk_id = a.source_chunk_id
+WHERE a.state = 'live' AND c.state = 'live' AND a.jurisdiction_code IS NOT NULL
+GROUP BY a.tenant_id, a.authority_type, a.carrier_id, a.program_id,
+         lower(regexp_replace(btrim(a.class_label), '\\s+', ' ', 'g')), a.lob_code, a.jurisdiction_code
+HAVING count(DISTINCT a.appetite) > 1
+ORDER BY a.carrier_id, 2, a.lob_code, a.jurisdiction_code LIMIT :limit
+"""
+
+
+async def fetch_appetite_conflicts(session: AsyncSession, limit: int = 200) -> list[dict[str, Any]]:
+    """One (class, line, state) of one carrier and one authority that two live statements answer
+    differently. Level 2 against level 3 is not one: they differ by design, and are not grouped.
+    Expected 0 (owner 2026-12-09): the day it is not, it is known at once, not from a producer."""
+    rows = await session.execute(text(_CONFLICTS), {"limit": limit})
+    return [dict(r._mapping) for r in rows]
 
 
 async def fetch_ops_rows(
