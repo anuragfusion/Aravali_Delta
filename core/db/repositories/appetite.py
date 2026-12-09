@@ -4,7 +4,7 @@ A row follows its chunk: it has no retired state, so every read joins `chunk_led
 """
 
 import json
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import asdict
 from datetime import date
 from typing import Any
@@ -171,6 +171,22 @@ async def fetch_live_row_count(session: AsyncSession, source_id: UUID) -> int:
                 "WHERE c.source_id = :s AND c.state = 'live' AND a.state = 'live'"
             ),
             {"s": source_id},
+        )
+        or 0
+    )
+
+
+async def fetch_chunk_row_count(session: AsyncSession, chunk_ids: Sequence[UUID]) -> int:
+    """The live appetite rows those chunks carry (what retiring them would take away)."""
+    return int(
+        await session.scalar(
+            text(
+                "SELECT count(*) FROM appetite_rows a JOIN chunk_ledger c "
+                "ON c.chunk_id = a.source_chunk_id "
+                "WHERE c.state = 'live' AND a.state = 'live' "
+                "AND a.source_chunk_id = ANY(CAST(:ids AS uuid[]))"
+            ),
+            {"ids": list(chunk_ids)},
         )
         or 0
     )
