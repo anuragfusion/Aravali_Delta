@@ -11,6 +11,7 @@ class Condition:
 
     kind: str
     text: str
+    target_lob: str | None = None  # an unresolved note: the line(s) the note is about (ADR 0046)
 
 
 @dataclass(frozen=True)
@@ -46,6 +47,11 @@ class AppetiteDraft:
     footnote: str | None = None
     restriction: str | None = None
     printed_label: str | None = None  # `class_label` is the core name a producer asks for
+    unresolved: tuple[
+        Condition, ...
+    ] = ()  # notes whose scope is not known: shown, never a condition
+    disclaimers: tuple[str, ...] = ()  # a note every row of the document carries (ADR 0046)
+    excluded: tuple[str, ...] = ()  # states the row's own note says it does not apply in
 
 
 @dataclass(frozen=True)

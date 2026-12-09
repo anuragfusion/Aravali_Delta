@@ -10,7 +10,7 @@ from uuid import UUID
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from core.db.repositories.appetite import AS_OF, stored_conditions
+from core.db.repositories.appetite import AS_OF, stored_conditions, stored_notes
 from core.models.appetite import Condition
 from core.models.resolution import (
     Appointment,
@@ -35,6 +35,19 @@ def conditions_of(prov: Mapping[str, Any] | None) -> tuple[Condition, ...]:
     p = prov or {}
     note = (Condition("note", p["footnote"]),) if p.get("footnote") else ()
     return note + tuple(Condition(c["kind"], c["text"]) for c in stored_conditions(p))
+
+
+def disclaimers_of(prov: Mapping[str, Any] | None) -> tuple[Condition, ...]:
+    """A row's document-wide notes (ADR 0046), apart from its conditions."""
+    return tuple(Condition("document_disclaimer", t) for t in stored_notes(prov, "disclaimers"))
+
+
+def unresolved_of(prov: Mapping[str, Any] | None) -> tuple[Condition, ...]:
+    """A row's notes whose scope the document does not settle (ADR 0046)."""
+    return tuple(
+        Condition(n["kind"], n["text"], n.get("target_lob"))
+        for n in stored_notes(prov, "unresolved_notes")
+    )
 
 
 async def fetch_statements(  # noqa: PLR0913
@@ -83,6 +96,7 @@ async def fetch_statements(  # noqa: PLR0913
             confidence=float(r["confidence"]) if r["confidence"] is not None else None,
             excluded=tuple(r["jurisdiction_exclusions"] or ()),
             source_chunk_id=str(r["source_chunk_id"]), conditions=conditions_of(r["provenance"]),
+            disclaimers=disclaimers_of(r["provenance"]), unresolved=unresolved_of(r["provenance"]),
         )
         for r in _rows(rows)
     ]  # fmt: skip
