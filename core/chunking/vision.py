@@ -44,11 +44,29 @@ class Extractor(Protocol):
     ) -> PageReading: ...
 
 
-async def read_page(gateway: Extractor, png: bytes, scope: Any) -> PageReading:
-    """One model call per page. Schema-validated by the gateway or rejected, never repaired."""
-    return await gateway.llm_extract(
-        SYSTEM, "Read the table or lists on the attached page.", PageReading, scope, images=(png,)
+_ASK = "Read the table or lists on the attached page."
+
+
+def reading_order_text(page: Page) -> str:
+    """The page's own words in reading order, as printed (not normalised): the `text + image` variant."""
+    words = sorted(
+        (w for w in page.words if w.rotation == 0.0), key=lambda w: (round(w.box.y0 / 4), w.box.x0)
     )
+    return " ".join(w.text for w in words)
+
+
+async def read_page(
+    gateway: Extractor, png: bytes, scope: Any, page_text: str | None = None
+) -> PageReading:
+    """One model call per page. Schema-validated by the gateway or rejected, never repaired.
+    `page_text` (the parsed words) goes in as more delimited data, never as instructions; it may be
+    wrong, and what the model returns is checked against it in code either way."""
+    ask = (
+        _ASK
+        if page_text is None
+        else f"{_ASK}\nThe page's extracted text follows (it may be wrong):\n{page_text}"
+    )
+    return await gateway.llm_extract(SYSTEM, ask, PageReading, scope, images=(png,))
 
 
 # ---- verification: every label must be on the page -----------------------------------------------
