@@ -12,7 +12,8 @@ from typing import Any
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-# problems first; `review`: a chunk whose enrichment kept failing waits for a person (ADR 0044)
+# problems first; `review`: a chunk whose enrichment kept failing, or whose table was unreadable, waits
+# for a person (ADR 0044; unreadable_table added 2026-12-09)
 # blocked, unsupported_format, parked: gaps in coverage, each counted apart (owner ruling 2026-12-08)
 HEALTH = (
     "halted", "failing", "review", "no_rows", "rows_dropped", "degraded", "blocked", "pending",
@@ -30,7 +31,10 @@ WITH last_run AS (
   SELECT source_id, count(*) FILTER (WHERE state = 'live') AS live,
          count(*) FILTER (WHERE state = 'retired') AS retired,
          count(*) FILTER (WHERE state = 'quarantined') AS quarantined,
-         count(*) FILTER (WHERE state = 'quarantined' AND enrich_given_up_at IS NOT NULL) AS review
+         -- a person looks: enrichment gave up (ADR 0044), or the table was unreadable, which no retry
+         -- reads again and no other queue holds (owner 2026-12-09)
+         count(*) FILTER (WHERE state = 'quarantined' AND (enrich_given_up_at IS NOT NULL
+                          OR quarantine_reason LIKE 'unreadable_table%')) AS review
   FROM chunk_ledger GROUP BY source_id
 ), live_rows AS (
   SELECT c.source_id, count(*) AS n FROM appetite_rows a

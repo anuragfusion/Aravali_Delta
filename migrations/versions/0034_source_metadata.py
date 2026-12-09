@@ -10,8 +10,9 @@ One concern: source metadata written by the loader (ops/load_sources.py, service
   scope; a document's scope comes from the document. Empty is NULL, never an empty array.
 - `expected_format`: what the CSV says the URL serves. An `html` source is registered and skipped by
   the fetcher (`unsupported_format`, counted in the ops view) until HTML can be parsed.
-- status `blocked`: 403/451, the crawler's location or a WAF, not the source's fault (36 links are
-  geo-blocked from India). `parked`: registered, never fetched (Pathpoint, a marketplace).
+- status `blocked`: 403/451, the crawler's location or a WAF, not the source's fault. (This text first
+  said 36 links were geo-blocked from India; the fetch of 2026-12-09 found none: 0 of 132 blocked,
+  corrected here, docs/verify.md.) `parked`: registered, never fetched (Pathpoint, a marketplace).
 """
 
 import sqlalchemy as sa
