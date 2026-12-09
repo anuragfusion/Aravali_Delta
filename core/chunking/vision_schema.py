@@ -5,6 +5,8 @@ Split from `vision.py` only to keep each file under the size cap. The model's re
 
 from pydantic import BaseModel, ConfigDict, Field
 
+PROMPT_VERSION = "v2-uncertain"  # v1 had no `uncertain`; every bake-off call records which it used
+
 SYSTEM = (
     "You read one page of an insurance carrier's appetite guide from its image and return JSON only. "
     "Copy every label EXACTLY as printed (rows, columns, list headings, list items, legend wording). "
@@ -19,7 +21,8 @@ SYSTEM = (
     '{"unmapped": "<describe the mark: colour, shape, letter>"}: that is not a blank cell. '
     "A blank cell is null: never infer. `values` must have exactly one entry per column, in order. "
     'If the page shows no legend, return "legend": []: never write a legend the page does not print. '
-    "Never invent a row, a column or a meaning. "
+    "Never invent a row, a column or a meaning. If you cannot tell whether a line is a label, or cannot "
+    "read one whole, do not guess: put its printed text in `uncertain` and leave it out of the rest. "
     "Return: legend (key: what the symbol or colour looks like, meaning: the printed wording); tables "
     "(title, columns, rows); lists (section, heading, items) for bulleted or dashed lists. "
     "Include footnote markers (*, **) as part of a value only if the legend defines them. "
@@ -29,7 +32,8 @@ SYSTEM = (
     '"rows": [{"group": ["Group 1"], "label": "Item A", "values": ["Meaning X", null]}, '
     '{"group": [], "label": "Item B", "values": [["Meaning X", "Meaning Y"], '
     '{"unmapped": "grey triangle"}]}]}], '
-    '"lists": [{"section": "", "heading": "Heading", "items": ["Item"]}]}'
+    '"lists": [{"section": "", "heading": "Heading", "items": ["Item"]}], '
+    '"uncertain": ["printed text you could not place"]}'
 )
 
 
@@ -67,3 +71,6 @@ class PageReading(BaseModel):
     legend: list[LegendItem] = Field(default_factory=list)
     tables: list[ReadTable] = Field(default_factory=list)
     lists: list[ReadList] = Field(default_factory=list)
+    # text the model could not place or read whole: said, never guessed (v2). A model that is never
+    # unsure of a page of small print is not reading it.
+    uncertain: list[str] = Field(default_factory=list)
