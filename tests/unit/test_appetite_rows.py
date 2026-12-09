@@ -4,6 +4,7 @@ and nothing is guessed. Cells here are in-memory and obviously fictitious ("Carr
 import pytest
 
 from core.enrichment.appetite_rows import attach_appetite, map_cells
+from core.enrichment.note_scope import StarLine
 from core.models.appetite import Cell
 from core.models.ingest import IncomingChunk
 
@@ -81,12 +82,13 @@ def test_the_plus_on_a_cyber_cell_adds_an_eo_row_and_no_plus_adds_none() -> None
 
 
 def test_a_starred_row_loses_the_star_keeps_the_note_and_loses_confidence() -> None:
+    """The note is the page's own "*" line (ADR 0046, 2026-12-09): the table's notes are no longer
+    what a star points at, so a star with no star line is carried as an unresolved note."""
     plain, _ = map_cells(chunk([cell("Preferred", row="Class-2")]), "AmTrust")
-    starred, _ = map_cells(
-        chunk([cell("Preferred", row="Class-2*")], notes="*Subject to state guidelines."), "AmTrust"
-    )
+    line = StarLine("*Subject to state guidelines.")
+    starred, _ = map_cells(chunk([cell("Preferred", row="Class-2*")]), "AmTrust", [line])
     assert starred[0].class_label == "Class-2" and starred[0].appetite == "target"
-    assert starred[0].footnote == "Table note: *Subject to state guidelines."
+    assert starred[0].footnote == "*Subject to state guidelines."
     assert starred[0].confidence < plain[0].confidence
 
 

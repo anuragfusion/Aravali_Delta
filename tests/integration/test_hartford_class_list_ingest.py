@@ -43,7 +43,7 @@ async def rows(engines: Any, source: Any, where: str = "true") -> list[Any]:
     async with plain_session(engines[DbRole.SERVICE]) as s:
         sql = (
             "SELECT a.lob_code, a.jurisdiction_code, a.jurisdiction_mode, a.appetite,"
-            " a.provenance->>'footnote', a.page_start FROM appetite_rows a"
+            " a.provenance->>'footnote', a.page_start, a.provenance->'disclaimers' FROM appetite_rows a"
             " JOIN chunk_ledger c ON c.chunk_id = a.source_chunk_id"
             f" WHERE c.source_id = :s AND c.state = 'live' AND {where}"
         )
@@ -58,8 +58,9 @@ async def test_electricians_in_texas_are_acceptable_for_bop_wc_and_auto(
         engines, source, "a.class_label = 'Electricians' AND a.jurisdiction_code = 'US-TX'"
     )
     assert sorted(r[0] for r in got) == ["AUTO", "BOP", "WC"]
-    assert {(r[2], r[3], r[4], r[5]) for r in got} == {
-        ("explicit_inclusion", "acceptable", CONDITION, 2)
+    # The footer is on every row of the guide: a disclaimer, stored apart (ADR 0046), not a condition.
+    assert {(r[2], r[3], r[4], r[5], tuple(r[6])) for r in got} == {
+        ("explicit_inclusion", "acceptable", None, 2, (CONDITION,))
     }
 
 

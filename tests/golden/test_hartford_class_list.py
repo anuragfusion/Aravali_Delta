@@ -95,8 +95,14 @@ def test_absence_from_a_class_list_produces_no_row(name: str) -> None:
 
 
 @pytest.mark.parametrize("name", GUIDES)
-def test_every_row_carries_the_state_condition(name: str) -> None:
-    assert {d.footnote for d in drafts(name)[0]} == {CONDITION}
+def test_the_state_footer_is_on_every_row_so_it_is_a_disclaimer_and_not_a_condition(
+    name: str,
+) -> None:
+    """ADR 0046, owner ruling 2026-12-09: a note on every row of a document tells no row from another.
+    The attach rate is 100% in each guide, so the footer is carried once, as a disclaimer."""
+    rows = drafts(name)[0]
+    assert {d.footnote for d in rows} == {None}
+    assert {d.disclaimers for d in rows} == {(CONDITION,)}
 
 
 @pytest.mark.parametrize("name", GUIDES)
