@@ -85,7 +85,11 @@ Response:
                          "jurisdiction_status":"confirmed|not_established|null",
                          "jurisdiction_reason":"guide_names_no_states|partial_jurisdiction|null",
                          "conditions":[{"kind":"note|restriction|partial_jurisdiction",
-                                        "text":"…", "statement_ids":["row_id"]}]},
+                                        "text":"…", "statement_ids":["row_id"]}],
+                         "document_disclaimers":[{"kind":"document_disclaimer", "text":"…",
+                                                  "statement_ids":["row_id"]}],
+                         "unresolved_notes":[{"kind":"note_names_another_line|star_without_note|several_star_notes|exclusion_not_applied",
+                                              "text":"…", "target_lob":"GL|null", "statement_ids":["row_id"]}]},
       "recommendation": {"verdict":"submit|do_not_submit|prefer|no_rule|unresolved",
                          "rules":["sop_rule_id"], "reason":"…"},
       "placement":      {"licence":"held|lapsed|not_held|not_recorded",
@@ -120,7 +124,11 @@ footnote or footer), `restriction` (printed inside a class label, e.g. "Excl Gen
 `partial_jurisdiction` (the guide covers part of the state, e.g. "New York City"). It is the union over
 the winner and the statements that agree with it, each condition naming the statements that carry it;
 a loser's conditions are not shown. A condition is surfaced, never applied: it does not change the
-verdict. `jurisdiction_reason: partial_jurisdiction` means the state is named but the coverage inside
+verdict. A note is a condition only if it is about this row (ADR 0046). Two fields beside it, never
+mixed in: `document_disclaimers`, a note every row of the document carries, shown once; and
+`unresolved_notes`, a note whose scope the document does not settle, with the reason as its `kind` and
+the line it is about as `target_lob`: "we do not know where this note applies", shown and never hidden.
+`jurisdiction_reason: partial_jurisdiction` means the state is named but the coverage inside
 it is not whole, so the verdict is `*_unconfirmed`, never `confirmed`.
 
 `placement` is three facts, not one string: licence, appointment and line of authority are separate

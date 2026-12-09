@@ -6,8 +6,10 @@ A column that names no known line of business gives no row (a row needs a line) 
 Every row carries the cell's own sentence as evidence, checked to be inside the chunk's text.
 """
 
+from collections.abc import Sequence
 from dataclasses import replace
 
+from core.enrichment.note_scope import NoteScope, StarLine, disclaimer_texts, note_scope
 from core.enrichment.wording import (
     BOTH_MARKS,
     E_AND_O_MODIFIER,
@@ -17,7 +19,7 @@ from core.enrichment.wording import (
     column_key,
     norm,
 )
-from core.models.appetite import AppetiteDraft, Cell, Scope
+from core.models.appetite import AppetiteDraft, Cell, Condition, Scope
 from core.models.ingest import IncomingChunk
 
 EXCLUDING = ("all_except", "explicit_exclusion")
@@ -39,41 +41,43 @@ def _lobs(cell: Cell) -> tuple[str, ...]:
     return codes
 
 
-def _notes(chunk: IncomingChunk, stars: str | None) -> str | None:
-    """What a starred cell's star points at: the page's own "*..." line, else the table notes."""
-    lines = [ln for ln in chunk.text.split("\n") if ln.startswith("Table note:")]
-    return stars or " ".join(lines) or None
-
-
-def _star_lines(chunks: list[IncomingChunk]) -> dict[int | None, str]:
-    """Per page, the lines that begin with "*" (a footer is its own chunk, not in the row's)."""
-    found: dict[int | None, list[str]] = {}
+def _star_lines(chunks: list[IncomingChunk]) -> dict[int | None, list[StarLine]]:
+    """Per page, the lines that begin with "*" (a footer is its own chunk, not in the row's). The
+    states a chunk's enricher read as excluded belong to a line only when the chunk's evidence IS that
+    line: another sentence's exclusions are not the line's."""
+    found: dict[int | None, list[StarLine]] = {}
     for c in chunks:
-        found.setdefault(c.page_start, []).extend(
-            ln.strip() for ln in c.text.split("\n") if ln.startswith("*")
-        )
-    return {p: " ".join(v) for p, v in found.items() if v}
+        span = norm(((c.provenance.get("jurisdiction_mode") or {}).get("evidence_span")) or "")
+        for ln in (x.strip() for x in c.text.split("\n") if x.startswith("*")):
+            same = bool(span) and span.rstrip(". ") in norm(ln)
+            found.setdefault(c.page_start, []).append(
+                StarLine(ln, tuple(c.jurisdiction_exclusions) if same else ())
+            )
+    return found
 
 
-def _draft(cell: Cell, lob: str, level: str, conf: float, notes: str | None) -> AppetiteDraft:
-    starred = cell.row_label.rstrip().endswith("*") or cell.column_label.rstrip().endswith("*")
-    footnote = cell.condition or (notes if starred else None)
+def _draft(cell: Cell, lob: str, level: str, conf: float, ns: NoteScope | None) -> AppetiteDraft:
+    starred = ns is not None
+    ns = ns or NoteScope()
+    footnote = cell.condition or (ns.note.text if ns.note else None)
     confidence = max(MIN_CONFIDENCE, conf - STAR_PENALTY) if starred else conf
     # VERIFY: a class's restriction travels on every line's row, not BOP only (docs/verify.md)
     return AppetiteDraft(
         lob, cell.row_label.replace("*", "").strip(), level, cell.meaning,
         round(confidence, 2), cell.text, cell.page, footnote, cell.restriction, cell.printed_label,
+        (ns.unresolved,) if ns.unresolved else (), (), ns.note.exclusions if ns.note else (),
     )  # fmt: skip
 
 
 def map_cells(
-    chunk: IncomingChunk, carrier: str | None, stars: str | None = None
+    chunk: IncomingChunk, carrier: str | None, stars: Sequence[StarLine] = ()
 ) -> tuple[tuple[AppetiteDraft, ...], tuple[str, ...]]:
     """The rows a table-row chunk states, and what was skipped (a column with no line, a cell whose
-    sentence is not in the chunk)."""
+    sentence is not in the chunk). A starred cell's note is resolved by `note_scope` (ADR 0046)."""
     drafts: list[AppetiteDraft] = []
     skipped: list[str] = []
-    notes = _notes(chunk, stars)
+    mapped = [(cell, _lobs(cell)) for cell in chunk.cells if cell.text in chunk.text]
+    chunk_lobs = frozenset(lob for _, lobs in mapped for lob in lobs)
     for cell in chunk.cells:
         if cell.text not in chunk.text:
             skipped.append(f"evidence not in chunk: {cell.column_label}")
@@ -83,8 +87,31 @@ def map_cells(
             skipped.append(cell.column_label)
             continue
         level, conf = level_for(cell.meaning, carrier)
-        drafts += [_draft(cell, lob, level, conf, notes) for lob in lobs]
+        starred = cell.row_label.rstrip().endswith("*") or cell.column_label.rstrip().endswith("*")
+        drafts += [
+            _draft(cell, lob, level, conf, note_scope(lob, chunk_lobs, stars) if starred else None)
+            for lob in lobs
+        ]
     return tuple(drafts), tuple(skipped)
+
+
+def _split_disclaimers(chunks: list[IncomingChunk]) -> list[IncomingChunk]:
+    """A note every row of the document carries tells no row from another: it moves from the rows'
+    conditions to `disclaimers` (ADR 0046)."""
+    rows = [(d.class_label, d.footnote) for c in chunks for d in c.appetite]
+    texts = disclaimer_texts(rows)
+    if not texts:
+        return chunks
+    return [
+        replace(
+            c,
+            appetite=tuple(
+                replace(d, footnote=None, disclaimers=(d.footnote,)) if d.footnote in texts else d
+                for d in c.appetite
+            ),
+        )  # fmt: skip
+        for c in chunks
+    ]
 
 
 def attach_appetite(
@@ -98,10 +125,10 @@ def attach_appetite(
         if c.chunk_kind != "table_row" or not c.cells:
             out.append(c)
             continue
-        drafts, skips = map_cells(c, carrier, stars.get(c.page_start))
+        drafts, skips = map_cells(c, carrier, stars.get(c.page_start, []))
         out.append(replace(c, appetite=drafts))
         skipped += skips
-    return out, tuple(skipped)
+    return _split_disclaimers(out), tuple(skipped)
 
 
 def scopes(chunk: IncomingChunk) -> tuple[Scope, ...]:
@@ -123,3 +150,16 @@ def scopes(chunk: IncomingChunk) -> tuple[Scope, ...]:
     if mode == "varies_unspecified":
         return (Scope(None, mode, "unknown"),)
     return (Scope(None, "unknown", "unknown"),)
+
+
+def draft_scopes(c: IncomingChunk, d: AppetiteDraft) -> tuple[tuple[Scope, ...], Condition | None]:
+    """The scopes one draft is written with. A row whose own note says where it does not apply, in a
+    chunk that states no where, is `explicit_exclusion` with those states: they were read, and "we
+    cannot expand it yet" is not "nothing is known". Against states the chunk does state, the two are
+    not merged by guessing: the chunk's stay, and the exclusion is returned as an unresolved note."""
+    base = scopes(c)
+    if not d.excluded:
+        return base, None
+    if all(s.mode == "unknown" for s in base):
+        return (Scope(None, "explicit_exclusion", "blocked_on_reference", d.excluded),), None
+    return base, Condition("exclusion_not_applied", d.footnote or "", d.lob_code)

@@ -18,16 +18,31 @@ def is_partial(s: Statement) -> bool:
     return any(c.kind == PARTIAL for c in s.conditions)
 
 
+def _united(stmts: Iterable[Statement], field: str) -> tuple[FactCondition, ...]:
+    seen: dict[tuple[str, str, str | None], list[str]] = {}
+    for s in stmts:
+        for c in getattr(s, field):
+            ids = seen.setdefault((c.kind, c.text, c.target_lob), [])
+            if s.statement_id not in ids:
+                ids.append(s.statement_id)
+    return tuple(FactCondition(k, t, tuple(ids), lob) for (k, t, lob), ids in seen.items())
+
+
 def fact_conditions(stmts: Iterable[Statement]) -> tuple[FactCondition, ...]:
     """Every condition of these statements, once each, with the statements carrying it, in the order
     first seen. A hidden condition makes a wrong placement; a shown one is only a question."""
-    seen: dict[tuple[str, str], list[str]] = {}
-    for s in stmts:
-        for c in s.conditions:
-            ids = seen.setdefault((c.kind, c.text), [])
-            if s.statement_id not in ids:
-                ids.append(s.statement_id)
-    return tuple(FactCondition(k, t, tuple(ids)) for (k, t), ids in seen.items())
+    return _united(stmts, "conditions")
+
+
+def fact_disclaimers(stmts: Iterable[Statement]) -> tuple[FactCondition, ...]:
+    """The document-wide notes of these statements, once each (ADR 0046). Not conditions: a note every
+    row carries tells no row from another."""
+    return _united(stmts, "disclaimers")
+
+
+def fact_unresolved(stmts: Iterable[Statement]) -> tuple[FactCondition, ...]:
+    """The notes whose scope the document does not settle, once each, with their reason (ADR 0046)."""
+    return _united(stmts, "unresolved")
 
 
 def unconfirmed_reason(stmts: Iterable[Statement]) -> str:

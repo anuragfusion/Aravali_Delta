@@ -13,7 +13,7 @@ from uuid import UUID
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from core.enrichment.appetite_rows import scopes
+from core.enrichment.appetite_rows import draft_scopes
 from core.models.appetite import AppetiteDraft, Condition, Scope
 from core.models.ids import uuid7
 from core.models.ingest import AUTHORITY_RANK, IncomingChunk, NewChunk
@@ -46,6 +46,18 @@ def stored_conditions(prov: Mapping[str, Any] | None) -> list[Any]:
     return list((prov or {}).get("conditions") or [])
 
 
+def _stored(c: Condition) -> dict[str, str]:
+    """A condition as stored: a `target_lob` that is None is not written, so a row's stored shape is
+    what it was before unresolved notes existed (rows are compared as read, ADR 0044)."""
+    return {k: v for k, v in asdict(c).items() if v is not None}
+
+
+def stored_notes(prov: Mapping[str, Any] | None, key: str) -> list[Any]:
+    """The reader of `provenance.disclaimers` and `provenance.unresolved_notes` (ADR 0046). A row
+    written before them has no key, and that means none."""
+    return list((prov or {}).get(key) or [])
+
+
 def row_conditions(d: AppetiteDraft, sc: Scope) -> list[Condition]:
     """What `provenance.conditions` holds (ADR 0043). A footnote stays in `provenance.footnote`, where
     rows written before conditions existed have it; resolution reads it as a `note`."""
@@ -57,11 +69,19 @@ def appetite_params(c: IncomingChunk) -> list[dict[str, Any]]:
     """What a chunk's rows say, one per (draft, state), without the ids a write adds."""
     params: list[dict[str, Any]] = []
     for d in c.appetite:
-        base = {"raw_label": d.raw_label, "evidence": d.evidence, "footnote": d.footnote}
+        base: dict[str, Any] = {
+            "raw_label": d.raw_label, "evidence": d.evidence, "footnote": d.footnote,
+        }  # fmt: skip
         if d.printed_label:  # the class as printed; class_label is its core name
             base["label_raw"] = d.printed_label
-        for sc in scopes(c):
-            prov = base | {"conditions": [asdict(x) for x in row_conditions(d, sc)]}
+        if d.disclaimers:
+            base["disclaimers"] = list(d.disclaimers)
+        scs, unapplied = draft_scopes(c, d)
+        open_notes = [*d.unresolved, *([unapplied] if unapplied else [])]
+        if open_notes:
+            base["unresolved_notes"] = [_stored(x) for x in open_notes]
+        for sc in scs:
+            prov = base | {"conditions": [_stored(x) for x in row_conditions(d, sc)]}
             params.append(
                 {
                     "lob": d.lob_code, "label": d.class_label, "jur": sc.code, "mode": sc.mode,

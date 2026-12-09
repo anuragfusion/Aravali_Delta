@@ -22,6 +22,27 @@ class ConditionOut(BaseModel):
     statement_ids: list[str]
 
 
+class UnresolvedNoteOut(ConditionOut):
+    """A note whose scope the document does not settle (ADR 0046): `kind` is the reason, `target_lob`
+    the line it is about when it names one. Shown, never a condition on the row."""
+
+    target_lob: str | None
+
+
+def _conditions(items: tuple[Any, ...]) -> list[ConditionOut]:
+    return [
+        ConditionOut(kind=c.kind, text=c.text, statement_ids=list(c.statement_ids)) for c in items
+    ]
+
+
+def _unresolved(items: tuple[Any, ...]) -> list[UnresolvedNoteOut]:
+    return [
+        UnresolvedNoteOut(kind=c.kind, text=c.text, statement_ids=list(c.statement_ids),
+                          target_lob=c.target_lob)
+        for c in items
+    ]  # fmt: skip
+
+
 class FactOut(BaseModel):
     verdict: str
     winner: str | None
@@ -34,6 +55,10 @@ class FactOut(BaseModel):
     jurisdiction_status: str | None
     jurisdiction_reason: str | None  # guide_names_no_states | partial_jurisdiction
     conditions: list[ConditionOut]  # shown, never decided on: a hidden one makes a wrong placement
+    # Apart from conditions (ADR 0046): a note every row of the document carries, once; and a note
+    # whose scope the document does not settle, with the reason. "We do not know" is shown, not hidden.
+    document_disclaimers: list[ConditionOut]
+    unresolved_notes: list[UnresolvedNoteOut]
 
     @classmethod
     def of(cls, s: CarrierState) -> "FactOut":
@@ -51,10 +76,9 @@ class FactOut(BaseModel):
             context=_ids(f.context),
             jurisdiction_status=f.jurisdiction_status,
             jurisdiction_reason=f.jurisdiction_reason,
-            conditions=[
-                ConditionOut(kind=c.kind, text=c.text, statement_ids=list(c.statement_ids))
-                for c in f.conditions
-            ],
+            conditions=_conditions(f.conditions),
+            document_disclaimers=_conditions(f.disclaimers),
+            unresolved_notes=_unresolved(f.unresolved_notes),
         )
 
 

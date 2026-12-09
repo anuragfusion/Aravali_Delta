@@ -8,4 +8,6 @@ Read it as `version.ENRICHMENT_VERSION` at call time, never copied at import.
 
 # e1: the first recorded version (conditions and partial jurisdictions, ADR 0043)
 # e2: a partial title chunk states its own partial scope instead of staying unknown (ADR 0043)
-ENRICHMENT_VERSION = "e2"
+# e3: a star's note is the page's own "*" line and only for the row it is about; a note on every row of
+#     a document is a disclaimer; an unresolved note is kept apart; a read exclusion reaches its row (ADR 0046)
+ENRICHMENT_VERSION = "e3"

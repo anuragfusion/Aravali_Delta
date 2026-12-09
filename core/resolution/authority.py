@@ -6,7 +6,13 @@ from dataclasses import replace
 
 from core.models.ingest import AUTHORITY_RANK
 from core.models.resolution import FactVerdict, Loser, Statement, SubjectKey
-from core.resolution.conditions import fact_conditions, is_partial, unconfirmed_reason
+from core.resolution.conditions import (
+    fact_conditions,
+    fact_disclaimers,
+    fact_unresolved,
+    is_partial,
+    unconfirmed_reason,
+)
 from core.resolution.jurisdiction import (
     NOT_APPLICABLE,
     NOT_WRITTEN,
@@ -38,6 +44,7 @@ def resolve_fact(key: SubjectKey, stmts: Sequence[Statement]) -> FactVerdict:
     return replace(
         v, context=decline_exceptions(stmts, key), jurisdiction_status=status,
         jurisdiction_reason=reason, conditions=fact_conditions(said),
+        disclaimers=fact_disclaimers(said), unresolved_notes=fact_unresolved(said),
     )  # fmt: skip
 
 

@@ -29,6 +29,8 @@ def st(  # noqa: PLR0913
     carrier: str = "carrier-A",
     excluded: tuple[str, ...] = (),
     conditions: tuple[Condition, ...] = (),
+    disclaimers: tuple[Condition, ...] = (),
+    unresolved: tuple[Condition, ...] = (),
 ) -> Statement:
     return Statement(
         statement_id=sid,
@@ -49,4 +51,6 @@ def st(  # noqa: PLR0913
         confidence_method=method,
         excluded=excluded,
         conditions=conditions,
+        disclaimers=disclaimers,
+        unresolved=unresolved,
     )

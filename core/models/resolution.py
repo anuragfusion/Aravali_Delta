@@ -54,6 +54,10 @@ class Statement:
     conditions: tuple[
         Condition, ...
     ] = ()  # never part of agreement: the fact is the same (ADR 0043)
+    # Apart from conditions, never mixed in (ADR 0046): a note every row of the document carries, and
+    # a note whose scope the document does not settle. Neither is part of agreement either.
+    disclaimers: tuple[Condition, ...] = ()
+    unresolved: tuple[Condition, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -63,6 +67,7 @@ class FactCondition:
     kind: str
     text: str
     statement_ids: tuple[str, ...]
+    target_lob: str | None = None  # an unresolved note: the line it is about
 
 
 @dataclass(frozen=True)
@@ -101,6 +106,8 @@ class FactVerdict:
     # with `not_established`: guide_names_no_states | partial_jurisdiction. None otherwise.
     jurisdiction_reason: str | None = None
     conditions: tuple[FactCondition, ...] = ()  # the winner's and the agreeing statements', united
+    disclaimers: tuple[FactCondition, ...] = ()  # a document-wide note, once (ADR 0046)
+    unresolved_notes: tuple[FactCondition, ...] = ()  # `ambiguous`: shown, never a condition
 
 
 @dataclass(frozen=True)
