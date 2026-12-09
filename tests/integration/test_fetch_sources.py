@@ -2,8 +2,9 @@
 request is an attempt, and one source failing never stops the rest. httpx.MockTransport, no
 network; a fake start in place of start_global_run. Fictitious hosts and names."""
 
+from hashlib import sha256
 from typing import Any
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import httpx
 import pytest
@@ -30,12 +31,14 @@ def handler(req: httpx.Request) -> httpx.Response:
     return httpx.Response(code, content=PDF if code == 200 else b"")
 
 
-async def batch(
+async def batch(  # noqa: PLR0913 - the cases are keywords of one scenario
     engines: Any,
     codes: list[int],
     html: int = 0,
     refuse: str | None = None,
     crash: Exception | None = None,
+    store: Any = None,
+    refuse_store: str | None = None,
 ) -> tuple[Any, ...]:
     name = f"carrier-{uuid4().hex[:8]}"
     ids = []
@@ -57,9 +60,16 @@ async def batch(
         started.append(req)
         return None
 
+    async def keep(source_id: UUID, pdf: bytes) -> str:
+        if refuse_store:
+            raise TriggerError(refuse_store, refuse_store)
+        key = f"corpus/{source_id}/{sha256(pdf).hexdigest()}.pdf"
+        await store.put("GLOBAL", key, pdf)
+        return key
+
     settings = build_settings(fetch_host_delay_seconds=0.0)
     async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
-        f = Fetcher(settings, engines[DbRole.GLOBAL], client, start)
+        f = Fetcher(settings, engines[DbRole.GLOBAL], client, start, keep if store else None)
         async with plain_session(engines[DbRole.GLOBAL]) as s:
             targets = {t.source_id: t for t in await fetch_fetch_targets(s, name)}
         outcomes = [await f.one(targets[sid]) for sid in ids]
@@ -117,3 +127,45 @@ async def test_a_start_that_fails_unexpectedly_is_still_an_attempt_and_not_a_str
     ids, outcomes, _ = await batch(engines, [200], crash=RuntimeError("no credentials"))
     assert outcomes == ["error_RuntimeError"]
     assert await state(engines, ids[0]) == ("active", 0, ["error_RuntimeError"])
+
+
+class Keeper:
+    """An object store that only remembers what it was given."""
+
+    def __init__(self) -> None:
+        self.kept: dict[str, bytes] = {}
+
+    async def put(self, tenant_id: str, key: str, data: bytes) -> None:
+        self.kept[key] = data
+
+
+async def test_a_fetch_with_no_ingest_stores_the_bytes_and_opens_no_run(engines: Any) -> None:
+    """Owner 2026-12-09: bytes are fetched apart from enrichment. The PDF is in the store under the
+    ingest's own key, the attempt names it, and no run is started."""
+    store = Keeper()
+    ids, outcomes, started = await batch(engines, [200], store=store)
+    assert outcomes == ["fetched_stored"] and started == []
+    (key,) = store.kept
+    assert key.startswith(f"corpus/{ids[0]}/") and store.kept[key] == PDF
+    async with plain_session(engines[DbRole.SERVICE]) as s:
+        got = (await s.execute(text("SELECT status, object_key, bytes FROM crawl_attempts "
+                                    "WHERE source_id = :s"), {"s": ids[0]})).one()  # fmt: skip
+    assert tuple(got) == ("fetched_stored", key, len(PDF))
+    assert (await state(engines, ids[0]))[:2] == ("active", 0)  # stored, not a strike
+
+
+async def test_a_fetch_that_stored_nothing_names_no_object(engines: Any) -> None:
+    store = Keeper()
+    ids, _, _ = await batch(engines, [403], store=store)
+    assert store.kept == {}
+    async with plain_session(engines[DbRole.SERVICE]) as s:
+        key = await s.scalar(text("SELECT object_key FROM crawl_attempts WHERE source_id = :s"),
+                             {"s": ids[0]})  # fmt: skip
+    assert key is None
+
+
+async def test_a_pdf_the_checks_refuse_is_never_stored_even_with_no_ingest(engines: Any) -> None:
+    store = Keeper()
+    ids, outcomes, _ = await batch(engines, [200], store=store, refuse_store="not_pdf")
+    assert outcomes == ["refused_not_pdf"] and store.kept == {}
+    assert (await state(engines, ids[0]))[:2] == ("active", 1)  # the trigger's refusal is a strike

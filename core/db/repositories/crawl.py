@@ -36,18 +36,20 @@ async def fetch_fetch_targets(session: AsyncSession, carrier_name: str) -> list[
     return [FetchTarget(*r) for r in rows]
 
 
-async def insert_crawl_attempt(
+async def insert_crawl_attempt(  # noqa: PLR0913 - one row of the attempt, by name
     session: AsyncSession,
     source_id: UUID,
     status: str,
     started_at: datetime,
     size: int | None,
+    object_key: str | None = None,
 ) -> None:
-    """No etag: nothing reads one from an attempt (no conditional requests; unchanged bytes noop)."""
+    """No etag: nothing reads one from an attempt (no conditional requests; unchanged bytes noop).
+    `object_key` is where the bytes were stored, None when the attempt stored nothing."""
     await session.execute(
         text(
             "INSERT INTO crawl_attempts (attempt_id, tenant_id, source_id, status, etag, bytes, "
-            "started_at, finished_at) VALUES (:a, :t, :s, :st, NULL, :b, :n, now())"
+            "started_at, finished_at, object_key) VALUES (:a, :t, :s, :st, NULL, :b, :n, now(), :k)"
         ),
         {
             "a": uuid7(),
@@ -56,8 +58,27 @@ async def insert_crawl_attempt(
             "st": status,
             "b": size,
             "n": started_at,
+            "k": object_key,
         },
     )
+
+
+async def fetch_stored_unrun(session: AsyncSession, carrier_name: str) -> list[tuple[UUID, str]]:
+    """(source, key) for each source of this carrier whose LATEST stored object has no run: bytes the
+    fetcher kept and nobody ingested (ops/ingest_stored.py). An attempt that stored nothing has no key."""
+    rows = await session.execute(
+        text(
+            "SELECT DISTINCT ON (k.source_id) k.source_id, k.object_key "
+            "FROM crawl_attempts k JOIN sources_registry s ON s.source_id = k.source_id "
+            "JOIN carriers c ON c.carrier_id = s.carrier_id "
+            "WHERE c.name = :n AND s.tenant_id = :t AND s.status = ANY(:ok) AND k.object_key IS NOT NULL "
+            "AND NOT EXISTS (SELECT 1 FROM ingestion_runs r WHERE r.source_id = k.source_id "
+            "AND r.source_object_key = k.object_key) "
+            "ORDER BY k.source_id, k.started_at DESC"
+        ),
+        {"n": carrier_name, "t": GLOBAL, "ok": list(FETCHABLE)},
+    )
+    return [(r[0], r[1]) for r in rows]
 
 
 async def touch_source_fetch_result(
