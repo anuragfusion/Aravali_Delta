@@ -7,7 +7,8 @@ For each (carrier, URL without its fragment) the source whose last `ok` run is n
 other one is disabled, its live chunks are retired (no delete: invariants 4 and 5; their vectors, a rebuildable projection,
 are removed first, as the ingest does), its open runs are
 closed `error: closed_by_cleanup`, the carrier's GLOBAL corpus epoch moves, and each source gets an
-`audit_log` row. Quarantined chunks are left as they are.
+`audit_log` row. Quarantined chunks are left as they are, except enrichment-failed ones on a disabled
+source (nothing retries them): those are retired too (`_retire_orphans`).
 
 This retires chunks WITHOUT two confirming crawls. That is an operator's decision on dev data, never
 a crawl's, and it is why the script refuses to run anywhere but a local dev database: `ARAVALI_ENV`
@@ -126,6 +127,23 @@ async def _retire_source(s: AsyncSession, r: dict[str, object], now: datetime) -
     await insert_audit(s, "GLOBAL", ACTOR, "dev.duplicate_source.retired", detail)
 
 
+_ORPHANS = """
+SELECT c.chunk_id FROM chunk_ledger c JOIN sources_registry s USING (source_id)
+WHERE c.state = 'quarantined' AND c.quarantine_reason LIKE 'enrichment\\_%'
+  AND c.enrich_given_up_at IS NULL AND s.status = 'disabled'
+"""
+
+
+async def _retire_orphans(s: AsyncSession, now: datetime) -> int:
+    """Enrichment-failed chunks of a DISABLED source: the retry cron skips that source for ever, so they
+    only inflate `retry_orphans`. Retired (state and time; the row stays), never deleted. A quarantined
+    chunk has no vector. A halted source is NOT touched: a person may still release it."""
+    ids = [chunk_id for (chunk_id,) in (await s.execute(text(_ORPHANS))).all()]
+    for chunk_id in ids:
+        await touch_retire(s, chunk_id, now)
+    return len(ids)
+
+
 async def _supersede_twins(s: AsyncSession) -> None:
     """A disabled source's live document whose exact bytes are live under a kept source IS superseded
     by that copy: one document, one live copy (migration 0029). Nothing is deleted."""
@@ -153,12 +171,17 @@ async def run(dry: bool) -> None:
                 print(
                     f"documents of disabled sources to supersede by their live twin: {len(twins)}"
                 )
+                n = len((await s.execute(text(_ORPHANS))).all())
+                print(f"enrichment-failed chunks of disabled sources to retire: {n}")
                 return
             now = datetime.now(UTC)
             for r in rows:
                 if r["rank"] != 1:
                     await _retire_source(s, r, now)
             await _supersede_twins(s)
+            print(
+                f"retired {await _retire_orphans(s, now)} enrichment-failed chunks of disabled sources"
+            )
             print("done: one transaction, committed")
     finally:
         await engine.dispose()

@@ -44,6 +44,11 @@ WITH last_run AS (
   SELECT d.source_id, d.row_count AS now_rows, p.row_count AS prev_rows
   FROM documents d LEFT JOIN documents p ON p.superseded_by = d.document_id
   WHERE d.superseded_by IS NULL
+), re_rows AS (  -- a re-enrich reads the same bytes: rows falling is our code, never the carrier
+  SELECT DISTINCT ON (source_id) source_id,
+         (proposed_diff->>'rows_before')::int AS before, (proposed_diff->>'rows_after')::int AS after
+  FROM ingestion_runs WHERE mode = 're_enrich' AND outcome = 'ok' AND source_id IS NOT NULL
+  ORDER BY source_id, created_at DESC, run_id DESC
 ), view AS (
   SELECT s.tenant_id, s.source_id, s.source_type, s.carrier_id,
          CASE WHEN s.tenant_id = 'GLOBAL' THEN s.url END AS url,
@@ -60,6 +65,8 @@ WITH last_run AS (
               -- NULL is never zero (invariant 17): a document with no recorded count is not compared
               WHEN s.tenant_id = 'GLOBAL' AND dc.prev_rows > 0
                    AND dc.now_rows < dc.prev_rows * CAST(:ratio AS float) THEN 'rows_dropped'
+              WHEN s.tenant_id = 'GLOBAL' AND rr.before > 0
+                   AND rr.after < rr.before * CAST(:ratio AS float) THEN 'rows_dropped'
               WHEN s.status = 'degraded' THEN 'degraded'
               WHEN s.status = 'blocked' THEN 'blocked' WHEN o.n > 0 THEN 'pending'
               WHEN s.expected_format = 'html' THEN 'unsupported_format'
@@ -79,6 +86,7 @@ WITH last_run AS (
   LEFT JOIN counts c ON c.source_id = s.source_id
   LEFT JOIN live_rows lr2 ON lr2.source_id = s.source_id
   LEFT JOIN doc dc ON dc.source_id = s.source_id
+  LEFT JOIN re_rows rr ON rr.source_id = s.source_id
 )
 SELECT * FROM view WHERE CAST(:health AS text) IS NULL OR health = :health
 ORDER BY array_position(CAST(:order AS text[]), health), tenant_id, source_id
