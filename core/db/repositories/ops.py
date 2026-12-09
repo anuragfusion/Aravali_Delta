@@ -144,6 +144,22 @@ FROM documents WHERE tenant_id = 'GLOBAL' AND superseded_by IS NULL
 """
 
 
+async def fetch_retry_orphans(session: AsyncSession) -> int:
+    """Enrichment-failed chunks the retry will never take: their source is disabled or halted, and the
+    cron skips those (65 on 2026-12-09, all on disabled duplicates). A chunk waiting for a retry that
+    cannot come is a gap that looks like work in progress."""
+    return int(
+        await session.scalar(
+            text(
+                "SELECT count(*) FROM chunk_ledger c JOIN sources_registry s USING (source_id) "
+                "WHERE c.state = 'quarantined' AND c.quarantine_reason LIKE 'enrichment\\_%' "
+                "AND c.enrich_given_up_at IS NULL AND s.status IN ('disabled', 'halted')"
+            )
+        )
+        or 0
+    )
+
+
 async def fetch_batch_signals(session: AsyncSession, rows_fell_ratio: float) -> dict[str, int]:
     """What is printed after every ingest batch (owner ruling 2026-12-09). `no_rows` and `rows_dropped`
     count each source once, under the health that outranks them (a halted source is `halted`).
@@ -159,5 +175,6 @@ async def fetch_batch_signals(session: AsyncSession, rows_fell_ratio: float) -> 
         "shapes_none": int(shapes.shapes_none),
         "shapes_unrecorded": int(shapes.shapes_unrecorded),
         "quarantined": int(quarantined or 0),
+        "retry_orphans": await fetch_retry_orphans(session),
         "prose_declared": await fetch_prose_declared_count(session),
     }
