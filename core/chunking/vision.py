@@ -34,7 +34,7 @@ from core.models.tables import Finding
 
 
 class Extractor(Protocol):
-    async def llm_extract(
+    async def llm_extract_page(
         self,
         system: str,
         data_text: str,
@@ -56,7 +56,7 @@ def reading_order_text(page: Page) -> str:
 
 
 async def read_page(
-    gateway: Extractor, png: bytes, scope: Any, page_text: str | None = None
+    gateway: Extractor, png: bytes | None, scope: Any, page_text: str | None = None
 ) -> PageReading:
     """One model call per page. Schema-validated by the gateway or rejected, never repaired.
     `page_text` (the parsed words) goes in as more delimited data, never as instructions; it may be
@@ -66,7 +66,8 @@ async def read_page(
         if page_text is None
         else f"{_ASK}\nThe page's extracted text follows (it may be wrong):\n{page_text}"
     )
-    return await gateway.llm_extract(SYSTEM, ask, PageReading, scope, images=(png,))
+    images = () if png is None else (png,)  # no image: a model that cannot see reads the text only
+    return await gateway.llm_extract_page(SYSTEM, ask, PageReading, scope, images)
 
 
 # ---- verification: every label must be on the page -----------------------------------------------

@@ -174,7 +174,7 @@ class Recorder:
     def __init__(self) -> None:
         self.calls: list[tuple] = []
 
-    async def llm_extract(self, system, data_text, schema, scope, images=()):  # type: ignore[no-untyped-def]
+    async def llm_extract_page(self, system, data_text, schema, scope, images=()):  # type: ignore[no-untyped-def]
         self.calls.append((system, data_text, schema, images))
         return PageReading()
 

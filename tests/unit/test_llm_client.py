@@ -192,6 +192,20 @@ async def test_a_call_without_images_stays_a_plain_text_message_with_no_token_ca
     assert isinstance(body["messages"][1]["content"], str) and "max_tokens" not in body
 
 
+async def test_a_long_output_call_without_images_gets_the_token_cap_and_stays_text() -> None:
+    """The bake-off's text variant has no image but still reads a page of cells: no provider default."""
+    h = Harness(
+        {
+            "choices": [{"message": {"content": '{"polarity": "p", "confidence": 0.5}'}}],
+            "model": "m",
+            "usage": {},
+        }
+    )
+    await h.gateway.llm_extract_page("sys", "text", Verdict, SCOPE)
+    body = json.loads(h.requests[0].content)
+    assert isinstance(body["messages"][1]["content"], str) and body["max_tokens"] > 1000
+
+
 async def test_a_json_code_fence_around_the_reply_is_stripped_not_repaired() -> None:
     fenced = '```json\n{"polarity": "p", "confidence": 0.5}\n```'
     h = Harness({"choices": [{"message": {"content": fenced}}], "model": "m", "usage": {}})

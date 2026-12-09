@@ -67,3 +67,30 @@ def test_the_pages_where_models_differ_most_are_listed_for_labelling() -> None:
         [call("m1", 7, 14, 14), call("m2", 7, 5, 5), call("m1", 8, 10, 10), call("m2", 8, 10, 10)]
     )
     assert "f.pdf p7" in out and "f.pdf p8" not in out
+
+
+def failed(model: str, page: int, error: str) -> dict:
+    return {"model": model, "variant": "image", "file": "f.pdf", "sha": "s", "page": page,
+            "repeat": 1, "ok": False, "error": error, "cost_usd": 0}  # fmt: skip
+
+
+def test_the_screen_counts_off_schema_truncated_and_crashed_calls_apart() -> None:
+    """Phase 1 only screens out the broken (owner ruling 2026-12-09): these are free of any notion of
+    what a 'class' is, so they are the ones a decision may rest on."""
+    out = text([call("m1", 1, 4, 4), failed("m1", 2, "OffSchemaError: extract response is off-schema"),
+                failed("m1", 3, "OutputTruncatedError: cut off"), failed("m1", 4, "TimeoutError: slow")])  # fmt: skip
+    screen = next(x for x in out.splitlines() if "screen" in x)
+    assert "off-schema 1" in screen and "truncated 1" in screen and "crashed 1" in screen
+
+
+def test_the_screen_counts_pages_with_no_output_and_blank_labels() -> None:
+    out = text([call("m1", 1, 0, 0, empty=12), call("m1", 2, 0, 0), call("m1", 3, 5, 5)])
+    screen = next(x for x in out.splitlines() if "screen" in x)
+    assert "no output on 2 of 3 pages" in screen and "blank labels 12" in screen
+
+
+def test_the_number_of_named_labels_is_printed_but_marked_as_not_comparable_between_models() -> (
+    None
+):
+    out = text([call("m1", 1, 4, 4)])
+    assert "granularity" in out

@@ -49,6 +49,7 @@ class Prompt:
     system: str
     data: str
     images: tuple[bytes, ...] = ()
+    long_output: bool = False  # a page of cells: never the provider's default output limit
 
 
 @dataclass(frozen=True)
@@ -141,6 +142,19 @@ class LlmGateway:
             Task.EXTRACT, Prompt(system, data_text, tuple(images)), schema, scope
         )
 
+    async def llm_extract_page(
+        self,
+        system: str,
+        data_text: str,
+        schema: type[T],
+        scope: CallScope,
+        images: Sequence[bytes] = (),
+    ) -> T:
+        """A page read: like `llm_extract`, but with the long-output cap even when no image is sent
+        (the reader bake-off's text variant), because a page of cells outruns a provider's default."""
+        prompt = Prompt(system, data_text, tuple(images), long_output=True)
+        return await self._chat(Task.EXTRACT, prompt, schema, scope)
+
     async def llm_classify(
         self, system: str, data_text: str, schema: type[T], scope: CallScope
     ) -> T:
@@ -163,7 +177,9 @@ class LlmGateway:
         ):  # bounded and deterministic: a runaway reply outlives the connection
             body["max_tokens"] = self._s.classify_max_tokens
             body["temperature"] = 0
-        if images:  # a page of table cells is long: do not let a provider default cut it off
+        if (
+            images or prompt.long_output
+        ):  # a page of table cells is long: do not let a provider default cut it off
             body["max_tokens"] = self._s.vision_max_tokens
         data, resp = await self._post(task, "/v1/chat/completions", body, scope)
         await self._record(task, data, resp, scope)

@@ -24,7 +24,7 @@ from core.chunking.parse import parse_pdf, render_pages
 from core.chunking.reader_score import PageScore, score_page
 from core.chunking.vision import read_page, reading_order_text
 from core.chunking.vision_schema import PROMPT_VERSION, PageReading
-from core.config.settings import TaskConfig, get_settings
+from core.config.settings import Settings, TaskConfig, get_settings
 from core.config.tasks import Task
 from core.llm.client import LlmGateway
 from core.models.blocks import Page
@@ -32,10 +32,11 @@ from core.models.context import CallScope
 from core.models.ids import uuid7
 from core.models.spend import SpendRecord
 from ops.bakeoff_pages import PageRef, call_key, load_done, load_manifest, sample_pages
-from ops.model_bakeoff import FALLBACK_IN, FALLBACK_OUT, _charge, aliases
+from ops.model_bakeoff import FALLBACK_IN, FALLBACK_OUT, _charge, aliases, model_info
 from ops.vision_probe import DPI, _load_dev_env
 
 VARIANTS = ("image", "text+image")
+TEXT_ONLY = "text"  # no image: the only variant a model that cannot see runs
 _SYSTEM_TOKENS = 526  # the prompt, about 476 tokens, and the ask
 
 
@@ -50,18 +51,32 @@ def estimate(
         image = int(r.w * DPI / 72) * int(r.h * DPI / 72) // 750
         text = r.chars // 4
         for v in variants:
-            tokens_in = image + _SYSTEM_TOKENS + (text if v == "text+image" else 0)
+            seen = 0 if v == TEXT_ONLY else image
+            tokens_in = seen + _SYSTEM_TOKENS + (text if v != "image" else 0)
             low += Decimal(tokens_in) * FALLBACK_IN + Decimal(text // 4) * FALLBACK_OUT
             high += Decimal(tokens_in) * FALLBACK_IN + Decimal(text) * FALLBACK_OUT
     scale = Decimal(models) / 1_000_000
     return low * scale, high * scale
 
 
+def variants_for(model: str, requested: tuple[str, ...], text_only: set[str]) -> tuple[str, ...]:
+    """A model that cannot see runs only the text variant; one that can never runs it."""
+    if model in text_only:
+        return (TEXT_ONLY,)
+    return tuple(v for v in requested if v != TEXT_ONLY)
+
+
+def model_settings(base: Settings, model: str, caps: dict[str, int]) -> Settings:
+    """This model's own output limit when its provider's is below the default."""
+    cap = min(caps.get(model, base.vision_max_tokens), base.vision_max_tokens)
+    return base.model_copy(update={"vision_max_tokens": cap})
+
+
 async def read_and_score(
     gw: Any, png: bytes, page: Page, variant: str, scope: CallScope
 ) -> tuple[PageReading, PageScore]:
-    text = reading_order_text(page) if variant == "text+image" else None
-    reading = await read_page(gw, png, scope, text)
+    text = reading_order_text(page) if variant != "image" else None
+    reading = await read_page(gw, None if variant == TEXT_ONLY else png, scope, text)
     return reading, score_page(reading, page)
 
 
@@ -75,10 +90,11 @@ def record(base: dict[str, Any], reading: PageReading | None, score: PageScore |
                   "completion_tokens": rec.completion_tokens if rec else 0,
                   "cost_usd": float(_charge(rec))}  # fmt: skip
     if reading is not None and score is not None:
-        out |= {"named": score.named, "verified": score.verified, "spacing_only": score.spacing_only,
+        out |= {"named": score.named, "verified": score.verified, "spacing_only": score.spacing_only, "empty": score.empty,
                 "uncertain": score.uncertain, "labels": named_labels(reading),
                 "verified_labels": list(score.verified_labels),
-                "uncertain_text": reading.uncertain}  # fmt: skip
+                "uncertain_text": reading.uncertain,
+                "reading": reading.model_dump()}  # fmt: skip
     return out
 
 
@@ -90,7 +106,7 @@ async def one(
     async def sink(r: SpendRecord) -> None:
         spend[str(r.trace_id)] = r
 
-    settings = ctx["settings"].model_copy(update={"task_models": {
+    settings = model_settings(ctx["settings"], model, ctx["caps"]).model_copy(update={"task_models": {
         **ctx["settings"].task_models, Task.EXTRACT: TaskConfig(alias=model)}})  # fmt: skip
     scope = CallScope("GLOBAL", str(uuid7()))
     base = {"model": model, "variant": variant, "prompt_version": PROMPT_VERSION,
@@ -120,14 +136,24 @@ def prepare(corpus: Path, refs: list[PageRef]) -> dict[str, Any]:
     return ctx
 
 
+def estimate_plan(refs: list[PageRef], plan: dict[str, tuple[str, ...]]) -> tuple[Decimal, Decimal]:
+    """The dry-run estimate over what each model will actually run."""
+    low = high = Decimal(0)
+    for v in {v for vs in plan.values() for v in vs}:
+        lo, hi = estimate(refs, sum(v in vs for vs in plan.values()), (v,))
+        low, high = low + lo, high + hi
+    return low, high
+
+
 async def main_async(a: argparse.Namespace) -> None:
     refs = sample_pages(load_manifest(a.corpus), a.pages, [(f, int(p)) for f, p in a.must])
     models = a.models.split(",") if a.models else aliases()
-    variants = tuple(a.variants.split(","))
-    low, high = estimate(refs, len(models), variants)
-    calls = len(refs) * len(models) * len(variants) * a.repeats
-    print(f"{len(refs)} pages, {len(models)} models, {variants}, {a.repeats} repeat(s): {calls} calls, "
-          f"estimated ${low:.2f} to ${high:.2f} (worst-case rate; budget ${a.budget})")  # fmt: skip
+    info = model_info()
+    only = {m for m, i in info.items() if i.get("text_only")}
+    plan = {m: variants_for(m, tuple(a.variants.split(",")), only) for m in models}
+    low, high = estimate_plan(refs, plan)
+    print(f"{len(refs)} pages, {len(refs) * sum(map(len, plan.values())) * a.repeats} calls {plan}, {a.repeats} repeat(s): estimated "
+          f"${low:.2f} to ${high:.2f} (worst-case rate; budget ${a.budget})")  # fmt: skip
     if a.dry_run:
         return
     sink_path = a.out / "calls.jsonl"
@@ -139,15 +165,24 @@ async def main_async(a: argparse.Namespace) -> None:
     _load_dev_env()
     ctx = prepare(a.corpus, refs)
     settings = get_settings().model_copy(update={"llm_timeout_seconds": 240.0, "llm_attempts": 2})
-    ctx.update(settings=settings, sem=asyncio.Semaphore(2), spent=spent)
+    ctx.update(
+        caps={m: i["max_output_tokens"] for m, i in info.items() if "max_output_tokens" in i},
+        settings=settings,
+        sem=asyncio.Semaphore(2),
+        spent=spent,
+    )
     a.out.mkdir(parents=True, exist_ok=True)
     with sink_path.open("a") as sink:
         async with httpx.AsyncClient() as http:
             ctx["http"] = http
             for repeat in range(1, a.repeats + 1):
                 for ref in refs:  # round-robin over models: a spent budget cuts every model alike
-                    for v in variants:
-                        todo = [m for m in models if call_key(m, v, ref, repeat) not in done]
+                    for v in sorted({v for vs in plan.values() for v in vs}):
+                        todo = [
+                            m
+                            for m in models
+                            if v in plan[m] and call_key(m, v, ref, repeat) not in done
+                        ]
                         if not todo:
                             continue
                         if ctx["spent"] >= a.budget:

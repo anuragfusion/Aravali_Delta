@@ -10,6 +10,7 @@ from core.chunking.reader_score import (
     score_page,
     spread,
 )
+from core.chunking.vision import norm
 from core.chunking.vision_schema import PageReading, ReadList, ReadRow, ReadTable
 from tests.unit.pdf_builders import text_page
 
@@ -64,3 +65,17 @@ def test_agreement_is_recall_and_precision_against_the_key_as_normalised_multise
     recall, precision = agreement(["A b", "C", "C"], ["a  B", "C", "D"])
     assert (recall, precision) == (pytest.approx(2 / 3), pytest.approx(2 / 3))
     assert agreement([], ["x"]) == (None, 0.0)
+
+
+def test_a_line_break_or_a_hyphen_inside_a_label_does_not_change_what_it_is() -> None:
+    """Owner's suspicion on Pixtral's 0 of 24: the comparison, not the model. Whitespace of any kind
+    collapses and a hyphen reads as a space, on both sides, so these are the same label."""
+    assert norm("Electrical Equipment\nDistributors") == norm("Electrical  Equipment Distributors")
+    assert norm("Self-storage") == norm("Self storage")
+
+
+def test_a_label_that_is_an_empty_string_is_counted_as_empty_not_as_named() -> None:
+    """Pixtral's 24 'named' were 24 empty strings: nothing to verify, so 0 of 24 read as fabrication.
+    An empty label is its own count and stays out of the verify rate's denominator."""
+    s = score_page(lists("", "  ", "Row 2"), PAGE)
+    assert (s.named, s.verified, s.empty) == (1, 1, 2)
