@@ -75,7 +75,7 @@ async def start_global_run(
             session, source_id
         ):
             raise TriggerError("source_busy", "source_busy: a run is already open on this source")
-        key = f"corpus/{source_id}/{sha256(req.pdf).hexdigest()}.pdf"
+        key = _corpus_key(source_id, req.pdf)
         await store.put(GLOBAL, key, req.pdf)
         await runs.insert_run(
             session,
@@ -93,6 +93,40 @@ async def start_global_run(
             await runs.touch_run_error(session, run_id, "enqueue_failed")
         log.error("ingest_trigger.enqueue_failed", run_id=str(run_id), source_id=str(source_id))
         raise TriggerError("enqueue_failed", "the queue is unavailable") from exc
+    return StartedRun(run_id, source_id)
+
+
+def _corpus_key(source_id: UUID, pdf: bytes) -> str:
+    return f"corpus/{source_id}/{sha256(pdf).hexdigest()}.pdf"
+
+
+async def store_global_pdf(
+    store: ObjectStore, settings: Settings, source_id: UUID, pdf: bytes
+) -> str:
+    """Bytes only (the fetcher's `--no-ingest`): the same checks and the same content-addressed key as
+    `start_global_run`, no run, nothing queued. A PDF the checks refuse is never stored."""
+    await _check_pdf(pdf, settings)
+    key = _corpus_key(source_id, pdf)
+    await store.put(GLOBAL, key, pdf)
+    return key
+
+
+async def start_run_from_key(
+    engine: AsyncEngine, enqueue: Enqueue, source_id: UUID, key: str
+) -> StartedRun:
+    """A run on bytes already in the store: the same lock and open-run guard as `start_global_run`,
+    and the bytes are never fetched again."""
+    run_id = uuid7()
+    async with plain_session(engine) as session:
+        if not await fetch_try_source_lock(session, source_id) or await runs.fetch_open_run(
+            session, source_id
+        ):
+            raise TriggerError("source_busy", "source_busy: a run is already open on this source")
+        await runs.insert_run(
+            session, run_id=run_id, tenant_id=GLOBAL, queue=Queue.GLOBAL, trace_id=uuid7(),
+            source_object_key=key, source_id=source_id,
+        )  # fmt: skip
+    await _enqueue(engine, enqueue, run_id, Queue.GLOBAL)
     return StartedRun(run_id, source_id)
 
 
