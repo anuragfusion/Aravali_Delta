@@ -84,6 +84,8 @@ def _model_block(
     used = sum(1 for c in ok if c["uncertain"] > 0)
     said = f"yes ({used} of {len(ok)} calls)" if used else "no"
     out.append(f"    uncertain used: {said}")
+    conditions = sum(c.get("condition_items", 0) for c in ok)  # v3; absent in a v2 record
+    out.append(f"    conditions named (not classes): {conditions}")
     if empty:
         asked = [c for c in ok if (c["file"], c["page"]) in empty]
         out.append(
