@@ -320,7 +320,10 @@ async def test_a_release_confirms_nothing_about_absences_they_still_need_two_cra
             engines, h.store, tenant=h.tenant, queue=h.queue, source=h.source, data=b"v2"
         )
         res = await run_ingest(h.deps, second, later(2))
-        assert res.retired == h.proposed["absent"]
+        # 17 of 44 is over 30%: the confirming crawl is its own halt and needs its own release
+        # (invariant 3; owner 2026-12-10). Nothing is retired until then.
+        assert res.outcome == "halted" and res.retired == 0
+        assert "confirming crawl" in (res.halt_reason or "")
     finally:
         await api.aclose()
 

@@ -4,7 +4,7 @@ from uuid import uuid4
 
 import pytest
 
-from core.hashing.delta import compute_delta
+from core.hashing.delta import check_absence_halt, compute_delta
 from core.hashing.hashes import chunk_hash
 from core.models.ingest import DeltaConfig, HaltForReview, IncomingChunk, LiveChunk
 
@@ -150,3 +150,17 @@ def test_a_move_does_not_count_toward_the_halt() -> None:
     new = [inc("fresh", "H", "H|0")] + [inc(f"t{i}", "H", f"H|{i + 1}") for i in range(10)]
     d = compute_delta(old, new, CFG)
     assert len(d.moved) == 10 and len(d.to_embed) == 1 and not d.replaced and not d.absent
+
+
+def test_a_confirming_crawl_may_retire_exactly_the_fraction_but_not_more() -> None:
+    cfg = DeltaConfig(0.30, 20, False)
+    check_absence_halt(6, 20, cfg)  # 30% exactly: the limit is "more than"
+    with pytest.raises(HaltForReview) as halt:
+        check_absence_halt(7, 20, cfg)
+    assert halt.value.proposed == {"absent": 7, "live": 20}
+
+
+def test_the_confirming_crawl_guard_spares_a_small_source_and_a_release() -> None:
+    check_absence_halt(5, 10, DeltaConfig(0.30, 20, False))  # under the floor, as check_halt
+    check_absence_halt(9, 20, DeltaConfig(0.30, 20, True))  # a release lifts the fraction only
+    check_absence_halt(0, 20, DeltaConfig(0.30, 20, False))
