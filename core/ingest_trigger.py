@@ -22,6 +22,7 @@ from core.db.repositories.sources import fetch_source, fetch_try_source_lock, up
 from core.models.context import GLOBAL
 from core.models.ids import uuid7
 from core.models.runs import GlobalRunRequest, Queue, StartedRun, TriggerError
+from core.parsing.html import is_html
 from core.storage.ports import ObjectStore
 
 log = structlog.get_logger()
@@ -29,10 +30,12 @@ Enqueue = Callable[[UUID, Queue], Awaitable[None]]
 _MAGIC = b"%PDF-"
 
 
-async def _check_pdf(data: bytes, settings: Settings) -> None:
+async def _check_pdf(data: bytes, settings: Settings, html: bool = False) -> None:
     if len(data) > settings.max_pdf_bytes:
         raise TriggerError("too_large", "the PDF is over the size limit")
-    if not data.startswith(_MAGIC):
+    if html and settings.html_enabled and is_html(data):
+        pass  # one synthetic page; the parser, not this check, decides what it holds
+    elif not data.startswith(_MAGIC):
         raise TriggerError("not_pdf", "the bytes are not a PDF")
     try:  # a PDF the reader cannot open is left to the worker to quarantine
         read = await asyncio.to_thread(ingest_mod.read_pdf, data)  # type: ignore[attr-defined]
@@ -67,7 +70,7 @@ async def start_global_run(
     settings: Settings,
     req: GlobalRunRequest,
 ) -> StartedRun:
-    await _check_pdf(req.pdf, settings)
+    await _check_pdf(req.pdf, settings, req.html)
     run_id = uuid7()
     async with plain_session(engine) as session:
         source_id = await _resolve_source(session, req)
@@ -101,11 +104,11 @@ def _corpus_key(source_id: UUID, pdf: bytes) -> str:
 
 
 async def store_global_pdf(
-    store: ObjectStore, settings: Settings, source_id: UUID, pdf: bytes
+    store: ObjectStore, settings: Settings, source_id: UUID, pdf: bytes, html: bool = False
 ) -> str:
     """Bytes only (the fetcher's `--no-ingest`): the same checks and the same content-addressed key as
     `start_global_run`, no run, nothing queued. A PDF the checks refuse is never stored."""
-    await _check_pdf(pdf, settings)
+    await _check_pdf(pdf, settings, html)
     key = _corpus_key(source_id, pdf)
     await store.put(GLOBAL, key, pdf)
     return key

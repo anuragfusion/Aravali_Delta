@@ -158,6 +158,10 @@ class Settings(BaseSettings):
     s3_secret_key: SecretStr | None = None
     max_pdf_bytes: int = 50 * 1024 * 1024  # an untrusted upload is refused above this, unread
     max_pdf_pages: int = 400
+    # A server-rendered page is a format like PDF: on, every source registered `expected_format = html`
+    # is fetched and ingested; off, it is recorded `unsupported_format` and not requested (ADR 0045).
+    # Never per carrier or per source. The upload API stays PDF-only either way.
+    html_enabled: bool = False
 
     # The one-time source fetcher (ops/fetch_sources.py). A generic agent: no person, no contact.
     fetch_user_agent: str = "Aravali-fetcher/0.1"
