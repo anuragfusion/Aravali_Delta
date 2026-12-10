@@ -146,3 +146,45 @@ def test_no_prose_chunk_spans_a_page_break() -> None:
         a in t and b in t for t in texts for a, b in (("Two.", "Three."), ("Four.", "Five."))
     )
     assert sorted(c.page_start for c in cs if c.chunk_kind == "prose") == [1, 2, 3]
+
+
+# ---- a heading beside its first item, on one line ------------------------------------------------
+
+
+def two_column_doc():  # type: ignore[no-untyped-def]
+    """A label column and a value column, as in a one-page key/value appetite sheet: the label is in a
+    larger font and sits on the same line as the first value. Abstract words only."""
+    from core.models.blocks import Page
+    from tests.unit.pdf_builders import word
+
+    words = [
+        word("SECTION ONE", 40.0, 100.0, 120.0, h=16.6),
+        word("First item", 220.0, 101.9, 150.0, h=12.8),
+        word("Second item", 220.0, 112.9, 150.0, h=12.8),
+        word("SECTION TWO", 40.0, 150.0, 120.0, h=16.6),
+        word("Third item", 220.0, 151.9, 150.0, h=12.8),
+        word("Fourth item", 220.0, 162.9, 150.0, h=12.8),
+        word("Fifth item", 220.0, 173.9, 150.0, h=12.8),
+    ]
+    d = doc(Page(1, 612.0, 792.0, tuple(words), (), ()))
+    return [c for c in chunk_document(d, analyse(d), CFG) if c.chunk_kind == "prose"]
+
+
+def test_a_heading_line_keeps_only_the_heading_and_its_first_item_goes_to_the_text() -> None:
+    """Real: in a two-column appetite sheet every first item was glued into the heading
+    ("NOT IN SCOPE Individual Physicians") and was missing from the chunk's text, so the text read as a
+    list with its first entry gone and the heading carried a class name."""
+    by_heading = {c.display_path: c.text for c in two_column_doc()}
+    assert by_heading == {
+        "SECTION ONE": "First item Second item",
+        "SECTION TWO": "Third item Fourth item Fifth item",
+    }
+
+
+def test_a_heading_alone_on_its_line_is_unchanged() -> None:
+    cs = [
+        c
+        for c in prose_doc("Beauty shops are written.|Florists are written.|Bakeries are written.")
+        if c.chunk_kind == "prose"
+    ]
+    assert [c.display_path for c in cs] == ["An Appetite Heading"]

@@ -15,7 +15,8 @@ from core.models.ingest import Versions
 #     the bump is what lets a re-baseline of the same bytes record it
 # c5: a one-colour unlabelled grid with no key is decoration, not a matrix (no quarantined table_block)
 # c6: chunk output unchanged; lets a re-baseline retire quarantined orphans (ADR 0044 addendum 2026-12-10)
-CHUNKER_VERSION = "c6"
+# c7: a heading line keeps only the heading-size words; a first item beside it goes to the text
+CHUNKER_VERSION = "c7"
 
 
 def versions_for(doc: ParsedDocument) -> Versions:
