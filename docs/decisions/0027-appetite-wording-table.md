@@ -91,3 +91,14 @@ Open questions for the owner:
 - Whether `target` should ever be assigned from one carrier's superlative ("Actively written").
 - The class system: the guides name classes in words only, so `class_label` carries the name and
   `class_code` stays NULL until a code crosswalk exists (`docs/verify.md`).
+
+## Addendum 2026-12-10: the table as data, one table (not yet switched)
+
+`seeds/level_words.csv` (`carrier, word, level, confidence, evidence`; `carrier` blank = a general
+word) now holds every row of `core/enrichment/wording.py` `LEVELS`, copied by script, `evidence = ADR
+0027`. `core/enrichment/level_words.py` resolves a level by the document's legend, the carrier's row,
+the general row, then `unknown` with review reason `unmapped_legend_token`; never a guess. One table,
+one lookup path (owner ruling 2026-12-10: not two). `wording.py` is UNCHANGED and still what enrichment
+reads: switching it is its own change, after the e3 re-enrich (ADR 0046) is done, with its own version
+bump and re-enrich, and `test_every_row_of_the_old_wording_table_is_in_the_seed_unchanged` is what
+makes that switch safe. No row was added beyond the old table.
