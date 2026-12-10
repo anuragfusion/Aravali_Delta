@@ -184,3 +184,30 @@ def test_a_few_stray_marks_that_do_not_form_a_table_are_reported_not_dropped_sil
     sparse = Spec(rows=["Row 1"], cols=["Column A"], marks={(0, 0): GREEN, (0, 1): GREEN})
     a = run(sparse)
     assert not a.matrices and "marks_without_table" in a.report.codes("info")
+
+
+def _pattern(colours: tuple[str, ...]):  # type: ignore[no-untyped-def]
+    """Squares in a grid with no word beside or above them: a design motif, not a table."""
+    from core.models.blocks import Page
+
+    shapes = tuple(
+        square(80 + 12 * c, 70 + 12 * r, colours[(r + c) % len(colours)])
+        for r in range(5)
+        for c in range(6)
+        if (r + c) % 3
+    )
+    return analyse(doc(Page(1, 612.0, 792.0, (word("Some prose here", 300, 400),), shapes)))
+
+
+def test_one_colour_squares_with_no_label_no_header_and_no_legend_are_decoration_not_a_matrix() -> None:
+    """Nine of ten unlabelled 'matrices' in the corpus (2026-12-10) were one-colour dot motifs beside a
+    flyer's headline. They were quarantined as unreadable tables; they are not tables at all."""
+    a = _pattern((GREEN,))
+    assert not a.matrices and "decoration_not_table" in codes(a, "info")
+
+
+def test_an_unlabelled_grid_of_two_colours_is_still_a_matrix_and_still_quarantined() -> None:
+    """Two colours may carry meaning (pc-manufacturing p5, 24 x 10): a reader that missed its labels
+    must stay visible as an unreadable table, never vanish as decoration."""
+    a = _pattern((GREEN, RED))
+    assert len(a.matrices) == 1 and a.matrices[0].is_quarantined
