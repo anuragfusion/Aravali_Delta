@@ -100,6 +100,22 @@ async def test_the_upload_trigger_still_refuses_html_bytes() -> None:
     assert refused.value.code == "not_pdf" and store.put_keys == []
 
 
+async def test_html_bytes_pass_the_trigger_only_from_the_fetcher_and_only_when_enabled() -> None:
+    """Three locks: the format switch, the fetcher's own flag, and the bytes being html. An upload
+    (html=False) is refused even with the switch on; with the switch off nothing gets in."""
+    on, off, page = Settings(html_enabled=True), Settings(html_enabled=False), AXIS.read_bytes()
+    store = Store()
+    key = await store_global_pdf(store, on, uuid4(), page, html=True)  # type: ignore[arg-type]
+    assert store.put_keys == [key]
+    for settings, html in ((on, False), (off, True), (off, False)):
+        with pytest.raises(TriggerError) as refused:
+            await store_global_pdf(store, settings, uuid4(), page, html=html)  # type: ignore[arg-type]
+        assert refused.value.code == "not_pdf"
+    assert len(store.put_keys) == 1
+    with pytest.raises(TriggerError):  # html=True does not excuse bytes that are not html
+        await store_global_pdf(store, on, uuid4(), b"not a page", html=True)  # type: ignore[arg-type]
+
+
 LIMITS = FetchLimits(max_bytes=10_000, timeout_seconds=5.0, user_agent="Aravali-fetcher/0.1")
 
 

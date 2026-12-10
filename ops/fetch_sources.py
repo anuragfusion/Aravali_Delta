@@ -6,7 +6,7 @@ never scheduled; an operator names the carriers (there is no "all").
     uv run python -m ops.fetch_sources --carrier "The Hartford" --has-document   # already ingested only
 
 Takes active and degraded sources only. An `html` source is recorded `unsupported_format` and not
-requested. Every request is an attempt in `crawl_attempts`; a failure moves the source by the
+requested unless `html_enabled` is on (a format switch, never per carrier). Every request is an attempt in `crawl_attempts`; a failure moves the source by the
 owner's buckets (core/sources/fetch.py) and the batch goes on. Fetched bytes go through
 start_global_run: the same PDF checks, lock and run as POST /v1/ingest/global. Needs the queue's
 Redis and the object store: run it where the worker runs. Check the ops view afterwards.
@@ -63,7 +63,7 @@ def chosen(targets: list[FetchTarget], has_document: bool) -> list[FetchTarget]:
 class Fetcher:
     def __init__(self, settings: Settings, engine: AsyncEngine, client: httpx.AsyncClient,
                  start: Callable[[GlobalRunRequest], Awaitable[object]],
-                 keep: Callable[[UUID, bytes], Awaitable[str]] | None = None) -> None:  # fmt: skip
+                 keep: Callable[[UUID, bytes, bool], Awaitable[str]] | None = None) -> None:  # fmt: skip
         self.settings, self.engine, self.client, self.start = settings, engine, client, start
         self.keep = keep  # bytes only: store them, open no run
         self.limits = FetchLimits(settings.max_pdf_bytes, settings.fetch_timeout_seconds,
@@ -83,11 +83,12 @@ class Fetcher:
     async def one(self, t: FetchTarget) -> str:
         """The outcome's name. Never raises for one source: the batch goes on."""
         now = datetime.now(UTC)
-        if t.expected_format == "html":
+        is_html = t.expected_format == "html"
+        if is_html and not self.settings.html_enabled:
             await self._record(t, "unsupported_format", now, None, None)
             return "unsupported_format"
         await self._polite(t.url)
-        got = await fetch_pdf(self.client, t.url, self.limits, self.robots)
+        got = await fetch_pdf(self.client, t.url, self.limits, self.robots, html=is_html)
         if got.bucket is Bucket.FETCHED:
             return await self._ingest(t, got, now)
         await self._record(t, got.bucket.value, now, got, self._after(t, got.bucket))
@@ -104,9 +105,11 @@ class Fetcher:
         key: str | None = None
         try:
             if self.keep:
-                key = await self.keep(t.source_id, got.body)
+                key = await self.keep(t.source_id, got.body, t.expected_format == "html")
             else:
-                await self.start(GlobalRunRequest(pdf=got.body, source_id=t.source_id))
+                await self.start(
+                    GlobalRunRequest(got.body, t.source_id, html=t.expected_format == "html")
+                )
         except TriggerError as refused:
             bucket = STRIKES_ON.get(refused.code)
             state = self._after(t, bucket) if bucket else (None, t.consecutive_failures)
@@ -142,8 +145,8 @@ async def run(args: argparse.Namespace) -> bool:
     async def start(req: GlobalRunRequest) -> object:
         return await start_global_run(engine, store, enqueue, settings, req)
 
-    async def keep(source_id: UUID, pdf: bytes) -> str:
-        return await store_global_pdf(store, settings, source_id, pdf)
+    async def keep(source_id: UUID, pdf: bytes, html: bool) -> str:
+        return await store_global_pdf(store, settings, source_id, pdf, html)
 
     tally: Counter[str] = Counter()
     try:

@@ -55,6 +55,7 @@ class GlobalRunRequest:
     source_id: UUID | None = None
     url: str | None = None
     carrier_id: UUID | None = None
+    html: bool = False  # set by the fetcher for an html source; the API schema never carries it
 
 
 @dataclass(frozen=True)

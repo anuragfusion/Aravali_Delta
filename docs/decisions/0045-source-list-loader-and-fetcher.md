@@ -34,6 +34,22 @@ one at a time, through `POST /v1/ingest/global`, with only a URL and a carrier.
 
 - No `market` in a citation. `sources_registry` is not readable by agency roles (migration 0011:
   portal URLs and halted diffs). Showing it needs its own decision.
-- No HTML parsing. No conditional requests (ETag/If-None-Match): a fetch of unchanged bytes is a
+- HTML parsing is on a switch (see the addendum). No conditional requests (ETag/If-None-Match): a fetch of unchanged bytes is a
   Gate 1 noop.
 - No `blocked` → `active` path. A blocked source is not fetched again until an operator moves it.
+
+## Addendum 2026-12-10: HTML is a format switch, not a per-source list
+
+`core/parsing/html.py` reads a server-rendered page into the same blocks the chunker already takes.
+`Settings.html_enabled` (default off) is the one switch, for the FORMAT: on, every source registered
+`expected_format = html` is fetched (robots, identity and limits unchanged) and started as html; off,
+it is recorded `unsupported_format` and never requested. No carrier or source is named anywhere.
+
+- The upload API stays PDF-only: `GlobalRunRequest.html` is set by the fetcher and is in no API schema;
+  `_check_pdf` lets html bytes through only when the switch is on, the caller said html, and the bytes
+  are html. Test: `test_html_bytes_pass_the_trigger_only_from_the_fetcher_and_only_when_enabled`.
+- `unsupported_format` in the ops view now means an html source with NO document. One that has a
+  document is judged like any other source (`no_rows` and the rest).
+- A page is one synthetic page; a table row is one line, so a table becomes prose, not appetite rows.
+  Whether html yields appetite rows at all is measured by ingesting one source with the switch on, not
+  assumed (docs/verify.md).

@@ -67,3 +67,13 @@ async def test_the_gap_can_be_asked_for_by_name(env: Any) -> None:
     sid = await registered(env)
     names = {r["source_id"] for r in await rows(env, status="no_document")}
     assert str(sid) in names
+
+
+async def test_an_html_source_with_a_document_is_read_like_any_other(env: Any) -> None:
+    """`unsupported_format` is an html source we cannot read YET. Once a document came of it, it is
+    judged by its rows (here: none, so `no_rows`), never left saying "unsupported" (owner 2026-12-10)."""
+    sid = await registered(env, fmt="html")
+    doc = await new_document(env["engines"], "GLOBAL", sid)
+    await new_chunks(env["engines"], "GLOBAL", sid, doc, live=1)
+    (row,) = mine(await rows(env), sid)
+    assert row["health"] == "no_rows"

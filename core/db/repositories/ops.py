@@ -69,7 +69,9 @@ WITH last_run AS (
                    AND rr.after < rr.before * CAST(:ratio AS float) THEN 'rows_dropped'
               WHEN s.status = 'degraded' THEN 'degraded'
               WHEN s.status = 'blocked' THEN 'blocked' WHEN o.n > 0 THEN 'pending'
-              WHEN s.expected_format = 'html' THEN 'unsupported_format'
+              -- an html source we cannot read yet; one that has a document is read like any other
+              WHEN s.expected_format = 'html' AND NOT EXISTS (SELECT 1 FROM documents d WHERE d.source_id = s.source_id)
+                   THEN 'unsupported_format'
               -- registered from the source list, active, and no document ever came of it: it looks fine
               WHEN s.tenant_id = 'GLOBAL' AND s.expected_format IS NOT NULL
                    AND NOT EXISTS (SELECT 1 FROM documents d WHERE d.source_id = s.source_id)

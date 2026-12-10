@@ -192,6 +192,6 @@ is a `crawl_attempts` row and the batch never stops on one source. Failure bucke
 `blocked` at once; 404/410 → `degraded` at once if the source never had a document, else a strike;
 a timeout, reset, 5xx or any other status, bytes that are not a PDF or over the cap → a strike;
 three strikes → `degraded`. A robots disallow is recorded (`robots_allowed = false`) and is not a
-strike. An `html` source is recorded `unsupported_format` and not requested. Fetched bytes go
+strike. An `html` source is recorded `unsupported_format` and not requested while `html_enabled` is off (the default); on, it is fetched and ingested like a PDF, the format switch applying to every html source, never to one carrier (ADR 0045, addendum 2026-12-10). The upload API stays PDF-only. Fetched bytes go
 through `start_global_run`, the same path as `POST /v1/ingest/global`. No retry inside a run: the
 next run is the retry.
