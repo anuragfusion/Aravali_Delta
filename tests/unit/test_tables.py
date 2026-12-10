@@ -199,7 +199,9 @@ def _pattern(colours: tuple[str, ...]):  # type: ignore[no-untyped-def]
     return analyse(doc(Page(1, 612.0, 792.0, (word("Some prose here", 300, 400),), shapes)))
 
 
-def test_one_colour_squares_with_no_label_no_header_and_no_legend_are_decoration_not_a_matrix() -> None:
+def test_one_colour_squares_with_no_label_no_header_and_no_legend_are_decoration_not_a_matrix() -> (
+    None
+):
     """Nine of ten unlabelled 'matrices' in the corpus (2026-12-10) were one-colour dot motifs beside a
     flyer's headline. They were quarantined as unreadable tables; they are not tables at all."""
     a = _pattern((GREEN,))

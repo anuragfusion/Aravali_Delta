@@ -186,6 +186,25 @@ async def touch_retire_quarantined_leftovers(
     return int(result.rowcount)  # type: ignore[attr-defined]
 
 
+async def touch_retire_quarantined_orphans(
+    session: AsyncSession, source_id: UUID, hashes: list[str], slots: list[str], now: datetime
+) -> int:
+    """A quarantined row whose text AND slot this reading does not make is retired with no successor
+    (owner, 2026-12-10, ADR 0044 addendum): nothing will ever take its slot, no retry can take it up,
+    and it was never live or indexed. An empty reading is no evidence of anything: it retires nothing.
+    Retired, never deleted. Returns how many."""
+    if not hashes:
+        return 0
+    result = await session.execute(
+        text(
+            "UPDATE chunk_ledger SET state = 'retired', retired_at = :n WHERE source_id = :s "
+            "AND state = 'quarantined' AND NOT (chunk_hash = ANY(:h)) AND NOT (slot_key = ANY(:k))"
+        ),
+        {"s": source_id, "h": hashes, "k": slots, "n": now},
+    )
+    return int(result.rowcount)  # type: ignore[attr-defined]
+
+
 async def touch_link_successor(session: AsyncSession, old: UUID, new: UUID) -> None:
     await session.execute(
         text("UPDATE chunk_ledger SET superseded_by = :n WHERE chunk_id = :o"), {"o": old, "n": new}
