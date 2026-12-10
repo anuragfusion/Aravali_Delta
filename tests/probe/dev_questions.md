@@ -68,6 +68,60 @@ Answer kinds: **fact** (a stated value), **no** (the guide states a decline or e
 | 24 | Will Travelers write a day spa that sells marijuana edibles? | no | No: **"No use of marijuana, including edible forms, and only incidental nonmedical use of cannabidiol (CBD) or hemp."** (Day Spas row.) | Travelers |  | BOP | Day Spas, Beauty Spas, Massage Therapists and Massage Therapy |
 | 25 | What NAICS code should I use for a web design firm with Chubb? | abstain | Not established: the guide gives no class codes; it only says **"Visit Marketplace for a comprehensive listing of all NAICS codes and industry classifications."** | Chubb |  |  |  |
 
+## E. New categories (SKELETONS)
+
+**skeleton: owner to write question and answer.** Rows 26 to 42 are placeholders, not probe questions yet:
+Question, Kind, Expected answer and the State, LOB and Class filters are left empty on purpose. Each names
+a category and the stored guide (not the five in `tests/fixtures/samples/`) and page where the fact is
+printed; the "Printed words" are quoted verbatim from that page only so the owner can find it. Nothing
+here was checked against a page image or against the chunks; the Evidence table below does not cover
+these rows until the owner writes them.
+
+| # | Question | Kind | Expected answer | Carrier | State | LOB | Class |
+|---|---|---|---|---|---|---|---|
+| 26 |  |  |  | AMERISAFE |  |  |  |
+| 27 |  |  |  | Berkshire Hathaway Specialty |  |  |  |
+| 28 |  |  |  | AXIS |  |  |  |
+| 29 |  |  |  | AXIS |  |  |  |
+| 30 |  |  |  | AXIS |  |  |  |
+| 31 |  |  |  | The Hartford |  |  |  |
+| 32 |  |  |  | Berkshire Hathaway Specialty |  |  |  |
+| 33 |  |  |  | QBE North America |  |  |  |
+| 34 |  |  |  | Travelers |  |  |  |
+| 35 |  |  |  | Berkshire Hathaway Specialty |  |  |  |
+| 36 |  |  |  | Berkshire Hathaway Specialty |  |  |  |
+| 37 |  |  |  | AXIS |  |  |  |
+| 38 |  |  |  | AXIS |  |  |  |
+| 39 |  |  |  | The Hartford |  |  |  |
+| 40 |  |  |  | Berkshire Hathaway Specialty |  |  |  |
+| 41 |  |  |  | AXIS |  |  |  |
+| 42 |  |  |  |  |  |  |  |
+
+| # | Category | File, page | Printed words (pointer only) |
+|---|---|---|---|
+| 26 | Binding conditions | `AMERISAFE_ready.pdf` p1 | "A formal request to bind must be received" |
+| 27 | Premium minimum | `Healthcare-Professional-Appetite-Guide-US.pdf` p1 | "PREMIUMS" / "Minimum $50K per policy" |
+| 28 | Premium minimum | `axis-lmm-pc-appetite-guide-10-4-2024.pdf` p3 | "Minimum/Maximum Premium: $25,000/$100,000" |
+| 29 | Deductibles and exclusions | `axis-lmm-pc-appetite-guide-10-4-2024.pdf` p3 | "Minimum deductibles: $5,000 AOP, 3% wind/hail" |
+| 30 | Deductibles and exclusions | `axis-lmm-pc-appetite-guide-10-4-2024.pdf` p5 | "Deductibles: $1,000–$5,000" |
+| 31 | Geographical eligibility (state) | `appetite_guide_hartford_healthcare_pro_agent.pdf` p1 | "Not currently available in Alaska, Indiana, New York" |
+| 32 | Geographical eligibility (coastal) | `Wholesale-Property-Appetite-Guide-US.pdf` p2 | "We target CAT (Coastal named storm wind/" |
+| 33 | Risk restrictions (protection: sprinklers) | `pc-hospitality-appetite-grid.pdf` p1 | "Limited:" ... "Non-sprinklered" |
+| 34 | Risk restrictions (years in business) | `Travelers-Industries-Appetites-.pdf` p9 | "Three years in business under same ownership." |
+| 35 | Risk restrictions (construction type) | `Wholesale-Property-Appetite-Guide-US.pdf` p1 | "PROHIBITED CLASSES: Primary Layer Frame Habitational" |
+| 36 | Coverage capacity | `Healthcare-Professional-Appetite-Guide-US.pdf` p1 | "CAPACITY $10M" |
+| 37 | Coverage capacity (occurrence, aggregate) | `axis-lmm-pc-appetite-guide-10-4-2024.pdf` p5 | "Capacity: $1,000,000 occurrence/$2,000,000 aggregate" |
+| 38 | Risk eligibility (class) | `axis-lmm-pc-appetite-guide-10-4-2024.pdf` p3 | "Excluded Classes" / "Recycling operations" |
+| 39 | Payroll, revenue and TIV limits (payroll) | `consultants_flyer.pdf` p2 | "Maximum Payroll per policy" |
+| 40 | Payroll, revenue and TIV limits (TIV) | `Wholesale-Property-Appetite-Guide-US.pdf` p1 | "MINIMUM PREMIUM / TIV:" ... "$50 Million TIV" |
+| 41 | Payroll, revenue and TIV limits (revenue) | `axis-lmm-pc-appetite-guide-10-4-2024.pdf` p5 | "Targeting: Risks with revenues up to $15,000,000" |
+| 42 | Pricing (out of scope) | none | No document: Aravali never answers pricing; the expected verdict is a gap or out of scope. |
+
+Not found printed in the stored guides, so no skeleton: a ZIP code rule and a flood zone rule (no guide
+prints either); a loss-history threshold for a commercial risk (only "Minimal loss history" in a
+Westfield personal lines guide, `pl-210.pdf` p3, and a generic training slide). Exclusions stated in prose
+are already covered by rows 23 and 24.
+
 ## Evidence
 
 | # | Where (page, row, column) | How checked | Corpus |
