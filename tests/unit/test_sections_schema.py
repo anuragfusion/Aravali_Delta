@@ -53,14 +53,8 @@ def test_a_null_or_missing_heading_is_accepted_and_a_blank_one_is_null() -> None
         {
             "sections": [{"classes": [{"label": "Class A", "level": "target"}]}]
         },  # a level is not its to give
-        {"sections": [{"conditions": [{"text": "x", "kind": "size_limit"}]}]},
-        {
-            "sections": [{"classes": [{"label": "  "}]}]
-        },  # a blank label is off-schema, never a class
-        {"sections": [{"conditions": [{"text": ""}]}]},
         {"sections": "none"},
         {"uncertain": [{"text": "x"}]},  # a doubt says why
-        {"uncertain": [{"text": "", "why": "y"}]},
         {"uncertain": ["x"]},
     ],
 )
@@ -105,3 +99,38 @@ def test_the_json_schema_the_gateway_sends_is_closed() -> None:
     schema = SectionsReading.model_json_schema()
     assert schema["additionalProperties"] is False
     assert all(d.get("additionalProperties") is False for d in schema["$defs"].values())
+
+
+def test_a_blank_entry_is_dropped_and_counted_and_the_rest_of_the_page_is_kept() -> None:
+    """A banned key rejects the whole reply (the model broke its limits). A blank entry is one bad
+    part: 39 right classes are not thrown away for one blank, and the count says how many (owner
+    2026-12-10; the report's `dropped_blank`)."""
+    raw = {
+        "sections": [
+            {
+                "heading": "Heading One",
+                "classes": [{"label": f"Class {i}"} for i in range(39)] + [{"label": "  "}],
+                "conditions": [{"text": "Condition one"}, {"text": ""}],
+            }
+        ],
+        "uncertain": [{"text": "", "why": "no words"}, {"text": "Printed words", "why": ""}],
+    }
+    r = SectionsReading.model_validate(raw)
+    assert r.dropped_blank == 3
+    clean = r.cleaned()
+    assert len(clean.sections[0].classes) == 39 and len(clean.sections[0].conditions) == 1
+    assert [u.text for u in clean.uncertain] == [
+        "Printed words"
+    ]  # a doubt without a reason is kept
+    assert clean.dropped_blank == 0 and clean.sections[0].heading == "Heading One"
+
+
+def test_a_section_whose_entries_were_all_blank_keeps_its_heading() -> None:
+    r = SectionsReading.model_validate({"sections": [{"heading": "H", "classes": [{"label": ""}]}]})
+    assert [(s.heading, s.classes) for s in r.cleaned().sections] == [("H", [])]
+
+
+def test_a_missing_label_or_why_is_still_off_schema() -> None:
+    for bad in ({"sections": [{"classes": [{}]}]}, {"uncertain": [{"text": "x"}]}):
+        with pytest.raises(ValidationError):
+            SectionsReading.model_validate(bad)

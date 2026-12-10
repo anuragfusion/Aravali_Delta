@@ -9,6 +9,11 @@ and the whole reply is rejected, never repaired. What survives is decided in cod
 `heading` is null when the page prints none. That is a first-class answer: the share of null headings
 is what says whether a heading gives a level at all. A model that is unsure says so in `uncertain`,
 with why; that is stored, never dropped.
+
+Two kinds of fault, two answers (owner 2026-12-10). A key the model was not offered breaks its limits:
+the whole reply is rejected. A blank label, condition or doubt is one bad part: `cleaned()` drops that
+entry, `dropped_blank` counts it for the report, and the rest of the page stays. Blank is only ever
+dropped here, never filled in.
 """
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
@@ -38,22 +43,12 @@ class _Closed(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
 
-def _non_blank(v: str) -> str:
-    if not v.strip():
-        raise ValueError("blank")
-    return v
-
-
 class ReadClass(_Closed):
     label: str
-
-    _label = field_validator("label")(_non_blank)
 
 
 class ReadCondition(_Closed):
     text: str
-
-    _text = field_validator("text")(_non_blank)
 
 
 class ReadSection(_Closed):
@@ -69,15 +64,33 @@ class ReadSection(_Closed):
 
 class Unsure(_Closed):
     text: str
-    why: str
-
-    _text = field_validator("text")(_non_blank)
-    _why = field_validator("why")(_non_blank)
+    why: str  # may be blank: a doubt is kept even when its reason was not given
 
 
 class SectionsReading(_Closed):
     sections: list[ReadSection] = Field(default_factory=list)
     uncertain: list[Unsure] = Field(default_factory=list)
+
+    @property
+    def dropped_blank(self) -> int:
+        """Entries `cleaned()` would drop: blank labels, blank conditions, doubts with no text."""
+        n = sum(not c.label.strip() for s in self.sections for c in s.classes)
+        n += sum(not c.text.strip() for s in self.sections for c in s.conditions)
+        return n + sum(not u.text.strip() for u in self.uncertain)
+
+    def cleaned(self) -> "SectionsReading":
+        """The reading without its blank entries; a section keeps its heading when it empties."""
+        return SectionsReading(
+            sections=[
+                ReadSection(
+                    heading=s.heading,
+                    classes=[c for c in s.classes if c.label.strip()],
+                    conditions=[c for c in s.conditions if c.text.strip()],
+                )
+                for s in self.sections
+            ],
+            uncertain=[u for u in self.uncertain if u.text.strip()],
+        )
 
 
 def ask(page_text: str) -> str:
