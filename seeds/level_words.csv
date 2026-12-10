@@ -1,1 +1,20 @@
-word,level
+carrier,word,level,confidence,evidence
+amtrust,preferred,target,0.9,ADR 0027
+amtrust,eligible,acceptable,0.7,ADR 0027
+amtrust,ineligible or not available at this time,declined,0.9,ADR 0027
+chubb,strong appetite,target,0.9,ADR 0027
+chubb,qualified - each risk considered on its merits,restricted,0.7,ADR 0027
+chubb,limited or no app,restricted,0.5,ADR 0027
+chubb,contact your underwriter,unknown,0.9,ADR 0027
+cna,actively written - within appetite,target,0.7,ADR 0027
+cna,potential p&c program capability - subject to underwriting criteria,restricted,0.7,ADR 0027
+cna,selectively or not written,restricted,0.5,ADR 0027
+biberk,yes,acceptable,0.7,ADR 0027
+biberk,no,declined,0.9,ADR 0027
+biberk,maybe,restricted,0.7,ADR 0027
+biberk,not applicable to industry,not_applicable,0.9,ADR 0027
+travelers,just right,target,0.7,ADR 0027
+travelers,definitely maybe,restricted,0.7,ADR 0027
+travelers,it's not you; it's us,declined,0.9,ADR 0027
+travelers,wholesalers and distributors northfield excess & surplus,unknown,0.5,ADR 0027
+the hartford,offer our total account solution to all of these business classes.,acceptable,0.9,ADR 0027
