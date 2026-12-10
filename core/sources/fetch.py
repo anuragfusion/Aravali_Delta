@@ -14,6 +14,8 @@ from urllib.robotparser import RobotFileParser
 
 import httpx
 
+from core.parsing.html import is_html
+
 MAGIC = b"%PDF-"
 
 
@@ -99,8 +101,10 @@ def after_failure(
 
 
 async def fetch_pdf(
-    client: httpx.AsyncClient, url: str, limits: FetchLimits, robots: Robots
+    client: httpx.AsyncClient, url: str, limits: FetchLimits, robots: Robots, html: bool = False
 ) -> Fetched:
+    """`html`: the source is registered as a server-rendered page, so HTML bytes are what it should
+    serve; robots, identity, limits and buckets are the same as for a PDF."""
     if not await robots.allows(client, url, limits):
         return Fetched(Bucket.ROBOTS_DISALLOWED, robots_allowed=False)
     try:
@@ -116,6 +120,7 @@ async def fetch_pdf(
             etag = r.headers.get("etag")
     except httpx.HTTPError:  # timeouts, resets, protocol errors
         return Fetched(Bucket.TRANSIENT, True)
-    if not body.startswith(MAGIC):
+    # not the format the source is registered as
+    if not (is_html(body) if html else body.startswith(MAGIC)):
         return Fetched(Bucket.NOT_PDF, True, 200)
     return Fetched(Bucket.FETCHED, True, 200, bytes(body), etag)
