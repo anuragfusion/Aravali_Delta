@@ -139,6 +139,7 @@ class ReadStatement:
     column: str
     value: str
     basis: str  # the weakest support among its labels: 'verbatim' or 'tokens'
+    kind: str = "cell"  # 'cell' (a table), 'listed' (a class list), 'condition' (a requirement)
 
 
 @dataclass(frozen=True)
@@ -293,7 +294,7 @@ def _one_cell(t: ReadTable, row: ReadRow, at: tuple[str, str, str], val: Any, ac
         acc.out.append(replace(st, basis=_weaker(rs, cs)))
 
 
-def _list(lst: ReadList, pt: PageText, acc: _Acc) -> None:
+def _list(lst: ReadList, pt: PageText, acc: _Acc, kind: str = "listed") -> None:
     hs = pt.support(lst.heading)
     if not hs:
         acc.bad.append(Rejected(f"list: {lst.heading}", "heading is not on the page"))
@@ -306,7 +307,7 @@ def _list(lst: ReadList, pt: PageText, acc: _Acc) -> None:
         head = f"{lst.section} - " if lst.section else ""
         acc.out.append(
             ReadStatement(
-                f"{head}{lst.heading}: {item}.", item, lst.heading, "listed", _weaker(hs, s)
+                f"{head}{lst.heading}: {item}.", item, lst.heading, "listed", _weaker(hs, s), kind
             )
         )
 
@@ -345,6 +346,8 @@ def check_reading(reading: PageReading, page: Page) -> VisionResult:
         _table(t, pt, acc)
     for lst in reading.lists:
         _list(lst, pt, acc)
+    for lst in reading.conditions:
+        _list(lst, pt, acc, "condition")
     if acc.bad:
         acc.notes.append(
             Finding(

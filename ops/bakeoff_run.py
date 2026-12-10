@@ -90,7 +90,7 @@ def record(base: dict[str, Any], reading: PageReading | None, score: PageScore |
                   "completion_tokens": rec.completion_tokens if rec else 0,
                   "cost_usd": float(_charge(rec))}  # fmt: skip
     if reading is not None and score is not None:
-        out |= {"named": score.named, "verified": score.verified, "spacing_only": score.spacing_only, "empty": score.empty,
+        out |= {"named": score.named, "verified": score.verified, "spacing_only": score.spacing_only, "empty": score.empty, "condition_items": score.conditions,
                 "uncertain": score.uncertain, "labels": named_labels(reading),
                 "verified_labels": list(score.verified_labels),
                 "uncertain_text": reading.uncertain,
