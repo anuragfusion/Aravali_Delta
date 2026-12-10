@@ -94,3 +94,10 @@ def test_the_number_of_named_labels_is_printed_but_marked_as_not_comparable_betw
 ):
     out = text([call("m1", 1, 4, 4)])
     assert "granularity" in out
+
+
+def test_a_strict_verify_rate_counts_blank_labels_as_failures() -> None:
+    """The verify rate leaves blanks out; the strict rate puts them in the denominator as failures."""
+    out = text([call("m1", 1, 8, 8, empty=2)])
+    strict = next(x for x in out.splitlines() if "blanks as failures" in x)
+    assert "80.0%" in strict
