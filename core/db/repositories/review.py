@@ -13,7 +13,7 @@ _QUEUE = text(
     """
     SELECT c.chunk_id, c.source_id, c.display_path, c.text, c.page_start,
            EXISTS (SELECT 1 FROM chunk_ledger l WHERE l.source_id = c.source_id
-                   AND l.slot_key = c.slot_key AND l.state = 'live') AS would_supersede,
+                   AND l.lineage_id = c.lineage_id AND l.state = 'live') AS would_supersede,
            c.first_seen_at
     FROM chunk_ledger c
     WHERE c.state = 'quarantined' AND c.quarantine_reason = 'awaiting_human_confirmation'

@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from uuid import UUID
 
-REFUSALS = {"not_found", "wrong_state", "no_mode", "no_reviewer"}
+REFUSALS = {"not_found", "wrong_state", "no_mode", "no_reviewer", "slot_taken"}
 
 
 class ReviewRefused(Exception):

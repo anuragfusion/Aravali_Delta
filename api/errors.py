@@ -43,6 +43,10 @@ _REVIEW = {
     "no_mode": (409, "this item has no jurisdiction yet, so it cannot go live"),
     "no_reviewer": (403, "the reviewer is not identified"),
     "no_scope": (409, "this item has no scope decision yet, so it cannot go live"),
+    "slot_taken": (
+        409,
+        "another chunk now holds this chunk's place in the document; re-read the source",
+    ),
     "no_vector": (503, "no embedding was produced, so nothing was confirmed"),
 }
 

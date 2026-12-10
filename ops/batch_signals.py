@@ -14,7 +14,7 @@ from core.db.repositories.ops import fetch_batch_signals
 
 SIGNALS = (
     "no_rows", "rows_dropped", "shapes_none", "shapes_unrecorded", "quarantined", "retry_orphans",
-    "prose_declared",
+    "prose_declared", "parked_chunks",
 )  # fmt: skip
 
 

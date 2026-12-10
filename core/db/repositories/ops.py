@@ -168,6 +168,19 @@ async def fetch_retry_orphans(session: AsyncSession) -> int:
     )
 
 
+async def fetch_parked_chunks(session: AsyncSession) -> int:
+    """Live chunks moved off their slot to make room for a moved one (ADR 0049): absent from the
+    reading, so spaced crawls retire them, or a later reading hands them a slot back. Neither is a leak."""
+    return int(
+        await session.scalar(
+            text(
+                "SELECT count(*) FROM chunk_ledger WHERE state = 'live' AND slot_key LIKE '%#parked:%'"
+            )
+        )
+        or 0
+    )
+
+
 async def fetch_batch_signals(session: AsyncSession, rows_fell_ratio: float) -> dict[str, int]:
     """What is printed after every ingest batch (owner ruling 2026-12-09). `no_rows` and `rows_dropped`
     count each source once, under the health that outranks them (a halted source is `halted`).
@@ -185,4 +198,5 @@ async def fetch_batch_signals(session: AsyncSession, rows_fell_ratio: float) -> 
         "quarantined": int(quarantined or 0),
         "retry_orphans": await fetch_retry_orphans(session),
         "prose_declared": await fetch_prose_declared_count(session),
+        "parked_chunks": await fetch_parked_chunks(session),
     }

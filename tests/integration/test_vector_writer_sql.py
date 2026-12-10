@@ -3,7 +3,7 @@ from the LEDGER row, a scope column that cannot disagree with its array, and a c
 make a chunk live without its vector. Text is obviously synthetic."""
 
 from typing import Any
-from uuid import UUID
+from uuid import UUID, uuid4
 
 import pytest
 from sqlalchemy import text
@@ -145,9 +145,13 @@ async def pending(engines: Any) -> tuple[str, UUID, UUID, UUID]:
         tenant = await make_tenant(s)
         source = await make_source(s, tenant, "email")
         doc = await make_document(s, tenant, source)
-        old = await make_chunk(s, tenant, source, doc, slot_key="slot-1", provenance=PROV)
+        lineage = uuid4()  # a replacement carries its predecessor's lineage (apply._replace)
+        old = await make_chunk(
+            s, tenant, source, doc, slot_key="slot-1", provenance=PROV, lineage_id=lineage
+        )
         new = await make_chunk(
             s, tenant, source, doc, slot_key="slot-1", provenance=PROV, state="quarantined",
+            lineage_id=lineage,
             quarantine_reason="awaiting_human_confirmation",
         )  # fmt: skip
     await write(engines, tenant, old)
