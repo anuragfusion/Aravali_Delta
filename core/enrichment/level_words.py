@@ -24,9 +24,8 @@ from core.enrichment.wording import norm
 
 SEED = Path(__file__).resolve().parents[2] / "seeds" / "level_words.csv"
 LEVELS = frozenset({"target", "acceptable", "restricted", "declined", "not_applicable", "unknown"})
-UNMAPPED = (
-    "unmapped_legend_token"  # also for a section with no heading and no legend: no word at all
-)
+UNMAPPED = "unmapped_legend_token"  # a printed word that is in no row
+NO_HEADING = "no_heading"  # no word at all: the level is not known, which is not "not a class"
 Key = tuple[str | None, str]  # (normalised carrier or None, normalised word)
 
 
@@ -96,6 +95,6 @@ def resolve_level(
         return LevelChoice(legend_level, None, None, "legend")
     row = level_for_word(carrier, word, table)
     if row is None:
-        return LevelChoice("unknown", None, UNMAPPED, "none")
+        return LevelChoice("unknown", None, UNMAPPED if word and norm(word) else NO_HEADING, "none")
     own = (_carrier(carrier), norm(word or "")) in table and carrier is not None
     return LevelChoice(row.level, row.confidence, None, "carrier" if own else "general")
