@@ -25,6 +25,8 @@ PDF = b"%PDF-1.7\n" + b"0" * 50
 def handler(req: httpx.Request) -> httpx.Response:
     if req.url.path == "/robots.txt":
         return httpx.Response(404)
+    if req.url.params.get("page"):  # an html source's page
+        return httpx.Response(200, content=b"<html><body><h1>t</h1></body></html>")
     code = int(req.url.params.get("code", "200"))
     if code == 0:
         raise httpx.ConnectError("reset", request=req)
@@ -39,6 +41,7 @@ async def batch(  # noqa: PLR0913 - the cases are keywords of one scenario
     crash: Exception | None = None,
     store: Any = None,
     refuse_store: str | None = None,
+    html_enabled: bool = False,
 ) -> tuple[Any, ...]:
     name = f"carrier-{uuid4().hex[:8]}"
     ids = []
@@ -49,7 +52,11 @@ async def batch(  # noqa: PLR0913 - the cases are keywords of one scenario
                             {"q": f"?code={code}", "s": sid})  # fmt: skip
         ids.append(sid)
     for _ in range(html):
-        ids.append(await add(engines, name, "active", fmt="html"))
+        sid = await add(engines, name, "active", fmt="html")
+        async with plain_session(engines[DbRole.SERVICE]) as s:
+            await s.execute(text("UPDATE sources_registry SET url = url || '?page=1' WHERE source_id = :s"),
+                            {"s": sid})  # fmt: skip
+        ids.append(sid)
     started: list[GlobalRunRequest] = []
 
     async def start(req: GlobalRunRequest) -> object:
@@ -60,14 +67,14 @@ async def batch(  # noqa: PLR0913 - the cases are keywords of one scenario
         started.append(req)
         return None
 
-    async def keep(source_id: UUID, pdf: bytes) -> str:
+    async def keep(source_id: UUID, pdf: bytes, html: bool) -> str:
         if refuse_store:
             raise TriggerError(refuse_store, refuse_store)
         key = f"corpus/{source_id}/{sha256(pdf).hexdigest()}.pdf"
         await store.put("GLOBAL", key, pdf)
         return key
 
-    settings = build_settings(fetch_host_delay_seconds=0.0)
+    settings = build_settings(fetch_host_delay_seconds=0.0, html_enabled=html_enabled)
     async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
         f = Fetcher(settings, engines[DbRole.GLOBAL], client, start, keep if store else None)
         async with plain_session(engines[DbRole.GLOBAL]) as s:
@@ -169,3 +176,12 @@ async def test_a_pdf_the_checks_refuse_is_never_stored_even_with_no_ingest(engin
     ids, outcomes, _ = await batch(engines, [200], store=store, refuse_store="not_pdf")
     assert outcomes == ["refused_not_pdf"] and store.kept == {}
     assert (await state(engines, ids[0]))[:2] == ("active", 1)  # the trigger's refusal is a strike
+
+
+async def test_an_html_source_is_ingested_as_html_when_the_format_is_enabled(engines: Any) -> None:
+    """One switch for the format, never per carrier: on, every `html` source is fetched and started
+    as html; off (the default), it is recorded unsupported_format and never requested."""
+    for enabled, want in ((False, "unsupported_format"), (True, "fetched")):
+        ids, outcomes, started = await batch(engines, [], html=1, html_enabled=enabled)
+        assert outcomes == [want]
+        assert [r.html for r in started] == ([True] if enabled else [])
