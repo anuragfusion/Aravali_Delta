@@ -183,3 +183,28 @@ Migration 0031: `chunk_ledger.enrichment_version`, `enrich_attempts`, `next_enri
 `ENRICHMENT_VERSION` (core/enrichment/version.py) must be bumped whenever enrichment output changes.
 Rows written before 0031 have a NULL version, never read as current: the first re-enrich of a source
 compares and marks them, superseding only what differs.
+
+### Addendum: a quarantined orphan is retired with no successor (owner, 2026-12-10)
+
+The successor rule above needs a live chunk at the same slot. When a reading stops making a slot at
+all, a quarantined row there has none, and it is not in the diff either (absence is recorded for live
+chunks only), so nothing ever reached it. Seen on dev: the c5 chunker read nine one-colour flyer dot
+motifs as decoration rather than as unreadable matrices, the re-baseline of the 8 documents recorded
+their pages as `none`, and the 9 `unreadable_table` blocks stayed quarantined for good, holding the ops
+view's quarantined count at 28.
+
+Rule: a quarantined row whose text AND slot this reading does not make is retired in the same write,
+with `superseded_by` NULL (`touch_retire_quarantined_orphans`, in `_write`, all modes like the
+successor rule). Retired, never deleted (invariants 4 and 5). Invariant 3 is not engaged: it protects
+content that was served, and a quarantined row was never live and never indexed. A live chunk missing
+from one reading still only has its absence recorded. A reading with no chunks at all retires nothing:
+a parse that failed is no evidence that a slot is gone. Both kinds are counted in the run's
+`leftovers_superseded` (an orphan is superseded by nothing; the column name predates it).
+
+Guards: `test_a_quarantined_row_whose_slot_no_reading_makes_is_retired_without_a_successor`,
+`test_a_quarantined_row_this_reading_still_makes_is_never_retired_as_an_orphan`,
+`test_a_live_chunk_whose_slot_vanished_is_only_recorded_absent_never_retired`,
+`test_an_empty_reading_retires_no_quarantined_row` (tests/integration/test_quarantine_orphans.py).
+
+Applying it to the 8 documents takes a re-baseline, which a same-version run refuses: CHUNKER_VERSION
+c6 is bumped with no change to chunk output, as c4 was, so that the re-baseline can run.

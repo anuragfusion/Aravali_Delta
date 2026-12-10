@@ -14,7 +14,8 @@ from core.models.ingest import Versions
 # c4: the shape each page was read as is recorded on the document (ADR 0048); chunk output is unchanged,
 #     the bump is what lets a re-baseline of the same bytes record it
 # c5: a one-colour unlabelled grid with no key is decoration, not a matrix (no quarantined table_block)
-CHUNKER_VERSION = "c5"
+# c6: chunk output unchanged; lets a re-baseline retire quarantined orphans (ADR 0044 addendum 2026-12-10)
+CHUNKER_VERSION = "c6"
 
 
 def versions_for(doc: ParsedDocument) -> Versions:

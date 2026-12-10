@@ -256,9 +256,12 @@ async def _write(r: _Run, delta: Delta) -> None:
         await _replace(r, old, new)
     for gone in delta.absent:
         await _absence(r, gone)
+    hashes = [c.chunk_hash for c in r.req.chunks]
     r.leftovers = await ledger.touch_retire_quarantined_leftovers(
-        r.session, r.source.source_id, [c.chunk_hash for c in r.req.chunks], r.req.now
-    )
+        r.session, r.source.source_id, hashes, r.req.now
+    ) + await ledger.touch_retire_quarantined_orphans(
+        r.session, r.source.source_id, hashes, [c.slot_key for c in r.req.chunks], r.req.now
+    )  # both counted as leftovers_superseded: an orphan is superseded by nothing (ADR 0044)
     if r.inserted or r.retired:
         epoch = await ledger.touch_corpus_epoch(
             r.session, _epoch_scope(r.source), r.source.tenant_id
