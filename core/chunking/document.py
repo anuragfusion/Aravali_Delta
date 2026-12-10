@@ -107,6 +107,18 @@ def _prepare(doc: ParsedDocument) -> list[_PageMarks]:
     return out
 
 
+def _is_decoration(m: Matrix) -> bool:
+    """No row label, no column header, no key and one colour: nothing could give a mark a meaning.
+    Two colours or a symbol stay a matrix (quarantined if unlabelled): they may mean something."""
+    return (
+        m.legend is None
+        and not any(r.label.strip() for r in m.rows)
+        and not any(c.strip() for c in m.columns)
+        and len({c.mark.colour for c in m.cells}) == 1
+        and not any(c.mark.symbol for c in m.cells)
+    )
+
+
 def _build_all(doc: ParsedDocument) -> tuple[list[_Built], list[Finding]]:
     built: list[_Built] = []
     extra: list[Finding] = []
@@ -133,7 +145,10 @@ def _build_all(doc: ParsedDocument) -> tuple[list[_Built], list[Finding]]:
                     n,
                 )
             )
-        if m is not None:
+        if m is not None and _is_decoration(m):
+            extra.append(Finding("info", "decoration_not_table",
+                                 f"{len(m.cells)} same-colour marks with no label, header or key: a motif", n))  # fmt: skip
+        elif m is not None:
             built.append(_Built(m, pm.page, pm.total, pm.swatches))
     return built, extra
 
