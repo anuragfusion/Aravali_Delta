@@ -59,3 +59,19 @@ the classes and conditions under it, so a level can come from the heading and no
 - **Owner ruling 2026-12-10: rows from this reader go to review** (`needs_review`, ADR 0018), never
   written live without a person or a deterministic agreement.
 - Not yet: the reader call, the verification gates, the level wording table, the reserved columns.
+
+## Addendum 2026-12-10 (c): the sections reading becomes row drafts (Day 2, no model call)
+
+`core/enrichment/sections_rows.py` `rows_from_reading(reading, chunk, table, ctx)`. Three gates, all
+code: (1) a class, condition or heading must be on the chunk's text, compared after the normalisation the
+hashes see, a hyphen join kept or dropped, case and punctuation aside, whole words only; what fails makes
+no row, is listed in `unverified` and counted; (2) the level comes from the heading through
+`level_words.resolve_level`, never the model; a null, unmapped or invented heading gives `unknown` with
+its reason (`no_heading`, `unmapped_legend_token`, `heading_not_in_chunk`) and the row is STILL made;
+(3) `reader_version(prompt, model_alias)` is a hash that keys a re-enrich. Every draft is
+`needs_review`. `uncertain` and `dropped_blank` are carried through and counted. No fallback model.
+
+Not done: the call itself (`llm_read_page`), where a review row is stored, how a condition is stored
+(`conditions.kind`), and making `reader_version` part of `ENRICHMENT_VERSION`. The last is deliberately
+open: composing it into the live string now would make every e3 chunk look stale and start a full
+re-enrich while e3 is pending.

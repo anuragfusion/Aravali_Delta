@@ -8,6 +8,7 @@ from pathlib import Path
 import pytest
 
 from core.enrichment.level_words import (
+    NO_HEADING,
     SEED,
     UNMAPPED,
     LevelRow,
@@ -58,11 +59,16 @@ def test_without_a_legend_the_carrier_row_then_the_general_row_decides() -> None
     assert (g.level, g.confidence, g.source) == ("target", 0.9, "general")
 
 
-@pytest.mark.parametrize("word", ["Word Three", None, "", "Preferred"])
-def test_a_word_in_no_row_is_unknown_with_its_reason_and_never_guessed(word: str | None) -> None:
+@pytest.mark.parametrize(
+    ("word", "reason"),
+    [("Word Three", UNMAPPED), ("Preferred", UNMAPPED), (None, NO_HEADING), ("", NO_HEADING)],
+)
+def test_a_word_in_no_row_is_unknown_with_its_reason_and_never_guessed(
+    word: str | None, reason: str
+) -> None:
     for table in (TABLE, {}):  # an empty table guesses nothing either
         c = resolve_level(None, "carrier-a", word, table)
-        assert (c.level, c.review_reason, c.source) == ("unknown", UNMAPPED, "none")
+        assert (c.level, c.review_reason, c.source) == ("unknown", reason, "none")
 
 
 def _write(tmp_path: Path, body: str) -> Path:
