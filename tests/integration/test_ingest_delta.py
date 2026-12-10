@@ -201,6 +201,30 @@ async def test_a_single_crawl_never_retires_and_two_independent_crawls_do(
     assert await c.count() == 10  # retired, never deleted
 
 
+async def test_the_spacing_window_runs_from_the_first_absence_not_from_the_last_crawl(
+    engines: Any, settings: Settings
+) -> None:
+    """Spacing is 6 h (crawl_interval_seconds). Absent at t, again at t+4h (too soon: waits and must
+    leave first_absent_at alone), then at t+8h: 8 h after the first absence but only 4 h after the
+    last crawl. If a crawl reset the clock, a source crawled more often than the spacing would never
+    retire anything, and nothing would ever say so (owner, 2026-12-10)."""
+    c = await crawler(engines, settings)
+    base = [chunk(i) for i in range(10)]
+    await c.run(base)
+    gone = base[:9]
+    first = T0 + timedelta(days=1)
+    await c.run(gone, first)
+    await c.run(gone, first + timedelta(hours=4), not_modified=True)
+    (row,) = await c.rows(
+        "SELECT first_absent_at, pending_retire_count FROM chunk_ledger "
+        "WHERE source_id = :s AND chunk_hash = :h",
+        h=base[9].chunk_hash,
+    )
+    assert (row[0], row[1]) == (first, 1)  # the wait wrote nothing
+    res, _ = await c.run(gone, first + timedelta(hours=8), not_modified=True)
+    assert res.retired == 1 and await c.count("state = 'live'") == 9
+
+
 async def test_a_parser_version_change_between_absences_resets_the_count(
     engines: Any, settings: Settings
 ) -> None:
