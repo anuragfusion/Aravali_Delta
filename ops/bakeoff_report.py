@@ -41,6 +41,12 @@ def _verify(rows: list[Call]) -> float | None:
     return rate(sum(c["verified"] for c in rows), sum(c["named"] for c in rows))
 
 
+def _strict(rows: list[Call]) -> float | None:
+    """Blank labels in the denominator as failures: a model that pads with blanks pays for them."""
+    named = sum(c["named"] + c.get("empty", 0) for c in rows)
+    return rate(sum(c["verified"] for c in rows), named)
+
+
 def _reach(rows: list[Call]) -> float | None:
     return rate(sum(1 for c in rows if c["named"] > 0), len(rows))
 
@@ -67,6 +73,7 @@ def _model_block(
     out = [f"  {model}  [{variant}]  failed {len(calls) - len(ok)} of {len(calls)} calls"]
     out.append(_screen(calls))
     out.append(_line("span verify rate", _pct(_verify(ok)), _by_repeat(ok, _verify)))
+    out.append(_line("verify, blanks as failures", _pct(_strict(ok)), _by_repeat(ok, _strict)))
     out.append(_line("reach (pages with output)", _pct(_reach(ok)), _by_repeat(ok, _reach)))
     spacing = rate(sum(c["spacing_only"] for c in ok), sum(c["named"] for c in ok))
     out.append(f"    {'failed by spacing only':<26}{_pct(spacing)}")

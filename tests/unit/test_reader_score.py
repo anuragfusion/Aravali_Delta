@@ -79,3 +79,10 @@ def test_a_label_that_is_an_empty_string_is_counted_as_empty_not_as_named() -> N
     An empty label is its own count and stays out of the verify rate's denominator."""
     s = score_page(lists("", "  ", "Row 2"), PAGE)
     assert (s.named, s.verified, s.empty) == (1, 1, 2)
+
+
+def test_a_label_of_only_punctuation_or_a_bullet_is_blank_and_never_verifies() -> None:
+    """Owner, 2026-12-10: a blank must never pass as found on the page (an empty string is in every
+    text). A bullet or a dash alone normalises to nothing and is counted as blank."""
+    s = score_page(lists("•", "—", "Row 2"), PAGE)
+    assert (s.named, s.verified, s.empty) == (1, 1, 2) and s.verified_labels == ("Row 2",)
