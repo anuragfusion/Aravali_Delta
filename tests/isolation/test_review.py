@@ -152,8 +152,11 @@ async def test_confirming_a_replacement_retires_its_live_predecessor_in_the_same
     w: dict[str, Any], engines: Any
 ) -> None:
     async with plain_session(engines[DbRole.SERVICE]) as s:
-        old = await make_chunk(s, w["a"], w["src"], w["doc"], slot_key="slot-9")
-        new = await make_chunk(s, w["a"], w["src"], w["doc"], slot_key="slot-9", **PENDING)
+        lin = uuid4()  # a replacement carries its predecessor's lineage
+        old = await make_chunk(s, w["a"], w["src"], w["doc"], slot_key="slot-9", lineage_id=lin)
+        new = await make_chunk(
+            s, w["a"], w["src"], w["doc"], slot_key="slot-9", lineage_id=lin, **PENDING
+        )
     assert await run(w, w["a"], confirm, new, "r") == "ok"
     rows = {
         r.chunk_id: r
@@ -190,11 +193,14 @@ async def test_rejecting_retires_it_and_never_makes_it_live(w: dict[str, Any]) -
 
 async def test_rejecting_clears_the_stale_flag_it_caused(w: dict[str, Any], engines: Any) -> None:
     async with plain_session(engines[DbRole.SERVICE]) as s:
-        old = await make_chunk(s, w["a"], w["src"], w["doc"], slot_key="slot-7")
+        lin = uuid4()
+        old = await make_chunk(s, w["a"], w["src"], w["doc"], slot_key="slot-7", lineage_id=lin)
         await s.execute(
             text("UPDATE chunk_ledger SET is_stale = true WHERE chunk_id = :c"), {"c": old}
         )
-        new = await make_chunk(s, w["a"], w["src"], w["doc"], slot_key="slot-7", **PENDING)
+        new = await make_chunk(
+            s, w["a"], w["src"], w["doc"], slot_key="slot-7", lineage_id=lin, **PENDING
+        )
     await run(w, w["a"], review.touch_reject_chunk, new, "r")
     assert (
         await one(w, "SELECT is_stale FROM chunk_ledger WHERE chunk_id = :c", c=old)

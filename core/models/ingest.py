@@ -99,6 +99,12 @@ class Delta:
     replaced: tuple[tuple[LiveChunk, IncomingChunk], ...]  # same slot, different text
     absent: tuple[LiveChunk, ...]  # CANDIDATES for retirement, never an action
 
+    @property
+    def moved(self) -> tuple[tuple[LiveChunk, IncomingChunk], ...]:
+        """The touched chunks the reading puts at another slot: moved in place, never superseded
+        (ADR 0049). Part of `to_touch`, so a move changes no count and never counts to the halt."""
+        return tuple((old, new) for old, new in self.to_touch if old.slot_key != new.slot_key)
+
     def counts(self) -> dict[str, int]:
         return {
             "to_embed": len(self.to_embed),

@@ -67,3 +67,17 @@ async def test_a_failed_enrichment_on_a_disabled_source_is_a_retry_orphan_and_on
         await _fail_enrichment(s, chunk_on, src_on, "active")
     after = await counts(engines)
     assert after["retry_orphans"] == before["retry_orphans"] + 1
+
+
+async def test_a_chunk_parked_off_its_slot_is_counted_and_it_must_drain(engines: Any) -> None:
+    """A parked chunk (ADR 0049) is live, absent from the reading, waiting for spaced crawls to retire it
+    or for a reading to give it a slot back. One that does neither is a leak, so the count is printed
+    after every batch like the other escape hatches (owner, 2026-12-10)."""
+    before = await counts(engines)
+    async with plain_session(engines[DbRole.SERVICE]) as s:
+        _, _, parked = await make_chain(s, GLOBAL)
+        await make_chain(s, GLOBAL)  # an ordinary live chunk is not counted
+        await s.execute(
+            text("UPDATE chunk_ledger SET slot_key = slot_key || '#parked:' || chunk_id::text "
+                 "WHERE chunk_id = :c"), {"c": parked})  # fmt: skip
+    assert (await counts(engines))["parked_chunks"] == before["parked_chunks"] + 1

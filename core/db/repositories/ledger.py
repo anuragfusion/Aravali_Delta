@@ -147,6 +147,34 @@ async def touch_absence(session: AsyncSession, chunk_id: UUID, decision: Absence
     )
 
 
+async def touch_move_slots(
+    session: AsyncSession, source_id: UUID, moves: list[tuple[UUID, str]]
+) -> None:
+    """Live chunks the reading puts at another slot take that slot in place: text, hash, id, lineage
+    and vector stay (ADR 0049). Two steps, so no slot ever holds two live rows (swaps, shifts): every
+    mover, and any other live row still on a slot a mover goes to (a chunk this reading no longer
+    makes, whose absence is only recorded), first steps to a parked slot no reading makes; then the
+    movers take their slots. A parked chunk stays live until spaced crawls retire it (invariant 3)."""
+    if not moves:
+        return
+    ids, slots = [m[0] for m in moves], [m[1] for m in moves]
+    await session.execute(
+        text(
+            "UPDATE chunk_ledger SET slot_key = slot_key || '#parked:' || chunk_id::text "
+            f"WHERE source_id = :s AND state = 'live' AND (chunk_id = ANY({_IDS}) "
+            "OR slot_key = ANY(:k))"
+        ),
+        {"s": source_id, "ids": ids, "k": slots},
+    )
+    await session.execute(
+        text(
+            "UPDATE chunk_ledger c SET slot_key = m.slot "
+            f"FROM unnest({_IDS}, CAST(:k AS text[])) AS m(id, slot) WHERE c.chunk_id = m.id"
+        ),
+        {"ids": ids, "k": slots},
+    )
+
+
 async def touch_stale(session: AsyncSession, chunk_ids: list[UUID]) -> None:
     """A quarantined replacement exists: the predecessor stays LIVE and is flagged, not retired."""
     await session.execute(
@@ -173,10 +201,12 @@ async def touch_retire_quarantined_leftovers(
     """A quarantined row this reading does not make, at a slot whose live chunk this reading does
     make, is superseded by that live chunk: no retry can take it up (its text is in no reading), and
     left alone it only inflates the quarantined count. Nothing live or indexed is touched; the row is
-    retired with its successor named, never deleted (ADR 0044). Returns how many."""
+    retired with its successor named when that chunk is of the same lineage, never deleted (ADR 0044).
+    Returns how many."""
     result = await session.execute(
         text(
-            "UPDATE chunk_ledger q SET state = 'retired', retired_at = :n, superseded_by = l.chunk_id "
+            "UPDATE chunk_ledger q SET state = 'retired', retired_at = :n, "
+            "superseded_by = CASE WHEN l.lineage_id = q.lineage_id THEN l.chunk_id END "
             "FROM chunk_ledger l WHERE q.source_id = :s AND q.state = 'quarantined' "
             "AND l.source_id = :s AND l.state = 'live' AND l.slot_key = q.slot_key "
             "AND l.chunk_hash = ANY(:h) AND NOT (q.chunk_hash = ANY(:h))"

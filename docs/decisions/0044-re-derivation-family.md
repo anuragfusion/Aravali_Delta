@@ -208,3 +208,11 @@ Guards: `test_a_quarantined_row_whose_slot_no_reading_makes_is_retired_without_a
 
 Applying it to the 8 documents takes a re-baseline, which a same-version run refuses: CHUNKER_VERSION
 c6 is bumped with no change to chunk output, as c4 was, so that the re-baseline can run.
+
+### Addendum: a hash match whose slot moved is moved, not superseded (owner, 2026-12-10)
+
+A fifth in-place column under the fence above, with its own ADR as the fence asks: `slot_key`, for a
+live chunk matched by hash that the reading puts at another slot (migration 0038). Text, hash, id,
+lineage and vector stay. See ADR 0049 for the rule and its guards
+(`test_an_unchanged_chunk_shifted_by_a_new_chunk_does_not_collide` and the rest of
+tests/integration/test_slot_moves.py).
