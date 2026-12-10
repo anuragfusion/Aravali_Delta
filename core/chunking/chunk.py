@@ -133,6 +133,14 @@ def _lines(words: list[Word]) -> list[_Line]:
     return out
 
 
+def _split_heading(ln: _Line, body: float) -> tuple[str, list[str]]:
+    """A heading line can carry the first item beside it (a label column and a value column on one
+    baseline): the heading is the words in the heading's size, the rest is the text's first line."""
+    tall = [w for w in ln.words if w.box.h >= _BODY * body]
+    rest = [w for w in ln.words if w.box.h < _BODY * body]
+    return _Line(tall).text, [_Line(rest).text] if rest else []
+
+
 def _leftover(page: Page, boxes: list[BBox], skip: frozenset[str]) -> list[Word]:
     return [
         w
@@ -163,7 +171,8 @@ def prose_chunks(
         for ln in lines:
             if ln.height >= _BODY * body and len(ln.text) < 120:
                 out += _flush(heading, paras, cfg, seen, start)
-                heading, paras, start = ln.text, [], page.number
+                heading, rest = _split_heading(ln, body)
+                paras, start = rest, page.number
             elif paras and ln.top - prev_bottom <= 0.6 * ln.height:
                 paras[-1] += " " + ln.text
             else:
