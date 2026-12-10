@@ -42,3 +42,20 @@ owner's and still empty. `PROMPT_VERSION = "v3-conditions"`; phase-1 numbers are
 `reader_score` counts condition items apart (`PageScore.conditions`); the bake-off record and report
 carry them as `condition_items`. Not done: parsing a condition into a predicate
 (`underwriting_predicates`), nothing here is wired to production ingest.
+
+## Addendum 2026-12-10 (b): the sections reading (Day 0 of the reader plan)
+
+`core/chunking/sections_schema.py`: `SectionsReading = {sections: [{heading|null, classes: [{label}],
+conditions: [{text}]}], uncertain: [{text, why}]}`. It supersedes the flat `conditions` slot added to
+`PageReading` earlier today for class-list pages (that shape stays for matrices): a heading belongs to
+the classes and conditions under it, so a level can come from the heading and nothing else.
+
+- Every model is closed (`extra="forbid"`): a level, tenant, authority, scope or state key anywhere is
+  off-schema and the whole reply is rejected, never repaired (invariant 12). A blank label or condition
+  is off-schema; a blank heading is null. A null heading is a first-class answer.
+- `uncertain` carries `why` and is stored, never dropped.
+- The prompt names no provider, model or carrier, is versioned (`sections-v1`), and the page text goes
+  in as `<data>` with a closing delimiter inside it defused.
+- **Owner ruling 2026-12-10: rows from this reader go to review** (`needs_review`, ADR 0018), never
+  written live without a person or a deterministic agreement.
+- Not yet: the reader call, the verification gates, the level wording table, the reserved columns.
