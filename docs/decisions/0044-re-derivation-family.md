@@ -216,3 +216,15 @@ live chunk matched by hash that the reading puts at another slot (migration 0038
 lineage and vector stay. See ADR 0049 for the rule and its guards
 (`test_an_unchanged_chunk_shifted_by_a_new_chunk_does_not_collide` and the rest of
 tests/integration/test_slot_moves.py).
+
+## Addendum 2026-12-10: the 30% rule on a confirming crawl of unchanged bytes
+
+The unchanged path (a 304 or the same hash) confirmed pending absences with no 30% check, so a
+re-baseline, which is exempt from the halt, could be followed by a confirming crawl that retired
+more than 30% unchecked. `check_absence_halt` (core/hashing/delta.py) now asks first: the number of
+absences this crawl would confirm, over the live chunks, same floor (`halt_min_live_chunks`), same
+release exemption, "more than" the fraction. A halted confirming crawl stores nothing and needs its
+own approved release. Tests: `test_a_confirming_crawl_of_unchanged_bytes_cannot_retire_over_the_fraction`,
+`test_a_confirming_crawl_within_the_fraction_still_retires`, and the two unit tests of the boundary.
+Two old tests that encoded the unguarded behaviour were changed (rebaseline: 9 of 30 absent, not 10;
+release: the second crawl of 17 of 44 now halts).

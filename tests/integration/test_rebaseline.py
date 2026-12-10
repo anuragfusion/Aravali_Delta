@@ -88,11 +88,11 @@ async def test_a_later_spaced_crawl_confirms_a_rebaseline_absence(
     engines: Any, settings: Settings
 ) -> None:
     c, base = await based(engines, settings)
-    await rebaseline(c, base[:20])
+    await rebaseline(c, base[:21])  # 9 of 30 absent: 30%, the most a confirming crawl may retire
     later = T0 + DAY + timedelta(seconds=settings.crawl_interval_seconds + 60)
-    res, _ = await c.run(base[:20], later, raw=RAW, version="p2")  # a normal crawl: Gate 1
-    assert (res.outcome, res.retired) == ("noop", 10)
-    assert await c.count("state = 'live'") == 20 and await c.count() == 30  # retired, not deleted
+    res, _ = await c.run(base[:21], later, raw=RAW, version="p2")  # a normal crawl: Gate 1
+    assert (res.outcome, res.retired) == ("noop", 9)
+    assert await c.count("state = 'live'") == 21 and await c.count() == 30  # retired, not deleted
 
 
 async def test_a_replaced_slot_carries_lineage_and_is_superseded(

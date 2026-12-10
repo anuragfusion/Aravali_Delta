@@ -18,7 +18,7 @@ from core.db.repositories import ledger, vectors
 from core.db.repositories import release as release_repo
 from core.db.repositories import runs as run_repo
 from core.db.repositories import sources as src
-from core.hashing.delta import compute_delta
+from core.hashing.delta import check_absence_halt, compute_delta
 from core.hashing.rebaseline import rebaseline_refusal
 from core.hashing.retirement import advance_absence
 from core.hashing.rows_fell import check_rows_halt
@@ -120,13 +120,18 @@ async def _replace(r: _Run, old: LiveChunk, new: IncomingChunk) -> None:
     r.retired += 1
 
 
-async def _absence(r: _Run, chunk: LiveChunk) -> None:
+def _decide(r: _Run, chunk: LiveChunk) -> AbsenceDecision:
     s = r.settings
     policy = AbsencePolicy(timedelta(seconds=s.crawl_interval_seconds), s.retire_confirmations)
     decision = advance_absence(chunk, r.req.now, r.versions, policy, r.source.is_upload)
     if r.req.rebaseline:  # a new chunker is the least trusted moment to drop content (ADR 0040)
         v = r.versions
         decision = AbsenceDecision("record", 1, r.req.now, v.parser, v.normaliser)
+    return decision
+
+
+async def _absence(r: _Run, chunk: LiveChunk, decision: AbsenceDecision | None = None) -> None:
+    decision = decision or _decide(r, chunk)
     if decision.action == "retire":
         await vectors.delete_vectors(r.session, [chunk.chunk_id])
         await ledger.touch_retire(r.session, chunk.chunk_id, r.req.now)
@@ -163,9 +168,16 @@ async def _finish(
 async def _unchanged(r: _Run, live: list[LiveChunk]) -> IngestResult:
     """Gates 0-2. A 304 or an unchanged hash is positive evidence the document is the same, so it
     confirms the continued absence of chunks already pending retirement (docs/04, Gate 0)."""
-    for chunk in live:
-        if chunk.pending_retire_count > 0:
-            await _absence(r, chunk)
+    decided = [(c, _decide(r, c)) for c in live if c.pending_retire_count > 0]
+    s = r.settings
+    cfg = DeltaConfig(s.halt_fraction, s.halt_min_live_chunks, r.req.release_of is not None)
+    try:  # the 30% rule holds here too: this path has no delta, so it asks before it retires
+        check_absence_halt(sum(d.action == "retire" for _, d in decided), len(live), cfg)
+    except HaltForReview as halt:
+        await src.touch_source_halted(r.session, r.source.source_id)
+        return await _finish(r, "halted", halt.reason, halt.proposed)
+    for chunk, decision in decided:
+        await _absence(r, chunk, decision)
     await src.touch_source_crawled(r.session, r.source.source_id, r.req.now)
     if r.retired:
         await ledger.touch_corpus_epoch(r.session, _epoch_scope(r.source), r.source.tenant_id)

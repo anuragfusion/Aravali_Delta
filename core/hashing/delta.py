@@ -45,6 +45,20 @@ def diff_chunks(live: Sequence[LiveChunk], incoming: Sequence[IncomingChunk]) ->
     return Delta(tuple(to_embed), tuple(touched), tuple(replaced), tuple(leftover.values()))
 
 
+def check_absence_halt(retiring: int, live_count: int, cfg: DeltaConfig) -> None:
+    """The 30% rule for a confirming crawl of unchanged bytes, which has no delta to check_halt.
+    `retiring` is how many pending absences this crawl would confirm (invariant 3). Same floor and
+    the same release exemption as check_halt; the vanishing case cannot arise on unchanged bytes."""
+    if not retiring or cfg.override_halt or live_count < cfg.halt_min_live_chunks:
+        return
+    if retiring / live_count > cfg.halt_fraction:
+        raise HaltForReview(
+            f"{retiring} of {live_count} live chunks would be retired by a confirming crawl "
+            f"(limit {cfg.halt_fraction:.0%})",
+            {"absent": retiring, "live": live_count},
+        )
+
+
 def check_halt(delta: Delta, live_count: int, cfg: DeltaConfig) -> None:
     """Replacements count too: a parser regression garbles text at unchanged paths.
 
