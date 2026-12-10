@@ -13,7 +13,8 @@ from core.models.ingest import Versions
 # c3: a restriction printed in a class label is split from its name (ADR 0043)
 # c4: the shape each page was read as is recorded on the document (ADR 0048); chunk output is unchanged,
 #     the bump is what lets a re-baseline of the same bytes record it
-CHUNKER_VERSION = "c4"
+# c5: a one-colour unlabelled grid with no key is decoration, not a matrix (no quarantined table_block)
+CHUNKER_VERSION = "c5"
 
 
 def versions_for(doc: ParsedDocument) -> Versions:
