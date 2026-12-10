@@ -79,3 +79,24 @@ async def test_an_empty_reading_retires_no_quarantined_row(
     async with plain_session(engines[DbRole.SERVICE]) as s:
         assert await touch_retire_quarantined_orphans(s, c.source, [], [], T0) == 0
     assert await c.count("state = 'quarantined'") == 1
+
+
+async def test_a_leftover_names_a_successor_only_when_it_is_of_the_same_lineage(
+    engines: Any, settings: Settings
+) -> None:
+    """A slot is a position, a lineage an identity (owner, 2026-12-10). A quarantined leftover whose
+    slot is now held by a chunk of ANOTHER lineage is still retired (its text is in no reading), but
+    `superseded_by` stays empty: it must not claim an unrelated chunk as its successor."""
+    c = await crawler(engines, settings)
+    base = [chunk(i) for i in range(5)]
+    z = chunk(9, "text only the first reading made", is_quarantined=True,
+              quarantine_reason="enrichment_failed: x")  # fmt: skip
+    await c.run([*base, z], raw=RAW)
+    w = chunk(9, "different text at the same slot")
+    res = await rebaseline(c, [*base, w])
+    assert res.outcome == "ok"
+    rows = await c.rows(
+        "SELECT state, superseded_by FROM chunk_ledger WHERE source_id = :s AND chunk_hash = :h",
+        h=z.chunk_hash,
+    )
+    assert rows == [("retired", None)]

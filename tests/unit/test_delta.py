@@ -122,3 +122,31 @@ def test_release_skips_only_the_thirty_percent_halt() -> None:
     assert e.value.proposed["absent"] == 10
     with pytest.raises(HaltForReview):
         compute_delta(_wide(3), [inc("Please sign in", "Login")], RELEASE)  # whatever the size
+
+
+def test_a_hash_match_at_a_different_slot_is_a_move_not_an_insert() -> None:
+    """Penn National, 2026-12-10: a new chunk first under a heading shifts an unchanged one from |1
+    to |2. The unchanged one is matched by hash and MOVED; only the new one is embedded."""
+    d = compute_delta(
+        [live("a", "H", "H|1"), live("b", "H", "H|2")],
+        [inc("x", "H", "H|1"), inc("a", "H", "H|2"), inc("b", "H", "H|3")],
+        CFG,
+    )
+    assert [n.text for n in d.to_embed] == ["x"] and not d.replaced and not d.absent
+    assert [(old.slot_key, new.slot_key) for old, new in d.moved] == [
+        ("H|1", "H|2"),
+        ("H|2", "H|3"),
+    ]
+
+
+def test_a_hash_match_at_the_same_slot_is_not_a_move() -> None:
+    d = compute_delta([live("a", "p1")], [inc("a", "p1", ordinal=9)], CFG)
+    assert len(d.to_touch) == 1 and not d.moved
+
+
+def test_a_move_does_not_count_toward_the_halt() -> None:
+    """A move changes no answer: every chunk of a heading shifting by one is not a mass change."""
+    old = [live(f"t{i}", "H", f"H|{i}") for i in range(10)]
+    new = [inc("fresh", "H", "H|0")] + [inc(f"t{i}", "H", f"H|{i + 1}") for i in range(10)]
+    d = compute_delta(old, new, CFG)
+    assert len(d.moved) == 10 and len(d.to_embed) == 1 and not d.replaced and not d.absent

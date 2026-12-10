@@ -244,18 +244,22 @@ async def _changed(r: _Run, live: list[LiveChunk], latest: DocumentRow | None) -
 
 
 async def _write(r: _Run, delta: Delta) -> None:
-    """The chunks of an applied diff: seen, new, replaced, absent; then the epoch and the vectors."""
+    """The chunks of an applied diff: seen, absent, moved, new, replaced; then the epoch and the
+    vectors. Absences first, so a chunk retired here frees its slot; moves before any insert, so a
+    new chunk never lands on a slot a moved chunk still holds (ADR 0049)."""
     seen = [old.chunk_id for old, _ in delta.to_touch]
     if seen:
         await ledger.touch_seen(r.session, seen, r.document_id, r.req.now)
         r.touched = len(seen)
+    for gone in delta.absent:
+        await _absence(r, gone)
+    moves = [(old.chunk_id, new.slot_key) for old, new in delta.moved]
+    await ledger.touch_move_slots(r.session, r.source.source_id, moves)
     r.quarantined = await ledger.fetch_quarantined_hashes(r.session, r.source.source_id)
     for fresh in delta.to_embed:
         await _insert(r, fresh, uuid7(), 1)
     for old, new in delta.replaced:
         await _replace(r, old, new)
-    for gone in delta.absent:
-        await _absence(r, gone)
     hashes = [c.chunk_hash for c in r.req.chunks]
     r.leftovers = await ledger.touch_retire_quarantined_leftovers(
         r.session, r.source.source_id, hashes, r.req.now
