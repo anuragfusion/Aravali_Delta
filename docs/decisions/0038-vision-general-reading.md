@@ -29,3 +29,16 @@ no legend. A prompt that assumes one layout guesses on the others, and a guess b
 Correctness was to be measured on three real pages (Chubb 2026 p2, AmTrust p1, Travelers p10, old vs
 new prompt, 20 hand-checked cells, about $0.10). Blocked: every image call failed with a Bedrock 500
 ("Server disconnected"), logged as GATEWAY RELIABILITY in docs/verify.md, not as a vision fault.
+
+## Addendum 2026-12-10: schema v3, a `conditions` slot
+
+`PageReading.conditions` (default empty, so a v2 reply still validates) holds lists of requirements a
+risk must meet, apart from `lists`, the classes of business. "What Good Looks Like" (12 documents) is
+conditions, and counted among the classes it would inflate the class count. The model names; code
+verifies the heading and every item are on the page (the same check as a class list) and sets
+`ReadStatement.kind` ('cell', 'listed', 'condition'). A condition is prose, never an appetite row, and
+carries no level: the level of a heading is read in code from `seeds/level_words.csv`, which is the
+owner's and still empty. `PROMPT_VERSION = "v3-conditions"`; phase-1 numbers are v2 and not comparable.
+`reader_score` counts condition items apart (`PageScore.conditions`); the bake-off record and report
+carry them as `condition_items`. Not done: parsing a condition into a predicate
+(`underwriting_predicates`), nothing here is wired to production ingest.

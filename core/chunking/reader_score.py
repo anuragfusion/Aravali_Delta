@@ -29,6 +29,7 @@ class PageScore:
     uncertain: int
     verified_labels: tuple[str, ...]
     empty: int = 0  # labels that are blank: not named, not a fabrication, not off-schema-silent
+    conditions: int = 0  # v3: requirement items named, counted apart and never among the classes
 
 
 def named_labels(reading: PageReading) -> list[str]:
@@ -49,7 +50,8 @@ def score_page(reading: PageReading, page: Page) -> PageScore:
     ok = [x for x in labels if pt.support(x)]
     spacing = [x for x in labels if not pt.support(x) and _squash(x) and _squash(x) in flat]
     return PageScore(len(labels), len(ok), len(spacing), len(reading.uncertain), tuple(ok),
-                     len(everything) - len(labels))  # fmt: skip
+                     len(everything) - len(labels),
+                     sum(len(c.items) for c in reading.conditions))  # fmt: skip
 
 
 def rate(num: int, den: int) -> float | None:

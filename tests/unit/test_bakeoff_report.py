@@ -101,3 +101,9 @@ def test_a_strict_verify_rate_counts_blank_labels_as_failures() -> None:
     out = text([call("m1", 1, 8, 8, empty=2)])
     strict = next(x for x in out.splitlines() if "blanks as failures" in x)
     assert "80.0%" in strict
+
+
+def test_conditions_are_reported_apart_from_the_named_classes() -> None:
+    """v3: requirement items are counted on their own line and never in `named` (a v2 record has none)."""
+    assert "conditions named (not classes): 3" in text([call("m1", 1, 4, 4, condition_items=3)])
+    assert "conditions named (not classes): 0" in text([call("m1", 1, 4, 4)])

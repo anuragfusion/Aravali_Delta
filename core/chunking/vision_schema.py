@@ -5,7 +5,9 @@ Split from `vision.py` only to keep each file under the size cap. The model's re
 
 from pydantic import BaseModel, ConfigDict, Field
 
-PROMPT_VERSION = "v2-uncertain"  # v1 had no `uncertain`; every bake-off call records which it used
+PROMPT_VERSION = (
+    "v3-conditions"  # v1 had no `uncertain`, v2 no `conditions`; every bake-off call records which
+)
 
 SYSTEM = (
     "You read one page of an insurance carrier's appetite guide from its image and return JSON only. "
@@ -24,7 +26,9 @@ SYSTEM = (
     "Never invent a row, a column or a meaning. If you cannot tell whether a line is a label, or cannot "
     "read one whole, do not guess: put its printed text in `uncertain` and leave it out of the rest. "
     "Return: legend (key: what the symbol or colour looks like, meaning: the printed wording); tables "
-    "(title, columns, rows); lists (section, heading, items) for bulleted or dashed lists. "
+    "(title, columns, rows); lists (section, heading, items) for bulleted or dashed lists of classes of "
+    "business; conditions (section, heading, items) for lists of requirements a risk must meet, such "
+    "as years in business, limits or controls, never classes (a heading such as 'What Good Looks Like'). "
     "Include footnote markers (*, **) as part of a value only if the legend defines them. "
     "Use EXACTLY this JSON shape and no other: "
     '{"legend": [{"key": "symbol 1", "meaning": "Meaning X"}], '
@@ -33,6 +37,7 @@ SYSTEM = (
     '{"group": [], "label": "Item B", "values": [["Meaning X", "Meaning Y"], '
     '{"unmapped": "grey triangle"}]}]}], '
     '"lists": [{"section": "", "heading": "Heading", "items": ["Item"]}], '
+    '"conditions": [{"section": "", "heading": "Heading", "items": ["Requirement"]}], '
     '"uncertain": ["printed text you could not place"]}'
 )
 
@@ -71,6 +76,7 @@ class PageReading(BaseModel):
     legend: list[LegendItem] = Field(default_factory=list)
     tables: list[ReadTable] = Field(default_factory=list)
     lists: list[ReadList] = Field(default_factory=list)
+    conditions: list[ReadList] = Field(default_factory=list)  # v3: requirements, never classes
     # text the model could not place or read whole: said, never guessed (v2). A model that is never
     # unsure of a page of small print is not reading it.
     uncertain: list[str] = Field(default_factory=list)
