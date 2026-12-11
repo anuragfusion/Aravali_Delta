@@ -3,7 +3,7 @@ outside the label's own words. In-memory pages, fictitious words only (CLAUDE.md
 
 import pytest
 
-from core.enrichment.row_locality import status_in_row
+from core.enrichment.row_locality import heading_above, status_in_row
 from core.models.blocks import BBox, Page, Word
 
 pytestmark = pytest.mark.unit
@@ -55,3 +55,32 @@ def test_a_label_not_on_the_page_is_false() -> None:
 def test_a_status_partly_inside_a_word_does_not_count() -> None:
     p = page(w("class-A", 10, 100), w("status-12", 200, 100))
     assert not status_in_row(p, "class-A", "status-1", TOL)
+
+
+def test_heading_above_every_class_is_true() -> None:
+    p = page(w("Head", 10, 50), w("class-A", 10, 100), w("class-B", 10, 130))
+    assert heading_above(p, "Head", ["class-A", "class-B"])
+
+
+def test_heading_below_one_class_is_false() -> None:
+    p = page(w("class-A", 10, 40), w("Head", 10, 50), w("class-B", 10, 130))
+    assert not heading_above(p, "Head", ["class-A", "class-B"])
+
+
+def test_heading_with_several_occurrences_one_below_one_above_is_true() -> None:
+    p = page(w("Head", 10, 10), w("class-A", 10, 100), w("Head", 10, 200))
+    assert heading_above(p, "Head", ["class-A"])
+
+
+def test_a_wrapped_two_line_heading_is_above_when_both_lines_are() -> None:
+    p = page(w("Head", 10, 50), w("Two", 10, 60), w("class-A", 10, 100))
+    assert heading_above(p, "Head Two", ["class-A"])
+    q = page(w("Head", 10, 50), w("class-A", 10, 55), w("Two", 10, 60))
+    assert not heading_above(q, "Head Two", ["class-A"])
+
+
+def test_heading_above_needs_classes_and_a_printed_heading() -> None:
+    p = page(w("Head", 10, 50), w("class-A", 10, 100))
+    assert not heading_above(p, "Head", [])
+    assert not heading_above(p, "Other", ["class-A"])
+    assert not heading_above(p, "Head", ["class-Z"])

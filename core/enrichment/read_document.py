@@ -108,7 +108,7 @@ def _assemble(
 ) -> _PageOut:
     sec, leg = pair
     fails = tuple(f"{k}:{r.failure}" for k, r in (("sections", sec), ("legend", leg)) if r.failure)
-    geo = None if cfg.row_tol is None else PageGeometry(page, cfg.row_tol)
+    geo = PageGeometry(page, cfg.row_tol)  # row_tol None: no status in-row, headings still measured
     ctx = dataclasses.replace(cfg.ctx, page_text=reading_order_text(page))  # page-local checks
     rows: list[tuple[IncomingChunk, SectionDrafts]] = []
     counts = dict.fromkeys(_ITEMS, 0)
