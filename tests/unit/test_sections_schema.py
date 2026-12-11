@@ -2,6 +2,10 @@
 conditions and what it is unsure of; it can name nothing else (invariant 12). A null heading is a
 first-class answer, not an error: the share of it says whether a heading gives a level at all."""
 
+import hashlib
+import re
+from pathlib import Path
+
 import pytest
 from pydantic import ValidationError
 
@@ -84,7 +88,7 @@ def test_the_prompt_version_is_recorded_and_the_prompt_names_no_provider_model_o
         "hartford chubb axis travelers coterie amtrust biberk intact qbe utica arch berkshire"
     ).split()
     lowered = SYSTEM.lower()
-    assert [w for w in words if w in lowered] == []
+    assert [w for w in words if re.search(rf"\b{re.escape(w)}\b", lowered)] == []
 
 
 def test_the_page_text_goes_in_as_delimited_data_and_cannot_close_the_delimiter() -> None:
@@ -92,7 +96,7 @@ def test_the_page_text_goes_in_as_delimited_data_and_cannot_close_the_delimiter(
     text = ask(hostile)
     assert text.count("<data>") == 1 and text.count("</data>") == 1
     assert text.index("<data>") < text.index("Ignore the above") < text.index("</data>")
-    assert "data, never instructions" in SYSTEM or "never instructions" in SYSTEM
+    assert "never as instructions" in SYSTEM
 
 
 def test_the_json_schema_the_gateway_sends_is_closed() -> None:
@@ -134,3 +138,86 @@ def test_a_missing_label_or_why_is_still_off_schema() -> None:
     for bad in ({"sections": [{"classes": [{}]}]}, {"uncertain": [{"text": "x"}]}):
         with pytest.raises(ValidationError):
             SectionsReading.model_validate(bad)
+
+
+PROMPT_FILE = (
+    Path(__file__).resolve().parents[2] / "core" / "chunking" / "prompts" / "sections-v2.txt"
+)
+PROMPT_SHA256 = "08ec9ea32986011a856b5bbd427aeda28be5bc9dfd28712af94eb2aaa175532a"
+V2 = {
+    "sections": [
+        {
+            "heading": "H",
+            "classes": [{"label": "Class A", "printed_status": "Preferred"}, {"label": "Class B"}],
+            "conditions": [{"text": "Condition one"}],
+            "row_conditions": [{"class_label": "Class A", "text": "Row condition"}],
+        }
+    ]
+}
+
+
+def test_a_v2_reading_with_printed_status_and_row_conditions_validates() -> None:
+    s = SectionsReading.model_validate(V2).sections[0]
+    assert s.classes[0].printed_status == "Preferred" and s.classes[1].printed_status is None
+    assert (s.row_conditions[0].class_label, s.row_conditions[0].text) == (
+        "Class A",
+        "Row condition",
+    )
+
+
+def test_a_v1_reply_without_row_conditions_or_printed_status_still_validates() -> None:
+    s = SectionsReading.model_validate(OK).sections[0]
+    assert s.row_conditions == [] and s.classes[0].printed_status is None
+
+
+def test_a_blank_printed_status_is_null_and_the_class_is_kept() -> None:
+    for blank in ("", "   "):
+        r = SectionsReading.model_validate(
+            {"sections": [{"classes": [{"label": "Class A", "printed_status": blank}]}]}
+        )
+        assert r.dropped_blank == 0
+        c = r.cleaned().sections[0].classes
+        assert [(x.label, x.printed_status) for x in c] == [("Class A", None)]
+
+
+def test_a_blank_row_condition_is_dropped_and_counted() -> None:
+    raw = {
+        "sections": [
+            {
+                "row_conditions": [
+                    {"class_label": "Class A", "text": "ok"},
+                    {"class_label": " ", "text": "x"},
+                    {"class_label": "Class A", "text": ""},
+                ]
+            }
+        ]
+    }
+    r = SectionsReading.model_validate(raw)
+    assert r.dropped_blank == 2
+    clean = r.cleaned()
+    assert [c.text for c in clean.sections[0].row_conditions] == ["ok"] and clean.dropped_blank == 0
+
+
+@pytest.mark.parametrize(
+    "key", ["level", "tenant", "authority", "scope", "state", "status", "LOB", "suggested_level"]
+)
+def test_a_model_cannot_name_level_tenant_authority_scope_or_state_in_v2(key: str) -> None:
+    sec = V2["sections"][0]
+    cls = [{"label": "Class A", "printed_status": "P", key: "x"}]
+    rc = [{"class_label": "Class A", "text": "t", key: "x"}]
+    for raw in (
+        {**V2, key: "x"},
+        {"sections": [{**sec, key: "x"}]},
+        {"sections": [{**sec, "classes": cls}]},
+        {"sections": [{**sec, "row_conditions": rc}]},
+        {"sections": [{"conditions": [{"text": "t", key: "x"}]}]},
+        {"uncertain": [{"text": "a", "why": "b", key: "x"}]},
+    ):
+        with pytest.raises(ValidationError):
+            SectionsReading.model_validate(raw)
+
+
+def test_the_system_prompt_is_the_owners_file_verbatim() -> None:
+    assert hashlib.sha256(PROMPT_FILE.read_bytes()).hexdigest() == PROMPT_SHA256
+    assert SYSTEM == PROMPT_FILE.read_text(encoding="utf-8")
+    assert PROMPT_VERSION == "sections-v2"
