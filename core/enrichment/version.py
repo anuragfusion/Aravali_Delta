@@ -14,4 +14,6 @@ Read it as `version.ENRICHMENT_VERSION` at call time, never copied at import.
 #     it names a line the row has no column for, a disclaimer when every row carries it (ADR 0046 addendum)
 # e5: a row note's acronym that is a column header's initials, unmatched by step 1, is marked
 #     `row_note_unmatched_acronym` (a count, never scope; ADR 0046 addendum)
-ENRICHMENT_VERSION = "e5"
+# e6: a negation right after a list of states refuses the list, as one before it does (docs/verify.md;
+#     shubham e4, renumbered at the merge)
+ENRICHMENT_VERSION = "e6"
