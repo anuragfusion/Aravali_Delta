@@ -235,3 +235,13 @@ async def test_show_rows_prints_rows_and_legend_entries_only_with_the_flag(
 def test_no_dry_run_flag_exists() -> None:
     with pytest.raises(SystemExit):
         cli.parse([str(uuid4()), "--dry-run"])
+
+
+async def test_show_rows_prints_rows_with_an_unmapped_line_and_stores_no_row(
+    engines: Any, settings: Settings, doc: UUID, capsys: pytest.CaptureFixture[str]
+) -> None:
+    before = await counts(engines)
+    assert await go(doc, settings, Fake(), "--show-rows", "--no-store") == 0
+    out = capsys.readouterr().out
+    assert "lob=unmapped" in out and "class=Row 1" in out
+    assert await counts(engines) == before  # DELTA 0: nothing is stored

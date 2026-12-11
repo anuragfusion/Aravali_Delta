@@ -45,6 +45,9 @@ from core.storage.s3 import S3Store
 from ops.read_document_report import print_counts, print_parser, print_rows
 
 GLOBAL = "GLOBAL"
+# Not a line-of-business code. The shadow read stores no row, so it needs a placeholder only to let a
+# class become a row you can count; the real line is a later, human-confirmed step (owner: nothing static).
+UNMAPPED_LINE = "unmapped"
 
 
 def parse(argv: list[str]) -> argparse.Namespace:
@@ -105,7 +108,7 @@ async def run(
         pngs = render_pages(data, [p.number for p in doc.pages])
         alias = args.alias or settings.task_models[Task.EXTRACT].alias
         cfg = ReadConfig(
-            CallScope(GLOBAL, str(uuid7())), alias, Context(carrier, ()),
+            CallScope(GLOBAL, str(uuid7())), alias, Context(carrier, (UNMAPPED_LINE,)),
             row_tol=settings.status_row_tol_points, concurrency=settings.reader_concurrency,
         )  # fmt: skip
         out = await read_document(gateway, doc, pngs, chunks, cfg)
