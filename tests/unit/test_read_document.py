@@ -181,3 +181,15 @@ def test_read_document_names_no_model() -> None:
     for word in ("claude", "gpt", "anthropic", "openai", "bedrock", "sonnet", "haiku", "gemini"):
         assert word not in src
     assert legend_schema.SYSTEM  # the prompts are read from their own modules
+
+
+async def test_derive_of_saved_and_loaded_pairs_equals_read_document() -> None:
+    g = Fake(fail={(2, "legend"): GatewayError("x")})
+    d, cs = doc(3), [chunk(i) for i in (1, 2, 3)]
+    want = await read_document(g, d, None, cs, cfg())  # type: ignore[arg-type]
+    pairs = await rd.read_pages(Fake(fail={(2, "legend"): GatewayError("x")}), d, None, cfg())  # type: ignore[arg-type]
+    saved = json.loads(json.dumps({n: rd.save_pair(p) for n, p in pairs.items()}))
+    back = {int(n): rd.load_pair(v) for n, v in saved.items()}
+    assert back == pairs
+    assert rd.derive(d, back, cs, cfg()) == want
+    assert want.unread_pages == (2,) and want.reader_version
