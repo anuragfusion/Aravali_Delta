@@ -1,6 +1,6 @@
-"""The report for reader=sections-v2 lines of calls.jsonl: per model, each count summed over pages and
+"""The report for reader=sections-* lines of calls.jsonl: per (model, version), side by side, each count summed over pages and
 each rate with its spread over repeated reads of the same page. No ranking, no winner, no single number.
-Called by `ops.bakeoff_report` when the file holds sections-v2 lines."""
+Called by `ops.bakeoff_report` when the file holds sections lines."""
 
 from collections import defaultdict
 from collections.abc import Iterable
@@ -36,9 +36,9 @@ def _page_spread(rows: list[dict[str, Any]], named: str, ver: str) -> str:
     return f"spread ±{100 * max(s):.1f}" if s else "spread n/a (no page read twice)"
 
 
-def _block(model: str, calls: list[dict[str, Any]]) -> list[str]:
+def _block(model: str, reader: str, calls: list[dict[str, Any]]) -> list[str]:
     ok = [c for c in calls if c["ok"] and not c["score"]["unread"]]
-    out = [f"  {model}  {len(calls)} reads, {len(ok)} fully read"]
+    out = [f"  {model}  {reader}  {len(calls)} reads, {len(ok)} fully read"]
     for label, named, ver in RATES:
         n, v = _sum(ok, named), _sum(ok, ver)
         out.append(f"    {label:<26}{v}/{n}  {_pct(rate(v, n)):<8}{_page_spread(ok, named, ver)}")
@@ -52,11 +52,11 @@ def _block(model: str, calls: list[dict[str, Any]]) -> list[str]:
 
 
 def format_sections_report(calls: Iterable[dict[str, Any]]) -> list[str]:
-    rows = [c for c in calls if c.get("reader") == "sections-v2"]
+    rows = [c for c in calls if str(c.get("reader")).startswith("sections-")]
     out = [*NOTES, "", f"{len(rows)} reads, ${sum(c['cost_usd'] for c in rows):.2f} spent", ""]
-    groups: dict[str, list[dict[str, Any]]] = defaultdict(list)
+    groups: dict[tuple[str, str], list[dict[str, Any]]] = defaultdict(list)
     for c in rows:
-        groups[c["model"]].append(c)
-    for model, g in sorted(groups.items()):
-        out += _block(model, g) + [""]
+        groups[(c["model"], c["reader"])].append(c)
+    for (model, reader), g in sorted(groups.items()):
+        out += _block(model, reader, g) + [""]
     return out

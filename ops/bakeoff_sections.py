@@ -1,5 +1,5 @@
 """The bake-off's sections-v2 path: per (page, model) both reads (sections, legend), ONE line in
-calls.jsonl. Called by ops.bakeoff_run when `--reader sections-v2`; budget, resume and dry-run are the
+calls.jsonl. Called by ops.bakeoff_run when `--reader` names sections versions (v2, v3, or both); budget, resume and dry-run are the
 same rules as there. No model name is in code. What a line counts is core/chunking/sections_score.py."""
 
 import asyncio
@@ -14,7 +14,6 @@ import httpx
 
 from core.chunking.legend_schema import PROMPT_VERSION as LEGEND_VERSION
 from core.chunking.read_page import llm_read_legend, llm_read_page
-from core.chunking.sections_schema import PROMPT_VERSION as SECTIONS_VERSION
 from core.chunking.sections_score import score_sections
 from core.config.settings import TaskConfig, get_settings
 from core.config.tasks import Task
@@ -25,11 +24,28 @@ from core.models.spend import SpendRecord
 from ops.bakeoff_pages import PageRef, call_key, load_done
 from ops.model_bakeoff import _charge
 
-READER = "sections-v2"
-VARIANT = READER  # the call key's variant: one way to read, the page text and the image together
+READERS = ("sections-v2", "sections-v3")
+SYSTEMS = ("vision-v1", *READERS)
 
 
-async def one(model: str, ref: PageRef, repeat: int, ctx: dict[str, Any]) -> dict[str, Any]:
+def parse_readers(arg: str) -> list[str]:
+    """`--reader` is a comma list; vision-v1 cannot share a run with a sections reader (different
+    schemas and costs)."""
+    got = list(dict.fromkeys(x.strip() for x in arg.split(",")))
+    if bad := [x for x in got if x not in SYSTEMS]:
+        raise SystemExit(f"--reader: unknown {', '.join(bad)} (choose from {', '.join(SYSTEMS)})")
+    if "vision-v1" in got and len(got) > 1:
+        raise SystemExit("--reader: vision-v1 cannot be mixed with a sections reader in one run")
+    return got
+
+
+def is_sections(arg: str) -> bool:
+    return parse_readers(arg)[0] in READERS
+
+
+async def one(model: str, ref: PageRef, repeat: int, versions: list[str],
+              ctx: dict[str, Any]) -> list[dict[str, Any]]:  # fmt: skip
+    """One line per sections version; the legend is read once and shared, its cost on the first line."""
     from ops.bakeoff_run import model_settings
 
     spend: dict[str, SpendRecord] = {}
@@ -39,28 +55,36 @@ async def one(model: str, ref: PageRef, repeat: int, ctx: dict[str, Any]) -> dic
 
     settings = model_settings(ctx["settings"], model, ctx["caps"]).model_copy(update={"task_models": {
         **ctx["settings"].task_models, Task.EXTRACT: TaskConfig(alias=model)}})  # fmt: skip
-    scopes = [CallScope("GLOBAL", str(uuid7())) for _ in range(2)]
+    scopes = [CallScope("GLOBAL", str(uuid7())) for _ in range(len(versions) + 1)]
     png, page = ctx["png"][(ref.sha, ref.page)], ctx["page"][(ref.sha, ref.page)]
-    line: dict[str, Any] = {"reader": READER, "model": model, "variant": VARIANT,
-        "prompt_version": SECTIONS_VERSION, "legend_prompt_version": LEGEND_VERSION,
-        "carrier": ref.carrier, "file": ref.file, "sha": ref.sha, "page": ref.page,
-        "repeat": repeat, "ok": True, "error": None}  # fmt: skip
+    base = {"model": model, "legend_prompt_version": LEGEND_VERSION, "carrier": ref.carrier,
+            "file": ref.file, "sha": ref.sha, "page": ref.page, "repeat": repeat}  # fmt: skip
+    lines = [base | {"reader": v, "variant": v, "prompt_version": v, "ok": True, "error": None}
+             for v in versions]  # fmt: skip
+    secs: list[Any] = []
     t0 = time.monotonic()
     try:
         async with ctx["sem"]:
             gw = ctx["gateway"](settings, sink)
-            sec = await llm_read_page(gw, page, png, scopes[0])
-            leg = await llm_read_legend(gw, page, png, scopes[1])
-        line["score"] = dataclasses.asdict(score_sections(sec, leg, page))
-        line["failures"] = {"sections": sec.failure, "legend": leg.failure}
+            for v, scope in zip(versions, scopes, strict=False):
+                secs.append(await llm_read_page(gw, page, png, scope, version=v))
+            leg = await llm_read_legend(gw, page, png, scopes[-1])
+        for line, sec in zip(lines, secs, strict=True):
+            line["score"] = dataclasses.asdict(score_sections(sec, leg, page))
+            line["failures"] = {"sections": sec.failure, "legend": leg.failure}
     except Exception as exc:  # a failed call is a result, not a crash
-        line |= {"ok": False, "error": f"{type(exc).__name__}: {str(exc)[:200]}"}
-    recs = [spend[s.trace_id] for s in scopes if s.trace_id in spend]
-    cost = sum((_charge(r) for r in recs), Decimal(0))
-    ctx["spent"] += cost
-    return line | {"seconds": round(time.monotonic() - t0, 1), "cost_usd": float(cost),
-                   "prompt_tokens": sum(r.prompt_tokens for r in recs),
-                   "completion_tokens": sum(r.completion_tokens for r in recs)}  # fmt: skip
+        for line in lines:
+            line |= {"ok": False, "error": f"{type(exc).__name__}: {str(exc)[:200]}"}
+    secs_ = round(time.monotonic() - t0, 1)
+    for i, line in enumerate(lines):
+        mine = [scopes[i], scopes[-1]] if i == 0 else [scopes[i]]  # the shared legend counted once
+        recs = [spend[s.trace_id] for s in mine if s.trace_id in spend]
+        cost = sum((_charge(r) for r in recs), Decimal(0))
+        ctx["spent"] += cost
+        line |= {"seconds": secs_, "cost_usd": float(cost),
+                 "prompt_tokens": sum(r.prompt_tokens for r in recs),
+                 "completion_tokens": sum(r.completion_tokens for r in recs)}  # fmt: skip
+    return lines
 
 
 async def loop(
@@ -68,17 +92,23 @@ async def loop(
 ) -> None:
     """ctx carries `repeats` and `budget` beside the pages, images and gateway factory."""
     repeats, budget = ctx["repeats"], ctx["budget"]
+    versions = ctx.get("versions", ["sections-v2"])
     done, ctx["spent"] = load_done(sink_path)
     with sink_path.open("a") as sink:
         for repeat in range(1, repeats + 1):
             for ref in refs:
-                todo = [m for m in models if call_key(m, VARIANT, ref, repeat) not in done]
+                todo = {m: [v for v in versions if call_key(m, v, ref, repeat) not in done]
+                        for m in models}  # fmt: skip
+                todo = {m: vs for m, vs in todo.items() if vs}
                 if not todo:
                     continue
                 if ctx["spent"] >= budget:
                     print(f"budget ${budget} reached at ${ctx['spent']:.2f}; stopping")
                     return
-                for r in await asyncio.gather(*(one(m, ref, repeat, ctx) for m in todo)):
+                got = await asyncio.gather(
+                    *(one(m, ref, repeat, vs, ctx) for m, vs in todo.items())
+                )
+                for r in (x for lines in got for x in lines):
                     sink.write(json.dumps(r) + "\n")
                 sink.flush()
                 print(
@@ -95,9 +125,13 @@ async def run(a: Any) -> None:
     refs = sample_pages(load_manifest(a.corpus), a.pages, [(f, int(p)) for f, p in a.must])
     models = a.models.split(",") if a.models else aliases()
     info = model_info()
-    low, high = estimate(refs, len(models) * 2, ("text+image",))  # two reads of each page
-    print(f"{len(refs)} pages, {len(refs) * len(models) * 2 * a.repeats} calls, {a.repeats} repeat(s): "
-          f"estimated ${low:.2f} to ${high:.2f} (worst-case rate; budget ${a.budget})")  # fmt: skip
+    versions = parse_readers(a.reader)
+    reads = len(versions) + 1  # each version once, plus the one shared legend read
+    low, high = estimate(refs, len(models) * reads, ("text+image",))
+    print(f"{len(refs)} pages, {len(refs) * len(models) * reads * a.repeats} calls, {a.repeats} repeat(s), "
+          f"{len(versions)} sections version(s) counted ({', '.join(versions)}; the estimate and the "
+          f"budget cap cover every one): estimated ${low:.2f} to ${high:.2f} "
+          f"(worst-case rate; budget ${a.budget})")  # fmt: skip
     if a.dry_run:
         return
     sink_path = a.out / "calls.jsonl"
@@ -115,5 +149,5 @@ async def run(a: Any) -> None:
             settings=settings, sem=asyncio.Semaphore(2),
             gateway=lambda s, sink: LlmGateway(s, http, sink),
         )  # fmt: skip
-        ctx |= {"repeats": a.repeats, "budget": a.budget}
+        ctx |= {"repeats": a.repeats, "budget": a.budget, "versions": versions}
         await loop(refs, models, ctx, sink_path)
