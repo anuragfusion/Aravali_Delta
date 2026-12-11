@@ -10,6 +10,8 @@ import re
 import unicodedata
 
 from core.chunking.vision import norm
+from core.config.settings import WrapGeometry
+from core.enrichment.label_wrap import wrapped_occurrences
 from core.models.blocks import Page
 
 _ALNUM = re.compile(r"[a-z0-9]")
@@ -60,19 +62,37 @@ def status_in_row(page: Page, label: str, status: str, tol: float) -> bool:
     return False
 
 
-def heading_above(page: Page, heading: str, labels: list[str]) -> bool:
+def _spans(
+    tokens: list[tuple[str, float]], page: Page, text: str, wrap: WrapGeometry | None
+) -> list[tuple[float, float]]:
+    """(top y, bottom y) of every printed occurrence: contiguous ones, plus wrapped ones when asked."""
+    out = []
+    for own in _label_idx(tokens, text):
+        ys = [tokens[i][1] for i in own]
+        out.append((min(ys), max(ys)))
+    if wrap is not None:
+        for boxes in wrapped_occurrences(page, text, wrap):
+            ys = [b.cy for b in boxes]
+            out.append((min(ys), max(ys)))
+    return out
+
+
+def heading_above(
+    page: Page, heading: str, labels: list[str], wrap: WrapGeometry | None = None
+) -> bool:
     """Some printed occurrence of the heading sits above EVERY label (y grows downward on the page).
 
     The heading's y is its lowest word and a label's y its highest, so a wrapped heading must clear
     the label whole. No labels, no printed heading, or a label not printed: False (not proven).
+    With `wrap`, an occurrence may also be a label wrapped over one column (label_wrap).
     """
     tokens = [(t, wd.box.cy) for wd in page.words for t in wd.text.split()]
     if not labels:
         return False
     tops = []
     for label in labels:
-        found = [min(tokens[i][1] for i in own) for own in _label_idx(tokens, label)]
+        found = [top for top, _ in _spans(tokens, page, label, wrap)]
         if not found:
             return False
         tops.append(max(found))  # the lowest occurrence is the easiest to be above
-    return any(max(tokens[i][1] for i in own) < min(tops) for own in _label_idx(tokens, heading))
+    return any(bottom < min(tops) for _, bottom in _spans(tokens, page, heading, wrap))

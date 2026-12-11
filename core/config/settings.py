@@ -19,6 +19,24 @@ from core.config.tasks import Task
 _REPO_ROOT = Path(__file__).resolve().parents[2]
 
 
+class WrapGeometry(BaseModel, frozen=True):
+    """Thresholds for proving a wrapped class label is printed in one column (label_wrap, rule B5).
+
+    Distances are in line heights (the height of the run being left) unless noted.
+    """
+
+    same_line_dy: float = 0.5
+    same_line_gap: float = 1.5
+    next_line_dy: float = 2.2
+    left_edge: float = 2.0
+    column_window: float = 15.0
+    marker_width: float = 0.8
+    marker_reach: float = 3.0
+    marker_dy: float = 0.6
+    min_line_height: float = 4.0  # points
+    fit_slack: float = 1.0  # points
+
+
 class DbRole(StrEnum):
     """Postgres login roles. Grants and RLS policies live in migrations 0011 and 0012."""
 
@@ -127,6 +145,10 @@ class Settings(BaseSettings):
     # from its class label's and still be "in the row". It is MEASURED on the labelled pages, not guessed;
     # None means fail closed: no status is ever accepted as in-row.
     status_row_tol_points: float | None = None
+
+    # VERIFY: tuned on 8 owner-labelled pages (docs/verify.md); re-measure on held-out pages before live.
+    # None = off (fail closed, like status_row_tol_points): a wrapped label is never proved by geometry.
+    label_wrap: WrapGeometry | None = None
 
     # VERIFY: not measured; None = one page at a time
     reader_concurrency: int | None = None
