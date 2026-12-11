@@ -61,3 +61,37 @@ def test_a_heading_line_that_carries_its_first_item_is_not_joined() -> None:
     page = [*label, head("Beta heading", 130), *body(155)]
     assert [(c.display_path, c.text) for c in prose(page)][0] == ("LABEL", "first item")
     assert [c.display_path for c in prose(page)][1] == "Beta heading"
+
+
+def long_head(i: int, y: float) -> Word:
+    """A heading-size line of 50 characters: two join (101), a third would pass 120."""
+    return head((f"Heading {i} " + "alpha " * 7).strip(), y)
+
+
+def test_a_stack_too_long_for_a_heading_keeps_its_start_and_its_rest_is_text() -> None:
+    """F3b: a heading is shorter than 120 characters; the overflowing line starts the text."""
+    page = [long_head(1, 100), long_head(2, 125), long_head(3, 150), *body(175)]
+    [c] = prose(page)
+    assert c.display_path == f"{long_head(1, 0).text} {long_head(2, 0).text}"
+    assert c.text.startswith(long_head(3, 0).text) and "body line 0" in c.text
+
+
+def test_the_rest_of_an_overlong_stack_is_text_not_new_headings() -> None:
+    page = [long_head(i, 100 + 25 * i) for i in range(1, 6)] + body(260)
+    [c] = prose(page)
+    assert all(long_head(i, 0).text in c.text for i in (3, 4, 5))
+
+
+def test_a_body_line_ends_the_overflow_and_a_later_heading_starts_normally() -> None:
+    page = [long_head(1, 100), long_head(2, 125), long_head(3, 150), *body(175)]
+    page += [
+        head("Beta heading", 230),
+        *body(255),
+    ]  # body lines are most of the page, as in a guide
+    assert [c.display_path for c in prose(page)][1] == "Beta heading"
+
+
+def test_a_single_line_of_120_characters_or_more_is_never_a_heading() -> None:
+    wide = head("gamma " * 21, 100)  # 126 characters at heading size: text, as before F3b
+    [c] = prose([wide, *body(125)])
+    assert c.display_path == "Document" and c.text.startswith("gamma")

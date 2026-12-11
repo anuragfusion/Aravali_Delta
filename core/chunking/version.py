@@ -17,7 +17,8 @@ from core.models.ingest import Versions
 # c6: chunk output unchanged; lets a re-baseline retire quarantined orphans (ADR 0044 addendum 2026-12-10)
 # c7: a heading line keeps only the heading-size words; a first item beside it goes to the text
 # c8: heading lines stacked with no text between them join into one heading (ADR 0050, F3a)
-CHUNKER_VERSION = "c8"
+# c9: a heading is shorter than 120 characters; the rest of a longer stack is text (ADR 0050, F3b)
+CHUNKER_VERSION = "c9"
 
 
 def versions_for(doc: ParsedDocument) -> Versions:
