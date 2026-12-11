@@ -76,28 +76,23 @@ async def insert_vector_copy(  # noqa: PLR0913 - one vector row, every part by n
 
 @dataclass(frozen=True)
 class LiveText:
-    """A live chunk as a backfill needs it: its text, where it sits, and whether it has a vector at the
-    generation asked about (ADR 0053)."""
+    """A live chunk as a backfill needs it: what is embedded, and whether it has a vector at the
+    generation asked about (ADR 0053). Not its guide's title: the ledger does not keep the chunker's
+    order, so the backfill reads that from the stored bytes."""
 
     chunk_id: UUID
     stable_path: str
-    display_path: str
     text: str
-    page_start: int | None
-    ordinal: int
-    chunk_kind: str
     has_vector: bool
-    is_quarantined: bool = False  # a live chunk never is; the guide label reads the field
 
 
 async def fetch_live_texts(session: AsyncSession, source_id: UUID, version: str) -> list[LiveText]:
-    """Every live chunk of a source, in reading order, each saying whether a vector exists at `version`."""
+    """Every live chunk of a source, by page, each saying whether a vector exists at `version`."""
     rows = await session.execute(
         text(
-            "SELECT c.chunk_id, c.stable_path, c.display_path, c.text, c.page_start, c.ordinal,"
-            " c.chunk_kind, EXISTS (SELECT 1 FROM vector_store v WHERE v.chunk_id = c.chunk_id"
-            " AND v.embedding_version = :v) FROM chunk_ledger c"
-            " WHERE c.source_id = :s AND c.state = 'live' ORDER BY c.page_start, c.ordinal, c.chunk_id"
+            "SELECT c.chunk_id, c.stable_path, c.text, EXISTS (SELECT 1 FROM vector_store v"
+            " WHERE v.chunk_id = c.chunk_id AND v.embedding_version = :v) FROM chunk_ledger c"
+            " WHERE c.source_id = :s AND c.state = 'live' ORDER BY c.page_start, c.chunk_id"
         ),
         {"s": source_id, "v": version},
     )
