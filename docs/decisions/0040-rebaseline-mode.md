@@ -36,7 +36,7 @@ changed nothing; we did. "Unchanged bytes" is the condition that makes skipping 
 | Same slot, new text | superseded as in any run: lineage carried, `revision + 1`. A quarantined replacement never retires its predecessor |
 | Absent | **not retired in this run.** The absence is recorded (count 1, under the new versions); a later normal crawl, spaced, under the same versions, retires it through the existing path |
 | 30% halt | skipped |
-| Vanish halt | kept: if no old chunk survives at all (none matched, none replaced), the new chunker makes something unrecognisable. That is a bug, and the guard costs nothing |
+| Vanish halt | kept: if no old chunk survives at all (none matched, none replaced), the new chunker makes something unrecognisable. That is a bug, and the guard costs nothing. A person may release it after looking (addendum 2026-12-11) |
 | Source crawl state | untouched (etag, last changed): nothing was fetched |
 
 **Why absent chunks wait.** A second crawl adds no evidence here: the same chunker on the same bytes
@@ -64,6 +64,47 @@ operator needs it without the CLI.
 
 ## Not decided here
 
-- A halted re-baseline (the vanish halt) is released like any halt. Releasing it re-derives as a normal
-  run, which Gate 1 would stop on the same bytes. Not built: no re-baseline has halted yet.
+- ~~A halted re-baseline (the vanish halt) is released like any halt. Releasing it re-derives as a
+  normal run, which Gate 1 would stop on the same bytes. Not built: no re-baseline has halted yet.~~
+  Decided in the addendum below (2026-12-11).
 - Chubb's 594 statements migrate with this mode, as separate work.
+
+## Addendum 2026-12-11: releasing a vanish-halted re-baseline (parser plan D10, option D)
+
+Status: **accepted on branch `shubham`, 2026-12-11; final when merged to main.**
+
+**Why now.** The first chunker change measured through the parser plan's tools (chunker c8, ADR 0050:
+stacked heading lines join into one heading) renames the heading path of every chunk in nine small
+sources: four QBE grids, two QBE "at a glance" sheets, a retail sheet, AmTrust's IPA guide and a
+management-liability guide, each with one to five live chunks. No old chunk survives, so their
+re-baseline vanish-halts, and a release re-derived as a normal run, which changes nothing on the same
+bytes. They could never take the change.
+
+**Why not exempt re-baselines from the vanish halt outright.** For a source under
+`halt_min_live_chunks`, the vanish halt is its only automatic guard: neither 30% rule (the crawl's or the
+confirming crawl's) applies below the floor. Exempted, a broken chunker's garbled reading of a small
+flyer would go live, and two spaced confirming crawls would retire the old text with no person ever
+looking.
+
+**The rule.**
+
+1. A re-baseline still vanish-halts, exactly as before. A crawl or an unreleased run is never let
+   through.
+2. A person reviews the halt (the parser plan's review pack shows the rendered page beside the old and
+   new chunks) and approves it through the existing release (`core/release.py`, ADR 0034), which
+   re-derives the diff and refuses on drift.
+3. The release run takes the mode of the run it releases (`RunInput.effective_mode`), so it re-derives as
+   a re-baseline, not a normal run.
+4. That run alone sets `DeltaConfig.vanish_released`, which lifts the vanish check and nothing else. The
+   drift check (`release_drift`: the counts and versions the reviewer saw), the rows guard and every
+   refusal but `rebaseline_source_halted` still apply. Absences are only recorded, as in any
+   re-baseline; retiring them still takes spaced confirming crawls under the 30% rule.
+5. After a successful released re-baseline the source returns to `active`, as after any release.
+
+**Guards.** `tests/unit/test_delta.py`: `test_a_released_rebaseline_lifts_the_vanish_halt`,
+`test_the_vanish_release_lifts_nothing_else`. `tests/unit/test_rebaseline_refusal.py`.
+`tests/integration/test_rebaseline.py`:
+`test_a_vanish_halted_rebaseline_released_by_a_person_applies_as_a_rebaseline`,
+`test_a_released_rebaseline_that_differs_from_what_was_reviewed_stores_nothing`; and, unchanged,
+`test_a_rebaseline_that_recognises_no_old_chunk_still_halts` and
+`test_a_rebaseline_of_a_halted_source_is_refused`.

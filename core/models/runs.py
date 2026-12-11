@@ -45,6 +45,11 @@ class RunInput:
     release_of: UUID | None = None
     released_mode: str | None = None  # a release run's: the mode of the halted run it releases
 
+    @property
+    def effective_mode(self) -> str:
+        """What the run does: its own mode, or for a release the mode of the run it releases."""
+        return self.released_mode or self.mode
+
 
 @dataclass(frozen=True)
 class GlobalRunRequest:

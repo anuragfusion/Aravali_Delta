@@ -14,8 +14,9 @@ def rebaseline_refusal(
 ) -> str | None:
     """The refusal code, or None when the run is a re-baseline. `last` is the versions of the last run
     that wrote chunks for the source."""
-    if source.status == "halted":
-        return "rebaseline_source_halted"  # the halt is reviewed first
+    # The halt is reviewed first; once a person approves it, its verified release may run.
+    if source.status == "halted" and req.release_of is None:
+        return "rebaseline_source_halted"
     if source.status == "disabled":
         return "rebaseline_source_disabled"  # it serves nothing; a re-read would bring it back live
     if latest is None or last is None:
