@@ -156,6 +156,11 @@ def main() -> None:
             for f, n in (line.rsplit(":", 1) for line in a.empty_pages.read_text().split())
         }
     key = json.loads(a.key.read_text()) if a.key else None
+    if any(c.get("reader") == "sections-v2" for c in calls):
+        from ops.bakeoff_sections_report import format_sections_report
+
+        print("\n".join(format_sections_report(calls)))
+        return
     print("\n".join(format_report(calls, empty, key)))
 
 
