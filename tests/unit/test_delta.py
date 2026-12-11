@@ -164,3 +164,25 @@ def test_the_confirming_crawl_guard_spares_a_small_source_and_a_release() -> Non
     check_absence_halt(5, 10, DeltaConfig(0.30, 20, False))  # under the floor, as check_halt
     check_absence_halt(9, 20, DeltaConfig(0.30, 20, True))  # a release lifts the fraction only
     check_absence_halt(0, 20, DeltaConfig(0.30, 20, False))
+
+
+REBASELINE_RELEASE = DeltaConfig(
+    halt_fraction=0.30, halt_min_live_chunks=10, override_halt=True, vanish_released=True
+)
+
+
+def test_a_released_rebaseline_lifts_the_vanish_halt() -> None:
+    """ADR 0040 addendum (parser plan D10): a person looked at the vanish-halted re-baseline and
+    released it, so every live chunk may be absent from this one run."""
+    d = compute_delta(_wide(3), [inc("the same text", "A joined heading")], REBASELINE_RELEASE)
+    assert len(d.absent) == 3 and len(d.to_embed) == 1
+
+
+def test_the_vanish_release_lifts_nothing_else() -> None:
+    old = _wide(10)
+    garbled = [inc(f"garbled{i}", f"p{i}") for i in range(4)] + [
+        inc(f"t{i}", f"p{i}") for i in range(4, 10)
+    ]
+    only_vanish = DeltaConfig(halt_fraction=0.30, halt_min_live_chunks=10, vanish_released=True)
+    with pytest.raises(HaltForReview):
+        compute_delta(old, garbled, only_vanish)  # 40% replaced: the fraction halt still holds
