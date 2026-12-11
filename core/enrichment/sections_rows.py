@@ -32,6 +32,7 @@ from core.models.ingest import IncomingChunk
 HEADING_NOT_IN_CHUNK = "heading_not_in_chunk"
 NO_LINE = "no_line_of_business"  # a row needs a line (as for a table column that names none)
 NOT_IN_CHUNK = "not_in_chunk"
+NOT_ON_PAGE = "not_on_page"  # a printed line (page-local) that is not in this page's text
 STATUS_NOT_IN_ROW = "status_not_in_row"
 CLASS_NOT_IN_SECTION = "class_label_not_in_section"
 _WRAP = re.compile(r"(\w)-[ \t]*\n[ \t]*(\w)")
@@ -40,7 +41,12 @@ _WRAP = re.compile(r"(\w)-[ \t]*\n[ \t]*(\w)")
 @dataclass(frozen=True)
 class Context:
     carrier: str | None
-    lobs: tuple[str, ...]  # the lines of business the page states; empty: no row can be made
+    lobs: tuple[
+        str, ...
+    ]  # the line(s) the owner names for the run; empty: no row without a section line
+    page_text: str = (
+        ""  # the page's reading-order text: page-local checks (a line); "" = chunk text
+    )
 
 
 @dataclass(frozen=True)
@@ -49,6 +55,8 @@ class SectionRow:
     review_reason: str | None  # why the level is unknown (None: the table gave it)
     heading: str | None
     level_source: str | None = None  # status | heading | None: what decided the level
+    lob_text: str | None = None  # the section's verified PRINTED line (text, never a code)
+    lob_source: str | None = None  # "section" | "run" | None
 
 
 @dataclass(frozen=True)
@@ -66,7 +74,7 @@ class SectionRowCondition:
 
 @dataclass(frozen=True)
 class Unverified:
-    kind: str  # class | condition | heading | status | row_condition
+    kind: str  # class | condition | heading | status | row_condition | line_of_business
     text: str
     reason: str
 
@@ -81,6 +89,9 @@ class SectionDrafts:
     needs_review: bool = True  # always: a label can be proved on the page, a level cannot
     row_conditions: tuple[SectionRowCondition, ...] = ()
     headings: tuple[str, ...] = ()  # the verified headings of the page, for a later legend step
+    lobs: tuple[str, ...] = ()  # the verified PRINTED lines of the page (text), dedup in order
+    lob_named: int = 0  # sections whose printed line verified on the page
+    lob_null: int = 0  # sections where the model gave no line
 
     def counts(self) -> dict[str, int]:
         kinds = [u.kind for u in self.unverified]
@@ -95,6 +106,9 @@ class SectionDrafts:
             "statuses_unverified": kinds.count("status"),
             "row_conditions_verified": len(self.row_conditions),
             "row_conditions_unverified": kinds.count("row_condition"),
+            "lob_named": self.lob_named,
+            "lob_null": self.lob_null,
+            "lob_unverified": kinds.count("line_of_business"),
         }
 
 
@@ -118,6 +132,23 @@ def _section(
         return s_heading, None
     out.append(Unverified("heading", s_heading, NOT_IN_CHUNK))
     return None, HEADING_NOT_IN_CHUNK
+
+
+def _line(printed: str | None, page: set[str], out: list[Unverified]) -> tuple[str | None, bool]:
+    """(the verified printed line or None, True when the model named one). Checked on the PAGE."""
+    if printed is None:
+        return None, False
+    if on_text(printed, page):
+        return printed, True
+    out.append(Unverified("line_of_business", printed, NOT_ON_PAGE))
+    return None, True
+
+
+@dataclass(frozen=True)
+class _Head:
+    heading: str | None
+    why: str | None  # an overriding reason for an unknown level
+    lob: str | None  # the section's verified printed line
 
 
 @dataclass(frozen=True)
@@ -167,25 +198,37 @@ def _status_choice(
     return head, (None if head.source == "none" else "heading")
 
 
+def _lines_for(hd: _Head, g: _Gate) -> list[tuple[str, str]]:
+    """(line, source) per row: the section's own printed line, else the lines the owner named."""
+    if hd.lob is not None:
+        return [(hd.lob, "section")]
+    return [(lob, "run") for lob in g.ctx.lobs]
+
+
 def _class_rows(
-    c: ReadClass, heading: str | None, why: str | None, g: _Gate, head: LevelChoice
+    c: ReadClass, hd: _Head, g: _Gate, head: LevelChoice
 ) -> tuple[list[SectionRow], list[Unverified]]:
     bad: list[Unverified] = []
     if not on_text(c.label, g.page):
         return [], [Unverified("class", c.label, NOT_IN_CHUNK)]
-    if not g.ctx.lobs:
+    lines = _lines_for(hd, g)
+    if not lines:
         return [], [Unverified("class", c.label, NO_LINE)]
     choice, src = _status_choice(c, head, g, bad)
-    reason = (why if src != "status" else None) or choice.review_reason
+    reason = (hd.why if src != "status" else None) or choice.review_reason
     conf = UNKNOWN_CONFIDENCE if choice.confidence is None else choice.confidence
+    # SHADOW ONLY: with a section line, `lob_code` is the PRINTED text, not a code. `lob_source ==
+    # "section"` marks it; nothing writes these drafts live and no mapping to a code exists here.
     return [
         SectionRow(
-            AppetiteDraft(lob, c.label, choice.level, heading or "", conf, c.label, g.page_no),
+            AppetiteDraft(lob, c.label, choice.level, hd.heading or "", conf, c.label, g.page_no),
             reason,
-            heading,
+            hd.heading,
             src,
+            lob,
+            how,
         )
-        for lob in g.ctx.lobs
+        for lob, how in lines
     ], bad
 
 
@@ -215,18 +258,22 @@ def rows_from_reading(
     if chunk.page_start is None:
         raise ValueError("a chunk with no page cannot be cited (invariant 11)")
     g = _Gate(chunk, text_forms(chunk.text), table, ctx, geo, chunk.page_start)
+    pg = text_forms(ctx.page_text) if ctx.page_text else g.page  # a line is page-local
     rows: list[SectionRow] = []
     conditions: list[SectionCondition] = []
     row_conds: list[SectionRowCondition] = []
     heads: list[str] = []
     bad: list[Unverified] = []
-    for s in reading.cleaned().sections:
+    sections = reading.cleaned().sections
+    lines = [_line(s.line_of_business, pg, bad) for s in sections]
+    for s, (lob, _) in zip(sections, lines, strict=True):
         heading, why = _section(s.heading, g.page, bad)
         if heading and heading not in heads:
             heads.append(heading)
         head = resolve_level(None, ctx.carrier, heading, table)
+        hd = _Head(heading, why or head.review_reason, lob)
         for c in s.classes:
-            r, b = _class_rows(c, heading, why or head.review_reason, g, head)
+            r, b = _class_rows(c, hd, g, head)
             rows += r
             bad += b
         for t in s.conditions:
@@ -245,4 +292,7 @@ def rows_from_reading(
         reading.dropped_blank,
         row_conditions=tuple(row_conds),
         headings=tuple(heads),
+        lobs=tuple(dict.fromkeys(t for t, _ in lines if t is not None)),
+        lob_named=sum(t is not None for t, _ in lines),
+        lob_null=sum(not said for _, said in lines),
     )

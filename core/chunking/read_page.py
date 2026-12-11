@@ -9,9 +9,9 @@ from dataclasses import dataclass
 
 from pydantic import BaseModel
 
-from core.chunking import legend_schema, sections_schema
+from core.chunking import legend_schema
 from core.chunking.legend_schema import LegendReading
-from core.chunking.sections_schema import SectionsReading, ask
+from core.chunking.sections_schema import PROMPT_VERSION, PROMPTS, SectionsReading, ask
 from core.chunking.vision import Extractor, reading_order_text
 from core.llm.errors import GatewayError, OffSchemaError, OutputTruncatedError
 from core.models.blocks import Page
@@ -55,9 +55,15 @@ async def _read[R: BaseModel](
 
 
 async def llm_read_page(
-    gateway: Extractor, page: Page, png: bytes | None, scope: CallScope
+    gateway: Extractor,
+    page: Page,
+    png: bytes | None,
+    scope: CallScope,
+    version: str = PROMPT_VERSION,
 ) -> PageRead[SectionsReading]:
-    prompt = (sections_schema.SYSTEM, sections_schema.PROMPT_VERSION, SectionsReading)
+    if version not in PROMPTS:
+        raise ValueError(f"unknown sections prompt version: {version}")
+    prompt = (PROMPTS[version], version, SectionsReading)
     return await _read(gateway, page, png, scope, prompt)
 
 
