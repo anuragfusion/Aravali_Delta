@@ -206,7 +206,9 @@ def main() -> None:
     p.add_argument("--must", action="append", default=[], type=lambda s: s.rsplit(":", 1))
     p.add_argument("--models", help="comma-separated bakeoff-* aliases; default all")
     p.add_argument(
-        "--reader", default="vision-v1", help="vision-v1, or sections-v2 / sections-v3 (comma list)"
+        "--reader",
+        default="vision-v1",
+        help="vision-v1, or sections-v2,sections-v3,sections-v4 (comma list)",
     )
     p.add_argument("--variants", default=",".join(VARIANTS))
     p.add_argument("--repeats", type=int, default=1)

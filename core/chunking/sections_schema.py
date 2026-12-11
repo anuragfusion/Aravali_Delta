@@ -26,7 +26,14 @@ SYSTEM = (Path(__file__).parent / "prompts" / "sections-v2.txt").read_text(encod
 # v3 adds `line_of_business` (printed text, verified on the page in code); v2 stays the default.
 PROMPT_VERSION_V3 = "sections-v3"
 SYSTEM_V3 = (Path(__file__).parent / "prompts" / "sections-v3.txt").read_text(encoding="utf-8")
-PROMPTS: dict[str, str] = {PROMPT_VERSION: SYSTEM, PROMPT_VERSION_V3: SYSTEM_V3}
+# v4 = v3 + a stronger, example-backed rule for a qualifier printed inside a class label (row_conditions).
+PROMPT_VERSION_V4 = "sections-v4"
+SYSTEM_V4 = (Path(__file__).parent / "prompts" / "sections-v4.txt").read_text(encoding="utf-8")
+PROMPTS: dict[str, str] = {
+    PROMPT_VERSION: SYSTEM,
+    PROMPT_VERSION_V3: SYSTEM_V3,
+    PROMPT_VERSION_V4: SYSTEM_V4,
+}
 
 
 class _Closed(BaseModel):
