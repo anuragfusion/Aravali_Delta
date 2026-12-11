@@ -128,6 +128,9 @@ class Settings(BaseSettings):
     # None means fail closed: no status is ever accepted as in-row.
     status_row_tol_points: float | None = None
 
+    # VERIFY: not measured; None = one page at a time
+    reader_concurrency: int | None = None
+
     # A drawn mark matches a swatch of its own colour only if their rendered ink shares differ by at most
     # this much (a half circle must not match a lone filled swatch). VERIFY: measured on QBE only; None
     # means fail closed: with one same-colour swatch no drawn mark is matched.
