@@ -22,6 +22,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 
 import core.ingest as ingest_mod
 from core.chunking.parse import render_pages
+from core.chunking.sections_schema import PROMPT_VERSION, PROMPTS
 from core.chunking.version import versions_for
 from core.chunking.vision import Extractor
 from core.config.settings import DbRole, Settings, TaskConfig, get_settings
@@ -45,9 +46,6 @@ from core.storage.s3 import S3Store
 from ops.read_document_report import print_counts, print_parser, print_rows
 
 GLOBAL = "GLOBAL"
-# Not a line-of-business code. The shadow read stores no row, so it needs a placeholder only to let a
-# class become a row you can count; the real line is a later, human-confirmed step (owner: nothing static).
-UNMAPPED_LINE = "unmapped"
 
 
 def parse(argv: list[str]) -> argparse.Namespace:
@@ -58,9 +56,11 @@ def parse(argv: list[str]) -> argparse.Namespace:
         "--no-store", action="store_true",
         help="still calls the model and costs money; only skips storing the legend entries",
     )  # fmt: skip
+    p.add_argument("--lobs", help="line(s) YOU name for this run, comma-separated (default: none)")
     p.add_argument(
-        "--lobs", help="line(s) YOU name for this run, comma-separated (default unmapped)"
-    )
+        "--prompt", choices=sorted(PROMPTS), default=PROMPT_VERSION,
+        help="which sections prompt to read with (default sections-v2)",
+    )  # fmt: skip
     p.add_argument("--show-rows", action="store_true", help="print every row and legend candidate")
     return p.parse_args(argv)
 
@@ -82,7 +82,7 @@ def make_sink(engine: AsyncEngine, seen: list[SpendRecord] | None = None) -> Sin
 
 def _lines(given: str | None) -> tuple[str, ...]:
     names = tuple(x.strip() for x in (given or "").split(",") if x.strip())
-    return names or (UNMAPPED_LINE,)
+    return names
 
 
 async def run(
@@ -118,9 +118,10 @@ async def run(
         cfg = ReadConfig(
             CallScope(GLOBAL, str(uuid7())), alias, Context(carrier, _lines(args.lobs)),
             row_tol=settings.status_row_tol_points, concurrency=settings.reader_concurrency,
+            sections_version=args.prompt,
         )  # fmt: skip
         out = await read_document(gateway, doc, pngs, chunks, cfg)
-        print_counts(out)
+        print_counts(out, args.prompt)
         if args.show_rows:
             print_rows(out)
         if not args.no_store:

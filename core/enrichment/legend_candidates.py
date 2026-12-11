@@ -22,7 +22,7 @@ WORDING_NOT_IN_EVIDENCE = "wording_not_in_evidence"
 @dataclass(frozen=True)
 class LegendCandidate:
     page: int
-    kind: str  # "legend" or "heading"
+    kind: str  # "legend" | "heading" | "lob"
     mark: str | None
     mark_is_hint: bool
     wording: str
@@ -68,3 +68,8 @@ def candidates_from_reading(reading: LegendReading, page_text: str, page_no: int
 def heading_candidates(drafts: SectionDrafts, page_no: int) -> tuple[LegendCandidate, ...]:
     """One candidate per verified heading, built in code (no model); the heading is its own evidence."""
     return tuple(LegendCandidate(page_no, "heading", None, False, h, h) for h in drafts.headings)
+
+
+def lob_candidates(drafts: SectionDrafts, page_no: int) -> tuple[LegendCandidate, ...]:
+    """One candidate per verified PRINTED line, built in code; the text is its own evidence. Text, not a code."""
+    return tuple(LegendCandidate(page_no, "lob", None, False, t, t) for t in drafts.lobs)
