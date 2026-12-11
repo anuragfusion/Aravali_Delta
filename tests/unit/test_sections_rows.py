@@ -272,3 +272,58 @@ def test_a_status_is_never_in_row_when_the_row_tolerance_is_none() -> None:
     geo = _geo(_w("Class", 90), _w("A", 90), _w("Yes", 90), tol=None)
     out = rows_from_reading(rd, ch, TABLE, ctx, geo)
     assert [(u.kind, u.reason) for u in out.unverified] == [("status", "status_not_in_row")]
+
+
+# A label that wraps over two lines under a marked item, other words between: only geometry proves it.
+WRAPPED = "alpha beta gamma"
+
+
+def _run(text: str, y: float) -> Word:
+    return Word(text, BBox(10, y - 5, 10 + 6 * len(text), y + 5))
+
+
+def _wrap_page() -> Page:
+    words = (_run("• alpha beta", 100), _run("gamma", 112), _run("• delta", 124))
+    return Page(3, 600.0, 800.0, words, ())
+
+
+def _wrapped(text: str, geo: PageGeometry | None):
+    return rows_from_reading(reading(sec(None, [WRAPPED])), chunk(text), TABLE, CTX, geo)
+
+
+def test_a_wrapped_class_on_the_page_and_in_one_chunk_is_verified() -> None:
+    from core.config.settings import WrapGeometry
+
+    out = _wrapped("alpha beta other gamma", PageGeometry(_wrap_page(), None, WrapGeometry()))
+    assert [r.draft.class_label for r in out.rows] == [WRAPPED] and out.unverified == ()
+    assert out.wrapped == (f"class:{WRAPPED}",)
+
+
+def test_a_wrapped_class_split_across_chunks_is_label_split_across_chunks() -> None:
+    from core.config.settings import WrapGeometry
+
+    out = _wrapped("alpha beta", PageGeometry(_wrap_page(), None, WrapGeometry()))
+    assert out.rows == () and out.wrapped == ()
+    assert [(u.kind, u.reason) for u in out.unverified] == [("class", "label_split_across_chunks")]
+
+
+def test_a_wrapped_class_with_no_geometry_stays_not_in_chunk() -> None:
+    out = _wrapped("alpha beta other gamma", None)
+    assert out.rows == () and [u.reason for u in out.unverified] == ["not_in_chunk"]
+
+
+def test_a_wrapped_class_with_wrap_off_stays_not_in_chunk() -> None:
+    out = _wrapped("alpha beta other gamma", PageGeometry(_wrap_page(), None))
+    assert out.rows == () and [u.reason for u in out.unverified] == ["not_in_chunk"]
+
+
+def test_a_wrapped_class_with_no_printed_line_is_still_counted_as_wrapped() -> None:
+    from core.config.settings import WrapGeometry
+
+    no_line = Context(None, ())
+    geo = PageGeometry(_wrap_page(), None, WrapGeometry())
+    out = rows_from_reading(
+        reading(sec(None, [WRAPPED])), chunk("alpha beta other gamma"), TABLE, no_line, geo
+    )
+    assert out.rows == () and [u.reason for u in out.unverified] == [NO_LINE]
+    assert out.wrapped == (f"class:{WRAPPED}",)

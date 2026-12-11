@@ -145,3 +145,11 @@ chunk (as before) or if it is printed on the PAGE text (existence) and some prin
 every class label of its section by y (relation, `row_locality.heading_above`). Printed but not above:
 `heading_not_above_classes`; no geometry or no classes: not proven. Span verify proves EXISTENCE, not
 RELATION; the relation is the model's claim and is measured against labels, not by verify.
+
+## Addendum 2026-12-12 (i): a wrapped label is proved by geometry
+
+When the PDF text layer interleaves other columns between a label's lines, contiguous text misses it.
+`core/enrichment/label_wrap.py` proves a wrapped label is printed in ONE column (geometry: next line at
+the first run's left edge, item markers, whether the next word would have fit). That proves EXISTENCE
+only; the citation still comes from a chunk that holds the label's words in order. A label split across
+chunks is unverified (`label_split_across_chunks`): fail closed. Off by default (`Settings.label_wrap`).

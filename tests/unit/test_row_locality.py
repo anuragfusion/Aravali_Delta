@@ -84,3 +84,25 @@ def test_heading_above_needs_classes_and_a_printed_heading() -> None:
     assert not heading_above(p, "Head", [])
     assert not heading_above(p, "Other", ["class-A"])
     assert not heading_above(p, "Head", ["class-Z"])
+
+
+def test_a_wrapped_heading_above_wrapped_classes_is_above() -> None:
+    from core.config.settings import WrapGeometry
+
+    def run(text: str, y: float) -> Word:
+        return Word(text, BBox(10, y - 5, 10 + 6 * len(text), y + 5))
+
+    # two marked items whose labels wrap; other-column words sit between the lines
+    p = page(
+        run("• head one", 50),
+        run("two", 62),
+        run("• head three", 74),
+        run("• alpha beta", 100),
+        run("other", 106),
+        run("gamma", 112),
+        run("• delta", 124),
+    )
+    rules = WrapGeometry()
+    assert not heading_above(p, "head one two", ["alpha beta gamma"])  # contiguous only: not found
+    assert heading_above(p, "head one two", ["alpha beta gamma"], rules)
+    assert not heading_above(p, "alpha beta gamma", ["head one two"], rules)

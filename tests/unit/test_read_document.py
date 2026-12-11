@@ -193,3 +193,8 @@ async def test_derive_of_saved_and_loaded_pairs_equals_read_document() -> None:
     assert back == pairs
     assert rd.derive(d, back, cs, cfg()) == want
     assert want.unread_pages == (2,) and want.reader_version
+
+
+async def test_wrapped_counts_are_zero_when_wrap_is_off() -> None:
+    r = await read_document(Fake(), doc(1), None, [chunk(1)], cfg())  # type: ignore[arg-type]
+    assert (r.counts["classes_wrapped"], r.counts["headings_wrapped"]) == (0, 0)

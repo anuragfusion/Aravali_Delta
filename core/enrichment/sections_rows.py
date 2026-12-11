@@ -21,6 +21,11 @@ from dataclasses import dataclass
 
 from core.chunking.sections_schema import ReadClass, ReadSection, SectionsReading, Unsure
 from core.chunking.vision import norm
+from core.config.settings import WrapGeometry
+from core.enrichment.label_wrap import (
+    LABEL_SPLIT_ACROSS_CHUNKS as LABEL_SPLIT_ACROSS_CHUNKS,
+)
+from core.enrichment.label_wrap import wrapped_occurrences, wrapped_reason
 from core.enrichment.level_words import Key, LevelChoice, LevelRow, resolve_level
 from core.enrichment.row_locality import (
     has_tokens,
@@ -96,6 +101,9 @@ class SectionDrafts:
     uncertain: tuple[Unsure, ...] = ()
     dropped_blank: int = 0
     needs_review: bool = True  # always: a label can be proved on the page, a level cannot
+    wrapped: tuple[
+        str, ...
+    ] = ()  # "class:<label>" / "heading:<text>": verified only by the wrapped rule
     row_conditions: tuple[SectionRowCondition, ...] = ()
     headings: tuple[str, ...] = ()  # the verified headings of the page, for a later legend step
     lobs: tuple[str, ...] = ()  # the verified PRINTED lines of the page (text), dedup in order
@@ -133,10 +141,21 @@ def on_text(span: str, page: set[str]) -> bool:
     return any(f in p for f in text_forms(span) for p in page if f.strip())
 
 
+def _heading_printed(h: str, pg: set[str], g: "_Gate") -> tuple[bool, bool]:
+    """(printed on the page, and only by the wrapped rule)."""
+    if on_text(h, pg):
+        return True, False
+    wrap = g.geo.wrap if g.geo else None
+    if g.geo is not None and wrap is not None and wrapped_occurrences(g.geo.page, h, wrap):
+        return True, True
+    return False, False
+
+
 def _section(
     s: ReadSection, pg: set[str], g: "_Gate", out: list[Unverified]
-) -> tuple[str | None, str | None]:
-    """(the heading to use for the level, an overriding reason). An invented heading is no level word.
+) -> tuple[str | None, str | None, bool]:
+    """(the heading to use for the level, an overriding reason, verified only by the wrapped rule).
+    An invented heading is no level word.
 
     On the chunk text it stands. The chunker removes a detected heading from the chunk, so a heading
     may instead stand on two parts: it is printed on the PAGE (existence), and it sits above every
@@ -145,14 +164,15 @@ def _section(
     """
     h = s.heading
     if h is None or on_text(h, g.page):
-        return h, None
-    if not on_text(h, pg) or g.geo is None:
+        return h, None, False
+    printed, by_wrap = _heading_printed(h, pg, g)
+    if not printed or g.geo is None:
         out.append(Unverified("heading", h, NOT_IN_CHUNK))
-        return None, HEADING_NOT_IN_CHUNK
-    if heading_above(g.geo.page, h, [c.label for c in s.classes]):
-        return h, None
+        return None, HEADING_NOT_IN_CHUNK, False
+    if heading_above(g.geo.page, h, [c.label for c in s.classes], g.geo.wrap):
+        return h, None, by_wrap
     out.append(Unverified("heading", h, HEADING_NOT_ABOVE_CLASSES))
-    return None, HEADING_NOT_ABOVE_CLASSES
+    return None, HEADING_NOT_ABOVE_CLASSES, False
 
 
 def _line(printed: str | None, page: set[str], out: list[Unverified]) -> tuple[str | None, bool]:
@@ -176,6 +196,7 @@ class _Head:
 class PageGeometry:
     page: Page
     row_tol: float | None  # None: unmeasured, so no status is ever in-row (fail closed)
+    wrap: WrapGeometry | None = None  # None: a wrapped label is never proved by geometry
 
 
 @dataclass(frozen=True)
@@ -226,31 +247,48 @@ def _lines_for(hd: _Head, g: _Gate) -> list[tuple[str, str]]:
     return [(lob, "run") for lob in g.ctx.lobs]
 
 
+def _wrap_reason(label: str, g: _Gate) -> str | None:
+    """None: the label is on the chunk's text or proved by the wrapped rule. Else why not."""
+    if on_text(label, g.page):
+        return None
+    geo = g.geo
+    return wrapped_reason(geo.page if geo else None, label, g.chunk.text, geo.wrap if geo else None)
+
+
 def _class_rows(
     c: ReadClass, hd: _Head, g: _Gate, head: LevelChoice
-) -> tuple[list[SectionRow], list[Unverified]]:
+) -> tuple[list[SectionRow], list[Unverified], bool]:
+    """(rows, unverified, True when only the wrapped rule verified the label)."""
     bad: list[Unverified] = []
-    if not on_text(c.label, g.page):
-        return [], [Unverified("class", c.label, NOT_IN_CHUNK)]
+    why = _wrap_reason(c.label, g)
+    if why is not None:
+        return [], [Unverified("class", c.label, why)], False
+    by_wrap = not on_text(c.label, g.page)
     lines = _lines_for(hd, g)
-    if not lines:
-        return [], [Unverified("class", c.label, NO_LINE)]
+    if not lines:  # printed (so counted), but no line to make a row under
+        return [], [Unverified("class", c.label, NO_LINE)], by_wrap
     choice, src = _status_choice(c, head, g, bad)
     reason = (hd.why if src != "status" else None) or choice.review_reason
     conf = UNKNOWN_CONFIDENCE if choice.confidence is None else choice.confidence
     # SHADOW ONLY: with a section line, `lob_code` is the PRINTED text, not a code. `lob_source ==
     # "section"` marks it; nothing writes these drafts live and no mapping to a code exists here.
-    return [
-        SectionRow(
-            AppetiteDraft(lob, c.label, choice.level, hd.heading or "", conf, c.label, g.page_no),
-            reason,
-            hd.heading,
-            src,
-            lob,
-            how,
-        )
-        for lob, how in lines
-    ], bad
+    return (
+        [
+            SectionRow(
+                AppetiteDraft(
+                    lob, c.label, choice.level, hd.heading or "", conf, c.label, g.page_no
+                ),
+                reason,
+                hd.heading,
+                src,
+                lob,
+                how,
+            )
+            for lob, how in lines
+        ],
+        bad,
+        by_wrap,
+    )
 
 
 def _row_conditions(
@@ -269,6 +307,18 @@ def _row_conditions(
     return ok, bad
 
 
+def _conditions(
+    s: ReadSection, heading: str | None, g: _Gate
+) -> tuple[list[SectionCondition], list[Unverified]]:
+    ok = [SectionCondition(heading, t.text) for t in s.conditions if on_text(t.text, g.page)]
+    bad = [
+        Unverified("condition", t.text, NOT_IN_CHUNK)
+        for t in s.conditions
+        if not on_text(t.text, g.page)
+    ]
+    return ok, bad
+
+
 def rows_from_reading(
     reading: SectionsReading,
     chunk: IncomingChunk,
@@ -284,27 +334,27 @@ def rows_from_reading(
     conditions: list[SectionCondition] = []
     row_conds: list[SectionRowCondition] = []
     heads: list[str] = []
+    wrapped: list[str] = []
     bad: list[Unverified] = []
     sections = reading.cleaned().sections
     lines = [_line(s.line_of_business, pg, bad) for s in sections]
     for s, (lob, _) in zip(sections, lines, strict=True):
-        heading, why = _section(s, pg, g, bad)
+        heading, why, by_wrap = _section(s, pg, g, bad)
+        wrapped += [f"heading:{heading}"] * by_wrap
         if heading and heading not in heads:
             heads.append(heading)
         head = resolve_level(None, ctx.carrier, heading, table)
         hd = _Head(heading, why or head.review_reason, lob)
         for c in s.classes:
-            r, b = _class_rows(c, hd, g, head)
+            r, b, by_wrap = _class_rows(c, hd, g, head)
             rows += r
             bad += b
-        for t in s.conditions:
-            if on_text(t.text, g.page):
-                conditions.append(SectionCondition(heading, t.text))
-            else:
-                bad.append(Unverified("condition", t.text, NOT_IN_CHUNK))
-        ok, b = _row_conditions(s, heading, g)
+            wrapped += [f"class:{c.label}"] * by_wrap
+        conds, b = _conditions(s, heading, g)
+        conditions += conds
+        ok, b2 = _row_conditions(s, heading, g)
         row_conds += ok
-        bad += b
+        bad += b + b2
     return SectionDrafts(
         tuple(rows),
         tuple(conditions),
@@ -316,4 +366,5 @@ def rows_from_reading(
         lobs=tuple(dict.fromkeys(t for t, _ in lines if t is not None)),
         lob_named=sum(t is not None for t, _ in lines),
         lob_null=sum(not said for _, said in lines),
+        wrapped=tuple(wrapped),
     )

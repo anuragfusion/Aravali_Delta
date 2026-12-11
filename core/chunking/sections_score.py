@@ -13,6 +13,8 @@ from core.chunking.legend_schema import LegendReading
 from core.chunking.read_page import PageRead
 from core.chunking.sections_schema import SectionsReading
 from core.chunking.vision import reading_order_text
+from core.config.settings import WrapGeometry
+from core.enrichment.label_wrap import wrapped_occurrences
 from core.enrichment.legend_candidates import candidates_from_reading
 from core.enrichment.sections_rows import on_text, text_forms
 from core.models.blocks import Page
@@ -40,34 +42,44 @@ class SectionsScore:
     failure: str | None  # "sections:off_schema;legend:gateway": which half and why
 
 
-def _sections(r: SectionsReading, page: set[str]) -> dict[str, int | None]:
+def _printed(x: str, forms: set[str], page: Page, wrap: WrapGeometry | None) -> bool:
+    """On the page's text, or (with `wrap`) a label wrapped over one column: the live rule."""
+    return on_text(x, forms) or (wrap is not None and bool(wrapped_occurrences(page, x, wrap)))
+
+
+def _sections(
+    r: SectionsReading, forms: set[str], page: Page, wrap: WrapGeometry | None
+) -> dict[str, int | None]:
     secs = r.cleaned().sections
     cls = [c for s in secs for c in s.classes]
     heads = [s.heading for s in secs if s.heading is not None]
     stat = [c.printed_status for c in cls if c.printed_status]
     rc = [x.text for s in secs for x in s.row_conditions]
 
-    def ok(xs: list[str]) -> int:
-        return sum(on_text(x, page) for x in xs)
+    def ok(xs: list[str], by_wrap: bool = False) -> int:
+        return sum(_printed(x, forms, page, wrap if by_wrap else None) for x in xs)
 
     return {
-        "classes_named": len(cls), "classes_verified": ok([c.label for c in cls]),
+        "classes_named": len(cls), "classes_verified": ok([c.label for c in cls], True),
         "headings_named": len(heads), "headings_null": len(secs) - len(heads),
-        "headings_verified": ok(heads),
+        "headings_verified": ok(heads, True),
         "statuses_named": len(stat), "statuses_verified": ok(stat),
         "row_conditions_named": len(rc), "row_conditions_verified": ok(rc),
     }  # fmt: skip
 
 
 def score_sections(
-    sec: PageRead[SectionsReading], leg: PageRead[LegendReading], page: Page
+    sec: PageRead[SectionsReading],
+    leg: PageRead[LegendReading],
+    page: Page,
+    wrap: WrapGeometry | None = None,
 ) -> SectionsScore:
     text = reading_order_text(page)
     counts: dict[str, int | None] = dict.fromkeys(_FIELDS)
     legend: dict[str, int | None] = {"legend_entries": None, "legend_entries_verified": None}
     dropped = 0
     if sec.reading is not None:
-        counts = _sections(sec.reading, text_forms(text))
+        counts = _sections(sec.reading, text_forms(text), page, wrap)
         dropped += sec.reading.dropped_blank
     if leg.reading is not None:
         d = candidates_from_reading(leg.reading, text, page.number)
@@ -80,7 +92,7 @@ def score_sections(
 
 
 def reading_names(
-    sec: PageRead[SectionsReading], page: Page
+    sec: PageRead[SectionsReading], page: Page, wrap: WrapGeometry | None = None
 ) -> dict[str, list[dict[str, Any]]] | None:
     """The names themselves, each with whether the page prints it: a count cannot tell "right number,
     wrong classes" (owner, 2026-12-12). None for an unread page: never an empty list."""
@@ -89,9 +101,9 @@ def reading_names(
     forms = text_forms(reading_order_text(page))
     secs = sec.reading.cleaned().sections
     return {
-        "classes": [{"label": c.label, "heading": s.heading, "verified": on_text(c.label, forms)}
+        "classes": [{"label": c.label, "heading": s.heading, "verified": _printed(c.label, forms, page, wrap)}
                     for s in secs for c in s.classes],
-        "headings": [{"text": s.heading, "verified": on_text(s.heading, forms)}
+        "headings": [{"text": s.heading, "verified": _printed(s.heading, forms, page, wrap)}
                      for s in secs if s.heading is not None],
         "row_conditions": [{"class_label": x.class_label, "text": x.text,
                             "verified": on_text(x.text, forms)}

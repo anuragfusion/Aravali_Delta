@@ -59,3 +59,7 @@ def test_classify_batch_size_is_twenty_again() -> None:
     # batch; the classifier is now Kimi K2.5 (20 of 20 rows, ADR 0032) so the workaround is gone.
     # Lowering it again hides a model that skips rows instead of fixing it (docs/verify.md).
     assert build_settings().classify_batch_size == 20
+
+
+def test_label_wrap_is_off_by_default() -> None:
+    assert build_settings().label_wrap is None  # fail closed, like status_row_tol_points
