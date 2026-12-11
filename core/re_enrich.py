@@ -17,6 +17,7 @@ from core.db.session import queue_session
 from core.enrichment import version as enrichment_version
 from core.enrichment.appetite_rows import attach_appetite
 from core.enrichment.embed import embed_new, embedding_identity
+from core.enrichment.guide_label import guide_label
 from core.enrichment.reference import Context
 from core.enrichment.run import Env, KnownHashes, carry_model_output, enrich_all
 from core.enrichment.tier1_structural import lexical_text
@@ -102,7 +103,10 @@ async def run_re_enrich(deps: IngestDeps, run: RunScope, mode: str, now: datetim
     if (
         mode == "enrich_retry"
     ):  # a chunk that becomes live needs a vector; a re-enrich carries its own
-        vectors = await embed_new(deps.gateway, mine, KnownHashes(), scope, s.embed_batch_size)
+        label = guide_label(inputs.carrier_name, enriched)  # ADR 0053: the same label as at ingest
+        vectors = await embed_new(
+            deps.gateway, mine, KnownHashes(), scope, s.embed_batch_size, label
+        )
     req = ReEnrichRequest(
         run.run_id, inputs.source.source_id, mode, raw_hash(data), tuple(enriched),
         versions, enrichment_version.ENRICHMENT_VERSION, now,

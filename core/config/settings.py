@@ -95,7 +95,9 @@ class Settings(BaseSettings):
     # in code. A blank value is refused wherever a vector would record it (core/enrichment/embed.py)
     # and fails the worker's startup check, so migrations and other commands do not need it.
     embedding_model: str = ""
-    embedding_version: str = "e1"
+    # e2: the guide's label leads the embedded text (ADR 0053). Vectors of e1 stay where they are and
+    # are never read under e2; `ops/reembed.py` gives live chunks their e2 vectors.
+    embedding_version: str = "e2"
     embed_batch_size: int = 64
     ingest_max_jobs: int = (
         3  # arq's 10 at once makes the provider drop connections under the classifiers

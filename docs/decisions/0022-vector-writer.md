@@ -34,7 +34,7 @@ writes a vector. `llm_embed` is unchanged. `embedding_model` defaults to blank (
 code, enforced by a test); a blank value is refused wherever it would be recorded, so commands that do
 not embed, like migrations, do not need it. Existing `.env` files need `EMBEDDING_MODEL=ollama/bge-m3`.
 
-**What is embedded and searched.** The heading path plus the text. The lexical field is built with the
+**What is embedded and searched.** The heading path plus the text (since generation e2, led by the guide's label: ADR 0053). The lexical field is built with the
 `english` text-search configuration, so "roofing" matches "roofer" (6-retrieval): a recall arm should
 stem. Numeric tokens such as class codes are not stemmed, and codes are filtered structurally through
 `class_codes`, not searched. Both are tuned at the Phase E probe.
