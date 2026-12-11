@@ -24,6 +24,13 @@ async def fetch_latest_document(session: AsyncSession, source_id: UUID) -> Docum
     return None if row is None else DocumentRow(*row)
 
 
+async def fetch_document_raw_hash(session: AsyncSession, document_id: UUID) -> str | None:
+    found = await session.scalar(
+        text("SELECT raw_hash FROM documents WHERE document_id = :d"), {"d": document_id}
+    )
+    return None if found is None else str(found)
+
+
 async def fetch_live_copy_elsewhere(
     session: AsyncSession, tenant_id: str, raw_hash: str, source_id: UUID
 ) -> UUID | None:
