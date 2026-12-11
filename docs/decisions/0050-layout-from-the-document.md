@@ -77,6 +77,18 @@ to 12); bold, font family and colour are usable as they are.
    text-table reader's (F2, decision D1). The table coverage check still uses the repeated text as
    before.
 
+7. **Slanted type reported as a rotation is read as a level line** (parser plan F6, chunker c13,
+   2026-12-11). LiteParse reports the slant of italic type as a rotation: Berkshire's four pollution
+   guides set their opening paragraph in italics reported at 10 degrees (rendered and checked on the
+   Casualty Pollution guide), and prose skipped it as rotated text. A run truly turned by an angle
+   under 45 degrees always has a box taller than its width times tan(angle); a run reported under
+   45 degrees whose box is at most half that tall is a level line, and prose reads it
+   (`is_level` in `core/parsing/prose.py`, two layout parameters, ADR 0051). Truly turned text stays
+   out: Chubb's column headers at 46 degrees, form numbers at -90 in the page edge, Penn National's
+   upside-down back cover at -180. A short slanted word cannot be told from a turn and stays out, as
+   before. The table, legend, mark and segment readers and the profile still take only text at 0
+   degrees; nothing in the corpus needs more.
+
 ## Guards
 
 Every change that moves chunk output must hold, on all 106 live documents: zero table-row and
@@ -103,7 +115,7 @@ because "appetite" is an availability cue.
 | Label lines, colon-ended (decision 4) | parser plan F3c (built, chunker c10) |
 | Two columns of paragraphs read left column first; heading-size and full-width lines end a region; label forms are not split | parser plan F4 (built, chunker c11; one gutter per region, so three columns are not yet read) |
 | Page furniture only in the margins or beside a repeated mark (decision 6) | parser plan F5 (built, chunker c12) |
-| Rotated text | parser plan F6 |
+| Slanted type reported as a small rotation read as a level line (decision 7) | parser plan F6 (built, chunker c13) |
 
 **Tried and rejected: the heading threshold from the profile** (F3c simulation, 2026-12-11). With
 the document's body height in place of each page's median line, 1,636 body lines became headings in

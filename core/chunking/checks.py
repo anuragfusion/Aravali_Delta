@@ -13,6 +13,7 @@ from core.chunking.legend import entry_for
 from core.models.blocks import Page, Word
 from core.models.ingest import IncomingChunk
 from core.models.tables import Finding, Matrix, PageAccount, ParseReport
+from core.parsing.prose import is_level
 
 MIN_COVERAGE = 0.9  # below this, text in the table was not given a role: a warning, with the text
 _SAMPLE = 6
@@ -232,7 +233,7 @@ def _outcome(w: Word, key: str, v: _PageView) -> str:
         return "in_chunk"
     if w in v.furniture:
         return "furniture"
-    return "rotated" if w.rotation != 0.0 else "unaccounted"
+    return "unaccounted" if is_level(w) else "rotated"  # slanted type on a level line is prose's
 
 
 def account_words(
