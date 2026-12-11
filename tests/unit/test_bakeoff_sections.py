@@ -346,3 +346,19 @@ async def test_each_line_keeps_the_class_names_with_whether_the_page_prints_them
     names = line["names"]
     assert sum(c["verified"] for c in names["classes"]) == line["score"]["classes_verified"]
     assert len(names["classes"]) == line["score"]["classes_named"]
+
+
+async def test_each_line_scores_the_same_read_with_wrap_off_and_on(tmp_path: Path) -> None:
+    out = tmp_path / "calls.jsonl"
+    await loop(REFS[:1], ["alias-1"], ctx(), out)
+    (line,) = lines(out)
+    assert line["score"]["classes_verified"] == 1  # today's rule, unchanged
+    assert line["score_wrap"]["classes_verified"] == 1  # B5 adds only: never fewer
+
+
+def test_the_wrap_report_reads_score_wrap_and_drops_lines_without_it() -> None:
+    from ops.bakeoff_sections_report import with_wrap_scores
+
+    old = {"file": "f", "page": 1, "score": {"classes_verified": 1}}
+    new = old | {"score_wrap": {"classes_verified": 3}}
+    assert with_wrap_scores([old, new]) == [new | {"score": {"classes_verified": 3}}]

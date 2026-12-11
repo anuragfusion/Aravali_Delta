@@ -152,6 +152,7 @@ def main() -> None:
         type=Path,
         help="owner's label counts (ops/bakeoff_labels.json): sections recall",
     )
+    p.add_argument("--wrap", action="store_true", help="sections: score by the wrapped-label rule")
     a = p.parse_args()
     calls = [json.loads(x) for x in (a.out / "calls.jsonl").read_text().splitlines()]
     empty = None
@@ -163,9 +164,12 @@ def main() -> None:
     key = json.loads(a.key.read_text()) if a.key else None
     if any(str(c.get("reader")).startswith("sections-") for c in calls):
         from ops.bakeoff_recall import load_labels
-        from ops.bakeoff_sections_report import format_sections_report
+        from ops.bakeoff_sections_report import format_sections_report, with_wrap_scores
 
         labels = load_labels(a.labels) if a.labels else None
+        if a.wrap:
+            calls = with_wrap_scores(calls)
+            print(f"scored by the wrapped-label rule (B5): {len(calls)} lines carry score_wrap")
         print("\n".join(format_sections_report(calls, labels)))
         return
     print("\n".join(format_report(calls, empty, key)))

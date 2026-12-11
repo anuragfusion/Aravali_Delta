@@ -103,3 +103,9 @@ def format_sections_report(
     for (model, reader, inp), g in sorted(groups.items()):
         out += _block(model, reader, inp, g, labels) + [""]
     return out
+
+
+def with_wrap_scores(calls: Iterable[dict[str, Any]]) -> list[dict[str, Any]]:
+    """`--wrap`: score every line by the wrapped-label rule (B5). A line read before `score_wrap`
+    existed is dropped, never scored by the old rule under the new name."""
+    return [c | {"score": c["score_wrap"]} for c in calls if "score_wrap" in c]
