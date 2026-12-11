@@ -142,3 +142,9 @@ source_modules = [
   "core.enrichment", "core.ontology", "core.chunking", "core.parsing", "core.capture",
 ]
 forbidden_modules = ["httpx"]
+
+[[tool.importlinter.contracts]]
+name = "parsing never imports chunking (ADR 0050: blocks with paths, then chunks)"
+type = "forbidden"
+source_modules = ["core.parsing"]
+forbidden_modules = ["core.chunking"]

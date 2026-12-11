@@ -14,7 +14,7 @@ lines. Measured on the same documents:
 
 | Rule today | Lost on c7 |
 |---|---|
-| Two heading lines stacked: the first is dropped (`chunk.py`, `_BODY`) | 372 lines in 95 documents |
+| Two heading lines stacked: the first is dropped (`_BODY`, then in `chunk.py`, now in `core/parsing/prose.py`) | 372 lines in 95 documents |
 | Side-by-side columns grouped into one line (3.0 pt line grouping) | 496 lines in 78 documents |
 | Text on 40% of pages treated as page furniture (`BOILERPLATE_SHARE`) | 6,341 runs in 15 documents |
 | Rotated text skipped by prose | 127 runs in 13 documents |

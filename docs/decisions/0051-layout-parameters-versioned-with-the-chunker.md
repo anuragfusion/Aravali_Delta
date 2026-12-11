@@ -20,8 +20,9 @@ for the same bytes, so a different `chunk_hash`. If an environment variable coul
 
 `CHUNKER_VERSION` exists so that a change in chunk output for the same document is a version and a
 re-baseline (`core/chunking/version.py`). A threshold outside its reach breaks that promise. In
-practice the chunker's thresholds already live as module constants in `core/chunking`, not in
-Settings (`_BODY` in `chunk.py`, `BOILERPLATE_SHARE` and `CARRY_TOL` in `document.py`, the point
+practice the chunker's thresholds already live as module constants, not in Settings (`_BODY`,
+`_HEADING_MAX`, `_LINE_TOL` and `_PARA_GAP` in `core/parsing/prose.py`, moved there from `chunk.py`
+on 2026-12-11; `BOILERPLATE_SHARE` and `CARRY_TOL` in `document.py`, the point
 distances in `matrix.py` and `legend.py`), so the rule and the code already disagree. This ADR makes
 the exception explicit and guarded.
 
