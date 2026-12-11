@@ -59,6 +59,27 @@ def _title(
     return None
 
 
+# VERIFY: a line of its own saying "Available in all 50 states" states the guide's territory (ADR 0052)
+# Narrow on purpose: a licence ("licensed in all 50 states") says where the carrier may write, a class's
+# value ("Lite MFG: All states") speaks for one class, and a qualified line is no statement at all.
+_AVAILABLE_EVERYWHERE = re.compile(
+    r"^\s*available\s+in\s+all\s+(?:50|fifty)\s+(?:u\.?s\.?\s+)?states\.?\s*$", re.I | re.M
+)
+
+
+def _stated_territory(chunks: list[IncomingChunk], ref: Reference, ctx: Context) -> DocScope | None:
+    """ADR 0052 decision 5: the guide's own unhedged line that it is available in all states."""
+    for c in chunks:
+        if c.is_quarantined or c.page_start is None:
+            continue
+        for m in _AVAILABLE_EVERYWHERE.finditer(c.text):
+            line = m.group().strip()
+            r = resolve(line, ref, ctx)
+            if r.mode == "explicit_inclusion" and r.jurisdictions and not r.exclusions:
+                return DocScope(r.jurisdictions, line, c.page_start, c.chunk_hash)
+    return None
+
+
 def find_doc_scope(chunks: list[IncomingChunk], ref: Reference, ctx: Context) -> DocScope | None:
     pages = [c.page_start for c in chunks if c.page_start is not None]
     if not pages:
@@ -70,7 +91,9 @@ def find_doc_scope(chunks: list[IncomingChunk], ref: Reference, ctx: Context) ->
             continue
         if (found := _title(c, ref, ctx)) is not None:
             titles.append((c, found))
-    if len(titles) != 1:  # none, or two that may disagree: assume nothing
+    if not titles:  # no title names states: a territory the guide states for itself, if any
+        return _stated_territory(chunks, ref, ctx)
+    if len(titles) != 1:  # two that may disagree: assume nothing
         return None
     c, (states, partial) = titles[0]
     return DocScope(states, c.text, first, c.chunk_hash, partial)

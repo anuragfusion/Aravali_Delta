@@ -64,6 +64,8 @@ class Resolved:
     carriers: tuple[str, ...]
     timings_ms: dict[str, float]
     evidence: dict[str, Evidence]  # statement id (or `chunk:<id>` for a gap) -> its source chunk
+    # Where "all states" reaches (states and DC, ADR 0033): unstated chunks come back only there (ADR 0052)
+    reach: frozenset[str] = frozenset()
 
 
 @dataclass(frozen=True)
@@ -150,7 +152,7 @@ async def resolve_request(
         raise RuntimeError("cache_token_secret is not set: the cache token cannot be keyed")
     token = _token(secret, ctx.tenant_id, epochs, [r.rule_id for r in b.sop_rules])
     ev = evidence_of(chunk_of, chunks)
-    return Resolved(res, b.jurisdictions, b.basis, token, b.carriers, timer.ms, ev)
+    return Resolved(res, b.jurisdictions, b.basis, token, b.carriers, timer.ms, ev, b.reach)
 
 
 async def retrieve_resolved(
@@ -160,8 +162,9 @@ async def retrieve_resolved(
     # "no state" is the licensed set, never all states: with none, nothing is searched either
     hits = SearchResult((), {})
     if r.jurisdictions:
+        within = set(r.jurisdictions) <= r.reach  # ADR 0052: never for a territory
         sr = SearchRequest(
-            req.query, Filters(r.jurisdictions, req.carrier_ids), req.k, req.include_global
+            req.query, Filters(r.jurisdictions, req.carrier_ids), req.k, req.include_global, within
         )
         hits = await retrieve(deps, ctx, sr, trace_id)
     return Retrieved(hits, replace(r, timings_ms={**hits.timings_ms, **r.timings_ms}))

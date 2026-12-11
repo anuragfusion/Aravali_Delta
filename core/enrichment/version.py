@@ -11,4 +11,6 @@ Read it as `version.ENRICHMENT_VERSION` at call time, never copied at import.
 # e3: a star's note is the page's own "*" line and only for the row it is about; a note on every row of
 #     a document is a disclaimer; an unresolved note is kept apart; a read exclusion reaches its row (ADR 0046)
 # e4: a negation right after a list of states refuses the list, as one before it does (docs/verify.md)
-ENRICHMENT_VERSION = "e4"
+# e5: a guide whose own line says "Available in all 50 states" gives that territory to its silent chunks
+#     when no title names states (ADR 0052 decision 5)
+ENRICHMENT_VERSION = "e5"

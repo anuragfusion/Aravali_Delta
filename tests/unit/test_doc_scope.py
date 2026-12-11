@@ -137,3 +137,45 @@ def test_a_whole_state_title_still_reads_its_own_states() -> None:
     (title,) = run(chunk(TITLE))
     assert (title.jurisdictions, title.mode_inherited) == (("US-AZ",), False)
     assert "jurisdiction_partial" not in title.provenance
+
+
+# ---- ADR 0052 decision 5: a territory the guide states for itself -----------------------------------
+
+AVAILABLE = "Broad Binding Appetite Property General Liability\nAvailable in all 50 states\nPrefer regional experts"  # fmt: skip
+
+
+def test_a_line_saying_the_guide_is_available_in_all_states_gives_its_silent_chunks_all_states() -> (
+    None
+):
+    """Real: IAT's binding guide says "Available in all 50 states" on a line of its own."""
+    _, stated, silent = run(chunk("2025 Binding Guide"), chunk(AVAILABLE, 2), chunk("Roofing: Preferred.", 3))  # fmt: skip
+    assert {"US-TX", "US-AZ", "US-DC"} <= set(silent.jurisdictions) and silent.mode_inherited
+    assert silent.provenance["jurisdictions"]["evidence_span"] == "Available in all 50 states"
+    assert {"US-TX", "US-AZ"} <= set(stated.jurisdictions) and not stated.mode_inherited
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "AXIS Insurance Company, an Illinois insurer licensed in all 50 states and the District of Columbia.",
+        "Lite MFG and Product driven risks: All states",
+        "Available in all 50 states, subject to underwriting approval",
+        "Some products may not be available in all 50 states",
+    ],
+)
+def test_a_licence_a_class_value_or_a_qualified_line_states_no_territory_for_the_guide(
+    text: str,
+) -> None:
+    """A licence says where the carrier may write; a class's value speaks for that class; a qualified
+    or hedged line is no statement of coverage everywhere (ADR 0052, measured on the corpus)."""
+    assert (
+        find_doc_scope(
+            [chunk("2025 Guide"), chunk(text, 2), chunk("Roofing: Preferred.", 3)], REF, US
+        )
+        is None
+    )
+
+
+def test_a_title_naming_states_wins_over_an_availability_line() -> None:
+    out = run(chunk(TITLE), chunk(AVAILABLE, 2), chunk("Roofing: Preferred.", 3))
+    assert out[2].jurisdictions == ("US-AZ",)

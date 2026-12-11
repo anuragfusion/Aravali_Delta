@@ -66,14 +66,19 @@ class RetrieveOut(BaseModel):
     trace_id: str
     cache_token: str
     chunks: list[ChunkOut]
+    # ADR 0052: the requested carriers' chunks whose guide names no states. Never a match for the
+    # requested jurisdictions and never a verdict's basis: context, not confirmed for them.
+    unstated_chunks: list[ChunkOut]
     resolution: ResolutionOut
     timings_ms: dict[str, float]
 
     @classmethod
     def of(cls, r: Retrieved, trace_id: str) -> "RetrieveOut":
+        res = r.resolved.resolution
         return cls(
             trace_id=trace_id, cache_token=r.resolved.cache_token,
-            chunks=[ChunkOut.of(h, r.resolved.resolution) for h in r.result.hits],
+            chunks=[ChunkOut.of(h, res) for h in r.result.hits],
+            unstated_chunks=[ChunkOut.of(h, res) for h in r.result.unstated],
             resolution=resolution_of(r.resolved),
             timings_ms=r.resolved.timings_ms,
         )  # fmt: skip
