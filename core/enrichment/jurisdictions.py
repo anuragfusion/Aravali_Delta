@@ -149,6 +149,28 @@ def _is_negated(text: str, start: int) -> bool:
     return _NEGATION.search(text[a:start]) is not None
 
 
+# VERIFY: a negation right after a list of states refuses the list, as one before it does
+# ("MO, NY, CA not yet available"; docs/verify.md, the rule above)
+_TRAILING_NEGATION = re.compile(
+    r"\s*(?:(?:are|is|currently|presently|still|yet|also)\s+)*"
+    r"(?:not|no longer|never|ineligible|unavailable|excluded|prohibited|declined)\b",
+    re.I,
+)
+
+
+def _negated_after(text: str, hits: list[Hit], i: int) -> bool:
+    """The hits after this one joined only by separators are one list with it; a negation straight
+    after the last of them refuses them all. A negation further on refuses only what it follows."""
+    j = i
+    while j + 1 < len(hits) and _SEP.fullmatch(text[hits[j].end : hits[j + 1].start]):
+        j += 1
+    return _TRAILING_NEGATION.match(text, hits[j].end) is not None
+
+
+def _refused(text: str, hits: list[Hit], i: int) -> bool:
+    return _is_negated(text, hits[i].start) or _negated_after(text, hits, i)
+
+
 def _in_scope(text: str, h: Hit) -> bool:
     """The hit's own clause says something about availability, so this is a statement of where the
     carrier writes and not an address, a product name or an incidental mention."""
@@ -158,8 +180,9 @@ def _in_scope(text: str, h: Hit) -> bool:
 
 
 def _listed(text: str, hits: list[Hit]) -> Resolved:
-    inc = sorted({h.code for h in hits if not _is_negated(text, h.start) and _in_scope(text, h)})
-    exc = sorted({h.code for h in hits if _is_negated(text, h.start)})
+    refused = {i for i in range(len(hits)) if _refused(text, hits, i)}
+    inc = sorted({h.code for i, h in enumerate(hits) if i not in refused and _in_scope(text, h)})
+    exc = sorted({hits[i].code for i in refused})
     first = hits[0].start if hits else 0
     ev = _sentence(text, first) if hits else None
     if inc:

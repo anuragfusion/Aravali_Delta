@@ -252,3 +252,34 @@ def test_the_whole_state_is_still_read_when_nothing_narrows_it() -> None:
     assert codes("Written in Texas only.") == ("US-TX",)
     assert codes("Appetite Guide - Arizona") == ("US-AZ",)
     assert codes("Appetite Guide - New York State") == ("US-NY",)
+
+
+def test_a_negation_after_the_list_refuses_the_states_as_one_before_it_does() -> None:
+    """VERIFY rule (docs/verify.md): a state in a clause with a negation word is refused. The word may
+    follow the list: "MO, NY, CA not yet available" names states the carrier does NOT write."""
+    r = resolve("MO, NY, CA, ID, NE, LA not yet available", REF, US)
+    assert r.mode == "unknown" and r.jurisdictions == ()
+    assert r.exclusions == ("US-CA", "US-ID", "US-LA", "US-MO", "US-NE", "US-NY")
+    eligible = resolve("MO and NY are not eligible.", REF, US)
+    assert eligible.jurisdictions == () and eligible.exclusions == ("US-MO", "US-NY")
+
+
+def test_a_trailing_negation_refuses_whatever_comes_before_it_in_the_clause() -> None:
+    text = "Quota share available in most states • MO, NY, CA not yet available (non-admitted is an option)"
+    r = resolve(text, REF, US)
+    assert r.jurisdictions == () and set(r.exclusions) == {"US-CA", "US-MO", "US-NY"}
+
+
+def test_a_negation_later_in_the_clause_refuses_only_what_it_follows() -> None:
+    r = resolve("MO and NY available, but not Texas.", REF, US)  # a lone code needs a cue
+    assert r.jurisdictions == ("US-MO", "US-NY") and r.exclusions == ("US-TX",)
+
+
+def test_a_negation_in_the_next_sentence_refuses_nothing_here() -> None:
+    r = resolve("Available in MO and NY. Not all classes qualify.", REF, US)
+    assert r.jurisdictions == ("US-MO", "US-NY") and r.exclusions == ()
+
+
+def test_states_followed_by_availability_alone_are_still_an_inclusion() -> None:
+    r = resolve("MO and NY available now.", REF, US)
+    assert r.mode == "explicit_inclusion" and r.jurisdictions == ("US-MO", "US-NY")
