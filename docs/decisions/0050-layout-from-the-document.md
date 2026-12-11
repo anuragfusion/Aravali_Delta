@@ -76,8 +76,10 @@ because "appetite" is an availability cue.
 
 | What | Built by |
 |---|---|
-| The profile, measured and reported only | parser plan PR 4 |
-| Headings and labels on the profile (D2 above) | parser plan F3 |
+| The profile, measured and reported only | parser plan PR 4 (built, `core/parsing/profile.py`) |
+| Stacked heading lines join into one heading | parser plan F3a (built, chunker c8) |
+| A long stack of body text set large becomes text, not a heading | parser plan F3b |
+| The heading threshold from the profile; label lines (D2 above) | parser plan F3c |
 | Columns, page furniture, rotated text on the profile | parser plan F4, F5, F6 |
 
 Not decided here: whether the words of the three text tables may go live (parser plan D1, an
