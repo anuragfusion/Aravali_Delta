@@ -48,6 +48,12 @@ to 12); bold, font family and colour are usable as they are.
    baseline, is a label with its value. It is never a heading and its text stays in the chunk. A
    column of short labels with values aligned beside it is kept as pairs. No keyword list, so it
    reads any language.
+   *Built so far (chunker c10, 2026-12-11): the colon case only.* A heading-size label ending in a
+   colon with its value on the baseline is text. A label without a colon beside its first item
+   ("NOT IN SCOPE" beside a class) still heads its list: measured, the wider rule turns 143 lines in
+   43 documents into text, including the level headings ("TARGET CLASSES", "LIMITED APPETITE",
+   "NOT IN SCOPE") that the c7 split and the sections reader rely on. Whether to go further is for
+   both tracks to decide (parser plan D9).
 
 5. **Measure first, then switch one rule at a time.** The profile is first only measured and
    reported beside today's fixed constants, with no output change. Rules then move to it one per
@@ -79,7 +85,14 @@ because "appetite" is an availability cue.
 | The profile, measured and reported only | parser plan PR 4 (built, `core/parsing/profile.py`) |
 | Stacked heading lines join into one heading | parser plan F3a (built, chunker c8) |
 | A long stack of body text set large becomes text, not a heading | parser plan F3b (built, chunker c9) |
-| The heading threshold from the profile; label lines (D2 above) | parser plan F3c |
+| Label lines, colon-ended (decision 4) | parser plan F3c (built, chunker c10) |
+
+**Tried and rejected: the heading threshold from the profile** (F3c simulation, 2026-12-11). With
+the document's body height in place of each page's median line, 1,636 body lines became headings in
+58 documents, unaccounted runs rose from 325 to 1,350 and 13 more sources would vanish-halt. The
+profile's body style is the style with the most characters, often table or list text, so ordinary
+prose reads as large beside it. The per-page median, measured from that page's own prose lines, is
+already relative to the document and stays. The profile remains measured and reported.
 | Columns, page furniture, rotated text on the profile | parser plan F4, F5, F6 |
 
 Not decided here: whether the words of the three text tables may go live (parser plan D1, an

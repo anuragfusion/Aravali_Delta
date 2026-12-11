@@ -52,6 +52,14 @@ def _split_heading(ln: TextLine, body: float) -> tuple[str, list[str]]:
     return TextLine(tall).text, [TextLine(rest).text] if rest else []
 
 
+def _is_label(ln: TextLine, body: float) -> bool:
+    """A form field (ADR 0050, D2): a heading-size label ending in a colon with its value on the same
+    baseline ("TERRITORY: Nationwide") is content, not a heading. A label without a colon beside its
+    first item ("NOT IN SCOPE" beside a class) still heads its list, as since c7."""
+    head, rest = _split_heading(ln, body)
+    return bool(rest) and head.rstrip().endswith(":")
+
+
 def _outside(page: Page, boxes: Sequence[BBox], skip: frozenset[str]) -> list[Word]:
     """Horizontal words that are neither page furniture nor inside a table or legend area."""
     return [
@@ -117,7 +125,8 @@ def prose_sections(
         body = sorted(ln.height for ln in lines)[len(lines) // 2]
         prev_bottom = lines[0].top
         for ln in lines:
-            if ln.height >= _BODY * body and len(ln.text) < _HEADING_MAX:
+            tall = ln.height >= _BODY * body and len(ln.text) < _HEADING_MAX
+            if tall and not _is_label(ln, body):
                 s.heading_line(ln, body, page.number)
             else:
                 near = bool(s.paras) and ln.top - prev_bottom <= _PARA_GAP * ln.height

@@ -18,7 +18,8 @@ from core.models.ingest import Versions
 # c7: a heading line keeps only the heading-size words; a first item beside it goes to the text
 # c8: heading lines stacked with no text between them join into one heading (ADR 0050, F3a)
 # c9: a heading is shorter than 120 characters; the rest of a longer stack is text (ADR 0050, F3b)
-CHUNKER_VERSION = "c9"
+# c10: a heading-size label ending in a colon, its value on the baseline, is text (ADR 0050, F3c)
+CHUNKER_VERSION = "c10"
 
 
 def versions_for(doc: ParsedDocument) -> Versions:
