@@ -8,7 +8,7 @@ repeated key gets an occurrence counter in `slot_key` only.
 
 import re
 from collections import Counter
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 
 from core.chunking.document import Analysis
 from core.chunking.split import split_prose
@@ -23,6 +23,7 @@ from core.models.tables import ClassList, Matrix, Statement
 _SLUG = re.compile(r"[^a-z0-9]+")
 _CONTINUED = re.compile(r"\s*\((continued|cont\.?)\)\s*$", re.I)
 _BODY = 1.25  # a line this much taller than the body text starts a new section
+_HEADING_MAX = 120  # a heading is shorter than this, one line or a joined stack of them (F3b)
 
 
 @dataclass(frozen=True)
@@ -151,43 +152,69 @@ def _leftover(page: Page, boxes: list[BBox], skip: frozenset[str]) -> list[Word]
     ]
 
 
+@dataclass
+class _Prose:
+    """Prose on its way to chunks: the heading in force and the text gathered under it."""
+
+    cfg: ChunkConfig
+    seen: Counter[str]
+    out: list[IncomingChunk] = field(default_factory=list)
+    heading: str = "Document"
+    paras: list[str] = field(default_factory=list)
+    start: int = 1  # the page the current heading's text began on (the citation page)
+    joinable: bool = False  # no text since the last heading line: the next one joins it (F3a)
+    spill: bool = False  # inside a stack too long to be a heading: its lines are text (F3b)
+
+    def flush(self) -> None:
+        self.out += _flush(self.heading, self.paras, self.cfg, self.seen, self.start)
+        self.paras = []
+
+    def heading_line(self, ln: _Line, body: float, page: int) -> None:
+        head, rest = _split_heading(ln, body)
+        if self.spill:  # the rest of an overlong stack is text, not new headings
+            self.paras.append(ln.text)
+        elif self.joinable and len(self.heading) + 1 + len(head) >= _HEADING_MAX:
+            self.paras, self.start, self.joinable, self.spill = [ln.text], page, False, True
+        else:
+            if self.joinable:  # stacked heading lines are one heading; the one above is kept
+                self.heading = f"{self.heading} {head}"
+            else:
+                self.flush()
+                self.heading = head
+            self.paras, self.start, self.joinable = rest, page, not rest
+
+    def text_line(self, ln: _Line, page: int, continues: bool) -> None:
+        if continues:
+            self.paras[-1] += " " + ln.text
+        else:
+            if not self.paras:
+                self.start = page
+            self.paras.append(ln.text)
+        self.joinable = self.spill = False
+
+
 def prose_chunks(
     doc: ParsedDocument, a: Analysis, cfg: ChunkConfig, skip: frozenset[str], seen: Counter[str]
 ) -> list[IncomingChunk]:
     """Text outside every table, as paragraphs under the heading above them."""
-    out: list[IncomingChunk] = []
-    heading, paras = "Document", []  # type: str, list[str]
-    start = 1  # the page the current heading's text began on (the citation page)
-    joinable = False  # no text since the last heading line: the next heading line joins it (F3a)
+    p = _Prose(cfg, seen)
     for page in doc.pages:
-        if paras:  # a chunk never spans a page break, so the page it is cited to is exact
-            out += _flush(heading, paras, cfg, seen, start)
-            paras = []
-        boxes = _boxes(a, page.number)
-        lines = _lines(_leftover(page, boxes, skip))
+        if p.paras:  # a chunk never spans a page break, so the page it is cited to is exact
+            p.flush()
+        lines = _lines(_leftover(page, _boxes(a, page.number), skip))
         if not lines:
             continue
         body = sorted(ln.height for ln in lines)[len(lines) // 2]
         prev_bottom = lines[0].top
         for ln in lines:
-            if ln.height >= _BODY * body and len(ln.text) < 120:
-                head, rest = _split_heading(ln, body)
-                if joinable:  # stacked heading lines are one heading; the one above is kept
-                    heading = f"{heading} {head}"
-                else:
-                    out += _flush(heading, paras, cfg, seen, start)
-                    heading = head
-                paras, start, joinable = rest, page.number, not rest
-            elif paras and ln.top - prev_bottom <= 0.6 * ln.height:
-                paras[-1] += " " + ln.text
+            if ln.height >= _BODY * body and len(ln.text) < _HEADING_MAX:
+                p.heading_line(ln, body, page.number)
             else:
-                if not paras:
-                    start = page.number
-                paras.append(ln.text)
-                joinable = False
+                near = bool(p.paras) and ln.top - prev_bottom <= 0.6 * ln.height
+                p.text_line(ln, page.number, near)
             prev_bottom = ln.top + ln.height
-    out += _flush(heading, paras, cfg, seen, start)
-    return out + _repeated(doc, a, cfg, skip, seen)
+    p.flush()
+    return p.out + _repeated(doc, a, cfg, skip, seen)
 
 
 def _boxes(a: Analysis, page_no: int) -> list[BBox]:
