@@ -95,3 +95,35 @@ def test_a_single_line_of_120_characters_or_more_is_never_a_heading() -> None:
     wide = head("gamma " * 21, 100)  # 126 characters at heading size: text, as before F3b
     [c] = prose([wide, *body(125)])
     assert c.display_path == "Document" and c.text.startswith("gamma")
+
+
+def field_line(label: str, value: str, y: float) -> list[Word]:
+    """A form field: a heading-size label and a smaller value on one baseline."""
+    return [head(label, y), run(value, y + 5, x=300)]
+
+
+def test_a_colon_ended_label_with_its_value_stays_text_under_the_section() -> None:
+    """F3c (D2): "TERRITORY: Nationwide" is content, not a heading of its own."""
+    page = [
+        head("Section heading", 100),
+        *field_line("TERRITORY:", "Nationwide", 125),
+        *body(150, 6),
+    ]
+    [c] = prose(page)
+    assert c.display_path == "Section heading" and "TERRITORY: Nationwide" in c.text
+
+
+def test_several_form_fields_make_one_chunk() -> None:
+    page = [head("Section heading", 100), *field_line("TERRITORY:", "Nationwide", 125)]
+    page += [*field_line("ATTACHMENT:", "Primary", 150), *field_line("RESTRICTIONS:", "None", 175)]
+    [c] = prose([*page, *body(200, 6)])
+    assert all(
+        f in c.text for f in ("TERRITORY: Nationwide", "ATTACHMENT: Primary", "RESTRICTIONS: None")
+    )
+
+
+def test_a_label_without_a_colon_still_heads_its_items() -> None:
+    """Level lists ("NOT IN SCOPE" beside its first item) keep the c7 reading: label as heading."""
+    page = [*field_line("NOT IN SCOPE", "first item", 100), *body(130, 6)]
+    [c] = prose(page)
+    assert c.display_path == "NOT IN SCOPE" and c.text.startswith("first item")
