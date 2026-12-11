@@ -40,14 +40,29 @@ from core.db.repositories.sources import fetch_source
 from core.enrichment.doc_scope import find_doc_scope
 from core.enrichment.reference import Context, DocScope
 from core.enrichment.run import Env, KnownHashes, enrich_all
+from core.models.blocks import ParsedDocument
 from core.models.ingest import IncomingChunk, SourceRow
 from core.models.reference import Reference
 from core.models.tables import PageAccount
+from core.parsing.profile import measure
 from core.storage.ports import ObjectStore
 from core.storage.s3 import S3Store
 
 FIELDS = ("words", "in_table", "quarantined", "in_chunk", "furniture", "rotated", "unaccounted")
-SUMMARY = ("carrier", "file", "pages", *FIELDS, "unaccounted_share", "chunks", "title_scope")
+PROFILE = ("body_height", "body_share", "body_gap", "tolerance_share")
+SUMMARY = (
+    "carrier",
+    "file",
+    "pages",
+    *FIELDS,
+    "unaccounted_share",
+    "chunks",
+    "title_scope",
+    *PROFILE,
+)
+# The fixed line grouping in core/chunking/chunk.py `_lines` today, in points. Reported as a share of
+# each document's measured body height until a rule reads the profile instead (ADR 0050, 0051).
+LINE_TOLERANCE_TODAY = 3.0
 
 
 @dataclass(frozen=True)
@@ -77,6 +92,7 @@ class DocReport:
     table_row_hashes: list[str]  # the gate: a prose fix must leave these exactly as they are
     accounts: list[PageAccount]
     chunks: list[dict[str, Any]]
+    profile: dict[str, Any]  # the document profile (ADR 0050), measured and not yet used
 
 
 def file_name(url: str) -> str:
@@ -103,7 +119,7 @@ def chunk_facts(c: IncomingChunk) -> dict[str, Any]:
 
 def build_report(
     t: Target,
-    pages: int,
+    doc: ParsedDocument,
     chunks: Sequence[IncomingChunk],
     accounts: Sequence[PageAccount],
     scope: DocScope | None,
@@ -112,16 +128,26 @@ def build_report(
     rows = sorted(c.chunk_hash for c in chunks if c.chunk_kind == "table_row")
     return DocReport(
         t.carrier, file_name(t.url), str(t.source.source_id), str(t.document_id), CHUNKER_VERSION,
-        pages, totals(accounts), dict(sorted(kinds.items())),
+        len(doc.pages), totals(accounts), dict(sorted(kinds.items())),
         None if scope is None else sorted(scope.jurisdictions),
         None if scope is None else scope.evidence,
-        rows, list(accounts), [chunk_facts(c) for c in chunks],
+        rows, list(accounts), [chunk_facts(c) for c in chunks], asdict(measure(doc)),
     )  # fmt: skip
+
+
+def profile_row(profile: dict[str, Any]) -> dict[str, Any]:
+    """The profile beside today's fixed constant: a 3.0 pt line tolerance is a third of a 9 pt body
+    line but a fifth of a 15 pt one."""
+    height = profile["body"]["height"] if profile["body"] else None
+    share = round(LINE_TOLERANCE_TODAY / height, 2) if height else None
+    return {"body_height": height, "body_share": profile["body_share"],
+            "body_gap": profile["body_gap"], "tolerance_share": share}  # fmt: skip
 
 
 def summary_row(r: DocReport) -> dict[str, Any]:
     return {"carrier": r.carrier, "file": r.file, "pages": r.pages, **r.totals,
-            "chunks": sum(r.chunks_by_kind.values()), "title_scope": " ".join(r.title_scope or [])}  # fmt: skip
+            "chunks": sum(r.chunks_by_kind.values()), "title_scope": " ".join(r.title_scope or []),
+            **profile_row(r.profile)}  # fmt: skip
 
 
 def write(out: Path, reports: Sequence[DocReport], skipped: Sequence[tuple[str, str]]) -> None:
@@ -182,7 +208,7 @@ async def read_one(settings: Settings, store: ObjectStore, ref: Reference, t: Ta
     enriched = await enrich_all(chunks, KnownHashes(), env, classify=False)
     accounts = account_words(doc.pages, analysis.matrices, enriched, boilerplate(doc))
     scope = find_doc_scope(chunks, ref, ctx)  # on the chunks before enrichment, as enrich_all does
-    return build_report(t, len(doc.pages), enriched, accounts, scope)
+    return build_report(t, doc, enriched, accounts, scope)
 
 
 def parse(argv: list[str]) -> argparse.Namespace:

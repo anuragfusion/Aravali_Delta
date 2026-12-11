@@ -61,3 +61,18 @@ def test_a_page_can_be_rendered_and_the_square_is_green_on_it() -> None:
     assert (
         seen is not None and seen[2:4] > seen[0:2] and seen[2:4] > seen[4:6]
     )  # more green than red or blue
+
+
+def test_each_word_keeps_the_name_of_its_font() -> None:
+    hello = next(w for w in parse_pdf(tiny_pdf()).pages[0].words if "Hello" in w.text)
+    assert hello.font is not None and "helvetica" in hello.font.lower()
+
+
+def test_respacing_a_word_keeps_its_font() -> None:
+    from core.chunking.parse import _respaced
+    from core.models.blocks import BBox, Glyph, Word
+
+    glyphs = [Glyph("a", BBox(0, 0, 5, 10)), Glyph("b", BBox(50, 0, 55, 10))]  # a word gap between
+    word = Word("ab", BBox(0, 0, 55, 10), font="XYZABC+Body-Regular")
+    spaced = _respaced(word, glyphs, [g.box.cx for g in glyphs])
+    assert spaced.text == "a b" and spaced.font == "XYZABC+Body-Regular"

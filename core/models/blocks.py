@@ -56,6 +56,7 @@ class Word:
     rotation: float = 0.0  # degrees, clockwise on screen; 0 is ordinary horizontal text
     bold: bool = False
     colour: str | None = None  # the text's own fill colour, 'rrggbb'
+    font: str | None = None  # the font's name as the parser reports it; a subset prefix may lead
 
 
 @dataclass(frozen=True)
