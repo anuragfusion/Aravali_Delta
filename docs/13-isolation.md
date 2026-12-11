@@ -111,6 +111,8 @@ A test lands in the phase that first makes it meaningful (ADR 0010 C9).
 | G | `test_tier3_content_never_enters_vector_store` (`tests/isolation/test_tier3.py`: structural today, no submission producer exists; extend when one does) |
 | G | `test_tenant_deletion_removes_vectors_and_ledger_rows` (`tests/isolation/test_offboarding.py`: counts every tenant table before and after; another agency and GLOBAL unchanged) |
 | H | `test_level2_never_auto_promotes_to_global`, `test_level2_unconfirmed_is_quarantined` (`tests/isolation/test_level2_ingest.py`; written 2026-12-09 when the gate found the level-2 code live) |
+| C3 | `test_a_legend_level_without_a_named_confirmer_is_refused`, `test_a_level_with_a_blank_confirmer_is_refused_by_the_check`, `test_a_legend_level_outside_the_six_is_refused`, `test_a_confirmed_entry_cannot_be_confirmed_again`, `test_an_unconfirmed_entry_reads_as_level_none_never_as_a_level` (`tests/integration/test_legend_entries.py`; ADR 0050: a level is NULL until a named human confirms it, once) |
+| C3 | `test_no_ingest_role_can_set_a_legend_level`, `test_an_agency_cannot_write_a_legend_entry`, `test_an_agency_can_read_a_global_legend_entry` (`tests/isolation/test_legend_confirmation.py`; invariant 1, ADR 0050) |
 
 ### Planned: not yet written
 

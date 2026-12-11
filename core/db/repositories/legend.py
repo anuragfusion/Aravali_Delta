@@ -1,0 +1,71 @@
+"""Legend entries (ADR 0050). GLOBAL only. A level is set by one SECURITY DEFINER function, once,
+by an allowlisted human; nothing here can write it any other way."""
+
+from collections.abc import Sequence
+from uuid import UUID
+
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from core.enrichment.legend_candidates import LegendCandidate
+from core.models.ids import uuid7
+from core.models.legend import StoredLegendEntry
+
+LEVELS = ("target", "acceptable", "restricted", "declined", "not_applicable", "unknown")
+_INSERT = text(
+    """
+    INSERT INTO document_legend_entries (entry_id, document_id, tenant_id, page, kind, mark,
+      mark_is_hint, wording, evidence)
+    VALUES (:id, :doc, 'GLOBAL', :page, :kind, :mark, :hint, :wording, :evidence)
+    ON CONFLICT DO NOTHING
+    """
+)
+_FETCH = text(
+    """
+    SELECT entry_id, document_id, page, kind, mark, mark_is_hint, wording, evidence,
+           level, confirmed_by, confirmed_at
+    FROM document_legend_entries WHERE document_id = :doc ORDER BY page, kind, mark, wording
+    """
+)
+
+
+async def insert_legend_entries(
+    session: AsyncSession, document_id: UUID, entries: Sequence[LegendCandidate]
+) -> int:
+    """Inserts without a level. Returns how many rows were new; a repeat is a no-op.
+
+    A wording over 1000 characters or a mark over 200 raises (CHECK); it is never truncated."""
+    n = 0
+    for e in entries:
+        res = await session.execute(
+            _INSERT,
+            {
+                "id": uuid7(),
+                "doc": document_id,
+                "page": e.page,
+                "kind": e.kind,
+                "mark": e.mark,
+                "hint": e.mark_is_hint,
+                "wording": e.wording,
+                "evidence": e.evidence,
+            },
+        )
+        n += int(getattr(res, "rowcount", 0) or 0)
+    return n
+
+
+async def fetch_legend_entries(session: AsyncSession, document_id: UUID) -> list[StoredLegendEntry]:
+    return [StoredLegendEntry(*r) for r in await session.execute(_FETCH, {"doc": document_id})]
+
+
+async def touch_confirm_legend_entry(
+    session: AsyncSession, entry_id: UUID, level: str, reviewer: str, allowed: Sequence[str]
+) -> str:
+    """'confirmed', 'already_confirmed', 'unknown_entry' or 'not_allowed' (decided before the DB)."""
+    if level not in LEVELS:
+        raise ValueError(f"level must be one of {LEVELS}, got {level!r}")
+    if not reviewer.strip() or reviewer not in allowed:
+        return "not_allowed"
+    sql = text("SELECT confirm_legend_entry(:e, :l, :r)")
+    out = str(await session.scalar(sql, {"e": entry_id, "l": level, "r": reviewer}))
+    return "not_allowed" if out == "no_reviewer" else out

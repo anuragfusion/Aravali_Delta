@@ -131,6 +131,18 @@ normalised text), `revision INT`, `superseded_by UUID NULL`,
 Never update a document row in place. Insert the new revision and set
 `superseded_by` on the old one.
 
+`document_legend_entries` — what a page's legend or heading says, one row per
+statement (ADR 0050). GLOBAL only (`CHECK tenant_id = 'GLOBAL'`); composite FK
+`(document_id, tenant_id)` to `documents`. `entry_id UUID` PK, `page INT >= 1`,
+`kind` (`legend` | `heading`), `mark NULL` (a heading has none), `mark_is_hint`,
+`wording` (non-blank, at most 1000 characters), `mark` at most 200, `evidence` (non-blank), `created_at`. `level`, `confirmed_by` and
+`confirmed_at` are NULL together or set together: NULL `level` means unknown, and a
+level exists only once a named human confirmed it, once. Unique on
+`(document_id, page, kind, mark, wording)` with NULLS NOT DISTINCT. Agencies read
+GLOBAL rows and never write them; the ingest roles insert the non-level columns only;
+no runtime role has UPDATE or DELETE (the owner, used for migrations, has policies to INSERT, SELECT and UPDATE only unconfirmed rows); `confirm_legend_entry()` (SECURITY DEFINER, service
+role) is the one writer of `level`.
+
 `chunk_ledger` — one row per chunk version. The source of truth.
 | Column | Note |
 |---|---|
