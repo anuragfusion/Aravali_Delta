@@ -1,0 +1,88 @@
+"""The answer-accuracy test's pure parts (ops/retrieval_eval.py): loading the questions, finding the
+evidence in a hit, and the Recall@k summary. Neutral words; no appetite content."""
+
+import json
+from pathlib import Path
+
+import pytest
+
+from ops.retrieval_eval import (
+    EvalQuestion,
+    Outcome,
+    evidence,
+    first_ranks,
+    load_questions,
+    summarise,
+)
+
+pytestmark = pytest.mark.unit
+QUOTE = "Alpha beta gamma delta"
+
+
+def outcome(rank_intact: int | None, rank_garbled: int | None, **kw: object) -> Outcome:
+    base: dict[str, object] = {
+        "id": "q1", "mode": "carrier", "split": "dev", "carrier": "Carrier A", "visual": False,
+        "rank_intact": rank_intact, "rank_garbled": rank_garbled, "hits": 10,
+    }  # fmt: skip
+    base.update(kw)
+    return Outcome(**base)  # type: ignore[arg-type]
+
+
+def test_questions_load_with_every_field(tmp_path: Path) -> None:
+    row = {"id": "q1", "carrier": "Carrier A", "file": "a.pdf", "page": 2, "area": "geography",
+           "visual": False, "split": "dev", "question": "Where?", "quote": QUOTE}  # fmt: skip
+    path = tmp_path / "q.jsonl"
+    path.write_text(json.dumps(row) + "\n\n")
+    assert load_questions(path) == [EvalQuestion(**row)]  # type: ignore[arg-type]
+
+
+def test_the_shipped_questions_load_and_are_split_in_two() -> None:
+    qs = load_questions(Path("ops/eval_questions.jsonl"))
+    assert len({q.id for q in qs}) == len(qs) and {q.split for q in qs} == {"dev", "holdout"}
+
+
+def test_a_hit_holding_the_quote_whole_is_intact() -> None:
+    assert evidence(QUOTE, "Heading > Text intro alpha beta, gamma delta end") == "intact"
+
+
+def test_a_hit_holding_every_word_out_of_order_is_garbled() -> None:
+    assert evidence(QUOTE, "delta and gamma, then beta after alpha") == "garbled"
+
+
+def test_a_quoted_list_is_intact_when_every_item_is_whole_in_any_order() -> None:
+    """A fact quoting items from different columns ("A / B / C") was never one string on the page."""
+    listed = "Alpha one / Beta two / Gamma three"
+    assert evidence(listed, "Gamma three, then Alpha one and Beta two") == "intact"
+    assert evidence(listed, "Gamma three and one Alpha, Beta two") == "garbled"
+
+
+def test_a_hit_missing_a_word_holds_no_evidence() -> None:
+    assert evidence(QUOTE, "alpha beta gamma") is None
+
+
+def test_first_ranks_are_one_based_and_separate_for_whole_and_scattered() -> None:
+    texts = ["nothing here", "delta gamma beta alpha", "alpha beta gamma delta"]
+    assert first_ranks(QUOTE, texts) == (3, 2)
+    assert first_ranks(QUOTE, ["none", "none"]) == (None, None)
+
+
+def test_summary_gives_recall_at_k_per_split_and_mode_without_visual_questions() -> None:
+    outs = [
+        outcome(1, 1),
+        outcome(4, 2, id="q2"),
+        outcome(None, 7, id="q3"),
+        outcome(None, None, id="q4"),
+        outcome(None, None, id="q5", visual=True),  # read from a mark: reported apart
+    ]
+    s = summarise(outs, k=10)["dev/carrier"]
+    assert s["n"] == 4 and s["visual_n"] == 1
+    assert (s["recall@1"], s["recall@5"], s["recall@10"]) == (0.25, 0.5, 0.5)
+    assert s["recall@5_any_order"] == 0.5 and s["recall@10_any_order"] == 0.75
+    assert s["mrr@10"] == pytest.approx((1 + 1 / 4) / 4)
+
+
+def test_summary_keeps_modes_and_splits_apart() -> None:
+    outs = [outcome(1, 1), outcome(None, None, mode="state"), outcome(1, 1, split="holdout")]
+    s = summarise(outs, k=5)
+    assert s["dev/carrier"]["recall@5"] == 1.0 and s["dev/state"]["recall@5"] == 0.0
+    assert s["holdout/carrier"]["n"] == 1
