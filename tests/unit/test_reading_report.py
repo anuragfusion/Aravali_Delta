@@ -7,11 +7,17 @@ from uuid import uuid4
 
 import pytest
 
+from core.models.blocks import BBox, Page, ParsedDocument, Word
 from core.models.ingest import IncomingChunk, SourceRow
 from core.models.tables import PageAccount
 from ops.reading_report import Target, build_report, file_name, summary_row, totals, write
 
 pytestmark = pytest.mark.unit
+
+
+def doc(pages: int = 1, height: float = 9.0) -> ParsedDocument:
+    words = (Word("alpha beta", BBox(50, 100, 110, 100 + height)),)
+    return ParsedDocument(tuple(Page(i + 1, 600, 800, words, ()) for i in range(pages)), "t", "0")
 
 
 def target() -> Target:
@@ -46,7 +52,7 @@ def test_totals_add_the_pages_and_give_the_unaccounted_share() -> None:
 
 def test_a_report_counts_kinds_lists_table_row_hashes_and_keeps_every_chunk() -> None:
     cs = [chunk("prose"), chunk("table_row", "Beta"), chunk("table_block", quarantined=True)]
-    r = build_report(target(), 2, cs, [account(1, 1)], None)
+    r = build_report(target(), doc(pages=2), cs, [account(1, 1)], None)
     assert r.file == "guide.pdf" and r.pages == 2 and r.title_scope is None
     assert r.chunks_by_kind == {"prose": 1, "table_block (quarantined)": 1, "table_row": 1}
     assert r.table_row_hashes == ["h-table_row-Beta"]
@@ -54,11 +60,18 @@ def test_a_report_counts_kinds_lists_table_row_hashes_and_keeps_every_chunk() ->
 
 
 def test_a_summary_line_carries_the_totals(tmp_path) -> None:  # type: ignore[no-untyped-def]
-    r = build_report(target(), 1, [chunk("prose")], [account(1, 2)], None)
+    r = build_report(target(), doc(), [chunk("prose")], [account(1, 2)], None)
     row = summary_row(r)
     assert row["unaccounted"] == 2 and row["chunks"] == 1 and row["title_scope"] == ""
+    assert row["body_height"] == 9 and row["tolerance_share"] == 0.33 and row["body_gap"] is None
     write(tmp_path, [r], [("https://example.test/x.pdf", "refused: no_chunks")])
     [one] = [p for p in tmp_path.glob("*.json") if p.name != "skipped.json"]
     assert json.loads(one.read_text())["totals"] == asdict(r)["totals"]
     assert (tmp_path / "summary.csv").read_text().splitlines()[0].startswith("carrier,file,pages")
     assert json.loads((tmp_path / "skipped.json").read_text())[0]["why"] == "refused: no_chunks"
+
+
+def test_a_document_with_no_text_reports_no_body_and_no_share() -> None:
+    empty = ParsedDocument((Page(1, 600, 800, (), ()),), "t", "0")
+    row = summary_row(build_report(target(), empty, [], [], None))
+    assert row["body_height"] is None and row["tolerance_share"] is None

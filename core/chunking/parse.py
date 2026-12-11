@@ -10,6 +10,7 @@ import bisect
 import importlib.metadata
 import tempfile
 import threading
+from dataclasses import replace
 from typing import Any
 
 import pypdfium2 as pdfium  # type: ignore[import-untyped]
@@ -50,6 +51,7 @@ def _word(it: Any) -> Word:
         _rotation(getattr(it, "rotation", 0.0)),
         bold,
         _hex(getattr(it, "fill_color", None)),
+        str(it.font_name) if getattr(it, "font_name", None) else None,
     )
 
 
@@ -92,9 +94,7 @@ def _respaced(word: Word, glyphs: list[Glyph], keys: list[float]) -> Word:
     if word.rotation != 0.0:
         return word
     text = respace(word.text, _within(word.box, glyphs, keys))
-    return (
-        word if text == word.text else Word(text, word.box, word.rotation, word.bold, word.colour)
-    )
+    return word if text == word.text else replace(word, text=text)  # every other field kept
 
 
 def _page(pg: Any, glyphs: list[Glyph]) -> Page:

@@ -22,8 +22,9 @@ lines. Measured on the same documents:
 The thresholds are fixed distances or ratios tuned on the guides seen so far (3.0 pt, 0.6 of a line,
 1.25 times body height, 40% of pages). A guide with other type sizes or spacing breaks them without
 a sign. LiteParse's reported font size cannot replace them: on the stored guides sampled, almost
-every character reports 1.0 pt. Glyph heights from pdfium, already read in `parse.py`, do give the
-visual size; bold, font family and colour are usable as they are.
+every character reports 1.0 pt. The height of each run's box, which LiteParse reports and the
+chunker already uses, does give the visual size (a guide's title measures 40 to 90 points, its body 9
+to 12); bold, font family and colour are usable as they are.
 
 ## Decisions
 
@@ -31,7 +32,7 @@ visual size; bold, font family and colour are usable as they are.
    pages the rules are measured to fail on, on the readers' track; it is not part of this ADR.
 
 2. **A document profile is measured from each document.** For every document: the body style (the
-   style with the most characters, a style being glyph height, bold, font family and colour), the
+   style with the most characters, a style being box height, bold, font family and colour), the
    usual gap between body lines, column gutters from the whitespace, and the top and bottom margin
    bands. Pure and deterministic: the same bytes give the same profile and the same chunks, so
    hashes, halts and goldens keep working.
