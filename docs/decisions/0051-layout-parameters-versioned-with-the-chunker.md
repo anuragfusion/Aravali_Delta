@@ -59,6 +59,7 @@ F4, chunker c11). `core/parsing/params.py` holds `LayoutParams` (the gutter widt
 minimum two-sided lines, the minimum characters per side), and
 `tests/unit/test_layout_params.py` pins `params_hash()` to `CHUNKER_VERSION`. Slanted type (parser
 plan F6, chunker c13) added two: the largest reported angle a level line can have, and the share of a
-real turn's box height under which a run counts as level. The older constants in
+real turn's box height under which a run counts as level. F4b (chunker c14) added one: how many line heights apart
+a left and a right line may sit and still count as side by side. The older constants in
 `core/parsing/prose.py` (`_BODY`, `_HEADING_MAX`, `_LINE_TOL`, `_PARA_GAP`) move here when their rule
 changes (decision 4).

@@ -67,3 +67,47 @@ def test_a_heading_line_ends_a_column_region() -> None:
     heading = Word("Section heading", BBox(50, 160, 140, 180))  # 20 points tall: a heading here
     t = text_of(*two_sided(100, 4), heading, *two_sided(190, 4, "lower left", "lower right"))
     assert t.index("right column line 3") < t.index("lower left 0")
+
+
+# ---- F4b: columns whose baselines do not line up ---------------------------------------------------
+
+
+def staggered(y0: float, n: int, left: str = "left column line", right: str = "right column line") -> list[Word]:  # fmt: skip
+    """Two columns whose lines sit at different heights: every line holds one column only. Real:
+    Utica's specialty pages, where the right column's leading drifts below the left's."""
+    words = []
+    for i in range(n):
+        words += [
+            run(f"{left} {i} of text", 50, y0 + 12 * i),
+            run(f"{right} {i} of text", 330, y0 + 6 + 12 * i),
+        ]
+    return words
+
+
+def test_staggered_columns_of_paragraphs_read_left_column_first() -> None:
+    t = text_of(*staggered(100, 5))
+    assert t.index("left column line 4") < t.index("right column line 0")
+
+
+def test_staggered_columns_count_as_evidence_beside_a_few_merged_lines() -> None:
+    """F4 found the gutter from merged lines higher up; below a heading, a region of staggered lines
+    only. Before F4b that region was read straight across, column lines interleaved."""
+    heading = Word("Section heading", BBox(50, 160, 140, 180))
+    t = text_of(*two_sided(100, 4), heading, *staggered(200, 5, "lower left", "lower right"))
+    assert t.index("lower left 4") < t.index("lower right 0")
+
+
+def test_a_staggered_short_label_list_beside_paragraphs_is_left_as_it_is() -> None:
+    """Short entries on one side (a sidebar of values) fail the paragraph test, as F4's forms do."""
+    words = []
+    for i in range(5):
+        words += [run(f"$1{i}M", 50, 100 + 12 * i), run(f"a sentence of body text number {i}", 330, 106 + 12 * i)]  # fmt: skip
+    t = text_of(*words)
+    assert t.index("a sentence of body text number 0") < t.index("$11M")
+
+
+def test_one_column_with_a_short_note_beside_it_is_not_split() -> None:
+    words = [run(f"a single column of body text {i}", 50, 100 + 12 * i) for i in range(6)]
+    words.append(run("a note beside the column in the margin", 330, 130))
+    t = text_of(*words)
+    assert t.index("a single column of body text 2") < t.index("a note beside the column")

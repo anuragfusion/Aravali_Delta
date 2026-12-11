@@ -114,6 +114,7 @@ because "appetite" is an availability cue.
 | A long stack of body text set large becomes text, not a heading | parser plan F3b (built, chunker c9) |
 | Label lines, colon-ended (decision 4) | parser plan F3c (built, chunker c10) |
 | Two columns of paragraphs read left column first; heading-size and full-width lines end a region; label forms are not split | parser plan F4 (built, chunker c11; one gutter per region, so three columns are not yet read) |
+| Two columns whose baselines do not line up (every line holds one column) count as columns too: one-sided lines side by side across the gutter are the evidence, with F4's paragraph guard | parser plan F4b (built, chunker c14, from the answer-accuracy test) |
 | Page furniture only in the margins or beside a repeated mark (decision 6) | parser plan F5 (built, chunker c12) |
 | Slanted type reported as a small rotation read as a level line (decision 7) | parser plan F6 (built, chunker c13) |
 
