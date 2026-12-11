@@ -17,17 +17,22 @@ def square(x: float, colour: str) -> Shape:
 
 
 def test_every_page_still_goes_to_the_sections_reader() -> None:
-    assert {f.name for f in fields(Route)} == {"matrix", "legend"}
+    assert {f.name for f in fields(Route)} == {"matrix"}
 
 
-def test_a_page_with_a_legend_routes_legend() -> None:
-    assert route_for(page((word("Key: Y=class-A N=class-B"),))).legend is True
-
-
-def test_a_plain_page_routes_neither() -> None:
-    assert route_for(page((word("class-A"), word("class-B", y=130.0)))) == Route(False, False)
-
-
-def test_a_page_with_marks_and_no_legend_routes_matrix_only() -> None:
+def test_the_route_no_longer_decides_the_legend_call() -> None:
+    assert "legend" not in {f.name for f in fields(Route)}
+    plain = page((word("class-A"), word("class-B", y=130.0)))
+    keyed = page((word("Key: Y=class-A N=class-B"),))
+    assert route_for(keyed) == route_for(plain) == Route(matrix=False)
     marks = (square(100.0, "00aa00"), square(200.0, "cc0000"))
-    assert route_for(page(shapes=marks)) == Route(matrix=True, legend=False)
+    assert route_for(page((word("Key: Y=class-A"),), marks)).matrix is True
+
+
+def test_a_plain_page_routes_no_matrix() -> None:
+    assert route_for(page((word("class-A"), word("class-B", y=130.0)))) == Route(False)
+
+
+def test_a_page_with_marks_routes_matrix() -> None:
+    marks = (square(100.0, "00aa00"), square(200.0, "cc0000"))
+    assert route_for(page(shapes=marks)) == Route(matrix=True)
