@@ -13,6 +13,8 @@ from dataclasses import dataclass, field
 from types import MappingProxyType
 from typing import Any
 
+from pydantic import BaseModel
+
 from core.chunking import legend_schema, sections_schema
 from core.chunking.read_page import PageRead, llm_read_legend, llm_read_page
 from core.chunking.vision import Extractor, reading_order_text
@@ -68,9 +70,12 @@ class _PageOut:
     counts: Mapping[str, int]
 
 
+PagePair = tuple[PageRead[sections_schema.SectionsReading], PageRead[legend_schema.LegendReading]]
+
+
 async def _pair(
     gateway: Extractor, page: Page, png: bytes | None, cfg: ReadConfig, sem: asyncio.Semaphore
-) -> tuple[PageRead[sections_schema.SectionsReading], PageRead[legend_schema.LegendReading]]:
+) -> PagePair:
     scope = cfg.scope
     async with sem:
         return (
@@ -102,7 +107,7 @@ def _lob_counts(
 
 def _assemble(
     page: Page,
-    pair: tuple[PageRead[sections_schema.SectionsReading], PageRead[legend_schema.LegendReading]],
+    pair: PagePair,
     chunks: Sequence[IncomingChunk],
     cfg: ReadConfig,
 ) -> _PageOut:
@@ -133,20 +138,50 @@ def _assemble(
     return _PageOut(tuple(rows), cands, fails, counts)
 
 
-async def read_document(
-    gateway: Extractor,
-    doc: ParsedDocument,
-    pngs: Mapping[int, bytes] | None,
-    chunks: Sequence[IncomingChunk],
-    cfg: ReadConfig,
-) -> DocumentRead:
+async def read_pages(
+    gateway: Extractor, doc: ParsedDocument, pngs: Mapping[int, bytes] | None, cfg: ReadConfig
+) -> dict[int, PagePair]:
+    """The model calls only: both reads of every page, by page number."""
     sem = asyncio.Semaphore(cfg.concurrency or 1)
     pairs = await asyncio.gather(
         *(_pair(gateway, p, (pngs or {}).get(p.number), cfg, sem) for p in doc.pages)
     )
+    return {p.number: pr for p, pr in zip(doc.pages, pairs, strict=True)}
+
+
+def _save_half(r: PageRead[Any]) -> dict[str, Any]:
+    # the validated reply as the model gave it, BEFORE cleaned()
+    reading = None if r.reading is None else r.reading.model_dump()
+    return {"reading": reading, "failure": r.failure, "prompt_version": r.prompt_version}
+
+
+def _load_half[R: BaseModel](d: Mapping[str, Any], schema: type[R]) -> PageRead[R]:
+    raw = d["reading"]
+    reading = None if raw is None else schema.model_validate(raw)
+    return PageRead(reading, d["failure"], d["prompt_version"])
+
+
+def save_pair(pair: PagePair) -> dict[str, Any]:
+    return {"sections": _save_half(pair[0]), "legend": _save_half(pair[1])}
+
+
+def load_pair(d: Mapping[str, Any]) -> PagePair:
+    return (
+        _load_half(d["sections"], sections_schema.SectionsReading),
+        _load_half(d["legend"], legend_schema.LegendReading),
+    )
+
+
+def derive(
+    doc: ParsedDocument,
+    pairs: Mapping[int, PagePair],
+    chunks: Sequence[IncomingChunk],
+    cfg: ReadConfig,
+) -> DocumentRead:
+    """Pure: no model, no IO. Rows, legend and counts from already-read pages."""
     outs = [
-        _assemble(p, pr, [c for c in chunks if c.page_start == p.number], cfg)
-        for p, pr in zip(doc.pages, pairs, strict=True)
+        _assemble(p, pairs[p.number], [c for c in chunks if c.page_start == p.number], cfg)
+        for p in doc.pages
     ]
     total: dict[str, int] = {
         "pages_total": len(outs),
@@ -166,3 +201,13 @@ async def read_document(
         total,
         version,
     )
+
+
+async def read_document(
+    gateway: Extractor,
+    doc: ParsedDocument,
+    pngs: Mapping[int, bytes] | None,
+    chunks: Sequence[IncomingChunk],
+    cfg: ReadConfig,
+) -> DocumentRead:
+    return derive(doc, await read_pages(gateway, doc, pngs, cfg), chunks, cfg)
