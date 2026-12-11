@@ -1,7 +1,7 @@
 # ADR 0053: the guide's label leads every embedded chunk, embedding generation e2 (2026-12-11)
 
-Status: **accepted on branch `shubham`, 2026-12-11 (owner ruling the same day: try it, keep what
-measures best); final when merged to main.** Amends what ADR 0022 says is embedded. The lexical
+Status: **accepted on branch `shubham`, 2026-12-11 (owner ruling: try it, keep what measures best);
+amended 2026-12-12 for generation e3 (below); final when merged to main.** Amends what ADR 0022 says is embedded. The lexical
 field, the model and the dimension are unchanged.
 
 ## Why
@@ -60,3 +60,40 @@ with producers' questions is still to come (`docs/verify.md`).
   73.4% (development) and 74.6% (held back), against 75.0% and 76.8% at 512; Recall@1 55.4% and 53.7%,
   against 58.7% and 52.0%. Slightly worse, and it would replace most prose chunks at release.
 - **Embedding the label into the lexical field too.** Not measured; one change at a time.
+
+## Amended 2026-12-12: generation `e3`, the backfill reads the title from the stored bytes
+
+**What was wrong.** Decision 1 takes the title "in reading order". The chunker gives every chunk ordinal
+0 (`core/chunking/chunk.py` `_chunk`), so the ledger keeps no reading order: the backfill's
+`ORDER BY page_start, ordinal, chunk_id` picked the first heading of page 1 in chunk-id order, which is
+effectively arbitrary. Ingest and re-enrichment were right, because they label from the chunker's own
+list. Every `e2` vector in the measured copy came from the backfill, and 36 of 106 guides had a wrong
+title: most Hartford industry flyers ("from equipment damage", "deadlines and high" instead of "Protect
+your accounting firm from costly surprises."), the manufacturers flyer ("Spectrum® Business Owner's
+Policy (BOP) | Optional Coverages") among them.
+
+**Decision.**
+
+1. `ops/reembed.py` reads the title from the bytes the source's last `ok` write stored, through
+   `core.ingest.derive_chunks`, the path an ingest takes, by the parser in force. No write, or bytes the
+   chunker refuses: the label is the carrier's name alone. The backfill therefore needs the object store.
+2. `guide_title` no longer sorts on the ordinal: by page, and on a page in the order the chunker gave.
+3. **A new generation, `e3`.** The backfill skips a chunk that has a vector at the generation in force,
+   so the wrong `e2` labels could only be replaced at a new one. `e2` and `e1` vectors stay and are never
+   read under `e3`. Run `ops/reembed.py --all-global` on any database before reading it under `e3`.
+
+The ordinal itself is left as it is: docs/02 lists it without a meaning the code gives it, and making
+the chunker number its chunks would not repair the rows already stored.
+
+**Measured** on a copy of the corpus (chunker c14, enrichment e5), the 36 guides re-embedded with the
+title from a fresh reading, everything else as at `e2`:
+
+| | Carrier filter, Recall@5 | Recall@1 | Recall@10 | State (US-TX) and unstated, Recall@5 |
+|---|---|---|---|---|
+| Development, `e2` | 75.0% | 58.7% | 76.1% | 72.8% |
+| Development, `e3` | **77.2%** | **60.3%** | **79.9%** | **75.0%** |
+| Held back, `e2` | 76.8% | 52.0% | 80.8% | 75.1% |
+| Held back, `e3` | **78.5%** | 52.0% | **82.5%** | **77.4%** |
+
+Against `e1` (no label) that is +8.7 points of Recall@5 on the development questions and +10.7 on the
+held-back ones.
