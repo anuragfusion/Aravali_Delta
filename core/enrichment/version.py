@@ -10,4 +10,5 @@ Read it as `version.ENRICHMENT_VERSION` at call time, never copied at import.
 # e2: a partial title chunk states its own partial scope instead of staying unknown (ADR 0043)
 # e3: a star's note is the page's own "*" line and only for the row it is about; a note on every row of
 #     a document is a disclaimer; an unresolved note is kept apart; a read exclusion reaches its row (ADR 0046)
-ENRICHMENT_VERSION = "e3"
+# e4: a negation right after a list of states refuses the list, as one before it does (docs/verify.md)
+ENRICHMENT_VERSION = "e4"
