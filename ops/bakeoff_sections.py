@@ -14,6 +14,7 @@ import httpx
 
 from core.chunking.legend_schema import PROMPT_VERSION as LEGEND_VERSION
 from core.chunking.read_page import llm_read_legend, llm_read_page
+from core.chunking.sections_schema import PROMPTS
 from core.chunking.sections_score import score_sections
 from core.config.settings import TaskConfig, get_settings
 from core.config.tasks import Task
@@ -24,7 +25,7 @@ from core.models.spend import SpendRecord
 from ops.bakeoff_pages import PageRef, call_key, load_done
 from ops.model_bakeoff import _charge
 
-READERS = ("sections-v2", "sections-v3")
+READERS = tuple(PROMPTS)  # every registered sections prompt can be a variant
 SYSTEMS = ("vision-v1", *READERS)
 
 

@@ -333,3 +333,29 @@ async def test_an_off_schema_reply_that_finished_normally_is_not_called_truncate
     with pytest.raises(OffSchemaError) as e:
         await Harness(reply).gateway.llm_classify("sys", "x", Verdict, SCOPE)
     assert not isinstance(e.value, OutputTruncatedError)
+
+
+async def test_a_page_read_asks_the_proxy_for_no_fallback_model() -> None:
+    """A reader's rows are stamped with one reader_version; a silent fallback to another model would
+    put two models' rows under it. The proxy opts out per request (disable_fallbacks)."""
+    h = Harness(
+        {
+            "choices": [{"message": {"content": '{"polarity": "p", "confidence": 0.5}'}}],
+            "model": "m",
+            "usage": {},
+        }
+    )
+    await h.gateway.llm_extract_page("sys", "text", Verdict, SCOPE)
+    assert json.loads(h.requests[0].content)["disable_fallbacks"] is True
+
+
+async def test_an_ordinary_extract_call_keeps_the_router_fallbacks() -> None:
+    h = Harness(
+        {
+            "choices": [{"message": {"content": '{"polarity": "p", "confidence": 0.5}'}}],
+            "model": "m",
+            "usage": {},
+        }
+    )
+    await h.gateway.llm_extract("sys", "text", Verdict, SCOPE)
+    assert "disable_fallbacks" not in json.loads(h.requests[0].content)
