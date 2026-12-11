@@ -26,18 +26,20 @@ class Embedder(Protocol):
     async def llm_embed(self, texts: list[str], scope: Any) -> list[list[float]]: ...
 
 
-# VERIFY: heading path plus text is what gets embedded (docs/verify.md; tuned at the Phase E probe)
-def embedding_text(stable_path: str, text: str) -> str:
-    """The heading chain and the text: a row's own words rarely say which table or section it is in."""
-    return f"{stable_path}\n{text}"
+# VERIFY: the guide label, heading path and text are what gets embedded (docs/verify.md, ADR 0053)
+def embedding_text(stable_path: str, text: str, label: str = "") -> str:
+    """The guide's label, the heading chain and the text: a row's own words rarely say which table or
+    section it is in, nor which of several same-template guides (core/enrichment/guide_label.py)."""
+    return f"{label}\n{stable_path}\n{text}" if label else f"{stable_path}\n{text}"
 
 
-async def embed_new(
+async def embed_new(  # noqa: PLR0913 - the ports and the one label, by name
     gateway: Embedder,
     chunks: list[IncomingChunk],
     known: KnownHashes,
     scope: Any,
     batch_size: int,
+    label: str = "",
 ) -> dict[str, VectorInput]:
     """chunk_hash -> vector, for chunks that will be live and are not already live in the ledger."""
     todo: dict[str, IncomingChunk] = {}
@@ -50,7 +52,7 @@ async def embed_new(
     for start in range(0, len(items), batch_size):
         part = items[start : start + batch_size]
         vectors = await gateway.llm_embed(
-            [embedding_text(c.stable_path, c.text) for c in part], scope
+            [embedding_text(c.stable_path, c.text, label) for c in part], scope
         )
         for c, vec in zip(part, vectors, strict=True):
             out[c.chunk_hash] = VectorInput(tuple(vec), lexical_text(c.stable_path, c.text))

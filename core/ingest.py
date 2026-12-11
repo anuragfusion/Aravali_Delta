@@ -41,6 +41,7 @@ from core.enrichment import version as enrichment_version
 from core.enrichment.appetite_rows import pattern_drafts
 from core.enrichment.decline import can_express_decline, legend_entries
 from core.enrichment.embed import embed_new, embedding_identity
+from core.enrichment.guide_label import guide_label
 from core.enrichment.legend_candidates import LegendCandidate
 from core.enrichment.legend_collect import collect_legend_candidates
 from core.enrichment.reference import Context
@@ -199,8 +200,9 @@ async def _prepare(deps: IngestDeps, data: bytes, inputs: Inputs) -> Prepared:
     # An embedding outage raises here, before the transaction: nothing is written (ADR 0003).
     t = time.monotonic()
     log.info("ingest.stage", stage="embed", state="start")
+    label = guide_label(inputs.carrier_name, enriched)  # ADR 0053
     vectors = await embed_new(
-        deps.gateway, enriched, inputs.known, scope, deps.settings.embed_batch_size
+        deps.gateway, enriched, inputs.known, scope, deps.settings.embed_batch_size, label
     )
     log.info("ingest.stage", stage="embed", state="done", vectors=len(vectors), s=_since(t))
     decline = can_express_decline(legend_entries(analysis.matrices, inputs.carrier_name))
