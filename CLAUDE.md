@@ -152,7 +152,9 @@ worker/         Ingestion. No HTTP, no FastAPI import.
   schedule/     Crawl cadence and backoff.
 
 core/           The domain. Imported by api/ and worker/; imports neither.
-  config/       Pydantic Settings. The only place a literal threshold lives.
+  config/       Pydantic Settings. The only place a literal threshold lives,
+                except layout parameters, which are versioned with the chunker
+                (ADR 0051).
   models/       Domain types. Pure dataclasses or pydantic, no ORM.
   db/           SQLAlchemy models, repositories, session and RLS context.
                 The ONLY package containing SQL.
@@ -210,7 +212,8 @@ wrong. Say so rather than adding the thirteenth.
 - **No SQL outside `core/db/`.**
 - **Multi-table writes run in one transaction.**
 - **Config via Pydantic Settings.** No scattered `os.environ`, no literals for
-  model names, thresholds or limits.
+  model names, thresholds or limits. The one exception: parameters that change
+  chunk output for the same bytes are pinned to `CHUNKER_VERSION` (ADR 0051).
 - **structlog**, always carrying `trace_id`, `tenant_id`, `source_id`. Never log
   chunk text or client PII at INFO.
 - `ruff check` and `ruff format` (not black — one formatter) and `mypy` pass

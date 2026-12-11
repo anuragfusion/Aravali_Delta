@@ -1,0 +1,83 @@
+# ADR 0050: prose layout is measured from each document, in core/parsing (2026-12-11)
+
+Status: **accepted on branch `shubham`, 2026-12-11; final when merged to main.** Decides parser plan
+D6 (where the layout code lives) and D2 (label lines). Builds on ADR 0015 (PDF parsing), ADR 0042
+(word gaps from glyph advances) and ADR 0048 (shape record). Parameters: ADR 0051.
+
+## Why
+
+The PDF library is not where text is lost. On the 106 live documents LiteParse returns the words an
+independent extractor finds (median recall 1.000, 105 of 106 at 95% or better). The rules in
+`core/chunking` lose them. The reading report (`ops/reading_report.py`, chunker c7) accounts for
+24,286 runs: 743 reach no chunk for no recorded reason, and 378 of those are heading-size or label
+lines. Measured on the same documents:
+
+| Rule today | Lost on c7 |
+|---|---|
+| Two heading lines stacked: the first is dropped (`chunk.py`, `_BODY`) | 372 lines in 95 documents |
+| Side-by-side columns grouped into one line (3.0 pt line grouping) | 496 lines in 78 documents |
+| Text on 40% of pages treated as page furniture (`BOILERPLATE_SHARE`) | 6,341 runs in 15 documents |
+| Rotated text skipped by prose | 127 runs in 13 documents |
+
+The thresholds are fixed distances or ratios tuned on the guides seen so far (3.0 pt, 0.6 of a line,
+1.25 times body height, 40% of pages). A guide with other type sizes or spacing breaks them without
+a sign. LiteParse's reported font size cannot replace them: on the stored guides sampled, almost
+every character reports 1.0 pt. Glyph heights from pdfium, already read in `parse.py`, do give the
+visual size; bold, font family and colour are usable as they are.
+
+## Decisions
+
+1. **LiteParse stays the source of words and positions** (2026-12-11). An AI reader is a fallback for
+   pages the rules are measured to fail on, on the readers' track; it is not part of this ADR.
+
+2. **A document profile is measured from each document.** For every document: the body style (the
+   style with the most characters, a style being glyph height, bold, font family and colour), the
+   usual gap between body lines, column gutters from the whitespace, and the top and bottom margin
+   bands. Pure and deterministic: the same bytes give the same profile and the same chunks, so
+   hashes, halts and goldens keep working.
+
+3. **The profile and the prose layout rules built on it live in `core/parsing/`.** CLAUDE.md gives
+   that package "PDF, HTML, docx → structured blocks with structural paths", and it already holds
+   `core/parsing/html.py`. `core/chunking/` (26 files, past the dozen CLAUDE.md treats as a warning)
+   does not grow. The table, legend and class-list readers stay where they are. `core/chunking` may
+   import `core/parsing`; `core/parsing` never imports `core/chunking`.
+
+4. **A label line is content, decided by structure** (D2). A line whose first span is styled
+   differently from the rest, or ends in a colon, with body-style text after it on the same
+   baseline, is a label with its value. It is never a heading and its text stays in the chunk. A
+   column of short labels with values aligned beside it is kept as pairs. No keyword list, so it
+   reads any language.
+
+5. **Measure first, then switch one rule at a time.** The profile is first only measured and
+   reported beside today's fixed constants, with no output change. Rules then move to it one per
+   change, headings and labels first: consecutive lines in one heading style form one heading
+   instead of dropping the first, and a heading with no body under it stays as text. Each change
+   ships with the reading report, the dry run, the fact check and the review pack
+   (`ops/reading_report.py`, `ops/dry_rebaseline.py`, `ops/fact_check.py`, `ops/review_pack.py`).
+
+## Guards
+
+Every change that moves chunk output must hold, on all 106 live documents: zero table-row and
+class-list hash changes from a prose rule; the title scope identical (20 documents have one today,
+the same under c3 and c7); no `rows_vanished` halt and no `rows_dropped` flag; every new state tag
+listed and reviewed; golden diffs approved. The title scope is the sharpest: joining a state line with
+"Discover the full extent of our appetite." would remove the states from a whole Hartford guide,
+because "appetite" is an availability cue.
+
+## Consequences
+
+- Chunk output changes when a rule switches: `CHUNKER_VERSION` is bumped and the sources are
+  re-baselined (ADR 0040). Old chunks stay live beside new ones until spaced crawls confirm their
+  absence; over 30% of a source, that needs a second release.
+- A few constants remain, as ratios rather than points. Where they live is ADR 0051.
+
+## Planned, not built
+
+| What | Built by |
+|---|---|
+| The profile, measured and reported only | parser plan PR 4 |
+| Headings and labels on the profile (D2 above) | parser plan F3 |
+| Columns, page furniture, rotated text on the profile | parser plan F4, F5, F6 |
+
+Not decided here: whether the words of the three text tables may go live (parser plan D1, an
+amendment to ADR 0015).
