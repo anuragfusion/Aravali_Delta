@@ -56,4 +56,7 @@ with producers' questions is still to come (`docs/verify.md`).
   points (77.2% / 78.0%), with development Recall@1 slightly down (58.7% to 58.2%) and held-back up (52.0%
   to 59.3%). It costs a new service and about 2.4 seconds a question on this machine's GPU (more on a CPU),
   against the latency budget of docs/06. Not now; ADR 0023 keeps reranking for E2.
+- **256-token prose chunks instead of 512** (overlap 32). Measured at `e2` with the label: Recall@5
+  73.4% (development) and 74.6% (held back), against 75.0% and 76.8% at 512; Recall@1 55.4% and 53.7%,
+  against 58.7% and 52.0%. Slightly worse, and it would replace most prose chunks at release.
 - **Embedding the label into the lexical field too.** Not measured; one change at a time.
