@@ -215,6 +215,7 @@ def main() -> None:
         help=f"vision: {','.join(VARIANTS)} (default both); sections: text+image (default) and/or image",
     )
     p.add_argument("--repeats", type=int, default=1)
+    p.add_argument("--concurrency", type=int, default=2, help="sections reader: calls in flight")
     p.add_argument("--budget", type=Decimal, required=True)
     p.add_argument("--resume", action="store_true")
     p.add_argument("--dry-run", action="store_true")
