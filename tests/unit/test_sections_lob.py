@@ -15,7 +15,7 @@ from core.enrichment.sections_rows import NO_LINE, NOT_ON_PAGE, Context, rows_fr
 from core.models.ingest import IncomingChunk
 
 pytestmark = pytest.mark.unit
-V3_SHA256 = "575513c6e711e38de77a7bedb6e39c33dafe7d14df16ebb09d6f92cba0e4a7ad"
+V3_SHA256 = "cf9b7e87ea78fb42292a09a686188fce3ea070d8d9a7505616cd9756620240fb"
 V3_FILE = Path(sections_schema.__file__).parent / "prompts" / "sections-v3.txt"
 PAGE = "Line A\nClass A\nClass B\nOther Page Title"
 
@@ -149,3 +149,15 @@ def test_v3_prompt_allows_line_of_business_and_not_lob_key() -> None:
 
 def test_the_default_prompt_is_still_v2() -> None:
     assert sections_schema.PROMPT_VERSION == "sections-v2" and "line_of_business" not in SYSTEM
+
+
+def test_v3_prompt_keeps_a_qualified_label_and_also_emits_the_qualifier_as_a_row_condition() -> (
+    None
+):
+    from core.chunking.sections_schema import SYSTEM_V3
+
+    assert (
+        "keep the label exactly as printed AND also emit the qualifier as a row_condition"
+        in SYSTEM_V3
+    )
+    assert "The same words appearing in both is correct" in SYSTEM_V3
