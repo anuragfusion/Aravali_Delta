@@ -70,9 +70,11 @@ def test_chunk_text_and_embeddings_are_redacted_at_info_and_above(
         "x", text="loss run for Acme", embedding=[0.1], prompt="p"
     )
     out = capsys.readouterr().out
-    assert "Acme" not in out and "0.1" not in out
+    # the message is for a failure that was seen three times and not reproduced: show what was printed
+    assert "Acme" not in out and "0.1" not in out, f"captured stdout: {out!r}"
+    assert out.strip(), f"nothing was printed for {method}"
     line = json.loads(out.strip().splitlines()[-1])
-    assert line["text"] == line["embedding"] == line["prompt"] == "[redacted]"
+    assert line["text"] == line["embedding"] == line["prompt"] == "[redacted]", f"line: {line!r}"
 
 
 def test_redaction_applies_only_at_info_and_above(capsys: pytest.CaptureFixture[str]) -> None:
