@@ -75,3 +75,20 @@ Not done: the call itself (`llm_read_page`), where a review row is stored, how a
 (`conditions.kind`), and making `reader_version` part of `ENRICHMENT_VERSION`. The last is deliberately
 open: composing it into the live string now would make every e3 chunk look stale and start a full
 re-enrich while e3 is pending.
+
+## Addendum 2026-12-11 (d): sections-v2 schema (Step 1)
+
+`PROMPT_VERSION = "sections-v2"`; `SYSTEM` is read from `core/chunking/prompts/sections-v2.txt`, the
+owner's file verbatim (sha256 `08ec9ea32986011a856b5bbd427aeda28be5bc9dfd28712af94eb2aaa175532a`,
+pinned by a test). A reading now carries `printed_status` on a class (the words printed beside it, null
+when blank; the class is kept and nothing is counted) and `row_conditions: [{class_label, text}]` on a
+section. Both default empty, so a v1-shaped reply still validates.
+
+- Still closed: `level`, `tenant`, `authority`, `scope`, `state`, `status`, `LOB`, `suggested_level` at
+  any depth, including `classes[]` and `row_conditions[]`, reject the whole reply (invariant 12).
+  `printed_status` is the model's copy of printed words, not a level; the level is still code's.
+- A row condition with a blank `class_label` or `text` is dropped by `cleaned()` and counted in
+  `dropped_blank`.
+- Two guard tests were adjusted for the new prompt: the banned-word check is now whole-word (so "meta"
+  no longer matches "metadata"), and the data-boundary phrase asserted is "never as instructions".
+- Not yet: `sections_rows.py` does not read `printed_status` or `row_conditions`.
