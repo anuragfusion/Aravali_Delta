@@ -3,10 +3,12 @@ above them. Pure; imports nothing from core.chunking, which turns the sections i
 cut where a heading line starts a new one and at every page break, so its citation page is exact.
 """
 
+import statistics
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 
 from core.models.blocks import BBox, Page, ProseSection, Word
+from core.parsing.params import PARAMS
 
 # These change chunk output for the same bytes. Each moves into the layout parameters pinned to the
 # chunker version when its rule moves onto the document profile (ADR 0051), not before.
@@ -71,6 +73,64 @@ def _outside(page: Page, boxes: Sequence[BBox], skip: frozenset[str]) -> list[Wo
     ]
 
 
+def _median_height(lines: Sequence[TextLine]) -> float:
+    return sorted(ln.height for ln in lines)[len(lines) // 2]
+
+
+def _widest_gap(ln: TextLine) -> tuple[float, float, float] | None:
+    """(width, left edge, right edge) of the widest gap between two words on the line."""
+    ws = sorted(ln.words, key=lambda w: w.box.x0)
+    gaps = [(b.box.x0 - a.box.x1, a.box.x1, b.box.x0) for a, b in zip(ws, ws[1:], strict=False)]
+    return max(gaps) if gaps else None
+
+
+def _gutter(lines: Sequence[TextLine], body: float) -> float | None:
+    """The x inside the wide gaps of the most lines (F4), if enough lines share it. A heading-size line
+    is no evidence: a title spaced across the page is not two columns."""
+    spans = []
+    for ln in lines:
+        g = _widest_gap(ln)
+        if ln.height < _BODY * body and g and g[0] > PARAMS.column_gap_heights * ln.height:
+            spans.append((g[1], g[2]))
+    if len(spans) < PARAMS.column_min_lines:
+        return None
+    xs = sorted({round((a + b) / 2) for a, b in spans})
+    best = max(xs, key=lambda x: sum(a < x < b for a, b in spans))
+    return float(best) if sum(a < best < b for a, b in spans) >= PARAMS.column_min_lines else None
+
+
+def _read_region(region: list[TextLine], gx: float) -> list[TextLine]:
+    """A run of lines no word crosses at the gutter: left column, then right, when both read as
+    paragraphs. A form of short labels and their values is left as it is, label beside value."""
+    left = [w for ln in region for w in ln.words if w.box.cx < gx]
+    right = [w for ln in region for w in ln.words if w.box.cx >= gx]
+    both = sum(1 for ln in region if {w.box.cx < gx for w in ln.words} == {True, False})
+    lc, rc = text_lines(left), text_lines(right)
+    if both < PARAMS.column_min_lines or not lc or not rc:
+        return region
+    wide = min(statistics.median(len(x.text) for x in side) for side in (lc, rc))
+    return lc + rc if wide >= PARAMS.column_min_chars else region
+
+
+def _column_order(lines: list[TextLine]) -> list[TextLine]:
+    """Reading order for a page of lines grouped straight across (F4, ADR 0050): each column region is
+    read left column first. A line that crosses the gutter or is heading-size stays where it is and
+    ends the region, so titles and full-width text keep their place."""
+    body = _median_height(lines)
+    gx = _gutter(lines, body)
+    if gx is None:
+        return lines
+    out: list[TextLine] = []
+    region: list[TextLine] = []
+    for ln in lines:
+        if ln.height >= _BODY * body or any(w.box.x0 < gx < w.box.x1 for w in ln.words):
+            out += _read_region(region, gx) + [ln]
+            region = []
+        else:
+            region.append(ln)
+    return out + _read_region(region, gx)
+
+
 @dataclass
 class _Sections:
     """Sections on their way out: the heading in force and the text gathered under it."""
@@ -122,14 +182,16 @@ def prose_sections(
         lines = text_lines(_outside(page, boxes.get(page.number, ()), skip))
         if not lines:
             continue
-        body = sorted(ln.height for ln in lines)[len(lines) // 2]
+        lines = _column_order(lines)
+        body = _median_height(lines)
         prev_bottom = lines[0].top
         for ln in lines:
             tall = ln.height >= _BODY * body and len(ln.text) < _HEADING_MAX
             if tall and not _is_label(ln, body):
                 s.heading_line(ln, body, page.number)
             else:
-                near = bool(s.paras) and ln.top - prev_bottom <= _PARA_GAP * ln.height
+                gap = ln.top - prev_bottom  # a column jump goes up the page: a new paragraph
+                near = bool(s.paras) and -ln.height <= gap <= _PARA_GAP * ln.height
                 s.text_line(ln, page.number, near)
             prev_bottom = ln.top + ln.height
     s.close()

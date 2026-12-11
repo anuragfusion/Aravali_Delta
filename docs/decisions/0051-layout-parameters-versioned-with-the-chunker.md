@@ -52,7 +52,11 @@ the exception explicit and guarded.
   the stored `parser_version` format that runs compare for "already read under this version"
   (ADR 0040). The pinned test gives the guarantee without that.
 
-## Planned, not built
+## Built
 
-The parameter module and its pinned test arrive with the first rule that uses the profile (parser
-plan PR 4 measures only; F3 is the first to read a parameter).
+The parameter module arrived with the first rule that needed new values: column reading (parser plan
+F4, chunker c11). `core/parsing/params.py` holds `LayoutParams` (the gutter width in line heights, the
+minimum two-sided lines, the minimum characters per side), and
+`tests/unit/test_layout_params.py` pins `params_hash()` to `CHUNKER_VERSION`. The older constants in
+`core/parsing/prose.py` (`_BODY`, `_HEADING_MAX`, `_LINE_TOL`, `_PARA_GAP`) move here when their rule
+changes (decision 4).

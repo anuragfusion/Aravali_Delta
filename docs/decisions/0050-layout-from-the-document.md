@@ -93,7 +93,8 @@ the document's body height in place of each page's median line, 1,636 body lines
 profile's body style is the style with the most characters, often table or list text, so ordinary
 prose reads as large beside it. The per-page median, measured from that page's own prose lines, is
 already relative to the document and stays. The profile remains measured and reported.
-| Columns, page furniture, rotated text on the profile | parser plan F4, F5, F6 |
+| Two columns of paragraphs read left column first; heading-size and full-width lines end a region; label forms are not split | parser plan F4 (built, chunker c11; one gutter per region, so three columns are not yet read) |
+| Page furniture, rotated text | parser plan F5, F6 |
 
 Not decided here: whether the words of the three text tables may go live (parser plan D1, an
 amendment to ADR 0015).

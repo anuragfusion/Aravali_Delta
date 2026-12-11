@@ -19,7 +19,9 @@ from core.models.ingest import Versions
 # c8: heading lines stacked with no text between them join into one heading (ADR 0050, F3a)
 # c9: a heading is shorter than 120 characters; the rest of a longer stack is text (ADR 0050, F3b)
 # c10: a heading-size label ending in a colon, its value on the baseline, is text (ADR 0050, F3c)
-CHUNKER_VERSION = "c10"
+# c11: two columns of paragraphs read left column first (ADR 0050, F4); layout parameters pinned
+#      in core/parsing/params.py (ADR 0051)
+CHUNKER_VERSION = "c11"
 
 
 def versions_for(doc: ParsedDocument) -> Versions:
