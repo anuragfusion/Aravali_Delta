@@ -1,7 +1,10 @@
 """List and confirm legend entries (ADR 0050). A level is set only by a named human, once.
 
     uv run python -m ops.confirm_legend list DOCUMENT_ID
-    uv run python -m ops.confirm_legend confirm ENTRY_ID LEVEL --reviewer NAME
+    uv run python -m ops.confirm_legend confirm ENTRY_ID VALUE --reviewer NAME
+
+VALUE is a level for a legend or heading entry, a line-of-business code for a lob entry (the
+database foreign key is the only validation of a code).
 
 Runs as the service role (the only one that may execute confirm_legend_entry and read the table).
 The reviewer is typed by the person; there is no default. Exit 0 only for `confirmed`.
@@ -12,9 +15,28 @@ import asyncio
 import sys
 from uuid import UUID
 
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.ext.asyncio import AsyncSession
+
 from core.config.settings import DbRole, Settings, get_settings
 from core.db import create_engine, plain_session
-from core.db.repositories.legend import LEVELS, fetch_legend_entries, touch_confirm_legend_entry
+from core.db.repositories.legend import (
+    LEVELS,
+    fetch_legend_entries,
+    fetch_legend_entry_kind,
+    touch_confirm_legend_entry,
+    touch_confirm_lob_entry,
+)
+
+CODE_FK = "document_legend_entries_code_fkey"
+
+
+def constraint_name(exc: IntegrityError) -> str | None:
+    """The violated constraint; asyncpg's error is the adapter's `__cause__`."""
+    for e in (exc.orig, getattr(exc.orig, "__cause__", None)):
+        if (name := getattr(e, "constraint_name", None)) is not None:
+            return str(name)
+    return None
 
 
 def parse(argv: list[str]) -> argparse.Namespace:
@@ -23,9 +45,32 @@ def parse(argv: list[str]) -> argparse.Namespace:
     sub.add_parser("list").add_argument("document_id", type=UUID)
     c = sub.add_parser("confirm")
     c.add_argument("entry_id", type=UUID)
-    c.add_argument("level", choices=LEVELS)
+    c.add_argument("value", help="a level, or for a lob entry a lob_code")
     c.add_argument("--reviewer", required=True, help="your name; must be in legend_confirmers")
     return p.parse_args(argv)
+
+
+async def confirm(s: AsyncSession, args: argparse.Namespace, settings: Settings) -> str:
+    """Picks the function by the entry's kind. A refused code is one line, never SQL."""
+    allowed = settings.legend_confirmers
+    kind = await fetch_legend_entry_kind(s, args.entry_id)
+    if kind is None:
+        return "refused: no such entry"
+    if kind != "lob":
+        if args.value not in LEVELS:
+            return f"refused: a level must be one of {', '.join(LEVELS)}"
+        return await touch_confirm_legend_entry(
+            s, args.entry_id, args.value, args.reviewer, allowed
+        )
+    try:
+        async with s.begin_nested():
+            return await touch_confirm_lob_entry(
+                s, args.entry_id, args.value, args.reviewer, allowed
+            )
+    except IntegrityError as exc:
+        if constraint_name(exc) == CODE_FK:
+            return f"refused: {args.value!r} is not a code in lines_of_business; add it there first"
+        return "refused: the database refused this value"
 
 
 async def run(args: argparse.Namespace, settings: Settings) -> int:
@@ -36,11 +81,9 @@ async def run(args: argparse.Namespace, settings: Settings) -> int:
                 for e in await fetch_legend_entries(s, args.document_id):
                     ev = e.evidence if len(e.evidence) <= 60 else e.evidence[:57] + "..."
                     print(e.entry_id, e.page, e.kind, e.mark, e.mark_is_hint, e.wording, repr(ev),
-                          e.level or "unconfirmed", e.confirmed_by or "-", sep="\t")  # fmt: skip
+                          e.level or e.code or "unconfirmed", e.confirmed_by or "-", sep="\t")  # fmt: skip
                 return 0
-            out = await touch_confirm_legend_entry(
-                s, args.entry_id, args.level, args.reviewer, settings.legend_confirmers
-            )
+            out = await confirm(s, args, settings)
         if out == "not_allowed":
             print("not_allowed: reviewer is not in legend_confirmers; nothing was written")
         else:
