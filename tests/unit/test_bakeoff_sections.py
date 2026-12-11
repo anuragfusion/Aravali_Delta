@@ -335,3 +335,14 @@ def test_an_incomplete_repeat_is_not_shown_and_is_said() -> None:
     text = "\n".join(format_sections_report(rows))
     assert "repeats complete: 1 of 2" in text and "the other 1 lack a page" in text
     assert "per repeat  2/4" in text and "9/" not in text.split("per repeat")[1].split("\n")[0]
+
+
+async def test_each_line_keeps_the_class_names_with_whether_the_page_prints_them(
+    tmp_path: Path,
+) -> None:
+    out = tmp_path / "calls.jsonl"
+    await loop(REFS[:1], ["alias-1"], ctx(), out)
+    (line,) = lines(out)
+    names = line["names"]
+    assert sum(c["verified"] for c in names["classes"]) == line["score"]["classes_verified"]
+    assert len(names["classes"]) == line["score"]["classes_named"]
