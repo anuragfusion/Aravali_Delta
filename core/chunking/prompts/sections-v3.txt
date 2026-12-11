@@ -58,6 +58,7 @@ A label, status, line of business, or condition broken across lines by the PDF m
 - `class_label` must exactly match a genuine business class in the same section's `classes` list; never invent a class label.
 - Preserve exact condition wording without adding column headers unless printed in the condition.
 - If one condition clearly applies to multiple classes, emit one entry per class.
+- When a class label as printed contains a qualifier in brackets or after a dash — a state list, a size limit, an exception — keep the label exactly as printed AND also emit the qualifier as a row_condition for that class, copied verbatim from the same line. The same words appearing in both is correct: the label is what the page prints, the row condition is the restriction it carries.
 - If class and condition are clearly separable, keep the class in `classes` and the condition in `row_conditions`; if unclear, put the text in `uncertain`.
 
 7. DISPOSITIONS — NEVER CLASSIFY
