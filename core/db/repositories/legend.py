@@ -23,7 +23,7 @@ _INSERT = text(
 _FETCH = text(
     """
     SELECT entry_id, document_id, page, kind, mark, mark_is_hint, wording, evidence,
-           level, confirmed_by, confirmed_at
+           level, confirmed_by, confirmed_at, code
     FROM document_legend_entries WHERE document_id = :doc ORDER BY page, kind, mark, wording
     """
 )
@@ -68,4 +68,22 @@ async def touch_confirm_legend_entry(
         return "not_allowed"
     sql = text("SELECT confirm_legend_entry(:e, :l, :r)")
     out = str(await session.scalar(sql, {"e": entry_id, "l": level, "r": reviewer}))
+    return "not_allowed" if out == "no_reviewer" else out
+
+
+async def fetch_legend_entry_kind(session: AsyncSession, entry_id: UUID) -> str | None:
+    sql = text("SELECT kind FROM document_legend_entries WHERE entry_id = :e")
+    kind = await session.scalar(sql, {"e": entry_id})
+    return None if kind is None else str(kind)
+
+
+async def touch_confirm_lob_entry(
+    session: AsyncSession, entry_id: UUID, code: str, reviewer: str, allowed: Sequence[str]
+) -> str:
+    """Same returns as the level function, plus 'wrong_kind'. The code is validated only by the
+    database (FK to lines_of_business): an unknown code raises."""
+    if not reviewer.strip() or reviewer not in allowed:
+        return "not_allowed"
+    sql = text("SELECT confirm_lob_entry(:e, :c, :r)")
+    out = str(await session.scalar(sql, {"e": entry_id, "c": code, "r": reviewer}))
     return "not_allowed" if out == "no_reviewer" else out

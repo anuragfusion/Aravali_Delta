@@ -76,3 +76,94 @@ async def test_the_cli_lists_an_unconfirmed_entry_as_unconfirmed(
     assert await run(parse(["list", str(doc)]), settings) == 0
     out = capsys.readouterr().out
     assert str(e) in out and "unconfirmed" in out and "status-1" in out
+
+
+# --- kind 'lob' (ADR 0050 addendum): the value is a code, validated only by the database ---
+LOB_CAND = LegendCandidate(1, "lob", None, False, "printed-line-1", "Section: printed-line-1")
+
+
+@pytest_asyncio.fixture
+async def lob_entry(engines: Any) -> tuple[UUID, UUID]:
+    async with plain_session(engines[DbRole.SERVICE]) as s:
+        doc = await make_document(s, GLOBAL, await make_source(s, GLOBAL))
+        await legend.insert_legend_entries(s, doc, [LOB_CAND])
+        return doc, (await legend.fetch_legend_entries(s, doc))[0].entry_id
+
+
+async def a_real_code(engines: Any) -> str:
+    from sqlalchemy import text
+
+    async with plain_session(engines[DbRole.SERVICE]) as s:
+        return str(
+            await s.scalar(text("SELECT lob_code FROM lines_of_business ORDER BY 1 LIMIT 1"))
+        )
+
+
+async def test_the_cli_confirms_a_lob_with_a_code_and_a_level_for_a_legend_entry(
+    settings: Settings, engines: Any, entry: tuple[UUID, UUID], lob_entry: tuple[UUID, UUID],
+    capsys: Any,
+) -> None:  # fmt: skip
+    code = await a_real_code(engines)
+    ldoc, le = lob_entry
+    assert await run(parse(["confirm", str(le), code, "--reviewer", "anurag"]), settings) == 0
+    row = await stored(engines, ldoc)
+    assert (row.code, row.level, row.confirmed_by) == (code, None, "anurag")
+    doc, e = entry
+    assert await run(parse(confirm_argv(e)), settings) == 0
+    row = await stored(engines, doc)
+    assert (row.level, row.code) == ("target", None)
+    assert await run(parse(["list", str(ldoc)]), settings) == 0
+    out = capsys.readouterr().out
+    assert "lob" in out and code in out
+
+
+async def test_the_cli_refuses_an_unknown_code_with_one_line_and_nonzero_exit(
+    settings: Settings, engines: Any, lob_entry: tuple[UUID, UUID], capsys: Any
+) -> None:
+    doc, e = lob_entry
+    capsys.readouterr()
+    argv = ["confirm", str(e), "ZZZ_NOT_A_LINE", "--reviewer", "anurag"]
+    assert await run(parse(argv), settings) != 0
+    out = capsys.readouterr().out.strip().splitlines()
+    assert len(out) == 1 and "lines_of_business" in out[0] and "SELECT" not in out[0]
+    assert (await stored(engines, doc)).code is None
+
+
+async def test_the_allowlist_applies_to_a_lob_confirmation(
+    settings: Settings, engines: Any, lob_entry: tuple[UUID, UUID], capsys: Any
+) -> None:
+    doc, e = lob_entry
+    code = await a_real_code(engines)
+    assert await run(parse(["confirm", str(e), code, "--reviewer", "someone-else"]), settings) != 0
+    assert "legend_confirmers" in capsys.readouterr().out
+    assert (await stored(engines, doc)).code is None
+
+
+async def test_the_cli_says_no_such_entry_for_an_unknown_entry(
+    settings: Settings, capsys: Any
+) -> None:
+    capsys.readouterr()
+    argv = ["confirm", str(UUID(int=12345)), "not-a-level", "--reviewer", "anurag"]
+    assert await run(parse(argv), settings) == 1
+    assert capsys.readouterr().out.strip() == "refused: no such entry"
+
+
+async def test_the_cli_names_the_code_problem_only_for_the_code_fk(
+    settings: Settings, engines: Any, lob_entry: tuple[UUID, UUID], capsys: Any
+) -> None:
+    from unittest.mock import patch
+
+    from sqlalchemy.exc import IntegrityError
+
+    doc, e = lob_entry
+    capsys.readouterr()
+    argv = ["confirm", str(e), "ZZZ_NOT_A_LINE", "--reviewer", "anurag"]
+    assert await run(parse(argv), settings) == 1  # the real FK violation
+    assert "is not a code in lines_of_business" in capsys.readouterr().out
+    # any other integrity error must not be blamed on the code
+    boom = IntegrityError("stmt", {}, Exception("some other check"))
+    with patch("ops.confirm_legend.touch_confirm_lob_entry", side_effect=boom):
+        assert await run(parse(argv), settings) == 1
+    out = capsys.readouterr().out.strip()
+    assert out == "refused: the database refused this value"
+    assert (await stored(engines, doc)).code is None

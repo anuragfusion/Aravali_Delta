@@ -18,3 +18,4 @@ class StoredLegendEntry:
     level: str | None
     confirmed_by: str | None
     confirmed_at: datetime | None
+    code: str | None = None  # the confirmed line-of-business code of a kind 'lob' entry

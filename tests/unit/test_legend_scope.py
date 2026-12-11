@@ -99,3 +99,12 @@ def test_a_key_that_conflicts_stays_unknown() -> None:
         key_of=lambda e: sig,
     )
     assert level_for_key(scope, sig) == (None, "legend_conflict")
+
+
+def test_a_lob_entry_is_never_a_legend_wording_and_never_conflicts() -> None:
+    lob = entry(None, "printed-line-1", kind="lob")
+    other = entry(None, "printed-line-2", kind="lob")
+    scope = scope_legend([lob, other, entry("*", "status-1", level="level-1")])
+    assert scope.unmatched == () and list(scope.marks) == ["*"]
+    assert level_for_mark(scope, "*") == ("level-1", None)
+    assert scope_legend([lob, other]).marks == {} and scope_legend([lob]).unmatched == ()

@@ -134,7 +134,7 @@ Never update a document row in place. Insert the new revision and set
 `document_legend_entries` — what a page's legend or heading says, one row per
 statement (ADR 0050). GLOBAL only (`CHECK tenant_id = 'GLOBAL'`); composite FK
 `(document_id, tenant_id)` to `documents`. `entry_id UUID` PK, `page INT >= 1`,
-`kind` (`legend` | `heading`), `mark NULL` (a heading has none), `mark_is_hint`,
+`kind` (`legend` | `heading` | `lob`), `mark NULL` (a heading has none), `mark_is_hint`,
 `wording` (non-blank, at most 1000 characters), `mark` at most 200, `evidence` (non-blank), `created_at`. `level`, `confirmed_by` and
 `confirmed_at` are NULL together or set together: NULL `level` means unknown, and a
 level exists only once a named human confirmed it, once. Unique on
@@ -142,6 +142,12 @@ level exists only once a named human confirmed it, once. Unique on
 GLOBAL rows and never write them; the ingest roles insert the non-level columns only;
 no runtime role has UPDATE or DELETE (the owner, used for migrations, has policies to INSERT, SELECT and UPDATE only unconfirmed rows); `confirm_legend_entry()` (SECURITY DEFINER, service
 role) is the one writer of `level`.
+A `lob` entry is the line of business a section prints (text copied from the page). It never has a
+`level` or a `mark`; its confirmed line goes in the separate `code TEXT NULL REFERENCES
+lines_of_business (lob_code)` (the only list of codes; an unknown code is refused by the database).
+`code` exists only on a `lob`; `level` and `code` are never both set; `confirmed_by` and `confirmed_at`
+are NULL exactly when both are NULL. `confirm_lob_entry()` (SECURITY DEFINER, service role) is the one
+writer of `code`, once; both confirm functions return `wrong_kind` for the other kind (migration 0041).
 
 `chunk_ledger` — one row per chunk version. The source of truth.
 | Column | Note |

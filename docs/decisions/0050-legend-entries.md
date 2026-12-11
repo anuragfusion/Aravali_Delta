@@ -65,3 +65,32 @@ confirmed level, else unknown). Different wordings for one mark are a `legend_co
 confirmed levels for one wording a `level_conflict`: the level is unknown and every wording is kept with
 its page; none is picked. A mark in no entry is absent, and the consumer reads that as unknown with reason
 `no_legend`. Unknown is never false.
+
+## Addendum: kind `lob` and a separate `code` (migration 0041)
+
+A third kind of entry, `lob`, holds the line of business a section PRINTS: text copied from the page by
+the reader and verified in code, like a legend or heading. It is data, not a decision.
+
+- One table, three kinds. `level` stays for levels; the confirmed line of business goes in a SEPARATE
+  column `code`, never in `level`. A `lob` never has a level or a mark; a legend or heading never has a
+  code; `level` and `code` are never both set. CHECKs enforce all of it whatever the grants say.
+- `code` is a foreign key to `lines_of_business (lob_code)`. That table is the only list of codes: there
+  is no list in Python or in a CHECK. An unknown code is refused by the database; the owner adds the
+  line to the reference data first.
+- Confirmed once by a named human through `confirm_lob_entry(entry_id, code, reviewer)` (SECURITY
+  DEFINER, service role, allowlist `legend_confirmers` checked in Python first), like a level. Never by
+  a model, never by code. No pre-fill: an unconfirmed `lob` has `code` NULL, which is unknown.
+- `confirm_legend_entry` returns `wrong_kind` for a lob, and `confirm_lob_entry` for a legend or heading.
+- The ingest roles still insert the non-level columns only; `code` is not in their column grant.
+- Downgrade refuses while any `lob` row exists; it does not delete evidence.
+- Accepted exception: `aravali_owner` is the table owner (the migration role, not a runtime
+  credential). It can UPDATE `code`/`level`/`confirmed_*` of an UNCONFIRMED row directly, without the
+  function or the allowlist; its UPDATE policy only blocks edits of CONFIRMED rows. The invariant "no
+  runtime role writes `code` or `level` except through the definer functions" is about runtime roles.
+  `test_the_owner_role_can_still_edit_an_unconfirmed_row_but_never_a_confirmed_one` documents this.
+- A confirmed lob pins its `lines_of_business` row through the FK, so retiring or renaming a
+  `lob_code` needs a new code plus a supersede.
+- `document_legend_entries_level_or_code` is implied by `code_only_on_lob` + `lob_has_no_level` and is kept as
+  belt-and-braces; it cannot fire alone, so it has no test of its own.
+- Both definer functions set `search_path = pg_catalog, public, pg_temp` (0040 used
+  `public, pg_temp`; 0041 puts pg_catalog first so nothing in `public` can shadow a built-in).
