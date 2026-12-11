@@ -245,3 +245,13 @@ async def test_show_rows_prints_rows_with_an_unmapped_line_and_stores_no_row(
     out = capsys.readouterr().out
     assert "lob=unmapped" in out and "class=Row 1" in out
     assert await counts(engines) == before  # DELTA 0: nothing is stored
+
+
+async def test_lobs_given_by_the_owner_are_used_for_the_rows_and_stored_nowhere(
+    engines: Any, settings: Settings, doc: UUID, capsys: pytest.CaptureFixture[str]
+) -> None:
+    before = await counts(engines)
+    await go(doc, settings, Fake(), "--show-rows", "--no-store", "--lobs", "Line A, Line B")
+    out = capsys.readouterr().out
+    assert "lob=Line A" in out and "lob=Line B" in out and "lob=unmapped" not in out
+    assert await counts(engines) == before
