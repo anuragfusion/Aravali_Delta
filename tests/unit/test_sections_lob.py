@@ -136,7 +136,7 @@ def test_a_blank_line_is_null_and_lob_is_not_a_key() -> None:
 def test_v3_prompt_is_the_owners_file_verbatim() -> None:
     assert hashlib.sha256(V3_FILE.read_bytes()).hexdigest() == V3_SHA256
     assert SYSTEM_V3 == V3_FILE.read_text(encoding="utf-8")
-    assert PROMPTS == {"sections-v2": SYSTEM, "sections-v3": SYSTEM_V3}
+    assert PROMPTS["sections-v2"] == SYSTEM and PROMPTS["sections-v3"] == SYSTEM_V3
 
 
 def test_v3_prompt_says_null_is_correct_when_it_would_have_to_infer() -> None:
@@ -161,3 +161,25 @@ def test_v3_prompt_keeps_a_qualified_label_and_also_emits_the_qualifier_as_a_row
         in SYSTEM_V3
     )
     assert "The same words appearing in both is correct" in SYSTEM_V3
+
+
+V4_SHA256 = "1b9bf5587d0d606269dac50cb5aa4d555335e825cedec6628f61e50199212877"
+
+
+def test_v4_is_v3_plus_the_qualifier_example_and_changes_nothing_else() -> None:
+    from core.chunking.sections_schema import PROMPT_VERSION_V4, SYSTEM_V4
+
+    v4_file = V3_FILE.with_name("sections-v4.txt")
+    assert hashlib.sha256(v4_file.read_bytes()).hexdigest() == V4_SHA256
+    assert PROMPT_VERSION_V4 == "sections-v4" and PROMPTS["sections-v4"] == SYSTEM_V4
+    v4_lines = SYSTEM_V4.splitlines()
+    for line in SYSTEM_V3.splitlines():  # every v3 line is still in v4
+        assert line in v4_lines
+    assert "no row_condition for it" in SYSTEM_V4 and "Class A (qualifier text)" in SYSTEM_V4
+    assert "TARGET" not in SYSTEM_V4 and "Farmowners" not in SYSTEM_V4.replace("Farmowners, ", "")
+
+
+def test_the_default_prompt_is_still_v2_after_v4() -> None:
+    from core.chunking.sections_schema import PROMPT_VERSION
+
+    assert PROMPT_VERSION == "sections-v2"

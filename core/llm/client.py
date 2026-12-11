@@ -50,6 +50,7 @@ class Prompt:
     data: str
     images: tuple[bytes, ...] = ()
     long_output: bool = False  # a page of cells: never the provider's default output limit
+    no_fallback: bool = False  # a read stamped with one reader_version: no other model may answer
 
 
 @dataclass(frozen=True)
@@ -152,7 +153,7 @@ class LlmGateway:
     ) -> T:
         """A page read: like `llm_extract`, but with the long-output cap even when no image is sent
         (the reader bake-off's text variant), because a page of cells outruns a provider's default."""
-        prompt = Prompt(system, data_text, tuple(images), long_output=True)
+        prompt = Prompt(system, data_text, tuple(images), long_output=True, no_fallback=True)
         return await self._chat(Task.EXTRACT, prompt, schema, scope)
 
     async def llm_classify(
@@ -181,6 +182,8 @@ class LlmGateway:
             images or prompt.long_output
         ):  # a page of table cells is long: do not let a provider default cut it off
             body["max_tokens"] = self._s.vision_max_tokens
+        if prompt.no_fallback:  # VERIFY: honoured by the LiteLLM version in use (docs/verify.md)
+            body["disable_fallbacks"] = True
         data, resp = await self._post(task, "/v1/chat/completions", body, scope)
         await self._record(task, data, resp, scope)
         if (data.get("choices") or [{}])[0].get("finish_reason") == "length":
