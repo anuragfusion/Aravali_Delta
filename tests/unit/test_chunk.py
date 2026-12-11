@@ -113,6 +113,27 @@ def test_the_repeated_chunk_is_stable_across_runs() -> None:
     assert [c.chunk_hash for c in repeating(4)] == [c.chunk_hash for c in repeating(4)]
 
 
+def test_text_repeated_in_the_body_of_every_page_stays_on_each_page() -> None:
+    """Real: QBE repeats the second half of its opening sentence on every page; as page furniture it
+    was cut out of each page's sentence (parser plan F5). Only the page margins hold furniture."""
+    from core.chunking.document import boilerplate
+    from core.models.blocks import Page
+    from tests.unit.pdf_builders import word
+
+    pages = []
+    for n, which in enumerate(("first", "second", "third"), start=1):
+        words = [
+            word(f"Opening words of the {which} page", 40.0, 100.0, 300.0),
+            word("the same closing words on every page", 40.0, 114.0, 300.0),
+            word(f"The last line of the {which} page", 40.0, 128.0, 300.0),
+        ]
+        pages.append(Page(n, 612.0, 792.0, tuple(words), (), ()))
+    d = doc(*pages)
+    cs = chunk_document(d, analyse(d), CFG, boilerplate(d))
+    assert [c.page_start for c in cs if "the same closing words" in c.text] == [1, 2, 3]
+    assert not any(c.display_path == "Repeated page text" for c in cs)
+
+
 # ---- a chunk is cited to the page its own text is on ---------------------------------------------
 
 

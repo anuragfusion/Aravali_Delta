@@ -8,18 +8,20 @@ repeated key gets an occurrence counter in `slot_key` only.
 
 import re
 from collections import Counter
+from collections.abc import Mapping
 from dataclasses import dataclass, replace
 
-from core.chunking.document import Analysis
+from core.chunking.document import Analysis, numbered_boilerplate
 from core.chunking.split import split_prose
 from core.chunking.tokens import count_tokens
 from core.hashing.hashes import chunk_hash
 from core.hashing.normalise import normalise
 from core.models.appetite import Cell
-from core.models.blocks import BBox, ParsedDocument
+from core.models.blocks import BBox, ParsedDocument, Word
 from core.models.ingest import IncomingChunk
 from core.models.tables import ClassList, Matrix, Statement
-from core.parsing.prose import prose_sections, text_lines
+from core.parsing.furniture import page_furniture
+from core.parsing.prose import prose_sections, prose_words, text_lines
 
 _SLUG = re.compile(r"[^a-z0-9]+")
 _CONTINUED = re.compile(r"\s*\((continued|cont\.?)\)\s*$", re.I)
@@ -107,15 +109,32 @@ def table_chunks(
 
 
 def prose_chunks(
-    doc: ParsedDocument, a: Analysis, cfg: ChunkConfig, skip: frozenset[str], seen: Counter[str]
+    doc: ParsedDocument,
+    a: Analysis,
+    cfg: ChunkConfig,
+    furniture: Mapping[int, frozenset[Word]],
+    seen: Counter[str],
 ) -> list[IncomingChunk]:
     """Text outside every table, as paragraphs under the heading above them. The layout (lines,
     headings, paragraphs) is core/parsing/prose.py; this turns each section into chunks."""
     boxes = {page.number: _boxes(a, page.number) for page in doc.pages}
     out: list[IncomingChunk] = []
-    for s in prose_sections(doc.pages, boxes, skip):
+    for s in prose_sections(doc.pages, boxes, furniture):
         out += _flush(s.heading, list(s.paras), cfg, seen, s.page)
-    return out + _repeated(doc, a, cfg, skip, seen)
+    return out + _repeated(doc, cfg, furniture, seen)
+
+
+def furniture(doc: ParsedDocument, a: Analysis, repeated: frozenset[str]) -> dict[int, frozenset[Word]]:  # fmt: skip
+    """Page number -> the runs left out of that page's prose as page furniture: repeated text in its
+    margins, or beside a repeated mark (core/parsing/furniture.py). The reading report counts with
+    the same sets the chunker used."""
+    if not repeated:
+        return {}
+    numbered = numbered_boilerplate(doc)
+    return {
+        p.number: page_furniture(prose_words(p, _boxes(a, p.number)), repeated, numbered)
+        for p in doc.pages
+    }
 
 
 def _boxes(a: Analysis, page_no: int) -> list[BBox]:
@@ -128,25 +147,20 @@ def _boxes(a: Analysis, page_no: int) -> list[BBox]:
     )
 
 
-# VERIFY: every line repeated on 40%+ of pages is kept once as one chunk, however much is furniture (docs/verify.md)
+# VERIFY: every furniture line (repeated on 40%+ of pages, in a margin or beside a mark) is kept once as one chunk (docs/verify.md)
 def _repeated(
-    doc: ParsedDocument, a: Analysis, cfg: ChunkConfig, skip: frozenset[str], seen: Counter[str]
+    doc: ParsedDocument,
+    cfg: ChunkConfig,
+    furniture: Mapping[int, frozenset[Word]],
+    seen: Counter[str],
 ) -> list[IncomingChunk]:
-    """Text that repeats on enough pages to count as page furniture is left out of every page's
-    prose, but it is not worthless: biBERK repeats "BOP Available: <29 states>" in its header and
-    AmTrust repeats "This is a small sample of total classes". Each distinct line is kept ONCE, cited
-    to the first page it appeared on."""
+    """Page furniture is left out of every page's prose, but it is not worthless: biBERK repeats
+    "BOP Available: <29 states>" in its header and AmTrust repeats "This is a small sample of total
+    classes". Each distinct line is kept ONCE, cited to the first page it appeared on."""
     lines: dict[str, int] = {}
     for page in doc.pages:
-        boxes = _boxes(a, page.number)
-        furniture = [
-            w
-            for w in page.words
-            if w.rotation == 0.0
-            and w.text.strip() in skip
-            and not any(b.x0 <= w.box.cx <= b.x1 and b.y0 <= w.box.cy <= b.y1 for b in boxes)
-        ]
-        for ln in text_lines(furniture):
+        out = furniture.get(page.number, frozenset())
+        for ln in text_lines([w for w in page.words if w in out]):  # page order: ties stay stable
             lines.setdefault(ln.text, page.number)
     if not lines:
         return []
@@ -203,4 +217,4 @@ def chunk_document(
         chunks += table_chunks(m, stmts, cfg, seen)
     if a.class_list is not None:
         chunks += class_list_chunks(a.class_list, cfg, seen)
-    return chunks + prose_chunks(doc, a, cfg, boilerplate, seen)
+    return chunks + prose_chunks(doc, a, cfg, furniture(doc, a, boilerplate), seen)

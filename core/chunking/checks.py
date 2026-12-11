@@ -6,7 +6,7 @@ a mis-parse is silent: a wrong "writes this class" looks exactly like a right on
 
 import re
 from collections import Counter
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
 from core.chunking.legend import entry_for
@@ -196,7 +196,7 @@ class _PageView:
     held: frozenset[Word]  # inside a quarantined table, or its legend
     tokens: frozenset[str]  # whole tokens of the live chunks cited to the page
     joined: str  # the same chunks with everything but letters and digits removed
-    skip: frozenset[str]  # page furniture
+    furniture: frozenset[Word]  # the runs the chunker left out of this page as furniture
 
 
 def _squash(text: str) -> str:
@@ -204,7 +204,10 @@ def _squash(text: str) -> str:
 
 
 def _view(
-    page: Page, matrices: Sequence[Matrix], chunks: Sequence[IncomingChunk], skip: frozenset[str]
+    page: Page,
+    matrices: Sequence[Matrix],
+    chunks: Sequence[IncomingChunk],
+    furniture: frozenset[Word],
 ) -> _PageView:
     read: set[Word] = set()
     held: set[Word] = set()
@@ -216,7 +219,8 @@ def _view(
     texts = [f"{c.display_path} {c.text}" for c in live if c.page_start == page.number]
     texts += [c.display_path for c in live if c.page_start == page.number + 1]
     tokens = frozenset(t for x in texts for t in _ALNUM.findall(x.lower()))
-    return _PageView(frozenset(read), frozenset(held), tokens, "|".join(map(_squash, texts)), skip)
+    joined = "|".join(map(_squash, texts))
+    return _PageView(frozenset(read), frozenset(held), tokens, joined, furniture)
 
 
 def _outcome(w: Word, key: str, v: _PageView) -> str:
@@ -226,7 +230,7 @@ def _outcome(w: Word, key: str, v: _PageView) -> str:
         return "quarantined"
     if key in v.tokens or (len(key) >= _PART_MIN and key in v.joined):
         return "in_chunk"
-    if w.text.strip() in v.skip:
+    if w in v.furniture:
         return "furniture"
     return "rotated" if w.rotation != 0.0 else "unaccounted"
 
@@ -235,13 +239,14 @@ def account_words(
     pages: Sequence[Page],
     matrices: Sequence[Matrix],
     chunks: Sequence[IncomingChunk],
-    skip: frozenset[str],
+    furniture: Mapping[int, frozenset[Word]],
 ) -> tuple[PageAccount, ...]:
     """Where every run of text went, page by page: the chunker's loss as a number. Read-only and
-    pure; it takes pages and matrices rather than the analysis, which imports this module."""
+    pure; it takes pages and matrices rather than the analysis, which imports this module.
+    `furniture` is the chunker's own (`core.chunking.chunk.furniture`)."""
     out = []
     for page in pages:
-        v = _view(page, matrices, chunks, skip)
+        v = _view(page, matrices, chunks, furniture.get(page.number, frozenset()))
         n: Counter[str] = Counter()
         lost: list[str] = []
         for w in page.words:

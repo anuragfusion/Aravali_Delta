@@ -21,7 +21,9 @@ from core.models.ingest import Versions
 # c10: a heading-size label ending in a colon, its value on the baseline, is text (ADR 0050, F3c)
 # c11: two columns of paragraphs read left column first (ADR 0050, F4); layout parameters pinned
 #      in core/parsing/params.py (ADR 0051)
-CHUNKER_VERSION = "c11"
+# c12: repeated text is page furniture only in a page's margins or beside a repeated mark; elsewhere it
+#      stays on its page (ADR 0050, F5)
+CHUNKER_VERSION = "c12"
 
 
 def versions_for(doc: ParsedDocument) -> Versions:

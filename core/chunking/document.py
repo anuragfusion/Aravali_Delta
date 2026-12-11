@@ -1,7 +1,7 @@
 """A whole parsed document -> matrices, statements and a report. Pure: no IO, no model."""
 
 from collections import Counter
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, replace
 
 from core.chunking.checks import check_matrix, page_findings, summarise
@@ -13,6 +13,7 @@ from core.chunking.render import PageImage, verify_render
 from core.chunking.statements import linearise
 from core.models.blocks import Page, ParsedDocument
 from core.models.tables import ClassList, Finding, Legend, Mark, Matrix, ParseReport, Statement
+from core.parsing.furniture import number_shape
 
 
 @dataclass(frozen=True)
@@ -31,15 +32,27 @@ class Analysis:
     class_list: ClassList | None = None  # a list with no marks (ADR 0041)
 
 
-BOILERPLATE_SHARE = 0.4  # text on at least this share of pages (and 3+) is page furniture
+# Text on at least this share of pages (and 3+) repeats. Which of it is page furniture depends on
+# where it sits on each page (core/parsing/furniture.py, parser plan F5).
+BOILERPLATE_SHARE = 0.4
+
+
+def _recurring(doc: ParsedDocument, shape: Callable[[str], str]) -> frozenset[str]:
+    seen: Counter[str] = Counter()
+    for page in doc.pages:
+        seen.update({shape(w.text) for w in page.words})
+    floor = max(3, int(BOILERPLATE_SHARE * len(doc.pages)))
+    return frozenset(t for t, n in seen.items() if n >= floor)
 
 
 def boilerplate(doc: ParsedDocument) -> frozenset[str]:
-    seen: Counter[str] = Counter()
-    for page in doc.pages:
-        seen.update({w.text.strip() for w in page.words})
-    floor = max(3, int(BOILERPLATE_SHARE * len(doc.pages)))
-    return frozenset(t for t, n in seen.items() if n >= floor)
+    return _recurring(doc, str.strip)
+
+
+def numbered_boilerplate(doc: ParsedDocument) -> frozenset[str]:
+    """The same with numbers masked ('Page 7 of 25' -> 'Page # of #'): a footer whose page number
+    changes on every page still repeats."""
+    return _recurring(doc, number_shape)
 
 
 CARRY_TOL = 3.0  # points: a continuation page's columns sit where the previous page's did
