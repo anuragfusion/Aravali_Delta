@@ -73,9 +73,9 @@ to 12); bold, font family and colour are usable as they are.
    carries a repeated mark (a lone character, or a run with no letter or digit) the repeated runs stay
    out. Such a line is a grid row whose marks prose cannot read, because their meaning is a colour or
    a column (Penn National colours its bullets green and orange, AmTrust its squares green, yellow
-   and red); left alone, "NA" would read as the whole row's answer. Reading those grids is the
-   text-table reader's (F2, decision D1). The table coverage check still uses the repeated text as
-   before.
+   and red); left alone, "NA" would read as the whole row's answer. Reading those grids as tables is
+   for the table readers, not prose; which track takes them is open (parser plan D9). The table
+   coverage check still uses the repeated text as before.
 
 7. **Slanted type reported as a rotation is read as a level line** (parser plan F6, chunker c13,
    2026-12-11). LiteParse reports the slant of italic type as a rotation: Berkshire's four pollution
