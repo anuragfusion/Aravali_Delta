@@ -58,6 +58,9 @@ def parse(argv: list[str]) -> argparse.Namespace:
         "--no-store", action="store_true",
         help="still calls the model and costs money; only skips storing the legend entries",
     )  # fmt: skip
+    p.add_argument(
+        "--lobs", help="line(s) YOU name for this run, comma-separated (default unmapped)"
+    )
     p.add_argument("--show-rows", action="store_true", help="print every row and legend candidate")
     return p.parse_args(argv)
 
@@ -75,6 +78,11 @@ def make_sink(engine: AsyncEngine, seen: list[SpendRecord] | None = None) -> Sin
             seen.append(rec)
 
     return sink
+
+
+def _lines(given: str | None) -> tuple[str, ...]:
+    names = tuple(x.strip() for x in (given or "").split(",") if x.strip())
+    return names or (UNMAPPED_LINE,)
 
 
 async def run(
@@ -108,7 +116,7 @@ async def run(
         pngs = render_pages(data, [p.number for p in doc.pages])
         alias = args.alias or settings.task_models[Task.EXTRACT].alias
         cfg = ReadConfig(
-            CallScope(GLOBAL, str(uuid7())), alias, Context(carrier, (UNMAPPED_LINE,)),
+            CallScope(GLOBAL, str(uuid7())), alias, Context(carrier, _lines(args.lobs)),
             row_tol=settings.status_row_tol_points, concurrency=settings.reader_concurrency,
         )  # fmt: skip
         out = await read_document(gateway, doc, pngs, chunks, cfg)
