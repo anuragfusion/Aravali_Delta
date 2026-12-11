@@ -48,7 +48,7 @@ def test_a_class_on_the_chunk_under_a_mapped_heading_is_a_review_row_with_the_ta
     None
 ):
     out = rows_from_reading(
-        reading(sec("Heading One", ["Class A", "Class B"])), chunk(), TABLE, CTX
+        reading(sec("Heading One", ["Class A", "Class B"])), chunk(), TABLE, CTX, None
     )
     assert [(r.draft.class_label, r.draft.appetite, r.draft.lob_code) for r in out.rows] == [
         ("Class A", "target", "GL"),
@@ -61,7 +61,7 @@ def test_a_class_on_the_chunk_under_a_mapped_heading_is_a_review_row_with_the_ta
 
 def test_a_span_not_in_the_chunk_makes_no_row_and_goes_to_review() -> None:
     out = rows_from_reading(
-        reading(sec("Heading One", ["Class A", "Class Z"])), chunk(), TABLE, CTX
+        reading(sec("Heading One", ["Class A", "Class Z"])), chunk(), TABLE, CTX, None
     )
     assert [r.draft.class_label for r in out.rows] == ["Class A"]
     assert [(u.kind, u.text) for u in out.unverified] == [("class", "Class Z")]
@@ -70,7 +70,9 @@ def test_a_span_not_in_the_chunk_makes_no_row_and_goes_to_review() -> None:
 
 def test_a_condition_not_in_the_chunk_is_dropped_and_counted() -> None:
     cond = ["Must have five years in business", "Subject to underwriting review"]
-    out = rows_from_reading(reading(sec("Heading One", ["Class A"], cond)), chunk(), TABLE, CTX)
+    out = rows_from_reading(
+        reading(sec("Heading One", ["Class A"], cond)), chunk(), TABLE, CTX, None
+    )
     assert [c.text for c in out.conditions] == ["Must have five years in business"]
     assert [(u.kind, u.text) for u in out.unverified] == [
         ("condition", "Subject to underwriting review")
@@ -82,12 +84,14 @@ def test_a_condition_not_in_the_chunk_is_dropped_and_counted() -> None:
 def test_a_model_cannot_set_tenant_authority_or_state(key: str) -> None:
     with pytest.raises(ValidationError):  # the reply never becomes a reading, so never a row
         SectionsReading.model_validate({"sections": [sec("Heading One", ["Class A"]) | {key: "x"}]})
-    row = rows_from_reading(reading(sec("Heading One", ["Class A"])), chunk(), TABLE, CTX).rows[0]
+    row = rows_from_reading(
+        reading(sec("Heading One", ["Class A"])), chunk(), TABLE, CTX, None
+    ).rows[0]
     assert not any(hasattr(row.draft, f) for f in ("tenant_id", "authority_type", "scope", "state"))
 
 
 def test_an_unmapped_heading_gives_an_unknown_row_with_its_reason() -> None:
-    out = rows_from_reading(reading(sec("Heading Two", ["Class C"])), chunk(), TABLE, CTX)
+    out = rows_from_reading(reading(sec("Heading Two", ["Class C"])), chunk(), TABLE, CTX, None)
     (r,) = out.rows
     assert (r.draft.appetite, r.review_reason, r.draft.raw_label) == (
         "unknown",
@@ -97,7 +101,7 @@ def test_an_unmapped_heading_gives_an_unknown_row_with_its_reason() -> None:
 
 
 def test_a_null_heading_still_makes_a_row_with_level_unknown_and_its_own_reason() -> None:
-    out = rows_from_reading(reading(sec(None, ["Class A"])), chunk(), TABLE, CTX)
+    out = rows_from_reading(reading(sec(None, ["Class A"])), chunk(), TABLE, CTX, None)
     (r,) = out.rows  # no heading is "level not known", never "not a class"
     assert (r.draft.class_label, r.draft.appetite, r.review_reason) == (
         "Class A",
@@ -108,22 +112,24 @@ def test_a_null_heading_still_makes_a_row_with_level_unknown_and_its_own_reason(
 
 
 def test_a_heading_the_chunk_does_not_print_is_not_a_level_word() -> None:
-    out = rows_from_reading(reading(sec("Heading One Invented", ["Class A"])), chunk(), TABLE, CTX)
+    out = rows_from_reading(
+        reading(sec("Heading One Invented", ["Class A"])), chunk(), TABLE, CTX, None
+    )
     (r,) = out.rows
     assert (r.draft.appetite, r.review_reason) == ("unknown", HEADING_NOT_IN_CHUNK)
     assert [(u.kind, u.text) for u in out.unverified] == [("heading", "Heading One Invented")]
 
 
 def test_an_empty_page_makes_no_rows() -> None:
-    out = rows_from_reading(reading(), chunk(), TABLE, CTX)
+    out = rows_from_reading(reading(), chunk(), TABLE, CTX, None)
     assert out.rows == () and out.unverified == () and out.conditions == ()
-    assert rows_from_reading(reading(sec("Heading One", [])), chunk(), TABLE, CTX).rows == ()
+    assert rows_from_reading(reading(sec("Heading One", [])), chunk(), TABLE, CTX, None).rows == ()
 
 
 def test_uncertain_is_stored_never_dropped() -> None:
     u = [{"text": "Class Q", "why": "cut off"}, {"text": "Class R", "why": ""}]
     out = rows_from_reading(
-        reading(sec("Heading One", ["Class A"]), uncertain=u), chunk(), TABLE, CTX
+        reading(sec("Heading One", ["Class A"]), uncertain=u), chunk(), TABLE, CTX, None
     )
     assert [(x.text, x.why) for x in out.uncertain] == [("Class Q", "cut off"), ("Class R", "")]
     assert out.counts()["uncertain"] == 2
@@ -139,19 +145,21 @@ def test_uncertain_is_stored_never_dropped() -> None:
     ],
 )
 def test_a_wrapped_name_verifies_after_normalization(page_text: str) -> None:
-    out = rows_from_reading(reading(sec(None, ["Class A"])), chunk(page_text), TABLE, CTX)
+    out = rows_from_reading(reading(sec(None, ["Class A"])), chunk(page_text), TABLE, CTX, None)
     assert [r.draft.class_label for r in out.rows] == ["Class A"] and out.unverified == ()
 
 
 def test_a_name_with_a_real_hyphen_verifies_either_way_it_wraps() -> None:
     for page_text in ("Pre-\nfabricated Metal", "Prefabricated Metal", "Pre-fabricated Metal"):
         for label in ("Pre-fabricated Metal", "Prefabricated Metal"):
-            out = rows_from_reading(reading(sec(None, [label])), chunk(page_text), TABLE, CTX)
+            out = rows_from_reading(reading(sec(None, [label])), chunk(page_text), TABLE, CTX, None)
             assert len(out.rows) == 1, (page_text, label)
 
 
 def test_a_label_that_is_part_of_a_longer_word_does_not_verify() -> None:
-    out = rows_from_reading(reading(sec(None, ["Class"])), chunk("Classification A"), TABLE, CTX)
+    out = rows_from_reading(
+        reading(sec(None, ["Class"])), chunk("Classification A"), TABLE, CTX, None
+    )
     assert out.rows == () and out.counts()["classes_unverified"] == 1
 
 
@@ -161,25 +169,26 @@ def test_no_line_of_business_means_no_row_and_it_is_said() -> None:
         chunk(),
         TABLE,
         Context(carrier="carrier-a", lobs=()),
+        None,
     )
     assert out.rows == () and [(u.kind, u.reason) for u in out.unverified] == [("class", NO_LINE)]
 
 
 def test_every_line_of_a_class_gets_its_row() -> None:
     ctx = Context(carrier=None, lobs=("GL", "BOP"))
-    out = rows_from_reading(reading(sec("Heading One", ["Class A"])), chunk(), TABLE, ctx)
+    out = rows_from_reading(reading(sec("Heading One", ["Class A"])), chunk(), TABLE, ctx, None)
     assert [r.draft.lob_code for r in out.rows] == ["GL", "BOP"]
 
 
 def test_blank_entries_dropped_by_the_schema_are_carried_into_the_count() -> None:
     raw = reading(sec("Heading One", ["Class A", "  "], [""]))
-    out = rows_from_reading(raw, chunk(), TABLE, CTX)
+    out = rows_from_reading(raw, chunk(), TABLE, CTX, None)
     assert len(out.rows) == 1 and out.counts()["dropped_blank"] == 2
 
 
 def test_a_chunk_with_no_page_is_refused_loudly_not_cited_as_page_zero() -> None:
     with pytest.raises(ValueError, match="page"):
-        rows_from_reading(reading(sec(None, ["Class A"])), chunk(page=None), TABLE, CTX)
+        rows_from_reading(reading(sec(None, ["Class A"])), chunk(page=None), TABLE, CTX, None)
 
 
 def test_changing_the_prompt_or_the_model_alias_changes_the_reader_version() -> None:

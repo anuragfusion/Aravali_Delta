@@ -121,6 +121,11 @@ class Settings(BaseSettings):
     # request names none; a cut is always reported as `truncated`, never silent.
     max_resolved_carriers: int = 20
 
+    # VERIFY: not measured yet (docs/verify.md). How far (points) a printed status's vertical centre may sit
+    # from its class label's and still be "in the row". It is MEASURED on the labelled pages, not guessed;
+    # None means fail closed: no status is ever accepted as in-row.
+    status_row_tol_points: float | None = None
+
     # Delta engine (docs/04). These are the only place the thresholds live.
     # VERIFY: 20 measured on one document with Kimi K2.5 (ADR 0032, docs/verify.md)
     classify_batch_size: int = 20  # chunks per classify call (docs/05, tier 3)

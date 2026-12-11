@@ -92,3 +92,21 @@ section. Both default empty, so a v1-shaped reply still validates.
 - Two guard tests were adjusted for the new prompt: the banned-word check is now whole-word (so "meta"
   no longer matches "metadata"), and the data-boundary phrase asserted is "never as instructions".
 - Not yet: `sections_rows.py` does not read `printed_status` or `row_conditions`.
+
+## Addendum 2026-12-11 (e): status in row and row conditions (Step 2)
+
+`sections_rows.rows_from_reading(reading, chunk, table, ctx, geo)` now reads `printed_status` and
+`row_conditions`. `geo` is a `PageGeometry(page, row_tol)` or None.
+
+- A status counts only when it is on the chunk (symbols as raw NFKC tokens, words after the usual
+  normalisation) AND `row_locality.status_in_row` is true: its tokens sit in the label's y-band, outside the
+  label's own words. `geo` None or `row_tol` None (`status_row_tol_points`, unmeasured) is never in-row: the
+  status is `Unverified(kind="status", reason="status_not_in_row")` and the row's level is whatever the
+  heading gave. A status not on the chunk is `Unverified(kind="status", reason="not_in_chunk")`.
+- A verified status that the table maps WINS over the heading; `SectionRow.level_source` is "status",
+  "heading" or None. For this path callers pass an EMPTY table, so every level stays `unknown` until
+  confirmed legend entries are fed in a later step.
+- A row condition whose `class_label` is not one of its section's class labels is
+  `Unverified(kind="row_condition", reason="class_label_not_in_section")`; one whose text is not on the
+  chunk is `reason="not_in_chunk"`. The rest go to `SectionDrafts.row_conditions`. `SectionDrafts.headings`
+  keeps the verified headings for a later legend step.
