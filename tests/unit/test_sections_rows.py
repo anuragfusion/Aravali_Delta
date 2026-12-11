@@ -11,11 +11,14 @@ from core.chunking.sections_schema import SYSTEM, SectionsReading
 from core.enrichment.level_words import NO_HEADING, UNMAPPED, LevelRow
 from core.enrichment.reader_version import reader_version
 from core.enrichment.sections_rows import (
+    HEADING_NOT_ABOVE_CLASSES,
     HEADING_NOT_IN_CHUNK,
     NO_LINE,
     Context,
+    PageGeometry,
     rows_from_reading,
 )
+from core.models.blocks import BBox, Page, Word
 from core.models.ingest import IncomingChunk
 
 pytestmark = pytest.mark.unit
@@ -196,3 +199,76 @@ def test_changing_the_prompt_or_the_model_alias_changes_the_reader_version() -> 
     assert v == reader_version(SYSTEM, "alias-a")
     assert v != reader_version(SYSTEM + " ", "alias-a") and v != reader_version(SYSTEM, "alias-b")
     assert v.startswith("r") and "alias" not in v  # a hash: nothing readable, nothing to leak
+
+
+# Heading on the PAGE, not on the chunk (the chunker removes a detected heading from chunk text).
+BODY = "Class A\nClass B"
+PAGE_TEXT = "Heading One\n" + BODY
+
+
+def _w(text: str, y: float) -> Word:
+    return Word(text, BBox(10, y - 4, 60, y + 4))
+
+
+def _geo(*words: Word, tol: float | None = None) -> PageGeometry:
+    return PageGeometry(Page(3, 600.0, 800.0, tuple(words), ()), tol)
+
+
+def _page_heading(geo: PageGeometry | None, page_text: str = PAGE_TEXT, classes=("Class A",)):
+    ctx = Context("carrier-a", ("GL",), page_text)
+    return rows_from_reading(
+        reading(sec("Heading One", list(classes))), chunk(BODY), TABLE, ctx, geo
+    )
+
+
+ABOVE = (_w("Heading", 50), _w("One", 50), _w("Class", 90), _w("A", 90))
+
+
+def test_a_heading_on_the_page_not_the_chunk_and_above_its_classes_is_a_level_word() -> None:
+    out = _page_heading(_geo(*ABOVE))
+    (r,) = out.rows
+    assert (r.draft.appetite, r.review_reason, r.heading) == ("target", None, "Heading One")
+    assert out.unverified == () and out.headings == ("Heading One",)
+
+
+def test_a_heading_on_the_page_below_a_class_is_not_a_level_word() -> None:
+    below = (_w("Class", 50), _w("A", 50), _w("Heading", 90), _w("One", 90))
+    out = _page_heading(_geo(*below))
+    (r,) = out.rows
+    assert (r.draft.appetite, r.review_reason) == ("unknown", HEADING_NOT_ABOVE_CLASSES)
+    assert [(u.kind, u.reason) for u in out.unverified] == [("heading", HEADING_NOT_ABOVE_CLASSES)]
+
+
+def test_a_heading_on_the_page_with_no_geometry_stays_unverified() -> None:
+    out = _page_heading(None)
+    (r,) = out.rows
+    assert (r.draft.appetite, r.review_reason) == ("unknown", HEADING_NOT_IN_CHUNK)
+
+
+def test_a_heading_on_the_page_for_a_section_with_no_classes_is_not_proven() -> None:
+    out = _page_heading(_geo(*ABOVE), classes=())
+    assert out.rows == () and out.headings == ()
+    assert [(u.kind, u.reason) for u in out.unverified] == [("heading", HEADING_NOT_ABOVE_CLASSES)]
+
+
+def test_a_heading_printed_nowhere_is_still_heading_not_in_chunk() -> None:
+    out = _page_heading(_geo(*ABOVE), page_text=BODY)
+    (r,) = out.rows
+    assert r.review_reason == HEADING_NOT_IN_CHUNK
+    assert [(u.kind, u.reason) for u in out.unverified] == [("heading", "not_in_chunk")]
+
+
+def test_a_status_is_never_in_row_when_the_row_tolerance_is_none() -> None:
+    # geometry is now always built; row_tol None must still fail closed for a status
+    ctx = Context("carrier-a", ("GL",), PAGE_TEXT)
+    rd = reading(
+        {
+            "heading": None,
+            "classes": [{"label": "Class A", "printed_status": "Yes"}],
+            "conditions": [],
+        }
+    )
+    ch = chunk("Class A Yes")
+    geo = _geo(_w("Class", 90), _w("A", 90), _w("Yes", 90), tol=None)
+    out = rows_from_reading(rd, ch, TABLE, ctx, geo)
+    assert [(u.kind, u.reason) for u in out.unverified] == [("status", "status_not_in_row")]

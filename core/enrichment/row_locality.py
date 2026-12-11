@@ -58,3 +58,21 @@ def status_in_row(page: Page, label: str, status: str, tol: float) -> bool:
         if has_tokens([p for parts in band for p in parts], need):
             return True
     return False
+
+
+def heading_above(page: Page, heading: str, labels: list[str]) -> bool:
+    """Some printed occurrence of the heading sits above EVERY label (y grows downward on the page).
+
+    The heading's y is its lowest word and a label's y its highest, so a wrapped heading must clear
+    the label whole. No labels, no printed heading, or a label not printed: False (not proven).
+    """
+    tokens = [(t, wd.box.cy) for wd in page.words for t in wd.text.split()]
+    if not labels:
+        return False
+    tops = []
+    for label in labels:
+        found = [min(tokens[i][1] for i in own) for own in _label_idx(tokens, label)]
+        if not found:
+            return False
+        tops.append(max(found))  # the lowest occurrence is the easiest to be above
+    return any(max(tokens[i][1] for i in own) < min(tops) for own in _label_idx(tokens, heading))

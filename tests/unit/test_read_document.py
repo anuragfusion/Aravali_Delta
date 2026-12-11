@@ -162,7 +162,9 @@ async def test_no_row_tol_means_no_geometry(monkeypatch: pytest.MonkeyPatch) -> 
     monkeypatch.setattr(rd, "rows_from_reading", spy)
     await read_document(Fake(), doc(1), None, [chunk(1)], cfg())  # type: ignore[arg-type]
     await read_document(Fake(), doc(1), None, [chunk(1)], cfg(row_tol=3.0))  # type: ignore[arg-type]
-    assert seen[0] is None and seen[1].row_tol == 3.0
+    # owner ruling 2026-12-11 (heading above classes): geometry is always built; row_tol None is
+    # carried as None and fails closed for a status (test_sections_rows: ..._row_tolerance_is_none)
+    assert seen[0].row_tol is None and seen[1].row_tol == 3.0
 
 
 def _src() -> str:
