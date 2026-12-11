@@ -23,7 +23,9 @@ from core.models.ingest import Versions
 #      in core/parsing/params.py (ADR 0051)
 # c12: repeated text is page furniture only in a page's margins or beside a repeated mark; elsewhere it
 #      stays on its page (ADR 0050, F5)
-CHUNKER_VERSION = "c12"
+# c13: slanted type reported as a small rotation is read as a level line (ADR 0050, F6); two layout
+#      parameters added (ADR 0051)
+CHUNKER_VERSION = "c13"
 
 
 def versions_for(doc: ParsedDocument) -> Versions:

@@ -8,7 +8,7 @@ from core.chunking.version import CHUNKER_VERSION
 from core.parsing.params import LayoutParams, params_hash
 
 pytestmark = pytest.mark.unit
-PINNED = {"c11": "bfdba30c8782", "c12": "bfdba30c8782"}
+PINNED = {"c11": "bfdba30c8782", "c12": "bfdba30c8782", "c13": "bcef8f90566e"}
 
 
 def test_the_layout_parameters_are_pinned_to_the_chunker_version() -> None:
@@ -20,3 +20,5 @@ def test_the_layout_parameters_are_pinned_to_the_chunker_version() -> None:
 def test_any_changed_value_changes_the_hash() -> None:
     assert params_hash(LayoutParams(column_min_chars=21)) != params_hash()
     assert params_hash(LayoutParams(column_gap_heights=1.6)) != params_hash()
+    assert params_hash(LayoutParams(slant_max_degrees=40.0)) != params_hash()
+    assert params_hash(LayoutParams(slant_box_share=0.6)) != params_hash()

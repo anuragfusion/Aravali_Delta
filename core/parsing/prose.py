@@ -3,12 +3,13 @@ above them. Pure; imports nothing from core.chunking, which turns the sections i
 cut where a heading line starts a new one and at every page break, so its citation page is exact.
 """
 
+import math
 import statistics
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 
 from core.models.blocks import BBox, Page, ProseSection, Word
-from core.parsing.params import PARAMS
+from core.parsing.params import PARAMS, LayoutParams
 
 # These change chunk output for the same bytes. Each moves into the layout parameters pinned to the
 # chunker version when its rule moves onto the document profile (ADR 0051), not before.
@@ -62,13 +63,26 @@ def _is_label(ln: TextLine, body: float) -> bool:
     return bool(rest) and head.rstrip().endswith(":")
 
 
+def is_level(w: Word, p: LayoutParams = PARAMS) -> bool:
+    """Horizontal text, or slanted type on a level line (ADR 0050, F6). LiteParse reports the slant of
+    italic type as a rotation (Berkshire's 10-degree paragraphs). A run truly turned by an angle under
+    45 degrees always has a box taller than its width times tan(angle); a box far flatter than that is
+    a level line. A short slanted word cannot be told from a turn and stays out, as before."""
+    if w.rotation == 0.0:
+        return True
+    angle = abs((w.rotation + 180.0) % 360.0 - 180.0)  # 350 and -10 are both 10 from level
+    if angle >= p.slant_max_degrees:
+        return False
+    return w.box.h < p.slant_box_share * w.box.w * math.tan(math.radians(angle))
+
+
 def prose_words(page: Page, boxes: Sequence[BBox]) -> list[Word]:
-    """The runs prose reads: horizontal words outside every table and legend area, in page order.
-    Page furniture is among them (core/parsing/furniture.py decides which)."""
+    """The runs prose reads: level words (horizontal or slanted type) outside every table and legend
+    area, in page order. Page furniture is among them (core/parsing/furniture.py decides which)."""
     return [
         w
         for w in page.words
-        if w.rotation == 0.0
+        if is_level(w)
         and not any(b.x0 <= w.box.cx <= b.x1 and b.y0 <= w.box.cy <= b.y1 for b in boxes)
     ]
 
