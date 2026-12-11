@@ -136,3 +136,12 @@ it: `Route` keeps only `matrix` (the deterministic matrix reader also applies wh
 Every page still goes to the sections reader and to the legend call; there is no skip route. Matrix
 routing is unchanged. Cells are to be matched to a legend entry by geometry (the swatch colour read
 from the PDF); that is a later step and not part of this change.
+
+## Addendum 2026-12-11 (h): a heading is verified on two parts
+
+The chunker removes a detected heading from chunk text, so a heading printed on the page was never
+found on the chunk and every row came out `heading_not_in_chunk`. A heading now stands if it is on the
+chunk (as before) or if it is printed on the PAGE text (existence) and some printed occurrence sits above
+every class label of its section by y (relation, `row_locality.heading_above`). Printed but not above:
+`heading_not_above_classes`; no geometry or no classes: not proven. Span verify proves EXISTENCE, not
+RELATION; the relation is the model's claim and is measured against labels, not by verify.

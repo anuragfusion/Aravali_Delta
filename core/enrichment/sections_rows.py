@@ -22,7 +22,13 @@ from dataclasses import dataclass
 from core.chunking.sections_schema import ReadClass, ReadSection, SectionsReading, Unsure
 from core.chunking.vision import norm
 from core.enrichment.level_words import Key, LevelChoice, LevelRow, resolve_level
-from core.enrichment.row_locality import has_tokens, is_symbol, nfkc, status_in_row
+from core.enrichment.row_locality import (
+    has_tokens,
+    heading_above,
+    is_symbol,
+    nfkc,
+    status_in_row,
+)
 from core.enrichment.wording import UNKNOWN_CONFIDENCE
 from core.hashing.normalise import normalise
 from core.models.appetite import AppetiteDraft
@@ -30,6 +36,9 @@ from core.models.blocks import Page
 from core.models.ingest import IncomingChunk
 
 HEADING_NOT_IN_CHUNK = "heading_not_in_chunk"
+HEADING_NOT_ABOVE_CLASSES = (
+    "heading_not_above_classes"  # printed on the page, not over this section
+)
 NO_LINE = "no_line_of_business"  # a row needs a line (as for a table column that names none)
 NOT_IN_CHUNK = "not_in_chunk"
 NOT_ON_PAGE = "not_on_page"  # a printed line (page-local) that is not in this page's text
@@ -125,13 +134,25 @@ def on_text(span: str, page: set[str]) -> bool:
 
 
 def _section(
-    s_heading: str | None, page: set[str], out: list[Unverified]
+    s: ReadSection, pg: set[str], g: "_Gate", out: list[Unverified]
 ) -> tuple[str | None, str | None]:
-    """(the heading to use for the level, an overriding reason). An invented heading is no level word."""
-    if s_heading is None or on_text(s_heading, page):
-        return s_heading, None
-    out.append(Unverified("heading", s_heading, NOT_IN_CHUNK))
-    return None, HEADING_NOT_IN_CHUNK
+    """(the heading to use for the level, an overriding reason). An invented heading is no level word.
+
+    On the chunk text it stands. The chunker removes a detected heading from the chunk, so a heading
+    may instead stand on two parts: it is printed on the PAGE (existence), and it sits above every
+    class of the section by y (relation). Existence does not prove the relation; no geometry or no
+    classes cannot prove it.
+    """
+    h = s.heading
+    if h is None or on_text(h, g.page):
+        return h, None
+    if not on_text(h, pg) or g.geo is None:
+        out.append(Unverified("heading", h, NOT_IN_CHUNK))
+        return None, HEADING_NOT_IN_CHUNK
+    if heading_above(g.geo.page, h, [c.label for c in s.classes]):
+        return h, None
+    out.append(Unverified("heading", h, HEADING_NOT_ABOVE_CLASSES))
+    return None, HEADING_NOT_ABOVE_CLASSES
 
 
 def _line(printed: str | None, page: set[str], out: list[Unverified]) -> tuple[str | None, bool]:
@@ -267,7 +288,7 @@ def rows_from_reading(
     sections = reading.cleaned().sections
     lines = [_line(s.line_of_business, pg, bad) for s in sections]
     for s, (lob, _) in zip(sections, lines, strict=True):
-        heading, why = _section(s.heading, g.page, bad)
+        heading, why = _section(s, pg, g, bad)
         if heading and heading not in heads:
             heads.append(heading)
         head = resolve_level(None, ctx.carrier, heading, table)
