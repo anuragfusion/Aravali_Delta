@@ -187,3 +187,6 @@ def find_marks_and_legend(page: Page) -> tuple[Legend | None, list[Mark]]:
     return Legend(
         page.number, (*legend.entries, *key), legend.glyphs, (*legend.text_boxes, *boxes)
     ), rest
+
+
+label_after = _label  # public name for the label-to-the-right pairing (used by signature.py)

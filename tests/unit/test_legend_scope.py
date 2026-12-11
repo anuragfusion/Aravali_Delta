@@ -1,7 +1,8 @@
 from datetime import UTC, datetime
 from uuid import uuid4
 
-from core.enrichment.legend_scope import NO_LEGEND, level_for_mark, scope_legend
+from core.chunking.signature import Signature
+from core.enrichment.legend_scope import NO_LEGEND, level_for_key, level_for_mark, scope_legend
 from core.models.legend import StoredLegendEntry
 
 DOC = uuid4()
@@ -74,3 +75,27 @@ def test_the_same_wording_on_two_pages_is_not_a_conflict() -> None:
     scope = scope_legend([entry("*", "status-1", 1, "level-1"), entry("*", "status-1", 4)])
     assert level_for_mark(scope, "*") == ("level-1", None)
     assert scope.marks["*"].wordings == (("status-1", 1), ("status-1", 4))
+
+
+# --- matching by a measured key (a Signature), never by the model's hint text ---------------------
+def test_a_hint_text_is_never_used_to_match() -> None:
+    hint = entry(HINT, "status-1")
+    scope = scope_legend([hint], key_of=lambda e: None)  # nothing measured beside it
+    assert scope.marks == {} and scope.unmatched == (hint,)
+
+
+def test_an_entry_with_a_hint_mark_matches_through_its_measured_swatch() -> None:
+    sig = Signature(None, "0058a4", 0.7)
+    hint, none = entry(HINT, "status-1", level="level-1"), entry(None, "status-1", 3)
+    scope = scope_legend([hint, none], key_of=lambda e: sig)
+    assert level_for_key(scope, sig) == ("level-1", None)
+    assert scope.unmatched == ()
+
+
+def test_a_key_that_conflicts_stays_unknown() -> None:
+    sig = Signature("■", "41ad49", None)
+    scope = scope_legend(
+        [entry("a", "status-1", level="level-1"), entry("b", "status-2", level="level-1")],
+        key_of=lambda e: sig,
+    )
+    assert level_for_key(scope, sig) == (None, "legend_conflict")

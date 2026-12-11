@@ -3,15 +3,18 @@
 Pure: no IO, no model, no database. Only entries of kind "legend" are document-wide. Entries of kind
 "heading" are ignored here: a heading's level belongs to its own page or section.
 
-An entry with no mark, or whose mark is a hint (an image description), can never be matched to a
-cell: it goes to `unmatched` for the reviewer. Entries are grouped by mark. One distinct wording
+Entries are grouped by a KEY. By default the key is the printed mark, and an entry with no mark, or
+whose mark is a hint (an image description), goes to `unmatched` for the reviewer. With `key_of` the
+key is whatever the caller MEASURED (a core.chunking.signature.Signature): a hint or markless entry is
+then excluded only when `key_of` returns None, i.e. when no swatch was measured beside it. The hint
+text itself is never used to match (owner ruling). One distinct wording
 resolves the mark; its level is the confirmed level, or None (unknown, never false). Different
 wordings for one mark, or two different confirmed levels for one wording, are a conflict: the level
 is None, every wording is kept with its page, and none is picked. A mark in no entry is absent; the
 consumer reads absence as unknown with reason NO_LEGEND.
 """
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Hashable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import NamedTuple
 
@@ -32,7 +35,7 @@ class MarkMeaning:
 
 @dataclass(frozen=True)
 class DocumentLegend:
-    marks: Mapping[str, MarkMeaning]
+    marks: Mapping[Hashable, MarkMeaning]
     unmatched: tuple[StoredLegendEntry, ...]
 
 
@@ -53,21 +56,34 @@ def _meaning(group: list[StoredLegendEntry]) -> MarkMeaning:
     return MarkMeaning(wordings, levels.pop(), None)
 
 
-def scope_legend(entries: Sequence[StoredLegendEntry]) -> DocumentLegend:
-    groups: dict[str, list[StoredLegendEntry]] = {}
+def _printed_mark(e: StoredLegendEntry) -> Hashable | None:
+    return None if e.mark is None or e.mark_is_hint else e.mark
+
+
+def scope_legend(
+    entries: Sequence[StoredLegendEntry],
+    key_of: Callable[[StoredLegendEntry], Hashable | None] | None = None,
+) -> DocumentLegend:
+    key_for = key_of or _printed_mark
+    groups: dict[Hashable, list[StoredLegendEntry]] = {}
     unmatched: list[StoredLegendEntry] = []
     for e in entries:
         if e.kind != "legend":
             continue
-        if e.mark is None or e.mark_is_hint:
+        key = key_for(e)
+        if key is None:
             unmatched.append(e)
         else:
-            groups.setdefault(e.mark, []).append(e)
-    return DocumentLegend({m: _meaning(g) for m, g in groups.items()}, tuple(unmatched))
+            groups.setdefault(key, []).append(e)
+    return DocumentLegend({k: _meaning(g) for k, g in groups.items()}, tuple(unmatched))
 
 
-def level_for_mark(scope: DocumentLegend, mark: str) -> LevelResult:
-    meaning = scope.marks.get(mark)
+def level_for_key(scope: DocumentLegend, key: Hashable) -> LevelResult:
+    meaning = scope.marks.get(key)
     if meaning is None:
         return LevelResult(None, NO_LEGEND)
     return LevelResult(meaning.level, meaning.reason)
+
+
+def level_for_mark(scope: DocumentLegend, mark: str) -> LevelResult:
+    return level_for_key(scope, mark)
