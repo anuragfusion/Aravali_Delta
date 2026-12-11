@@ -8,6 +8,7 @@ from core.chunking.signature import (
     drawn_signature,
     entry_swatch,
     glyph_signature,
+    match_swatch,
     nearest_swatch,
 )
 from core.models.blocks import BBox, Page
@@ -51,7 +52,9 @@ def test_a_glyph_mark_matches_only_the_same_glyph_and_colour() -> None:
     assert nearest_swatch(swatches, glyph_signature("Y", None)) == 1
     assert nearest_swatch(swatches, glyph_signature("", "d13239")) is None
     assert nearest_swatch(swatches, glyph_signature("N", None)) is None
-    assert nearest_swatch(swatches, drawn(0.7)) == 2  # a drawn mark never matches a glyph swatch
+    assert (
+        nearest_swatch(swatches, drawn(0.7), band=0.1) == 2
+    )  # a drawn mark never matches a glyph swatch
 
 
 def test_no_numeric_constant_decides_a_match() -> None:
@@ -61,8 +64,32 @@ def test_no_numeric_constant_decides_a_match() -> None:
         assert [nearest_swatch(sw, drawn(m * k)) for m in marks] == [0, 1, 2, None, None]
 
 
-def test_one_swatch_of_the_colour_is_accepted_and_ink_is_not_used() -> None:
-    assert nearest_swatch([drawn(0.3)], drawn(0.9)) == 0
+def test_a_half_circle_is_not_matched_to_a_lone_filled_swatch() -> None:
+    assert nearest_swatch([drawn(0.68)], drawn(0.48), band=0.1) is None
+    assert nearest_swatch([drawn(0.68)], drawn(0.72), band=0.1) == 0
+
+
+def test_same_colour_but_ink_outside_the_band_is_unknown_with_a_reason() -> None:
+    got = match_swatch([drawn(0.3)], drawn(0.9), band=0.1)
+    assert (got.index, got.reason) == (None, "ink_outside_band")
+
+
+def test_with_no_band_set_a_lone_swatch_matches_no_drawn_mark() -> None:
+    got = match_swatch([drawn(0.3)], drawn(0.3))
+    assert (got.index, got.reason) == (None, "no_band")
+
+
+def test_a_colour_that_is_close_but_not_equal_is_counted_and_never_matched() -> None:
+    got = match_swatch([drawn(0.7, "0058a4")], drawn(0.7, "0058a5"), band=0.5)
+    assert got.index is None and got.reason == "no_same_colour"
+    assert got.near_miss is not None and 0 < got.near_miss < 2
+
+
+def test_ink_share_is_the_same_value_the_signature_uses() -> None:
+    im = Image.new("RGB", (100, 100), "white")
+    ImageDraw.Draw(im).rectangle((10, 10, 16, 19), fill="#" + BLUE)
+    img, box = PageImage(im, 100.0), BBox(10, 10, 20, 20)
+    assert drawn_signature(img, box, BLUE).ink == img.ink_share(box)
 
 
 def test_drawn_signature_reads_ink_share_from_the_render() -> None:
