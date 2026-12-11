@@ -62,13 +62,13 @@ def _is_label(ln: TextLine, body: float) -> bool:
     return bool(rest) and head.rstrip().endswith(":")
 
 
-def _outside(page: Page, boxes: Sequence[BBox], skip: frozenset[str]) -> list[Word]:
-    """Horizontal words that are neither page furniture nor inside a table or legend area."""
+def prose_words(page: Page, boxes: Sequence[BBox]) -> list[Word]:
+    """The runs prose reads: horizontal words outside every table and legend area, in page order.
+    Page furniture is among them (core/parsing/furniture.py decides which)."""
     return [
         w
         for w in page.words
         if w.rotation == 0.0
-        and w.text.strip() not in skip
         and not any(b.x0 <= w.box.cx <= b.x1 and b.y0 <= w.box.cy <= b.y1 for b in boxes)
     ]
 
@@ -172,14 +172,20 @@ class _Sections:
 
 
 def prose_sections(
-    pages: Sequence[Page], boxes: Mapping[int, Sequence[BBox]], skip: frozenset[str]
+    pages: Sequence[Page],
+    boxes: Mapping[int, Sequence[BBox]],
+    furniture: Mapping[int, frozenset[Word]],
 ) -> list[ProseSection]:
-    """`boxes` are the table and legend areas per page number; `skip` is the page furniture."""
+    """`boxes` are the table and legend areas per page number; `furniture` the runs left out of each
+    page's prose (core/parsing/furniture.py)."""
     s = _Sections()
     for page in pages:
         if s.paras:  # a section never spans a page break
             s.close()
-        lines = text_lines(_outside(page, boxes.get(page.number, ()), skip))
+        out = furniture.get(page.number, frozenset())
+        lines = text_lines(
+            [w for w in prose_words(page, boxes.get(page.number, ())) if w not in out]
+        )
         if not lines:
             continue
         lines = _column_order(lines)

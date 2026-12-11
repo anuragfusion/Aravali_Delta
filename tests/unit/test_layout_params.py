@@ -8,7 +8,7 @@ from core.chunking.version import CHUNKER_VERSION
 from core.parsing.params import LayoutParams, params_hash
 
 pytestmark = pytest.mark.unit
-PINNED = {"c11": "bfdba30c8782"}
+PINNED = {"c11": "bfdba30c8782", "c12": "bfdba30c8782"}
 
 
 def test_the_layout_parameters_are_pinned_to_the_chunker_version() -> None:

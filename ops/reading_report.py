@@ -24,6 +24,7 @@ from uuid import UUID
 
 import core.ingest as ingest_mod
 from core.chunking.checks import account_words
+from core.chunking.chunk import furniture
 from core.chunking.document import boilerplate
 from core.chunking.version import CHUNKER_VERSION
 from core.config.settings import DbRole, Settings, get_settings
@@ -206,7 +207,8 @@ async def read_one(settings: Settings, store: ObjectStore, ref: Reference, t: Ta
     ctx = Context(country=t.country)
     env = Env(None, ref, ctx, None, enabled=False)  # no gateway: classify=False never calls it
     enriched = await enrich_all(chunks, KnownHashes(), env, classify=False)
-    accounts = account_words(doc.pages, analysis.matrices, enriched, boilerplate(doc))
+    furn = furniture(doc, analysis, boilerplate(doc))  # the sets the chunker used
+    accounts = account_words(doc.pages, analysis.matrices, enriched, furn)
     scope = find_doc_scope(chunks, ref, ctx)  # on the chunks before enrichment, as enrich_all does
     return build_report(t, doc, enriched, accounts, scope)
 

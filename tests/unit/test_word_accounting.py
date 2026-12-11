@@ -35,8 +35,8 @@ def chunk(text: str, page_no: int = 1, display: str = "Heading", quarantined: bo
 
 
 def outcome(w: Word, *, matrices: tuple[Matrix, ...] = (), chunks: tuple[IncomingChunk, ...] = (),
-            skip: frozenset[str] = frozenset()) -> str:  # fmt: skip
-    [acc] = account_words((page(w),), matrices, chunks, skip)
+            furniture: frozenset[Word] = frozenset()) -> str:  # fmt: skip
+    [acc] = account_words((page(w),), matrices, chunks, {1: furniture})
     got = [k for k in ("in_table", "quarantined", "in_chunk", "furniture", "rotated", "unaccounted")
            if getattr(acc, k)]  # fmt: skip
     assert len(got) == 1 and acc.words == 1
@@ -73,13 +73,19 @@ def test_a_quarantined_chunk_is_not_searchable_so_its_words_are_not_found() -> N
     assert outcome(word("Alpha", 300, 300), chunks=(hidden,)) == "unaccounted"
 
 
-def test_repeated_page_furniture_not_in_any_chunk_is_furniture() -> None:
-    assert outcome(word("Footer line", 300, 790), skip=frozenset({"Footer line"})) == "furniture"
+def test_page_furniture_not_in_any_chunk_is_furniture() -> None:
+    footer = word("Footer line", 300, 790)
+    assert outcome(footer, furniture=frozenset({footer})) == "furniture"
 
 
 def test_furniture_that_also_reached_a_chunk_on_this_page_is_in_chunk() -> None:
-    kept = chunk("Footer line", display="Repeated page text")
-    assert outcome(word("Footer line", 300, 790), chunks=(kept,), skip=frozenset({"Footer line"})) == "in_chunk"  # fmt: skip
+    footer, kept = word("Footer line", 300, 790), chunk("Footer line", display="Repeated page text")
+    assert outcome(footer, chunks=(kept,), furniture=frozenset({footer})) == "in_chunk"
+
+
+def test_repeated_text_that_is_not_furniture_on_its_page_is_not_counted_as_furniture() -> None:
+    """Furniture is decided per page and per run (parser plan F5), not by the text alone."""
+    assert outcome(word("Footer line", 300, 400)) == "unaccounted"
 
 
 def test_rotated_text_not_in_any_chunk_is_rotated() -> None:
@@ -98,13 +104,13 @@ def test_a_word_split_by_a_line_end_hyphen_is_found_in_the_joined_word() -> None
 
 
 def test_a_run_with_no_letter_or_digit_is_not_counted() -> None:
-    [acc] = account_words((page(word("•", 10, 10), word("|", 20, 10)),), (), (), frozenset())
+    [acc] = account_words((page(word("•", 10, 10), word("|", 20, 10)),), (), (), {})
     assert acc.words == 0 and acc.unaccounted == 0
 
 
 def test_the_outcomes_add_up_and_unaccounted_runs_are_sampled() -> None:
     words = (word("Alpha", 50, 50), word("Beta", 300, 300), word("Gamma", 300, 400), word("Delta", 300, 500, rotation=90.0))  # fmt: skip
-    [acc] = account_words((page(*words),), (matrix(),), (chunk("Beta"),), frozenset())
+    [acc] = account_words((page(*words),), (matrix(),), (chunk("Beta"),), {})
     parts = (
         acc.in_table
         + acc.quarantined
@@ -120,5 +126,5 @@ def test_the_outcomes_add_up_and_unaccounted_runs_are_sampled() -> None:
 
 def test_only_tables_on_the_same_page_count() -> None:
     w = word("Alpha", 50, 50)
-    [p1, p2] = account_words((page(w), page(w, number=2)), (matrix(number=2),), (), frozenset())
+    [p1, p2] = account_words((page(w), page(w, number=2)), (matrix(number=2),), (), {})
     assert (p1.in_table, p1.unaccounted) == (0, 1) and (p2.in_table, p2.unaccounted) == (1, 0)

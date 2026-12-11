@@ -62,6 +62,21 @@ to 12); bold, font family and colour are usable as they are.
    ships with the reading report, the dry run, the fact check and the review pack
    (`ops/reading_report.py`, `ops/dry_rebaseline.py`, `ops/fact_check.py`, `ops/review_pack.py`).
 
+6. **Page furniture is decided by where repeated text sits** (parser plan F5, chunker c12,
+   2026-12-11). Text on 40% of pages (`BOILERPLATE_SHARE`, unchanged) used to be dropped wherever it
+   sat: of the 1,401 runs it dropped on c11, 1,163 were in the page body, cutting repeated sentences
+   (QBE's opening paragraph), heading words ("Your E&S Property Contacts" read "Your Contacts") and
+   table cells out of their pages. Furniture is now the repeated text in a page's top and bottom
+   margins: whole lines peeled from each edge while every run on them repeats, a run with no letter
+   counting as repeated and numbers masked, so "Page 7 of 25" does not stop the peel
+   (`core/parsing/furniture.py`). No new parameter. One exception keeps the old rule: on a line that
+   carries a repeated mark (a lone character, or a run with no letter or digit) the repeated runs stay
+   out. Such a line is a grid row whose marks prose cannot read, because their meaning is a colour or
+   a column (Penn National colours its bullets green and orange, AmTrust its squares green, yellow
+   and red); left alone, "NA" would read as the whole row's answer. Reading those grids is the
+   text-table reader's (F2, decision D1). The table coverage check still uses the repeated text as
+   before.
+
 ## Guards
 
 Every change that moves chunk output must hold, on all 106 live documents: zero table-row and
@@ -86,6 +101,9 @@ because "appetite" is an availability cue.
 | Stacked heading lines join into one heading | parser plan F3a (built, chunker c8) |
 | A long stack of body text set large becomes text, not a heading | parser plan F3b (built, chunker c9) |
 | Label lines, colon-ended (decision 4) | parser plan F3c (built, chunker c10) |
+| Two columns of paragraphs read left column first; heading-size and full-width lines end a region; label forms are not split | parser plan F4 (built, chunker c11; one gutter per region, so three columns are not yet read) |
+| Page furniture only in the margins or beside a repeated mark (decision 6) | parser plan F5 (built, chunker c12) |
+| Rotated text | parser plan F6 |
 
 **Tried and rejected: the heading threshold from the profile** (F3c simulation, 2026-12-11). With
 the document's body height in place of each page's median line, 1,636 body lines became headings in
@@ -93,8 +111,6 @@ the document's body height in place of each page's median line, 1,636 body lines
 profile's body style is the style with the most characters, often table or list text, so ordinary
 prose reads as large beside it. The per-page median, measured from that page's own prose lines, is
 already relative to the document and stays. The profile remains measured and reported.
-| Two columns of paragraphs read left column first; heading-size and full-width lines end a region; label forms are not split | parser plan F4 (built, chunker c11; one gutter per region, so three columns are not yet read) |
-| Page furniture, rotated text | parser plan F5, F6 |
 
 Not decided here: whether the words of the three text tables may go live (parser plan D1, an
 amendment to ADR 0015).

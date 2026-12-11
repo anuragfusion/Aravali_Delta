@@ -26,7 +26,7 @@ def two_sided(y0: float, n: int, left: str = "left column line", right: str = "r
 
 def text_of(*words: Word) -> str:
     """All prose in reading order, across sections (a heading line starts a new one)."""
-    sections = prose_sections([Page(1, 600.0, 800.0, tuple(words), ())], {}, frozenset())
+    sections = prose_sections([Page(1, 600.0, 800.0, tuple(words), ())], {}, {})
     return "\n".join(f"{s.heading}\n" + "\n".join(s.paras) for s in sections)
 
 
@@ -36,7 +36,7 @@ def test_two_columns_of_paragraphs_read_left_column_first() -> None:
 
 
 def test_the_right_column_starts_a_new_paragraph() -> None:
-    [s] = prose_sections([Page(1, 600.0, 800.0, tuple(two_sided(100, 4)), ())], {}, frozenset())
+    [s] = prose_sections([Page(1, 600.0, 800.0, tuple(two_sided(100, 4)), ())], {}, {})
     assert len(s.paras) == 2 and s.paras[1].startswith("right column line 0")
 
 
