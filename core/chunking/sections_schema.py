@@ -23,6 +23,10 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 PROMPT_VERSION = "sections-v2"  # recorded with every call; a change is a new reader version
 
 SYSTEM = (Path(__file__).parent / "prompts" / "sections-v2.txt").read_text(encoding="utf-8")
+# v3 adds `line_of_business` (printed text, verified on the page in code); v2 stays the default.
+PROMPT_VERSION_V3 = "sections-v3"
+SYSTEM_V3 = (Path(__file__).parent / "prompts" / "sections-v3.txt").read_text(encoding="utf-8")
+PROMPTS: dict[str, str] = {PROMPT_VERSION: SYSTEM, PROMPT_VERSION_V3: SYSTEM_V3}
 
 
 class _Closed(BaseModel):
@@ -50,11 +54,12 @@ class ReadRowCondition(_Closed):
 
 class ReadSection(_Closed):
     heading: str | None = None
+    line_of_business: str | None = None  # the line as PRINTED on the page; null when not printed
     classes: list[ReadClass] = Field(default_factory=list)
     conditions: list[ReadCondition] = Field(default_factory=list)
     row_conditions: list[ReadRowCondition] = Field(default_factory=list)
 
-    @field_validator("heading")
+    @field_validator("heading", "line_of_business")
     @classmethod
     def _blank_heading_is_none(cls, v: str | None) -> str | None:
         return v if v is not None and v.strip() else None
@@ -87,6 +92,7 @@ class SectionsReading(_Closed):
             sections=[
                 ReadSection(
                     heading=s.heading,
+                    line_of_business=s.line_of_business,
                     classes=[c for c in s.classes if c.label.strip()],
                     conditions=[c for c in s.conditions if c.text.strip()],
                     row_conditions=[r for r in s.row_conditions if _row_ok(r)],

@@ -1,0 +1,151 @@
+"""The printed line of business (owner ruling 2026-12-11): the model reports it as PRINTED TEXT, code
+verifies it on the PAGE text (page-local), null is correct when it would have to be inferred. A line is
+text, never a code. Fictitious words only."""
+
+import hashlib
+from pathlib import Path
+
+import pytest
+
+from core.chunking import read_page, sections_schema
+from core.chunking.sections_schema import PROMPTS, SYSTEM, SYSTEM_V3, SectionsReading
+from core.enrichment import legend_candidates, read_document, sections_rows
+from core.enrichment.legend_candidates import lob_candidates
+from core.enrichment.sections_rows import NO_LINE, NOT_ON_PAGE, Context, rows_from_reading
+from core.models.ingest import IncomingChunk
+
+pytestmark = pytest.mark.unit
+V3_SHA256 = "575513c6e711e38de77a7bedb6e39c33dafe7d14df16ebb09d6f92cba0e4a7ad"
+V3_FILE = Path(sections_schema.__file__).parent / "prompts" / "sections-v3.txt"
+PAGE = "Line A\nClass A\nClass B\nOther Page Title"
+
+
+def chunk(text: str = PAGE, page: int = 3) -> IncomingChunk:
+    return IncomingChunk(
+        "h", "s", "p", "d", 0, text, 1, "prose", "carrier_published", page_start=page
+    )
+
+
+def reading(*sections: dict) -> SectionsReading:
+    return SectionsReading.model_validate({"sections": list(sections)})
+
+
+def sec(lob: str | None, *classes: str) -> dict:
+    return {
+        "heading": None,
+        "line_of_business": lob,
+        "classes": [{"label": c} for c in classes],
+    }
+
+
+def ctx(*lobs: str, page_text: str = PAGE) -> Context:
+    return Context("carrier-A", lobs, page_text)
+
+
+def rows(r: SectionsReading, c: Context, ck: IncomingChunk | None = None):  # type: ignore[no-untyped-def]
+    return rows_from_reading(r, ck or chunk(), {}, c, None)
+
+
+def test_a_printed_line_on_the_page_is_kept_as_text_never_a_code() -> None:
+    out = rows(reading(sec("Line A", "Class A")), ctx())
+    (row,) = out.rows
+    assert (row.lob_text, row.lob_source, row.draft.lob_code) == ("Line A", "section", "Line A")
+    assert out.lobs == ("Line A",) and out.counts()["lob_named"] == 1
+
+
+def test_a_line_not_on_this_page_is_unverified_and_gives_no_line() -> None:
+    # "Other Page Title" is printed on ANOTHER page only: page-local, so it is not a line here
+    out = rows(reading(sec("Other Page Title", "Class A")), ctx(page_text="Line A\nClass A"))
+    assert out.rows == () and out.lobs == ()
+    kinds = {(u.kind, u.reason) for u in out.unverified}
+    assert ("line_of_business", NOT_ON_PAGE) in kinds and ("class", NO_LINE) in kinds
+    assert out.counts()["lob_unverified"] == 1 and out.counts()["lob_named"] == 0
+
+
+def test_a_null_line_gives_no_row_for_its_classes_with_reason_no_line_of_business() -> None:
+    out = rows(reading(sec(None, "Class A")), ctx())
+    assert out.rows == () and NO_LINE == "no_line_of_business"
+    assert [(u.kind, u.reason) for u in out.unverified] == [("class", NO_LINE)]
+    assert out.counts()["lob_null"] == 1 and out.counts()["lob_unverified"] == 0
+
+
+def test_the_run_line_is_used_only_when_the_section_has_none() -> None:
+    out = rows(reading(sec(None, "Class A"), sec("Line A", "Class B")), ctx("Run Line"))
+    by = {r.draft.class_label: (r.draft.lob_code, r.lob_source) for r in out.rows}
+    assert by == {"Class A": ("Run Line", "run"), "Class B": ("Line A", "section")}
+
+
+def test_a_section_line_beats_the_run_line() -> None:
+    out = rows(reading(sec("Line A", "Class A")), ctx("Run Line", "Run Two"))
+    assert [(r.draft.lob_code, r.lob_source) for r in out.rows] == [("Line A", "section")]
+
+
+def test_several_lines_printed_stay_one_printed_text() -> None:
+    text = "Line A / Line B"
+    out = rows(reading(sec(text, "Class A")), ctx(page_text=f"{text}\nClass A"))
+    assert [r.draft.lob_code for r in out.rows] == [text] and out.lobs == (text,)
+
+
+def test_the_line_is_verified_on_the_page_not_only_the_chunk() -> None:
+    # the title sits in chunk A, the classes in chunk B of the same page
+    chunk_b = chunk("Class A\nClass B")
+    out = rows(reading(sec("Line A", "Class A", "Class B")), ctx(page_text=PAGE), chunk_b)
+    assert [r.draft.lob_code for r in out.rows] == ["Line A", "Line A"]
+    assert out.unverified == ()
+
+
+def test_the_line_falls_back_to_the_chunk_text_when_no_page_text_is_given() -> None:
+    ok = rows(reading(sec("Line A", "Class A")), ctx(page_text=""))
+    assert len(ok.rows) == 1
+    bad = rows(reading(sec("Nowhere", "Class A")), ctx(page_text=""))
+    assert bad.rows == ()
+
+
+def test_lob_candidates_are_built_in_code_from_verified_lines_only() -> None:
+    r = reading(sec("Line A", "Class A"), sec("Made Up", "Class B"), sec("Line A", "Class B"))
+    out = rows(r, ctx())
+    cands = lob_candidates(out, 3)
+    assert [(c.page, c.kind, c.mark, c.mark_is_hint, c.wording, c.evidence) for c in cands] == [
+        (3, "lob", None, False, "Line A", "Line A")
+    ]
+
+
+def test_no_code_is_ever_invented() -> None:
+    out = rows(reading(sec("Line A", "Class A")), ctx())
+    d = out.rows[0]
+    assert d.draft.lob_code == "Line A" and d.lob_source == "section"
+
+
+def test_line_of_business_code_never_imports_wording() -> None:
+    for mod in (legend_candidates, read_document, read_page):
+        src = Path(mod.__file__).read_text(encoding="utf-8")
+        assert "enrichment.wording" not in src and "lobs_named" not in src
+    src = Path(sections_rows.__file__).read_text(encoding="utf-8")
+    # the one pre-existing import is the unknown-confidence constant, never the line tables
+    assert "LOBS" not in src and "LOB_NAMES" not in src and "lobs_named" not in src
+    assert src.count("enrichment.wording") == 1 and "import UNKNOWN_CONFIDENCE" in src
+
+
+def test_a_blank_line_is_null_and_lob_is_not_a_key() -> None:
+    r = reading(sec("  ", "Class A"))
+    assert r.sections[0].line_of_business is None
+    with pytest.raises(ValueError):
+        SectionsReading.model_validate({"sections": [{"LOB": "x"}]})
+
+
+def test_v3_prompt_is_the_owners_file_verbatim() -> None:
+    assert hashlib.sha256(V3_FILE.read_bytes()).hexdigest() == V3_SHA256
+    assert SYSTEM_V3 == V3_FILE.read_text(encoding="utf-8")
+    assert PROMPTS == {"sections-v2": SYSTEM, "sections-v3": SYSTEM_V3}
+
+
+def test_v3_prompt_says_null_is_correct_when_it_would_have_to_infer() -> None:
+    assert "null` is the correct answer whenever you would have to infer it" in SYSTEM_V3
+
+
+def test_v3_prompt_allows_line_of_business_and_not_lob_key() -> None:
+    assert "`line_of_business`" in SYSTEM_V3 and "`LOB`" not in SYSTEM_V3
+
+
+def test_the_default_prompt_is_still_v2() -> None:
+    assert sections_schema.PROMPT_VERSION == "sections-v2" and "line_of_business" not in SYSTEM
