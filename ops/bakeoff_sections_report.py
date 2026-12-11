@@ -7,6 +7,7 @@ from collections.abc import Iterable
 from typing import Any
 
 from core.chunking.reader_score import rate, spread
+from ops.bakeoff_recall import Key, Label, recall_lines
 from ops.bakeoff_report import _pct
 
 NOTES = (
@@ -59,7 +60,9 @@ def _count_line(label: str, vals: list[int]) -> str:
     return f"    {label:<26}{' '.join(map(str, vals))}  {_span(vals)}"
 
 
-def _block(model: str, reader: str, inp: str, calls: list[dict[str, Any]]) -> list[str]:
+def _block(
+    model: str, reader: str, inp: str, calls: list[dict[str, Any]], labels: dict[Key, Label] | None
+) -> list[str]:
     ok = _read_ok(calls)
     full, seen = _complete(calls)
     out = [f"  {model}  {reader}  {inp}  {len(calls)} reads, {len(ok)} fully read"]
@@ -80,6 +83,8 @@ def _block(model: str, reader: str, inp: str, calls: list[dict[str, Any]]) -> li
             _count_line("blank entries dropped", [_sum(_read_ok(r), "dropped_blank") for r in rs])
         )
         out.append(_count_line("unread pages", [len(r) - len(_read_ok(r)) for r in rs]))
+        if labels:
+            out += recall_lines([c for r in rs for c in r], labels)
     for c in calls:
         why = c["error"] if not c["ok"] else c["score"]["failure"]
         if why:
@@ -87,12 +92,14 @@ def _block(model: str, reader: str, inp: str, calls: list[dict[str, Any]]) -> li
     return out
 
 
-def format_sections_report(calls: Iterable[dict[str, Any]]) -> list[str]:
+def format_sections_report(
+    calls: Iterable[dict[str, Any]], labels: dict[Key, Label] | None = None
+) -> list[str]:
     rows = [c for c in calls if str(c.get("reader")).startswith("sections-")]
     out = [*NOTES, "", f"{len(rows)} reads, ${sum(c['cost_usd'] for c in rows):.2f} spent", ""]
     groups: dict[tuple[str, str, str], list[dict[str, Any]]] = defaultdict(list)
     for c in rows:
         groups[(c["model"], c["reader"], c.get("input", "text+image"))].append(c)
     for (model, reader, inp), g in sorted(groups.items()):
-        out += _block(model, reader, inp, g) + [""]
+        out += _block(model, reader, inp, g, labels) + [""]
     return out
