@@ -205,14 +205,18 @@ def main() -> None:
     p.add_argument("--pages", type=int, default=40)
     p.add_argument("--must", action="append", default=[], type=lambda s: s.rsplit(":", 1))
     p.add_argument("--models", help="comma-separated bakeoff-* aliases; default all")
-    p.add_argument("--reader", choices=("vision-v1", "sections-v2"), default="vision-v1")
+    p.add_argument(
+        "--reader", default="vision-v1", help="vision-v1, or sections-v2 / sections-v3 (comma list)"
+    )
     p.add_argument("--variants", default=",".join(VARIANTS))
     p.add_argument("--repeats", type=int, default=1)
     p.add_argument("--budget", type=Decimal, required=True)
     p.add_argument("--resume", action="store_true")
     p.add_argument("--dry-run", action="store_true")
     a = p.parse_args()
-    asyncio.run(bakeoff_sections.run(a) if a.reader == "sections-v2" else main_async(a))
+    asyncio.run(
+        bakeoff_sections.run(a) if bakeoff_sections.is_sections(a.reader) else main_async(a)
+    )
 
 
 if __name__ == "__main__":
