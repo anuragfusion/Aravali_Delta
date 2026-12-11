@@ -7,6 +7,7 @@ A half that failed to read has None for its counts: a zero would pretend the pag
 """
 
 from dataclasses import dataclass
+from typing import Any
 
 from core.chunking.legend_schema import LegendReading
 from core.chunking.read_page import PageRead
@@ -76,3 +77,23 @@ def score_sections(
     why = [f"{n}:{p.failure}" for n, p in (("sections", sec), ("legend", leg)) if p.failure]
     return SectionsScore(**counts, **legend, dropped_blank=dropped, unread=bool(why),
                          failure=";".join(why) or None)  # fmt: skip
+
+
+def reading_names(
+    sec: PageRead[SectionsReading], page: Page
+) -> dict[str, list[dict[str, Any]]] | None:
+    """The names themselves, each with whether the page prints it: a count cannot tell "right number,
+    wrong classes" (owner, 2026-12-12). None for an unread page: never an empty list."""
+    if sec.reading is None:
+        return None
+    forms = text_forms(reading_order_text(page))
+    secs = sec.reading.cleaned().sections
+    return {
+        "classes": [{"label": c.label, "heading": s.heading, "verified": on_text(c.label, forms)}
+                    for s in secs for c in s.classes],
+        "headings": [{"text": s.heading, "verified": on_text(s.heading, forms)}
+                     for s in secs if s.heading is not None],
+        "row_conditions": [{"class_label": x.class_label, "text": x.text,
+                            "verified": on_text(x.text, forms)}
+                           for s in secs for x in s.row_conditions],
+    }  # fmt: skip

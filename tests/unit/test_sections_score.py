@@ -67,3 +67,32 @@ def test_an_unread_page_scores_unread_with_its_reason_and_no_counts_of_zero_pret
 def test_the_score_has_no_single_quality_number() -> None:
     names = {f.name for f in dataclasses.fields(SectionsScore)}
     assert not {n for n in names if any(w in n for w in ("score", "quality", "rank", "total"))}
+
+
+def test_the_names_are_kept_with_their_heading_and_whether_the_page_prints_them() -> None:
+    from core.chunking.sections_schema import ReadRowCondition
+    from core.chunking.sections_score import reading_names
+
+    r = SectionsReading(
+        sections=[
+            ReadSection(
+                heading="Column A",
+                classes=[ReadClass(label="Class A"), ReadClass(label="Class Z")],
+                row_conditions=[ReadRowCondition(class_label="Class A", text="Class B")],
+            )
+        ]
+    )
+    assert reading_names(sec(r), PAGE) == {
+        "classes": [
+            {"label": "Class A", "heading": "Column A", "verified": True},
+            {"label": "Class Z", "heading": "Column A", "verified": False},
+        ],
+        "headings": [{"text": "Column A", "verified": True}],
+        "row_conditions": [{"class_label": "Class A", "text": "Class B", "verified": True}],
+    }
+
+
+def test_an_unread_page_has_no_names_never_an_empty_list() -> None:
+    from core.chunking.sections_score import reading_names
+
+    assert reading_names(sec(None, "off_schema"), PAGE) is None
