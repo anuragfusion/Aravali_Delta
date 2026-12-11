@@ -10,11 +10,13 @@ from functools import lru_cache
 from pathlib import Path
 from urllib.parse import quote
 
-from pydantic import BaseModel, Field, SecretStr, model_validator
+from pydantic import BaseModel, Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from core.config.catalog import DEFAULT_PATH as DEFAULT_CATALOG_PATH
 from core.config.tasks import Task
+
+_REPO_ROOT = Path(__file__).resolve().parents[2]
 
 
 class DbRole(StrEnum):
@@ -177,6 +179,21 @@ class Settings(BaseSettings):
     fetch_failure_strikes: int = 3  # transient failures before a source is degraded
 
     otel_endpoint: str | None = None
+
+    # The owner's labelled pages are held OUT of the repo on purpose, so the reader cannot be tuned on
+    # them. Read only by ops/, never by core/, api/ or worker/. Env var LABELS_PATH (no prefix, case
+    # insensitive, so the field name is the env name). No default; a path inside the repo is refused.
+    labels_path: Path | None = None
+
+    @field_validator("labels_path")
+    @classmethod
+    def _labels_path_is_outside_the_repo(cls, value: Path | None) -> Path | None:
+        if value is None:
+            return None
+        resolved = value.expanduser().resolve()
+        if resolved.is_relative_to(_REPO_ROOT):
+            raise ValueError("labels_path must be outside the repository")
+        return resolved
 
     task_models: dict[Task, TaskConfig] = Field(default_factory=_default_task_models)
 
