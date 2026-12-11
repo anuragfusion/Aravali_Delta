@@ -8,7 +8,7 @@ repeated key gets an occurrence counter in `slot_key` only.
 
 import re
 from collections import Counter
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, replace
 
 from core.chunking.document import Analysis
 from core.chunking.split import split_prose
@@ -16,14 +16,13 @@ from core.chunking.tokens import count_tokens
 from core.hashing.hashes import chunk_hash
 from core.hashing.normalise import normalise
 from core.models.appetite import Cell
-from core.models.blocks import BBox, Page, ParsedDocument, Word
+from core.models.blocks import BBox, ParsedDocument
 from core.models.ingest import IncomingChunk
 from core.models.tables import ClassList, Matrix, Statement
+from core.parsing.prose import prose_sections, text_lines
 
 _SLUG = re.compile(r"[^a-z0-9]+")
 _CONTINUED = re.compile(r"\s*\((continued|cont\.?)\)\s*$", re.I)
-_BODY = 1.25  # a line this much taller than the body text starts a new section
-_HEADING_MAX = 120  # a heading is shorter than this, one line or a joined stack of them (F3b)
 
 
 @dataclass(frozen=True)
@@ -107,114 +106,16 @@ def table_chunks(
     return [replace(c, page_start=m.page) for c in out]
 
 
-@dataclass
-class _Line:
-    words: list[Word]
-
-    @property
-    def text(self) -> str:
-        return " ".join(w.text for w in sorted(self.words, key=lambda w: w.box.x0))
-
-    @property
-    def top(self) -> float:
-        return min(w.box.y0 for w in self.words)
-
-    @property
-    def height(self) -> float:
-        return max(w.box.h for w in self.words)
-
-
-def _lines(words: list[Word]) -> list[_Line]:
-    out: list[_Line] = []
-    for w in sorted(words, key=lambda w: (w.box.cy, w.box.x0)):
-        if out and abs(out[-1].words[0].box.cy - w.box.cy) <= 3.0:
-            out[-1].words.append(w)
-        else:
-            out.append(_Line([w]))
-    return out
-
-
-def _split_heading(ln: _Line, body: float) -> tuple[str, list[str]]:
-    """A heading line can carry the first item beside it (a label column and a value column on one
-    baseline): the heading is the words in the heading's size, the rest is the text's first line."""
-    tall = [w for w in ln.words if w.box.h >= _BODY * body]
-    rest = [w for w in ln.words if w.box.h < _BODY * body]
-    return _Line(tall).text, [_Line(rest).text] if rest else []
-
-
-def _leftover(page: Page, boxes: list[BBox], skip: frozenset[str]) -> list[Word]:
-    return [
-        w
-        for w in page.words
-        if w.rotation == 0.0
-        and w.text.strip() not in skip
-        and not any(b.x0 <= w.box.cx <= b.x1 and b.y0 <= w.box.cy <= b.y1 for b in boxes)
-    ]
-
-
-@dataclass
-class _Prose:
-    """Prose on its way to chunks: the heading in force and the text gathered under it."""
-
-    cfg: ChunkConfig
-    seen: Counter[str]
-    out: list[IncomingChunk] = field(default_factory=list)
-    heading: str = "Document"
-    paras: list[str] = field(default_factory=list)
-    start: int = 1  # the page the current heading's text began on (the citation page)
-    joinable: bool = False  # no text since the last heading line: the next one joins it (F3a)
-    spill: bool = False  # inside a stack too long to be a heading: its lines are text (F3b)
-
-    def flush(self) -> None:
-        self.out += _flush(self.heading, self.paras, self.cfg, self.seen, self.start)
-        self.paras = []
-
-    def heading_line(self, ln: _Line, body: float, page: int) -> None:
-        head, rest = _split_heading(ln, body)
-        if self.spill:  # the rest of an overlong stack is text, not new headings
-            self.paras.append(ln.text)
-        elif self.joinable and len(self.heading) + 1 + len(head) >= _HEADING_MAX:
-            self.paras, self.start, self.joinable, self.spill = [ln.text], page, False, True
-        else:
-            if self.joinable:  # stacked heading lines are one heading; the one above is kept
-                self.heading = f"{self.heading} {head}"
-            else:
-                self.flush()
-                self.heading = head
-            self.paras, self.start, self.joinable = rest, page, not rest
-
-    def text_line(self, ln: _Line, page: int, continues: bool) -> None:
-        if continues:
-            self.paras[-1] += " " + ln.text
-        else:
-            if not self.paras:
-                self.start = page
-            self.paras.append(ln.text)
-        self.joinable = self.spill = False
-
-
 def prose_chunks(
     doc: ParsedDocument, a: Analysis, cfg: ChunkConfig, skip: frozenset[str], seen: Counter[str]
 ) -> list[IncomingChunk]:
-    """Text outside every table, as paragraphs under the heading above them."""
-    p = _Prose(cfg, seen)
-    for page in doc.pages:
-        if p.paras:  # a chunk never spans a page break, so the page it is cited to is exact
-            p.flush()
-        lines = _lines(_leftover(page, _boxes(a, page.number), skip))
-        if not lines:
-            continue
-        body = sorted(ln.height for ln in lines)[len(lines) // 2]
-        prev_bottom = lines[0].top
-        for ln in lines:
-            if ln.height >= _BODY * body and len(ln.text) < _HEADING_MAX:
-                p.heading_line(ln, body, page.number)
-            else:
-                near = bool(p.paras) and ln.top - prev_bottom <= 0.6 * ln.height
-                p.text_line(ln, page.number, near)
-            prev_bottom = ln.top + ln.height
-    p.flush()
-    return p.out + _repeated(doc, a, cfg, skip, seen)
+    """Text outside every table, as paragraphs under the heading above them. The layout (lines,
+    headings, paragraphs) is core/parsing/prose.py; this turns each section into chunks."""
+    boxes = {page.number: _boxes(a, page.number) for page in doc.pages}
+    out: list[IncomingChunk] = []
+    for s in prose_sections(doc.pages, boxes, skip):
+        out += _flush(s.heading, list(s.paras), cfg, seen, s.page)
+    return out + _repeated(doc, a, cfg, skip, seen)
 
 
 def _boxes(a: Analysis, page_no: int) -> list[BBox]:
@@ -245,7 +146,7 @@ def _repeated(
             and w.text.strip() in skip
             and not any(b.x0 <= w.box.cx <= b.x1 and b.y0 <= w.box.cy <= b.y1 for b in boxes)
         ]
-        for ln in _lines(furniture):
+        for ln in text_lines(furniture):
             lines.setdefault(ln.text, page.number)
     if not lines:
         return []

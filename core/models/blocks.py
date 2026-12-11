@@ -98,6 +98,15 @@ class Page:
 
 
 @dataclass(frozen=True)
+class ProseSection:
+    """Paragraphs under the heading above them: a structured block with its structural path."""
+
+    heading: str
+    paras: tuple[str, ...]
+    page: int  # the page its text began on, the citation page: a section never spans a page break
+
+
+@dataclass(frozen=True)
 class ParsedDocument:
     pages: tuple[Page, ...]
     parser: str

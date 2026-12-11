@@ -60,7 +60,7 @@ SUMMARY = (
     "title_scope",
     *PROFILE,
 )
-# The fixed line grouping in core/chunking/chunk.py `_lines` today, in points. Reported as a share of
+# The fixed line grouping in core/parsing/prose.py (`_LINE_TOL`) today, in points. Reported as a share of
 # each document's measured body height until a rule reads the profile instead (ADR 0050, 0051).
 LINE_TOLERANCE_TODAY = 3.0
 

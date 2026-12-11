@@ -1,0 +1,127 @@
+"""Prose layout (ADR 0050): the text outside every table, as sections of paragraphs under the heading
+above them. Pure; imports nothing from core.chunking, which turns the sections into chunks. A section is
+cut where a heading line starts a new one and at every page break, so its citation page is exact.
+"""
+
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass, field
+
+from core.models.blocks import BBox, Page, ProseSection, Word
+
+# These change chunk output for the same bytes. Each moves into the layout parameters pinned to the
+# chunker version when its rule moves onto the document profile (ADR 0051), not before.
+_BODY = 1.25  # a line this much taller than the body text starts a new section
+_HEADING_MAX = 120  # a heading is shorter than this, one line or a joined stack of them (F3b)
+_LINE_TOL = 3.0  # points: words whose centres sit this close vertically share a line
+# A line closer than this share of its height below the last one continues the paragraph.
+_PARA_GAP = 0.6
+
+
+@dataclass
+class TextLine:
+    words: list[Word]
+
+    @property
+    def text(self) -> str:
+        return " ".join(w.text for w in sorted(self.words, key=lambda w: w.box.x0))
+
+    @property
+    def top(self) -> float:
+        return min(w.box.y0 for w in self.words)
+
+    @property
+    def height(self) -> float:
+        return max(w.box.h for w in self.words)
+
+
+def text_lines(words: Sequence[Word]) -> list[TextLine]:
+    out: list[TextLine] = []
+    for w in sorted(words, key=lambda w: (w.box.cy, w.box.x0)):
+        if out and abs(out[-1].words[0].box.cy - w.box.cy) <= _LINE_TOL:
+            out[-1].words.append(w)
+        else:
+            out.append(TextLine([w]))
+    return out
+
+
+def _split_heading(ln: TextLine, body: float) -> tuple[str, list[str]]:
+    """A heading line can carry the first item beside it (a label column and a value column on one
+    baseline): the heading is the words in the heading's size, the rest is the text's first line."""
+    tall = [w for w in ln.words if w.box.h >= _BODY * body]
+    rest = [w for w in ln.words if w.box.h < _BODY * body]
+    return TextLine(tall).text, [TextLine(rest).text] if rest else []
+
+
+def _outside(page: Page, boxes: Sequence[BBox], skip: frozenset[str]) -> list[Word]:
+    """Horizontal words that are neither page furniture nor inside a table or legend area."""
+    return [
+        w
+        for w in page.words
+        if w.rotation == 0.0
+        and w.text.strip() not in skip
+        and not any(b.x0 <= w.box.cx <= b.x1 and b.y0 <= w.box.cy <= b.y1 for b in boxes)
+    ]
+
+
+@dataclass
+class _Sections:
+    """Sections on their way out: the heading in force and the text gathered under it."""
+
+    out: list[ProseSection] = field(default_factory=list)
+    heading: str = "Document"
+    paras: list[str] = field(default_factory=list)
+    start: int = 1  # the page the current heading's text began on (the citation page)
+    joinable: bool = False  # no text since the last heading line: the next one joins it (F3a)
+    spill: bool = False  # inside a stack too long to be a heading: its lines are text (F3b)
+
+    def close(self) -> None:
+        if self.paras:
+            self.out.append(ProseSection(self.heading, tuple(self.paras), self.start))
+        self.paras = []
+
+    def heading_line(self, ln: TextLine, body: float, page: int) -> None:
+        head, rest = _split_heading(ln, body)
+        if self.spill:  # the rest of an overlong stack is text, not new headings
+            self.paras.append(ln.text)
+        elif self.joinable and len(self.heading) + 1 + len(head) >= _HEADING_MAX:
+            self.paras, self.start, self.joinable, self.spill = [ln.text], page, False, True
+        else:
+            if self.joinable:  # stacked heading lines are one heading; the one above is kept
+                self.heading = f"{self.heading} {head}"
+            else:
+                self.close()
+                self.heading = head
+            self.paras, self.start, self.joinable = rest, page, not rest
+
+    def text_line(self, ln: TextLine, page: int, continues: bool) -> None:
+        if continues:
+            self.paras[-1] += " " + ln.text
+        else:
+            if not self.paras:
+                self.start = page
+            self.paras.append(ln.text)
+        self.joinable = self.spill = False
+
+
+def prose_sections(
+    pages: Sequence[Page], boxes: Mapping[int, Sequence[BBox]], skip: frozenset[str]
+) -> list[ProseSection]:
+    """`boxes` are the table and legend areas per page number; `skip` is the page furniture."""
+    s = _Sections()
+    for page in pages:
+        if s.paras:  # a section never spans a page break
+            s.close()
+        lines = text_lines(_outside(page, boxes.get(page.number, ()), skip))
+        if not lines:
+            continue
+        body = sorted(ln.height for ln in lines)[len(lines) // 2]
+        prev_bottom = lines[0].top
+        for ln in lines:
+            if ln.height >= _BODY * body and len(ln.text) < _HEADING_MAX:
+                s.heading_line(ln, body, page.number)
+            else:
+                near = bool(s.paras) and ln.top - prev_bottom <= _PARA_GAP * ln.height
+                s.text_line(ln, page.number, near)
+            prev_bottom = ln.top + ln.height
+    s.close()
+    return s.out
