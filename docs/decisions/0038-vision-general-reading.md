@@ -110,3 +110,21 @@ section. Both default empty, so a v1-shaped reply still validates.
   `Unverified(kind="row_condition", reason="class_label_not_in_section")`; one whose text is not on the
   chunk is `reason="not_in_chunk"`. The rest go to `SectionDrafts.row_conditions`. `SectionDrafts.headings`
   keeps the verified headings for a later legend step.
+
+## Addendum 2026-12-11 (f): legend schema and candidates (Step 3, no model call, no database)
+
+`core/chunking/legend_schema.py` (`PROMPT_VERSION = "legend-v1"`, prompt `prompts/legend-v1.txt`, the owner's
+file used verbatim and pinned by sha256) is the closed shape of a legend reply: `ReadLegendEntry(mark,
+wording, evidence)` in `LegendReading(legend)`. A banned key at any depth (suggested_level, level, status,
+class, tenant, authority, scope, state, LOB) rejects the whole reply. The model gives NO level and suggests
+none; `LegendCandidate` has no level field. A blank mark is null and the entry is kept; an entry with blank
+wording or evidence is dropped and counted (`dropped_blank`).
+
+`core/enrichment/legend_candidates.py`: `candidates_from_reading` keeps an entry only if its evidence is on
+the page and its wording is inside its evidence (same normalisation as the sections reader, now public as
+`sections_rows.text_forms` / `on_text`; otherwise `Unverified(reason="evidence_not_on_page")` or
+`"wording_not_in_evidence"`). `mark_is_hint` is True when the mark is not a raw NFKC token of the evidence (an
+image description); a hint mark is never used to match cells. `heading_candidates` builds one candidate per
+verified heading in code.
+
+Not part of this step: the database table, human confirmation, feeding confirmed entries to the level table.
