@@ -132,3 +132,26 @@ async def test_each_read_records_its_own_prompt_version() -> None:
     b = await llm_read_legend(FakeGateway(OK_LEGEND), _page(), None, SCOPE)  # type: ignore[arg-type]
     assert a.prompt_version == sections_schema.PROMPT_VERSION
     assert b.prompt_version == legend_schema.PROMPT_VERSION != a.prompt_version
+
+
+async def test_with_text_false_sends_an_empty_data_block_and_the_png() -> None:
+    for read, reply in ((llm_read_page, OK_SECTIONS), (llm_read_legend, OK_LEGEND)):
+        g = FakeGateway(reply)
+        await read(g, _page("Secret Words"), PNG, SCOPE, with_text=False)  # type: ignore[arg-type]
+        _, data, images = g.calls[0]
+        assert data == "Read this page.\n<data>\n\n</data>" and "Class A" not in data
+        assert images == (PNG,)
+
+
+async def test_with_text_defaults_to_true_and_the_page_text_is_sent() -> None:
+    g = FakeGateway()
+    await llm_read_page(g, _page(), PNG, SCOPE)  # type: ignore[arg-type]
+    assert "Class A" in g.calls[0][1]
+
+
+async def test_with_text_false_without_a_png_is_refused_before_any_call() -> None:
+    g = FakeGateway()
+    for read in (llm_read_page, llm_read_legend):
+        with pytest.raises(ValueError, match="PNG"):
+            await read(g, _page(), None, SCOPE, with_text=False)  # type: ignore[arg-type]
+    assert g.calls == []
