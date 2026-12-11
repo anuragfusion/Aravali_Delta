@@ -36,6 +36,9 @@ class SearchRequest:
     filters: Filters = field(default_factory=Filters)
     k: int = 8
     include_global: bool = True
+    # ADR 0052: with a jurisdiction filter, also return the chunks whose guide names no states, apart
+    # (`SearchResult.unstated`). The caller decides it is within the reach of "all states".
+    with_unstated: bool = False
 
     def __post_init__(self) -> None:
         if self.k < 1:
@@ -73,3 +76,6 @@ class Hit:
 class SearchResult:
     hits: tuple[Hit, ...]
     timings_ms: dict[str, float]
+    # ADR 0052: chunks of the filtered carriers whose jurisdiction is unstated. Never a match for the
+    # requested jurisdictions (invariant 2) and never read by resolution: context, not confirmed.
+    unstated: tuple[Hit, ...] = ()

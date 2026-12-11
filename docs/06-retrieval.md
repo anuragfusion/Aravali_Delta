@@ -20,6 +20,13 @@ BM25; it is weaker on long documents, which is acceptable because it is the
 recall arm, not the ranking arm. Under ~10k live tenant chunks, an exact scan
 beats HNSW; measure, don't assume.
 
+**Unstated chunks (ADR 0052).** A chunk whose jurisdiction is `unknown` or
+`varies_unspecified` never satisfies a jurisdiction filter. When every requested
+jurisdiction is a state or DC, the same query runs a second time over exactly those
+chunks (same carriers, classes, scopes and k) and returns them apart, as
+`unstated_chunks`: context from a guide that does not say where it applies, never a
+match and never read by resolution.
+
 **Fuse.** Reciprocal rank fusion, k=60. Not score averaging — the two scores
 are not on comparable scales and normalising them is a source of silent
 ranking drift.

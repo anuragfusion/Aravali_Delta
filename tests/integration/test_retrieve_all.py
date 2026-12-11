@@ -278,3 +278,19 @@ async def test_without_its_own_secret_the_token_is_refused_not_unkeyed(
     w, deps, label = await setup(engines, settings, cache_token_secret=None)
     with pytest.raises(RuntimeError, match="cache_token_secret"):
         await go(deps, w.t["a"], ask(label, jurisdictions=("US-TX",), carrier_ids=(w.carrier,)))
+
+
+async def test_a_state_request_also_returns_the_guides_naming_no_states_apart(
+    engines: Any, settings: Settings
+) -> None:
+    """ADR 0052: the carrier's chunks whose guide names no states come back in their own list, never
+    as chunks for the state and never read by resolution; a territory gets none (ADR 0033's reach)."""
+    w, deps, label = await setup(engines, settings)
+    texas = await w.add("g", "texas guide row", axis(0), jurisdictions=("US-TX",))
+    silent = await w.add("g", "a guide row naming no states", axis(0), mode="unknown", jurisdictions=())  # fmt: skip
+    out = await go(deps, w.t["a"], ask(label, jurisdictions=("US-TX",), carrier_ids=(w.carrier,)))
+    assert [h.chunk_id for h in out.result.hits] == [texas]
+    assert [h.chunk_id for h in out.result.unstated] == [silent]
+    assert str(silent) not in {e.chunk_id for e in out.resolved.evidence.values()}
+    far = await go(deps, w.t["a"], ask(label, jurisdictions=("US-GU",), carrier_ids=(w.carrier,)))
+    assert far.result.unstated == ()
