@@ -113,36 +113,85 @@ def _gutter(lines: Sequence[TextLine], body: float) -> float | None:
     return float(best) if sum(a < best < b for a, b in spans) >= PARAMS.column_min_lines else None
 
 
-def _read_region(region: list[TextLine], gx: float) -> list[TextLine]:
+def _mid_y(ln: TextLine) -> float:
+    return statistics.mean(w.box.cy for w in ln.words)
+
+
+def _sides(lines: Sequence[TextLine], gx: float) -> tuple[list[TextLine], list[TextLine]]:
+    """The lines lying wholly left and wholly right of the gutter; a line across it is neither."""
+    left: list[TextLine] = []
+    right: list[TextLine] = []
+    for ln in lines:
+        at = {w.box.cx < gx for w in ln.words}
+        if len(at) == 1 and not any(w.box.x0 < gx < w.box.x1 for w in ln.words):
+            (left if at == {True} else right).append(ln)
+    return left, right
+
+
+def _side_by_side(lines: Sequence[TextLine], gx: float, body: float) -> int:
+    """F4b: one-sided lines with a line of the other column beside them, the smaller count of the two
+    sides. Two columns whose baselines do not line up put every line on one side."""
+    left, right = _sides(lines, gx)
+    near = PARAMS.column_pair_heights * body
+
+    def paired(a: list[TextLine], b: list[TextLine]) -> int:
+        return sum(1 for x in a if any(abs(_mid_y(x) - _mid_y(y)) <= near for y in b))
+
+    return min(paired(left, right), paired(right, left))
+
+
+def _side_gutter(lines: Sequence[TextLine], body: float) -> float | None:
+    """F4b, for a page where no line straddles a gutter: the x between two side-by-side lines that the
+    most one-sided lines pair across, if enough do. A heading-size line is no evidence."""
+    flat = [ln for ln in lines if ln.height < _BODY * body]
+    gap, near = PARAMS.column_gap_heights * body, PARAMS.column_pair_heights * body
+    ends = [(min(w.box.x0 for w in ln.words), max(w.box.x1 for w in ln.words), _mid_y(ln)) for ln in flat]  # fmt: skip
+    xs = sorted(
+        {
+            round((a1 + b0) / 2)
+            for _, a1, ay in ends
+            for b0, _, by in ends
+            if b0 - a1 > gap and abs(ay - by) <= near
+        }  # fmt: skip
+    )
+    score = {x: _side_by_side(flat, x, body) for x in xs}
+    best = max(xs, key=lambda x: score[x], default=None)  # the first of equal scores: deterministic
+    return float(best) if best is not None and score[best] >= PARAMS.column_min_lines else None
+
+
+def _read_region(region: list[TextLine], gx: float, body: float) -> list[TextLine]:
     """A run of lines no word crosses at the gutter: left column, then right, when both read as
-    paragraphs. A form of short labels and their values is left as it is, label beside value."""
+    paragraphs. The evidence is lines spanning the gutter (F4) and, when baselines drift apart, lines
+    side by side across it (F4b). A form of short labels and values is left as it is."""
     left = [w for ln in region for w in ln.words if w.box.cx < gx]
     right = [w for ln in region for w in ln.words if w.box.cx >= gx]
     both = sum(1 for ln in region if {w.box.cx < gx for w in ln.words} == {True, False})
     lc, rc = text_lines(left), text_lines(right)
-    if both < PARAMS.column_min_lines or not lc or not rc:
+    if not lc or not rc or both + _side_by_side(region, gx, body) < PARAMS.column_min_lines:
         return region
     wide = min(statistics.median(len(x.text) for x in side) for side in (lc, rc))
     return lc + rc if wide >= PARAMS.column_min_chars else region
 
 
 def _column_order(lines: list[TextLine]) -> list[TextLine]:
-    """Reading order for a page of lines grouped straight across (F4, ADR 0050): each column region is
-    read left column first. A line that crosses the gutter or is heading-size stays where it is and
+    """Reading order for a page of lines grouped straight across (F4, F4b; ADR 0050): each column region
+    is read left column first. A line that crosses the gutter or is heading-size stays where it is and
     ends the region, so titles and full-width text keep their place."""
     body = _median_height(lines)
     gx = _gutter(lines, body)
+    if gx is None:
+        gx = _side_gutter(lines, body)
     if gx is None:
         return lines
     out: list[TextLine] = []
     region: list[TextLine] = []
     for ln in lines:
         if ln.height >= _BODY * body or any(w.box.x0 < gx < w.box.x1 for w in ln.words):
-            out += _read_region(region, gx) + [ln]
+            out += _read_region(region, gx, body) + [ln]
             region = []
         else:
             region.append(ln)
-    return out + _read_region(region, gx)
+    return out + _read_region(region, gx, body)
 
 
 @dataclass

@@ -25,7 +25,9 @@ from core.models.ingest import Versions
 #      stays on its page (ADR 0050, F5)
 # c13: slanted type reported as a small rotation is read as a level line (ADR 0050, F6); two layout
 #      parameters added (ADR 0051)
-CHUNKER_VERSION = "c13"
+# c14: two columns whose baselines do not line up are read left column first too (ADR 0050, F4b);
+#      one layout parameter added (ADR 0051)
+CHUNKER_VERSION = "c14"
 
 
 def versions_for(doc: ParsedDocument) -> Versions:

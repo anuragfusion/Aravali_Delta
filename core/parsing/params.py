@@ -15,6 +15,9 @@ class LayoutParams:
     # A column region has at least this many lines with text on both sides.
     column_min_lines: int = 3
     column_min_chars: int = 20  # median characters per side: both columns must read as paragraphs
+    # A left and a right line within this many line heights vertically sit side by side, though
+    # their baselines differ (F4b).
+    column_pair_heights: float = 1.5
     # Text reported as turned by less than this many degrees can still be slanted type on a level line
     # (F6); at this angle or more it runs as much down the page as across, and stays out of prose.
     slant_max_degrees: float = 45.0
