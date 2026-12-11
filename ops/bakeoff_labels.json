@@ -1,0 +1,17 @@
+{
+  "source": "owner's hand-counted labels (labels.md, 12 pages, Summary table); counts only, no appetite content",
+  "pages": [
+    {"no": "01", "file": "icw-group-work-comp-highlights-and-targeted-categories.pdf", "page": 1, "classes": 112, "row_conditions": 3, "matrix": false},
+    {"no": "02", "file": "state_appetite_guide_nv.pdf", "page": 2, "classes": 108, "row_conditions": 0, "matrix": false},
+    {"no": "03", "file": "Arch-Wholesale-Appetite-Guide.pdf", "page": 2, "classes": 42, "row_conditions": 1, "matrix": false},
+    {"no": "04", "file": "2024chubbsmallbusinessappetiteguide.pdf", "page": 1, "classes": 33, "row_conditions": 0, "matrix": true},
+    {"no": "05", "file": "2024chubbsmallbusinessappetiteguide.pdf", "page": 2, "classes": 33, "row_conditions": 0, "matrix": true},
+    {"no": "06", "file": "iiim-026-product-appetite-overview_v4.pdf", "page": 1, "classes": 12, "row_conditions": 3, "matrix": false},
+    {"no": "07", "file": "9-A-1820.PDF", "page": 1, "classes": 22, "row_conditions": 0, "matrix": false},
+    {"no": "08", "file": "biBERK-Appetite-Guide-.pdf", "page": 1, "classes": 25, "row_conditions": 2, "matrix": true},
+    {"no": "09", "file": "biBERK-Appetite-Guide-.pdf", "page": 2, "classes": 29, "row_conditions": 4, "matrix": true},
+    {"no": "10", "file": "PHLY_Agribusiness_NicheTargetClasses.pdf", "page": 1, "classes": 42, "row_conditions": 6, "matrix": false},
+    {"no": "11", "file": "aviation-overview-and-contact-sheet.pdf", "page": 2, "classes": 0, "row_conditions": 0, "matrix": false},
+    {"no": "12", "file": "Builders-Risk-Appetite-Guide-2025-02-10-A.pdf", "page": 1, "classes": 13, "row_conditions": 0, "matrix": false}
+  ]
+}
