@@ -210,12 +210,17 @@ def main() -> None:
         default="vision-v1",
         help="vision-v1, or sections-v2,sections-v3,sections-v4 (comma list)",
     )
-    p.add_argument("--variants", default=",".join(VARIANTS))
+    p.add_argument(
+        "--variants",
+        help=f"vision: {','.join(VARIANTS)} (default both); sections: text+image (default) and/or image",
+    )
     p.add_argument("--repeats", type=int, default=1)
     p.add_argument("--budget", type=Decimal, required=True)
     p.add_argument("--resume", action="store_true")
     p.add_argument("--dry-run", action="store_true")
     a = p.parse_args()
+    if a.variants is None and not bakeoff_sections.is_sections(a.reader):
+        a.variants = ",".join(VARIANTS)  # the vision reader's default; sections picks its own
     asyncio.run(
         bakeoff_sections.run(a) if bakeoff_sections.is_sections(a.reader) else main_async(a)
     )

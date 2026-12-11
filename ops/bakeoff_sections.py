@@ -40,13 +40,33 @@ def parse_readers(arg: str) -> list[str]:
     return got
 
 
+TEXT_IMAGE = "text+image"  # the page text and the PNG: the original sections input
+IMAGE = "image"  # the PNG only; verification still runs on the page's text layer
+INPUTS = (TEXT_IMAGE, IMAGE)
+
+
+def parse_inputs(arg: str | None) -> list[str]:
+    """`--variants` for a sections reader: text+image (the default, so an old command line is
+    unchanged) and/or image."""
+    got = list(dict.fromkeys(x.strip() for x in (arg or TEXT_IMAGE).split(",")))
+    if bad := [x for x in got if x not in INPUTS]:
+        raise SystemExit(f"--variants: unknown {', '.join(bad)} (choose from {', '.join(INPUTS)})")
+    return got
+
+
+def key_slot(version: str, inp: str) -> str:
+    """The call key's variant slot: the bare version for text+image (old files still resume)."""
+    return version if inp == TEXT_IMAGE else f"{version}|{IMAGE}"
+
+
 def is_sections(arg: str) -> bool:
     return parse_readers(arg)[0] in READERS
 
 
-async def one(model: str, ref: PageRef, repeat: int, versions: list[str],
-              ctx: dict[str, Any]) -> list[dict[str, Any]]:  # fmt: skip
-    """One line per sections version; the legend is read once and shared, its cost on the first line."""
+async def one(model: str, ref: PageRef, repeat: int, versions: list[str],  # noqa: PLR0913
+              ctx: dict[str, Any], inp: str = TEXT_IMAGE) -> list[dict[str, Any]]:  # fmt: skip
+    """One line per sections version; the legend is read once and shared, its cost on the first line.
+    `inp` is what the model is sent: text+image, or the PNG alone (no page text in the data block)."""
     from ops.bakeoff_run import model_settings
 
     spend: dict[str, SpendRecord] = {}
@@ -60,16 +80,19 @@ async def one(model: str, ref: PageRef, repeat: int, versions: list[str],
     png, page = ctx["png"][(ref.sha, ref.page)], ctx["page"][(ref.sha, ref.page)]
     base = {"model": model, "legend_prompt_version": LEGEND_VERSION, "carrier": ref.carrier,
             "file": ref.file, "sha": ref.sha, "page": ref.page, "repeat": repeat}  # fmt: skip
-    lines = [base | {"reader": v, "variant": v, "prompt_version": v, "ok": True, "error": None}
-             for v in versions]  # fmt: skip
+    lines = [base | {"reader": v, "variant": key_slot(v, inp), "input": inp, "prompt_version": v,
+                     "ok": True, "error": None} for v in versions]  # fmt: skip
+    with_text = inp == TEXT_IMAGE
     secs: list[Any] = []
     t0 = time.monotonic()
     try:
         async with ctx["sem"]:
             gw = ctx["gateway"](settings, sink)
             for v, scope in zip(versions, scopes, strict=False):
-                secs.append(await llm_read_page(gw, page, png, scope, version=v))
-            leg = await llm_read_legend(gw, page, png, scopes[-1])
+                secs.append(
+                    await llm_read_page(gw, page, png, scope, version=v, with_text=with_text)
+                )
+            leg = await llm_read_legend(gw, page, png, scopes[-1], with_text=with_text)
         for line, sec in zip(lines, secs, strict=True):
             line["score"] = dataclasses.asdict(score_sections(sec, leg, page))
             line["failures"] = {"sections": sec.failure, "legend": leg.failure}
@@ -94,20 +117,22 @@ async def loop(
     """ctx carries `repeats` and `budget` beside the pages, images and gateway factory."""
     repeats, budget = ctx["repeats"], ctx["budget"]
     versions = ctx.get("versions", ["sections-v2"])
+    inputs = ctx.get("inputs", [TEXT_IMAGE])
     done, ctx["spent"] = load_done(sink_path)
     with sink_path.open("a") as sink:
         for repeat in range(1, repeats + 1):
             for ref in refs:
-                todo = {m: [v for v in versions if call_key(m, v, ref, repeat) not in done]
-                        for m in models}  # fmt: skip
-                todo = {m: vs for m, vs in todo.items() if vs}
+                todo = {(m, i): [v for v in versions
+                                 if call_key(m, key_slot(v, i), ref, repeat) not in done]
+                        for m in models for i in inputs}  # fmt: skip
+                todo = {k: vs for k, vs in todo.items() if vs}
                 if not todo:
                     continue
                 if ctx["spent"] >= budget:
                     print(f"budget ${budget} reached at ${ctx['spent']:.2f}; stopping")
                     return
                 got = await asyncio.gather(
-                    *(one(m, ref, repeat, vs, ctx) for m, vs in todo.items())
+                    *(one(m, ref, repeat, vs, ctx, i) for (m, i), vs in todo.items())
                 )
                 for r in (x for lines in got for x in lines):
                     sink.write(json.dumps(r) + "\n")
@@ -126,10 +151,11 @@ async def run(a: Any) -> None:
     refs = sample_pages(load_manifest(a.corpus), a.pages, [(f, int(p)) for f, p in a.must])
     models = a.models.split(",") if a.models else aliases()
     info = model_info()
-    versions = parse_readers(a.reader)
+    versions, inputs = parse_readers(a.reader), parse_inputs(a.variants)
     reads = len(versions) + 1  # each version once, plus the one shared legend read
-    low, high = estimate(refs, len(models) * reads, ("text+image",))
-    print(f"{len(refs)} pages, {len(refs) * len(models) * reads * a.repeats} calls, {a.repeats} repeat(s), "
+    low, high = estimate(refs, len(models) * reads, tuple(inputs))
+    print(f"{len(refs)} pages, {len(refs) * len(models) * reads * len(inputs) * a.repeats} calls, "
+          f"{a.repeats} repeat(s), inputs {', '.join(inputs)}, "
           f"{len(versions)} sections version(s) counted ({', '.join(versions)}; the estimate and the "
           f"budget cap cover every one): estimated ${low:.2f} to ${high:.2f} "
           f"(worst-case rate; budget ${a.budget})")  # fmt: skip
@@ -150,5 +176,5 @@ async def run(a: Any) -> None:
             settings=settings, sem=asyncio.Semaphore(2),
             gateway=lambda s, sink: LlmGateway(s, http, sink),
         )  # fmt: skip
-        ctx |= {"repeats": a.repeats, "budget": a.budget, "versions": versions}
+        ctx |= {"repeats": a.repeats, "budget": a.budget, "versions": versions, "inputs": inputs}
         await loop(refs, models, ctx, sink_path)

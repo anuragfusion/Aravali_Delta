@@ -27,7 +27,7 @@ class PageRead[R: BaseModel]:
 
 async def _read[R: BaseModel](
     gateway: Extractor,
-    page: Page,
+    text: str,
     png: bytes | None,
     scope: CallScope,
     prompt: tuple[str, str, type[R]],
@@ -39,7 +39,7 @@ async def _read[R: BaseModel](
     try:
         reading = await gateway.llm_extract_page(
             system,
-            ask(reading_order_text(page)),
+            ask(text),
             schema,  # type: ignore[arg-type]  # Extractor is typed for the table reader only
             scope,
             images,
@@ -54,21 +54,32 @@ async def _read[R: BaseModel](
     return PageRead(reading, None, version)
 
 
-async def llm_read_page(
+def _text(page: Page, png: bytes | None, with_text: bool) -> str:
+    """The page text for the data block; with_text False sends an empty block, so a PNG is required."""
+    if with_text:
+        return reading_order_text(page)
+    if png is None:
+        raise ValueError("an image-only read needs a PNG")
+    return ""
+
+
+async def llm_read_page(  # noqa: PLR0913  # six: the owner-ordered with_text keyword
     gateway: Extractor,
     page: Page,
     png: bytes | None,
     scope: CallScope,
     version: str = PROMPT_VERSION,
+    *,
+    with_text: bool = True,
 ) -> PageRead[SectionsReading]:
     if version not in PROMPTS:
         raise ValueError(f"unknown sections prompt version: {version}")
     prompt = (PROMPTS[version], version, SectionsReading)
-    return await _read(gateway, page, png, scope, prompt)
+    return await _read(gateway, _text(page, png, with_text), png, scope, prompt)
 
 
 async def llm_read_legend(
-    gateway: Extractor, page: Page, png: bytes | None, scope: CallScope
+    gateway: Extractor, page: Page, png: bytes | None, scope: CallScope, *, with_text: bool = True
 ) -> PageRead[LegendReading]:
     prompt = (legend_schema.SYSTEM, legend_schema.PROMPT_VERSION, LegendReading)
-    return await _read(gateway, page, png, scope, prompt)
+    return await _read(gateway, _text(page, png, with_text), png, scope, prompt)
