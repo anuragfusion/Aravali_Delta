@@ -54,6 +54,11 @@ class PageImage:
         mid = [sorted(p[i] for p in px)[len(px) // 2] for i in range(3)]
         return "".join(f"{v:02x}" for v in mid)
 
+    def ink_share(self, box: BBox) -> float | None:
+        """Share of the pixels in `box` that are coloured (CHROMA); None when the box has no pixels."""
+        px = self._pixels(box)
+        return sum(1 for p in px if max(p) - min(p) >= CHROMA) / len(px) if px else None
+
     def dark_fraction(self, box: BBox) -> float:
         px = self._pixels(box)
         return sum(1 for p in px if max(p) < DARK) / len(px) if px else 0.0

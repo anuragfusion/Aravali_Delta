@@ -17,7 +17,7 @@ from dataclasses import dataclass
 
 from core.chunking.legend import label_after
 from core.chunking.marks import glyph_marks, group_marks
-from core.chunking.render import CHROMA, PageImage
+from core.chunking.render import PageImage
 from core.models.blocks import BBox, Page, Word
 from core.models.tables import Mark
 
@@ -38,43 +38,87 @@ def glyph_signature(token: str, colour: str | None) -> Signature:
 
 
 def drawn_signature(image: PageImage, box: BBox, colour: str) -> Signature:
-    """Ink = the share of pixels in `box` that are coloured (PageImage's own CHROMA test).
-    None when the box covers no pixels."""
-    px = image._pixels(box)  # noqa: SLF001  the render module owns pixel reading
-    ink = sum(1 for p in px if max(p) - min(p) >= CHROMA) / len(px) if px else None
-    return Signature(None, colour.lower(), ink)
+    """Ink = the share of pixels in `box` that are coloured. None when the box covers no pixels."""
+    return Signature(None, colour.lower(), image.ink_share(box))
 
 
-def nearest_swatch(swatches: Sequence[Signature], mark: Signature) -> int | None:
-    """Index of the page swatch the mark matches, or None.
+@dataclass(frozen=True)
+class SwatchMatch:
+    index: int | None
+    reason: str  # ok | no_same_colour | tie | far | ink_outside_band | no_band | no_ink
+    near_miss: float | None = (
+        None  # colour distance to the nearest swatch when none matched by colour
+    )
+
+
+def colour_distance(a: str, b: str) -> float:
+    """Euclidean RGB distance between two 'rrggbb' colours. Counted only, never used to match."""
+    ca, cb = (tuple(int(c[i : i + 2], 16) for i in (0, 2, 4)) for c in (a, b))
+    return float(sum((x - y) ** 2 for x, y in zip(ca, cb, strict=True)) ** 0.5)
+
+
+def _near_miss(swatches: Sequence[Signature], mark: Signature) -> float | None:
+    if mark.colour is None:
+        return None
+    dists = [
+        colour_distance(mark.colour, s.colour)
+        for s in swatches
+        if s.colour is not None and (s.glyph is None) == (mark.glyph is None)
+    ]
+    return min(dists) if dists else None
+
+
+def match_swatch(
+    swatches: Sequence[Signature], mark: Signature, band: float | None = None
+) -> SwatchMatch:
+    """Which page swatch the mark matches, and why not when none.
 
     A glyph mark matches a swatch with the same token and colour (the first, if the key repeats it).
-    A drawn mark matches only drawn swatches of its own colour, by smallest ink difference, and only if
-    that is strictly nearest and within half the smallest gap between that colour's distinct swatch
-    ink values. With ONE same-colour swatch there is no gap to measure: it is accepted on colour alone,
-    ink does not disambiguate (a lone swatch has nothing to be confused with)."""
+    A drawn mark matches only drawn swatches of its own colour (exact string; a close colour is counted
+    in `near_miss`, never matched), by smallest ink difference, strictly nearest and within half the
+    smallest gap between that colour's distinct swatch inks. With ONE same-colour swatch there is no gap
+    to measure, so `band` (Settings.swatch_ink_band) is the guard: ink farther than that from the swatch
+    is unknown, and band None is fail closed."""
     if mark.glyph is not None:
-        return next(
+        i = next(
             (i for i, s in enumerate(swatches) if (s.glyph, s.colour) == (mark.glyph, mark.colour)),
             None,
         )
+        return (
+            SwatchMatch(i, "ok")
+            if i is not None
+            else SwatchMatch(None, "no_same_colour", _near_miss(swatches, mark))
+        )
     if mark.ink is None:
-        return None
+        return SwatchMatch(None, "no_ink")
     cands = [
         (i, s.ink)
         for i, s in enumerate(swatches)
         if s.glyph is None and s.colour == mark.colour and s.ink is not None
     ]
-    if len(cands) <= 1:
-        return cands[0][0] if cands else None
+    if not cands:
+        return SwatchMatch(None, "no_same_colour", _near_miss(swatches, mark))
+    if len(cands) == 1:
+        if band is None:
+            return SwatchMatch(None, "no_band")
+        far = abs(cands[0][1] - mark.ink) > band
+        return SwatchMatch(None, "ink_outside_band") if far else SwatchMatch(cands[0][0], "ok")
     inks = sorted({ink for _, ink in cands})
     if len(inks) < 2:
-        return None  # same-coloured swatches that cannot be told apart
+        return SwatchMatch(None, "tie")  # same-coloured swatches that cannot be told apart
     limit = min(b - a for a, b in zip(inks, inks[1:], strict=False)) / 2
     dist = sorted((abs(ink - mark.ink), i) for i, ink in cands)
-    if dist[0][0] > limit or dist[0][0] == dist[1][0]:
-        return None
-    return dist[0][1]
+    if dist[0][0] > limit:
+        return SwatchMatch(None, "far")
+    if dist[0][0] == dist[1][0]:
+        return SwatchMatch(None, "tie")
+    return SwatchMatch(dist[0][1], "ok")
+
+
+def nearest_swatch(
+    swatches: Sequence[Signature], mark: Signature, band: float | None = None
+) -> int | None:
+    return match_swatch(swatches, mark, band).index
 
 
 def mark_signature(image: PageImage | None, mark: Mark) -> Signature | None:
