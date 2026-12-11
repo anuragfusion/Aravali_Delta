@@ -4,8 +4,8 @@ The model gives a mark, the printed wording and the printed evidence line. Code 
 normalisation the sections reader uses, that the evidence is on the page and the wording is inside the
 evidence. There is NO level here: a candidate is a proposal for a person to confirm, never a level.
 
-`mark_is_hint` is True when the mark is not a raw token of the evidence (an image description such as
-"green square swatch"). A hint mark is NEVER used to match cells or anything else: nothing in this
+`mark_is_hint` is True when the mark is not a raw token of the evidence AND of the page's own text (an
+image description such as "green square swatch", or a drawn mark the model read off the image). A hint mark is NEVER used to match cells or anything else: nothing in this
 module, or after it, may use it for matching. It is shown to a reviewer only.
 """
 
@@ -43,10 +43,16 @@ class LegendDrafts:
         }
 
 
-def _is_hint(mark: str | None, evidence: str) -> bool:
+def _is_hint(mark: str | None, evidence: str, page_text: str) -> bool:
+    """A mark is a text glyph only if it is a raw token of the evidence AND of the PAGE's own text.
+    Evidence is compared without symbols, so a model can read a drawn mark off the image and put it in
+    its evidence line; the page text is what proves the glyph is really there."""
     if mark is None:
         return False
-    return not has_tokens(nfkc(evidence).split(), nfkc(mark).split())
+    needle = nfkc(mark).split()
+    return not (
+        has_tokens(nfkc(evidence).split(), needle) and has_tokens(nfkc(page_text).split(), needle)
+    )
 
 
 def candidates_from_reading(reading: LegendReading, page_text: str, page_no: int) -> LegendDrafts:
@@ -60,7 +66,7 @@ def candidates_from_reading(reading: LegendReading, page_text: str, page_no: int
         elif not on_text(e.wording, text_forms(e.evidence)):
             bad.append(Unverified("legend", e.wording, WORDING_NOT_IN_EVIDENCE))
         else:
-            hint = _is_hint(e.mark, e.evidence)
+            hint = _is_hint(e.mark, e.evidence, page_text)
             kept.append(LegendCandidate(page_no, "legend", e.mark, hint, e.wording, e.evidence))
     return LegendDrafts(tuple(kept), tuple(bad), reading.dropped_blank)
 

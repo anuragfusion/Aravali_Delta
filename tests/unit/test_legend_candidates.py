@@ -64,3 +64,17 @@ def test_heading_entries_come_only_from_verified_headings() -> None:
 def test_a_legend_candidate_has_no_level_field() -> None:
     names = {f.name for f in dataclasses.fields(LegendCandidate)}
     assert not {"level", "suggested_level"} & names
+
+
+def test_a_symbol_in_the_evidence_but_not_on_the_page_is_a_hint() -> None:
+    """The model can read a drawn mark off the image and put it in its evidence line: the evidence
+    still passes (symbols are not compared), but the mark is not a text glyph of the page."""
+    page = "Key: status-2"
+    d = candidates_from_reading(reading(("◐", "status-2", "Key: ◐ status-2")), page, 1)
+    assert [e.mark_is_hint for e in d.entries] == [True]
+
+
+def test_a_symbol_that_is_on_the_page_and_in_the_evidence_is_not_a_hint() -> None:
+    page = "Key: ◐ status-2"
+    d = candidates_from_reading(reading(("◐", "status-2", "Key: ◐ status-2")), page, 1)
+    assert d.entries[0].mark_is_hint is False
