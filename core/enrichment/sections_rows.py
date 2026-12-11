@@ -98,7 +98,7 @@ class SectionDrafts:
         }
 
 
-def _forms(text: str) -> set[str]:
+def text_forms(text: str) -> set[str]:
     """The ways a string can read once a wrapped hyphen is joined or kept, or every hyphen is gone."""
     base = normalise(text)
     kept = _WRAP.sub(r"\1-\2", base)
@@ -106,15 +106,15 @@ def _forms(text: str) -> set[str]:
     return {f" {norm(x)} " for x in (kept, joined, kept.replace("-", ""), joined.replace("-", ""))}
 
 
-def _on_chunk(span: str, page: set[str]) -> bool:
-    return any(f in p for f in _forms(span) for p in page if f.strip())
+def on_text(span: str, page: set[str]) -> bool:
+    return any(f in p for f in text_forms(span) for p in page if f.strip())
 
 
 def _section(
     s_heading: str | None, page: set[str], out: list[Unverified]
 ) -> tuple[str | None, str | None]:
     """(the heading to use for the level, an overriding reason). An invented heading is no level word."""
-    if s_heading is None or _on_chunk(s_heading, page):
+    if s_heading is None or on_text(s_heading, page):
         return s_heading, None
     out.append(Unverified("heading", s_heading, NOT_IN_CHUNK))
     return None, HEADING_NOT_IN_CHUNK
@@ -141,7 +141,7 @@ def _status_ok(status: str, label: str, g: _Gate, bad: list[Unverified]) -> bool
     if is_symbol(status):
         on = has_tokens(nfkc(g.chunk.text).split(), nfkc(status).split())
     else:
-        on = _on_chunk(status, g.page)
+        on = on_text(status, g.page)
     if not on:
         bad.append(Unverified("status", status, NOT_IN_CHUNK))
         return False
@@ -171,7 +171,7 @@ def _class_rows(
     c: ReadClass, heading: str | None, why: str | None, g: _Gate, head: LevelChoice
 ) -> tuple[list[SectionRow], list[Unverified]]:
     bad: list[Unverified] = []
-    if not _on_chunk(c.label, g.page):
+    if not on_text(c.label, g.page):
         return [], [Unverified("class", c.label, NOT_IN_CHUNK)]
     if not g.ctx.lobs:
         return [], [Unverified("class", c.label, NO_LINE)]
@@ -198,7 +198,7 @@ def _row_conditions(
     for r in s.row_conditions:
         if norm(normalise(r.class_label)) not in labels:
             bad.append(Unverified("row_condition", r.text, CLASS_NOT_IN_SECTION))
-        elif not _on_chunk(r.text, g.page):
+        elif not on_text(r.text, g.page):
             bad.append(Unverified("row_condition", r.text, NOT_IN_CHUNK))
         else:
             ok.append(SectionRowCondition(r.class_label, r.text, heading))
@@ -214,7 +214,7 @@ def rows_from_reading(
 ) -> SectionDrafts:
     if chunk.page_start is None:
         raise ValueError("a chunk with no page cannot be cited (invariant 11)")
-    g = _Gate(chunk, _forms(chunk.text), table, ctx, geo, chunk.page_start)
+    g = _Gate(chunk, text_forms(chunk.text), table, ctx, geo, chunk.page_start)
     rows: list[SectionRow] = []
     conditions: list[SectionCondition] = []
     row_conds: list[SectionRowCondition] = []
@@ -230,7 +230,7 @@ def rows_from_reading(
             rows += r
             bad += b
         for t in s.conditions:
-            if _on_chunk(t.text, g.page):
+            if on_text(t.text, g.page):
                 conditions.append(SectionCondition(heading, t.text))
             else:
                 bad.append(Unverified("condition", t.text, NOT_IN_CHUNK))
