@@ -173,7 +173,7 @@ async def run(a: Any) -> None:
     async with httpx.AsyncClient() as http:
         ctx.update(
             caps={m: i["max_output_tokens"] for m, i in info.items() if "max_output_tokens" in i},
-            settings=settings, sem=asyncio.Semaphore(2),
+            settings=settings, sem=asyncio.Semaphore(getattr(a, "concurrency", 2)),
             gateway=lambda s, sink: LlmGateway(s, http, sink),
         )  # fmt: skip
         ctx |= {"repeats": a.repeats, "budget": a.budget, "versions": versions, "inputs": inputs}
