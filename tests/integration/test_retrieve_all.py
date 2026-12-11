@@ -294,3 +294,15 @@ async def test_a_state_request_also_returns_the_guides_naming_no_states_apart(
     assert str(silent) not in {e.chunk_id for e in out.resolved.evidence.values()}
     far = await go(deps, w.t["a"], ask(label, jurisdictions=("US-GU",), carrier_ids=(w.carrier,)))
     assert far.result.unstated == ()
+
+
+async def test_a_state_request_naming_no_carrier_still_gets_the_unstated_chunks(
+    engines: Any, settings: Settings
+) -> None:
+    """Found running the API locally: with no carrier named, assembly returned before it read the
+    reference, so `reach` was empty and the unstated list never came back (ADR 0052)."""
+    w, deps, label = await setup(engines, settings)
+    silent = await w.add("g", "a guide row naming no states", axis(0), mode="unknown", jurisdictions=())  # fmt: skip
+    out = await go(deps, w.t["a"], ask(None, jurisdictions=("US-TX",)))
+    assert silent in [h.chunk_id for h in out.result.unstated]
+    assert silent not in [h.chunk_id for h in out.result.hits]
