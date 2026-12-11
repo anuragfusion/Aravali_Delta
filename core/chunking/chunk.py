@@ -158,6 +158,7 @@ def prose_chunks(
     out: list[IncomingChunk] = []
     heading, paras = "Document", []  # type: str, list[str]
     start = 1  # the page the current heading's text began on (the citation page)
+    joinable = False  # no text since the last heading line: the next heading line joins it (F3a)
     for page in doc.pages:
         if paras:  # a chunk never spans a page break, so the page it is cited to is exact
             out += _flush(heading, paras, cfg, seen, start)
@@ -170,15 +171,20 @@ def prose_chunks(
         prev_bottom = lines[0].top
         for ln in lines:
             if ln.height >= _BODY * body and len(ln.text) < 120:
-                out += _flush(heading, paras, cfg, seen, start)
-                heading, rest = _split_heading(ln, body)
-                paras, start = rest, page.number
+                head, rest = _split_heading(ln, body)
+                if joinable:  # stacked heading lines are one heading; the one above is kept
+                    heading = f"{heading} {head}"
+                else:
+                    out += _flush(heading, paras, cfg, seen, start)
+                    heading = head
+                paras, start, joinable = rest, page.number, not rest
             elif paras and ln.top - prev_bottom <= 0.6 * ln.height:
                 paras[-1] += " " + ln.text
             else:
                 if not paras:
                     start = page.number
                 paras.append(ln.text)
+                joinable = False
             prev_bottom = ln.top + ln.height
     out += _flush(heading, paras, cfg, seen, start)
     return out + _repeated(doc, a, cfg, skip, seen)

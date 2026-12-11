@@ -16,7 +16,8 @@ from core.models.ingest import Versions
 # c5: a one-colour unlabelled grid with no key is decoration, not a matrix (no quarantined table_block)
 # c6: chunk output unchanged; lets a re-baseline retire quarantined orphans (ADR 0044 addendum 2026-12-10)
 # c7: a heading line keeps only the heading-size words; a first item beside it goes to the text
-CHUNKER_VERSION = "c7"
+# c8: heading lines stacked with no text between them join into one heading (ADR 0050, F3a)
+CHUNKER_VERSION = "c8"
 
 
 def versions_for(doc: ParsedDocument) -> Versions:
