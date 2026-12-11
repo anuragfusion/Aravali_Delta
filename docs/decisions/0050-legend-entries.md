@@ -54,3 +54,14 @@ It runs as the service role, the only one that may execute `confirm_legend_entry
 
 `core.db` already imports `core.enrichment` (`repositories/appetite.py`) and no import-linter contract
 forbids it, so the repository takes `LegendCandidate` directly.
+
+## Document scope
+
+A legend printed on one page applies to every page of the document (rule C,
+`core/enrichment/legend_scope.py`, pure). Only `kind = 'legend'` entries are document-wide; a heading's
+level belongs to its own page or section. An entry with no mark, or a hint mark, is never matched to a
+cell and is kept for the reviewer. One distinct wording for a mark resolves it document-wide (level is the
+confirmed level, else unknown). Different wordings for one mark are a `legend_conflict`, and two different
+confirmed levels for one wording a `level_conflict`: the level is unknown and every wording is kept with
+its page; none is picked. A mark in no entry is absent, and the consumer reads that as unknown with reason
+`no_legend`. Unknown is never false.

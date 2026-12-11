@@ -128,3 +128,11 @@ image description); a hint mark is never used to match cells. `heading_candidate
 verified heading in code.
 
 Not part of this step: the database table, human confirmation, feeding confirmed entries to the level table.
+
+## Addendum 2026-12-11 (g): the legend call runs on every page
+
+Owner decision. The legend call (prompt legend-v1) runs on every page, so the route no longer decides
+it: `Route` keeps only `matrix` (the deterministic matrix reader also applies when marks are found).
+Every page still goes to the sections reader and to the legend call; there is no skip route. Matrix
+routing is unchanged. Cells are to be matched to a legend entry by geometry (the swatch colour read
+from the PDF); that is a later step and not part of this change.
