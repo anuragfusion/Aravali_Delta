@@ -8,8 +8,8 @@ top and the bottom of the page while every run on them recurs. Body text stays w
 One exception keeps the old rule: a line that carries a repeated mark (a lone character, or a run with
 no letter or digit) is a row of a grid whose marks prose cannot read, because their meaning is a
 colour or a column (Penn National colours its bullets, AmTrust its squares). Its repeated runs stay
-out with the marks: left alone, "NA" would read as the whole row's answer. Reading those grids is the
-text-table reader's job (parser plan F2, decision D1).
+out with the marks: left alone, "NA" would read as the whole row's answer. Reading those grids as
+tables is for the table readers, not prose; which track takes them is open (parser plan D9).
 
 Pure; imports nothing from core.chunking.
 """
