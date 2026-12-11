@@ -138,6 +138,8 @@ class Settings(BaseSettings):
     rows_fell_ratio: float = 0.5
     # People who may declare a source prose (ADR 0048). A person's name, never a model's.
     shape_declarers: tuple[str, ...] = ("anurag",)
+    # People who may confirm a legend entry's level (ADR 0050). A person's name, never a model's.
+    legend_confirmers: tuple[str, ...] = ("anurag",)
     retire_confirmations: int = 2
     crawl_interval_seconds: int = 21600
     # Enrichment retry (ADR 0044): a chunk quarantined because enrichment failed is tried again after

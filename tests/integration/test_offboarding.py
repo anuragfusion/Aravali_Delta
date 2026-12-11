@@ -57,7 +57,9 @@ async def tenant_status(engines: Any, tenant: str) -> str | None:
 
 async def test_the_erase_list_covers_every_table_with_a_tenant_id_column(engines: Any) -> None:
     # the class of bug: a table added later that offboarding silently leaves behind
-    not_erased = {"audit_log", "tenants"}  # receipts outlive the tenant; the row goes last
+    # receipts outlive the tenant; the row goes last; legend entries are GLOBAL-only (CHECK) and
+    # GLOBAL is never offboarded, so no role may delete them (ADR 0050)
+    not_erased = {"audit_log", "tenants", "document_legend_entries"}
     assert set(await tenant_tables(engines)) - not_erased == set(ERASE_ORDER)
     assert len(ERASE_ORDER) == len(set(ERASE_ORDER))
 
