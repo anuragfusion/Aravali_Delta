@@ -4,14 +4,20 @@ A table that fails an `error` check is quarantined and indexes nothing. These ch
 a mis-parse is silent: a wrong "writes this class" looks exactly like a right one.
 """
 
+import re
 from collections import Counter
+from collections.abc import Sequence
+from dataclasses import dataclass
 
 from core.chunking.legend import entry_for
 from core.models.blocks import Page, Word
-from core.models.tables import Finding, Matrix, ParseReport
+from core.models.ingest import IncomingChunk
+from core.models.tables import Finding, Matrix, PageAccount, ParseReport
 
 MIN_COVERAGE = 0.9  # below this, text in the table was not given a role: a warning, with the text
 _SAMPLE = 6
+_ALNUM = re.compile(r"[0-9a-z]+")
+_PART_MIN = 4  # a shorter run must equal a whole token: "ny" is inside "company"
 
 
 def _in_region(m: Matrix, page: Page) -> list[Word]:
@@ -182,6 +188,75 @@ def page_findings(page: Page) -> list[Finding]:
             )
         ]
     return []
+
+
+@dataclass(frozen=True)
+class _PageView:
+    read: frozenset[Word]  # inside a table the reader read, or its legend
+    held: frozenset[Word]  # inside a quarantined table, or its legend
+    tokens: frozenset[str]  # whole tokens of the live chunks cited to the page
+    joined: str  # the same chunks with everything but letters and digits removed
+    skip: frozenset[str]  # page furniture
+
+
+def _squash(text: str) -> str:
+    return "".join(_ALNUM.findall(text.lower()))
+
+
+def _view(
+    page: Page, matrices: Sequence[Matrix], chunks: Sequence[IncomingChunk], skip: frozenset[str]
+) -> _PageView:
+    read: set[Word] = set()
+    held: set[Word] = set()
+    for m in (m for m in matrices if m.page == page.number):
+        (held if m.is_quarantined else read).update(_in_region(m, page), _legend_words(m, page))
+    live = [c for c in chunks if not c.is_quarantined]
+    # A chunk never spans a page break, but a heading at the foot of a page names the next page's
+    # chunk, so the next page's headings count too.
+    texts = [f"{c.display_path} {c.text}" for c in live if c.page_start == page.number]
+    texts += [c.display_path for c in live if c.page_start == page.number + 1]
+    tokens = frozenset(t for x in texts for t in _ALNUM.findall(x.lower()))
+    return _PageView(frozenset(read), frozenset(held), tokens, "|".join(map(_squash, texts)), skip)
+
+
+def _outcome(w: Word, key: str, v: _PageView) -> str:
+    if w in v.read:
+        return "in_table"
+    if w in v.held:
+        return "quarantined"
+    if key in v.tokens or (len(key) >= _PART_MIN and key in v.joined):
+        return "in_chunk"
+    if w.text.strip() in v.skip:
+        return "furniture"
+    return "rotated" if w.rotation != 0.0 else "unaccounted"
+
+
+def account_words(
+    pages: Sequence[Page],
+    matrices: Sequence[Matrix],
+    chunks: Sequence[IncomingChunk],
+    skip: frozenset[str],
+) -> tuple[PageAccount, ...]:
+    """Where every run of text went, page by page: the chunker's loss as a number. Read-only and
+    pure; it takes pages and matrices rather than the analysis, which imports this module."""
+    out = []
+    for page in pages:
+        v = _view(page, matrices, chunks, skip)
+        n: Counter[str] = Counter()
+        lost: list[str] = []
+        for w in page.words:
+            key = _squash(w.text)
+            if not key:  # a bullet, a rule or a lone symbol carries no word
+                continue
+            kind = _outcome(w, key, v)
+            n[kind] += 1
+            if kind == "unaccounted" and len(lost) < _SAMPLE:
+                lost.append(w.text[:30])
+        out.append(
+            PageAccount(page.number, sum(n.values()), n["in_table"], n["quarantined"],
+                        n["in_chunk"], n["furniture"], n["rotated"], n["unaccounted"], tuple(lost))
+        )  # fmt: skip
+    return tuple(out)
 
 
 def summarise(
