@@ -1,4 +1,5 @@
 from collections.abc import Sequence
+from dataclasses import dataclass
 from uuid import UUID
 
 from sqlalchemy import text
@@ -71,3 +72,33 @@ async def insert_vector_copy(  # noqa: PLR0913 - one vector row, every part by n
         {"c": chunk_id, "v": vector, "m": embedding.model, "ver": embedding.version,
          "lex": lexical, "ep": epoch},
     )  # fmt: skip
+
+
+@dataclass(frozen=True)
+class LiveText:
+    """A live chunk as a backfill needs it: its text, where it sits, and whether it has a vector at the
+    generation asked about (ADR 0053)."""
+
+    chunk_id: UUID
+    stable_path: str
+    display_path: str
+    text: str
+    page_start: int | None
+    ordinal: int
+    chunk_kind: str
+    has_vector: bool
+    is_quarantined: bool = False  # a live chunk never is; the guide label reads the field
+
+
+async def fetch_live_texts(session: AsyncSession, source_id: UUID, version: str) -> list[LiveText]:
+    """Every live chunk of a source, in reading order, each saying whether a vector exists at `version`."""
+    rows = await session.execute(
+        text(
+            "SELECT c.chunk_id, c.stable_path, c.display_path, c.text, c.page_start, c.ordinal,"
+            " c.chunk_kind, EXISTS (SELECT 1 FROM vector_store v WHERE v.chunk_id = c.chunk_id"
+            " AND v.embedding_version = :v) FROM chunk_ledger c"
+            " WHERE c.source_id = :s AND c.state = 'live' ORDER BY c.page_start, c.ordinal, c.chunk_id"
+        ),
+        {"s": source_id, "v": version},
+    )
+    return [LiveText(*r) for r in rows]
