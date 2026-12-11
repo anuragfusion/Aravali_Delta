@@ -15,7 +15,7 @@ import httpx
 from core.chunking.legend_schema import PROMPT_VERSION as LEGEND_VERSION
 from core.chunking.read_page import llm_read_legend, llm_read_page
 from core.chunking.sections_schema import PROMPTS
-from core.chunking.sections_score import score_sections
+from core.chunking.sections_score import reading_names, score_sections
 from core.config.settings import TaskConfig, get_settings
 from core.config.tasks import Task
 from core.llm.client import LlmGateway
@@ -95,6 +95,7 @@ async def one(model: str, ref: PageRef, repeat: int, versions: list[str],  # noq
             leg = await llm_read_legend(gw, page, png, scopes[-1], with_text=with_text)
         for line, sec in zip(lines, secs, strict=True):
             line["score"] = dataclasses.asdict(score_sections(sec, leg, page))
+            line["names"] = reading_names(sec, page)
             line["failures"] = {"sections": sec.failure, "legend": leg.failure}
     except Exception as exc:  # a failed call is a result, not a crash
         for line in lines:
