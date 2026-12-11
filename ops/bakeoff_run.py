@@ -31,6 +31,7 @@ from core.models.blocks import Page
 from core.models.context import CallScope
 from core.models.ids import uuid7
 from core.models.spend import SpendRecord
+from ops import bakeoff_sections
 from ops.bakeoff_pages import PageRef, call_key, load_done, load_manifest, sample_pages
 from ops.model_bakeoff import FALLBACK_IN, FALLBACK_OUT, _charge, aliases, model_info
 from ops.vision_probe import DPI, _load_dev_env
@@ -204,12 +205,14 @@ def main() -> None:
     p.add_argument("--pages", type=int, default=40)
     p.add_argument("--must", action="append", default=[], type=lambda s: s.rsplit(":", 1))
     p.add_argument("--models", help="comma-separated bakeoff-* aliases; default all")
+    p.add_argument("--reader", choices=("vision-v1", "sections-v2"), default="vision-v1")
     p.add_argument("--variants", default=",".join(VARIANTS))
     p.add_argument("--repeats", type=int, default=1)
     p.add_argument("--budget", type=Decimal, required=True)
     p.add_argument("--resume", action="store_true")
     p.add_argument("--dry-run", action="store_true")
-    asyncio.run(main_async(p.parse_args()))
+    a = p.parse_args()
+    asyncio.run(bakeoff_sections.run(a) if a.reader == "sections-v2" else main_async(a))
 
 
 if __name__ == "__main__":
