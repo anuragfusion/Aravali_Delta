@@ -37,6 +37,13 @@ which means unknown. A level is set only when a named human confirms it, and onl
   `USING (level IS NULL)`, so confirm-once holds even for the owner. Its INSERT policy stays (GLOBAL only):
   it is the migration role, the tests reach the CHECKs through it, and 0019 does the same.
 
+## How a human confirms
+
+`python -m ops.confirm_legend list <document_id>` prints each entry with its level or `unconfirmed`.
+`python -m ops.confirm_legend confirm <entry_id> <level> --reviewer NAME` confirms one, once; NAME is typed
+by the person (no default) and must be in `legend_confirmers`, else nothing is written and the exit is 1.
+It runs as the service role, the only one that may execute `confirm_legend_entry`.
+
 ## Follow-ups, not now
 
 - No `chunk_id` or `reader_version` evidence column: evidence is a page quote. Decide later.
