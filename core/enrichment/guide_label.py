@@ -4,8 +4,10 @@ Same-template guides share most of their words: The Hartford's industry flyers c
 "Definition" box with different values, its state guides the same class lists. A chunk's own text and
 heading rarely say which guide it is in, so a question naming the guide's subject ("for a
 manufacturer") could not tell them apart. Measured by the answer-accuracy test on a copy of the corpus,
-the label lifted Recall@5 by about nine points on the development questions and ten on the held-back
-ones. Pure; the title comes from the chunks the chunker made.
+the label (each guide's title in reading order, generation e3) lifted Recall@5 by about nine points on
+the development questions and eleven on the held-back ones. Pure; the title comes from the chunks the chunker made, in the order it made them: one reading of
+the document. The ledger does not keep that order (every chunk's ordinal is 0), so a backfill reads the
+stored bytes again rather than its rows (ops/reembed.py, ADR 0053 amended for e3).
 """
 
 from collections.abc import Sequence
@@ -16,7 +18,7 @@ _PLACEHOLDERS = frozenset({"Document", "Repeated page text"})  # the chunker's n
 
 
 class Titled(Protocol):
-    """What the label reads of a chunk: a new one at ingest, or a live one at a backfill."""
+    """What the label reads of a chunk the chunker made (at ingest, re-enrichment or a backfill)."""
 
     @property
     def chunk_kind(self) -> str: ...
@@ -25,15 +27,14 @@ class Titled(Protocol):
     @property
     def page_start(self) -> int | None: ...
     @property
-    def ordinal(self) -> int: ...
-    @property
     def display_path(self) -> str: ...
 
 
 def guide_title(chunks: Sequence[Titled]) -> str:
-    """The heading of the guide's first prose section with a heading of its own, in reading order."""
+    """The heading of the guide's first prose section with a heading of its own, in reading order: by
+    page, and on a page in the order the chunker gave (the sort is stable)."""
     prose = [c for c in chunks if c.chunk_kind == "prose" and not c.is_quarantined]
-    for c in sorted(prose, key=lambda c: (c.page_start or 0, c.ordinal)):
+    for c in sorted(prose, key=lambda c: c.page_start or 0):
         heading = c.display_path.split(" > ")[0].strip()
         if heading and heading not in _PLACEHOLDERS:
             return heading[:TITLE_CHARS].strip()

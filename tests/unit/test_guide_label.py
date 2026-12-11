@@ -12,7 +12,7 @@ pytestmark = pytest.mark.unit
 
 def chunk(display: str, page: int = 1, ordinal: int = 0, kind: str = "prose", **over: object) -> IncomingChunk:  # fmt: skip
     base = dict(
-        chunk_hash=f"h{page}{ordinal}{kind}", slot_key="s", stable_path=f"{display} > Text",
+        chunk_hash=f"h{page}{display}{kind}", slot_key="s", stable_path=f"{display} > Text",
         display_path=display, ordinal=ordinal, text="body", token_count=1, chunk_kind=kind,
         authority_type="carrier_published", page_start=page,
     )  # fmt: skip
@@ -20,16 +20,23 @@ def chunk(display: str, page: int = 1, ordinal: int = 0, kind: str = "prose", **
 
 
 def test_the_title_is_the_first_prose_heading_in_reading_order() -> None:
-    chunks = [chunk("Later heading", page=2), chunk("Guide title", page=1, ordinal=3)]
+    chunks = [chunk("Later heading", page=2), chunk("Guide title", page=1)]
+    assert guide_title(chunks) == "Guide title"
+
+
+def test_on_one_page_the_chunkers_order_decides_never_the_ordinal() -> None:
+    # every chunk the chunker makes has ordinal 0, so the order it hands them over in is the only
+    # reading order there is (ADR 0053, amended for e3)
+    chunks = [chunk("Guide title", ordinal=5), chunk("Box heading", ordinal=0)]
     assert guide_title(chunks) == "Guide title"
 
 
 def test_the_chunkers_names_for_no_heading_and_table_rows_are_skipped() -> None:
     chunks = [
-        chunk("Document", ordinal=0),
-        chunk("Row label", ordinal=1, kind="table_row"),
-        chunk("Repeated page text", ordinal=2),
-        chunk("Guide title > Section", ordinal=3),
+        chunk("Document"),
+        chunk("Row label", kind="table_row"),
+        chunk("Repeated page text"),
+        chunk("Guide title > Section"),
     ]
     assert guide_title(chunks) == "Guide title"
 
