@@ -124,6 +124,24 @@ class ClassList:
 
 
 @dataclass(frozen=True)
+class PageAccount:
+    """Where every run of text on one page ended up (the reading report, parser plan F1). A run is
+    what the parser returns (a word or a short phrase); one with no letter or digit is not counted.
+    `in_chunk` means its text reached a live chunk cited to the page: it measures loss, not order, so
+    two merged columns still count as found."""
+
+    page: int
+    words: int
+    in_table: int  # inside a table the reader read, or its legend
+    quarantined: int  # inside a quarantined table, which indexes nothing
+    in_chunk: int
+    furniture: int  # in no chunk, and repeated page furniture
+    rotated: int  # in no chunk, and rotated (prose reads only horizontal text)
+    unaccounted: int  # in no chunk, for no reason the parser records
+    sample: tuple[str, ...] = ()  # a few unaccounted runs, cut short, for a person to look at
+
+
+@dataclass(frozen=True)
 class ParseReport:
     """What a person reads to decide whether to trust a parse (and what a test pins)."""
 
