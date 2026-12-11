@@ -13,7 +13,8 @@ still stored). 1: usage or other error.
 import argparse
 import asyncio
 import sys
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Mapping
+from dataclasses import dataclass
 from decimal import Decimal
 from uuid import UUID
 
@@ -38,8 +39,10 @@ from core.enrichment.read_document import ReadConfig, read_document
 from core.enrichment.sections_rows import Context
 from core.hashing.hashes import raw_hash
 from core.llm.client import LlmGateway
+from core.models.blocks import ParsedDocument
 from core.models.context import CallScope
 from core.models.ids import uuid7
+from core.models.ingest import IncomingChunk
 from core.models.spend import SpendRecord
 from core.storage.ports import ObjectStore
 from core.storage.s3 import S3Store
@@ -85,42 +88,59 @@ def _lines(given: str | None) -> tuple[str, ...]:
     return names
 
 
+@dataclass(frozen=True)
+class Loaded:
+    doc: ParsedDocument
+    chunks: list[IncomingChunk]
+    pngs: Mapping[int, bytes]
+    carrier: str | None
+    parser: str  # derived now
+    stored_parser: str  # what the ingest run recorded
+
+
+async def load_document(
+    engine: AsyncEngine, store: ObjectStore, settings: Settings, document_id: UUID
+) -> Loaded | str:
+    """Fetch, hash-check, parse and chunk one document. A str is the reason it is refused."""
+    async with plain_session(engine) as s:
+        source_id = await fetch_document_source(s, document_id)
+        source = None if source_id is None else await fetch_source(s, source_id)
+        want_hash = await fetch_document_raw_hash(s, document_id)
+        last = None if source is None else await fetch_last_write(s, source.source_id)
+        carrier = (
+            await fetch_carrier_name(s, source.carrier_id) if source and source.carrier_id else None
+        )
+    if source is None or last is None:
+        return "no such document, or its source has no stored object"
+    data = await store.get(source.tenant_id, last.object_key)
+    if (got := raw_hash(data)) != want_hash:  # before any parse or model call
+        return (
+            "refused: the stored bytes are not this document's "
+            f"(document {document_id} hash {str(want_hash)[:12]}, bytes hash {got[:12]})"
+        )
+    # the one path ingest uses: parse, tables, chunks (no model, no write)
+    doc, _, chunks = await ingest_mod.derive_chunks(settings, data, "carrier_published")
+    pngs = render_pages(data, [p.number for p in doc.pages])
+    return Loaded(doc, list(chunks), pngs, carrier, versions_for(doc).parser, last.versions.parser)
+
+
 async def run(
     args: argparse.Namespace, gateway: Extractor, store: ObjectStore, settings: Settings
 ) -> int:
     engine = create_engine(settings, DbRole.SERVICE, pool_size=1)
     try:
-        async with plain_session(engine) as s:
-            source_id = await fetch_document_source(s, args.document_id)
-            source = None if source_id is None else await fetch_source(s, source_id)
-            want_hash = await fetch_document_raw_hash(s, args.document_id)
-            last = None if source is None else await fetch_last_write(s, source.source_id)
-            carrier = (
-                await fetch_carrier_name(s, source.carrier_id)
-                if source and source.carrier_id
-                else None
-            )
-        if source is None or last is None:
-            print("no such document, or its source has no stored object")
+        loaded = await load_document(engine, store, settings, args.document_id)
+        if isinstance(loaded, str):
+            print(loaded)
             return 1
-        data = await store.get(source.tenant_id, last.object_key)
-        if (got := raw_hash(data)) != want_hash:  # before any parse or model call
-            print(
-                "refused: the stored bytes are not this document's "
-                f"(document {args.document_id} hash {str(want_hash)[:12]}, bytes hash {got[:12]})"
-            )
-            return 1
-        # the one path ingest uses: parse, tables, chunks (no model, no write)
-        doc, _, chunks = await ingest_mod.derive_chunks(settings, data, "carrier_published")
-        print_parser(versions_for(doc).parser, last.versions.parser)
-        pngs = render_pages(data, [p.number for p in doc.pages])
+        print_parser(loaded.parser, loaded.stored_parser)
         alias = args.alias or settings.task_models[Task.EXTRACT].alias
         cfg = ReadConfig(
-            CallScope(GLOBAL, str(uuid7())), alias, Context(carrier, _lines(args.lobs)),
+            CallScope(GLOBAL, str(uuid7())), alias, Context(loaded.carrier, _lines(args.lobs)),
             row_tol=settings.status_row_tol_points, concurrency=settings.reader_concurrency,
             sections_version=args.prompt,
         )  # fmt: skip
-        out = await read_document(gateway, doc, pngs, chunks, cfg)
+        out = await read_document(gateway, loaded.doc, loaded.pngs, loaded.chunks, cfg)
         print_counts(out, args.prompt)
         if args.show_rows:
             print_rows(out)

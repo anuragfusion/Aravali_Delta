@@ -156,3 +156,20 @@ async def fetch_document_source(session: AsyncSession, document_id: UUID) -> UUI
         text("SELECT source_id FROM documents WHERE document_id = :d"), {"d": document_id}
     )
     return None if found is None else UUID(str(found))
+
+
+async def fetch_silent_documents(session: AsyncSession) -> list[UUID]:
+    """GLOBAL live documents with no live appetite row from a LIVE chunk they last saw (a row stays
+    `live` after its chunk retires, ADR 0029: such a row is not the document speaking)."""
+    rows = await session.scalars(
+        text(
+            "SELECT d.document_id FROM documents d WHERE d.tenant_id = 'GLOBAL' "
+            "AND d.superseded_by IS NULL AND NOT EXISTS ("
+            "SELECT 1 FROM appetite_rows a JOIN chunk_ledger c "
+            "ON c.chunk_id = a.source_chunk_id AND c.tenant_id = a.tenant_id "
+            "WHERE a.tenant_id = d.tenant_id AND a.state = 'live' AND c.state = 'live' "
+            "AND c.last_seen_document_id = d.document_id) "
+            "ORDER BY d.document_id"
+        )
+    )
+    return [UUID(str(r)) for r in rows]
