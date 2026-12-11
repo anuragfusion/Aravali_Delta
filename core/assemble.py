@@ -44,10 +44,12 @@ async def assemble(engine: AsyncEngine, ctx: TenantContext, req: AssembleRequest
                 raise ValueError("a cap is needed to discover carriers")
             cars, matched = await _discover(s, req, juris, on)
             found = Discovery.RAN_AND_FOUND if cars else Discovery.RAN_AND_EMPTY
-        if not juris or not cars:
-            return Bundle(juris, basis, (), (), (), (), (), tuple(map(str, cars)), matched,
-                          discovery=found, discovery_reason=why)  # fmt: skip
         ref = await fetch_reference(s)
+        # where "all states" reaches: states, DC and provinces, never a territory (ADR 0033)
+        reach = frozenset(ref.universe("US") + ref.universe("CA"))
+        if not juris or not cars:  # the reach still holds: retrieval reads it (ADR 0052)
+            return Bundle(juris, basis, (), (), (), (), (), tuple(map(str, cars)), matched,
+                          reach, discovery=found, discovery_reason=why)  # fmt: skip
         return Bundle(
             juris, basis,
             tuple(await q.fetch_statements(s, cars, juris, req.lob_code, req.class_label, on)),
@@ -55,9 +57,7 @@ async def assemble(engine: AsyncEngine, ctx: TenantContext, req: AssembleRequest
             tuple(await q.fetch_licences(s, juris)),
             tuple(await q.fetch_appointments(s, cars, juris)),
             tuple(await q.fetch_chunk_scopes(s, cars)),
-            tuple(map(str, cars)), matched,
-            frozenset(ref.universe("US") + ref.universe("CA")),  # "all states": never a territory
-            found, why,
+            tuple(map(str, cars)), matched, reach, found, why,
         )  # fmt: skip
 
 
