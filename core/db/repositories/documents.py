@@ -142,3 +142,10 @@ async def fetch_global_source_carriers(session: AsyncSession) -> dict[UUID, UUID
         )
     )
     return {r[0]: r[1] for r in rows}
+
+
+async def fetch_document_source(session: AsyncSession, document_id: UUID) -> UUID | None:
+    found = await session.scalar(
+        text("SELECT source_id FROM documents WHERE document_id = :d"), {"d": document_id}
+    )
+    return None if found is None else UUID(str(found))
