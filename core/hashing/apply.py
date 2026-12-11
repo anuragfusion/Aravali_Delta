@@ -291,22 +291,36 @@ async def _write(r: _Run, delta: Delta) -> None:
 async def _rebaseline(r: _Run, live: list[LiveChunk], latest: DocumentRow) -> IngestResult:
     """Exempt from the 30% halt and from nothing else (invariant 3): the vanish halt stays, a
     replacement supersedes as in any run, an absence is only recorded. Same bytes, same document: only
-    what the new reading computes is updated; the source's crawl state is not touched."""
+    what the new reading computes is updated; the source's crawl state is not touched. A person's
+    release of a vanish halt lifts that halt for exactly what they saw (ADR 0040 addendum)."""
     s = r.settings
+    released = r.req.release_of is not None
+    cfg = DeltaConfig(s.halt_fraction, s.halt_min_live_chunks, True, vanish_released=released)
     try:
-        delta = compute_delta(
-            live, r.req.chunks, DeltaConfig(s.halt_fraction, s.halt_min_live_chunks, True)
-        )
+        delta = compute_delta(live, r.req.chunks, cfg)
         await _rows_guard(r, latest)
     except HaltForReview as halt:
         await src.touch_source_halted(r.session, r.source.source_id)
         return await _finish(r, "halted", halt.reason, halt.proposed)
+    if released and await _drifted(r, delta, len(live)):
+        return await _finish(r, "halted", "release_drift", delta.counts() | {"live": len(live)})
     r.document_id = latest.document_id
     await docs.touch_document_read(
         r.session, latest.document_id, r.req.can_express_decline, r.req.shapes, r.req.row_count
     )
     await _write(r, delta)
     return await _finish(r, "ok")
+
+
+async def _crawl(r: _Run, latest: DocumentRow | None) -> IngestResult:
+    """A crawl or an upload: unchanged bytes confirm what is live; changed bytes are diffed."""
+    live = await ledger.fetch_live_chunks(r.session, r.req.source_id)
+    unchanged = latest is not None and (
+        r.req.raw_hash == latest.raw_hash or r.req.content_hash == latest.content_hash
+    )
+    if r.req.not_modified or unchanged:
+        return await _unchanged(r, live)
+    return await _changed(r, live, latest)
 
 
 async def _start_rebaseline(r: _Run, latest: DocumentRow | None) -> IngestResult:
@@ -333,17 +347,11 @@ async def ingest(session: AsyncSession, req: IngestRequest, settings: Settings) 
         raise LookupError(f"run {req.run_id} is not an approved release of {req.release_of}")
     latest = await docs.fetch_latest_document(session, req.source_id)
     if req.rebaseline:
-        return await _start_rebaseline(r, latest)
-    if source.status == "halted" and req.release_of is None:  # waiting for a human
+        result = await _start_rebaseline(r, latest)
+    elif source.status == "halted" and req.release_of is None:  # waiting for a human
         return await _finish(r, "halted", "source is halted pending review")
-    live = await ledger.fetch_live_chunks(session, req.source_id)
-    unchanged = latest is not None and (
-        req.raw_hash == latest.raw_hash or req.content_hash == latest.content_hash
-    )
-    if req.not_modified or unchanged:
-        result = await _unchanged(r, live)
     else:
-        result = await _changed(r, live, latest)
+        result = await _crawl(r, latest)
     if req.release_of is not None and result.outcome in ("ok", "noop"):
         await release_repo.touch_source_active(session, req.source_id)  # the reviewed halt is over
     return result

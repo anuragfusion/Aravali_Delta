@@ -12,6 +12,7 @@ from sqlalchemy import text
 
 from core.config.settings import DbRole, Settings
 from core.db import plain_session
+from core.db.repositories import release as release_repo
 from core.models.ingest import IncomingChunk, RebaselineRefused
 from tests.integration.test_ingest_delta import T0, Crawler, chunk, crawler
 
@@ -262,3 +263,51 @@ async def test_a_quarantined_chunk_this_reading_still_makes_is_never_superseded(
     assert await c.rows(
         "SELECT is_stale FROM chunk_ledger WHERE source_id = :s AND state = 'live' AND slot_key = 'slot-3'"
     ) == [(True,)]
+
+
+async def _approve(engines: Any, halted_id: Any) -> Any:
+    """A person approves the halt: the review row and the release run, as core.release does."""
+    async with plain_session(engines[DbRole.SERVICE]) as s:
+        assert await release_repo.touch_review(s, halted_id, "reviewer-test", "approved")
+        halted = await release_repo.fetch_halted_run(s, halted_id)
+        assert halted is not None
+        return await release_repo.insert_release_run(s, halted, halted_id)
+
+
+async def vanish_halted(
+    engines: Any, settings: Settings
+) -> tuple[Crawler, list[IncomingChunk], Any]:
+    """30 live chunks, then a re-baseline whose every chunk reads differently: the vanish halt."""
+    c, _ = await based(engines, settings)
+    renamed = [chunk(100 + i) for i in range(5)]
+    res, halted_id = await c.run(renamed, T0 + DAY, raw=RAW, version="p2", rebaseline=True)
+    assert res.outcome == "halted" and "every one of 30" in (res.halt_reason or "")
+    return c, renamed, halted_id
+
+
+async def test_a_vanish_halted_rebaseline_released_by_a_person_applies_as_a_rebaseline(
+    engines: Any, settings: Settings
+) -> None:
+    """ADR 0040 addendum (parser plan D10): the release re-derives as a re-baseline. The new chunks go
+    live, every old one is only recorded absent (never retired in this run), the source is active."""
+    c, renamed, halted_id = await vanish_halted(engines, settings)
+    release_id = await _approve(engines, halted_id)
+    res, _ = await c.run(renamed, T0 + 2 * DAY, raw=RAW, version="p2", rebaseline=True,
+                         run_id=release_id, release_of=halted_id)  # fmt: skip
+    assert (res.outcome, res.inserted, res.retired) == ("ok", 5, 0)
+    assert await c.count("state = 'live'") == 35
+    assert await c.count("state = 'live' AND pending_retire_count > 0") == 30
+    (src,) = await c.rows("SELECT status FROM sources_registry WHERE source_id = :s")
+    assert src.status == "active"
+
+
+async def test_a_released_rebaseline_that_differs_from_what_was_reviewed_stores_nothing(
+    engines: Any, settings: Settings
+) -> None:
+    c, _, halted_id = await vanish_halted(engines, settings)
+    release_id = await _approve(engines, halted_id)
+    other = [chunk(200 + i) for i in range(6)]  # not the 5 chunks the reviewer saw
+    res, _ = await c.run(other, T0 + 2 * DAY, raw=RAW, version="p2", rebaseline=True,
+                         run_id=release_id, release_of=halted_id)  # fmt: skip
+    assert res.outcome == "halted" and res.halt_reason == "release_drift"
+    assert await c.count("state = 'live'") == 30 and await c.count() == 30

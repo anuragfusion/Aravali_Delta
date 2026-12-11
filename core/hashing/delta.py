@@ -65,9 +65,10 @@ def check_halt(delta: Delta, live_count: int, cfg: DeltaConfig) -> None:
     The minimum-count floor spares a tiny source from halting on a few edits, but never from
     VANISHING: when every live chunk is absent and none survives or is replaced, the document
     was almost certainly swapped for a login wall or error page. That would confirm itself on a
-    second stable crawl, so it halts whatever the size.
+    second stable crawl, so it halts whatever the size. Only a re-baseline a person released after
+    looking at it passes (`vanish_released`, ADR 0040 addendum); a crawl or an unreleased run never.
     """
-    if live_count and len(delta.absent) == live_count:
+    if live_count and len(delta.absent) == live_count and not cfg.vanish_released:
         raise HaltForReview(
             f"every one of {live_count} live chunks is absent from the new document",
             delta.counts() | {"live": live_count},

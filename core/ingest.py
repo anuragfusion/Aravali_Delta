@@ -219,7 +219,7 @@ def _request(
         embedding=embedding_identity(deps.settings),
         can_express_decline=prepared.can_express_decline,
         release_of=inputs.given.release_of,
-        rebaseline=inputs.given.mode == "rebaseline",
+        rebaseline=inputs.given.effective_mode == "rebaseline",  # a release re-reads as it halted
         enrichment_version=enrichment_version.ENRICHMENT_VERSION,
         shapes=prepared.shapes,
     )

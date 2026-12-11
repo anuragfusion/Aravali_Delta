@@ -52,19 +52,21 @@ class Crawler:
     async def run(
         self, chunks: list[IncomingChunk], now: datetime = T0, **opts: Any
     ) -> tuple[IngestResult, UUID]:
-        """opts: version, not_modified, body (content), raw (bytes identity)."""
+        """opts: version, not_modified, body (content), raw (bytes identity); run_id and release_of
+        apply a release run that already exists (its row is inserted by the release, not here)."""
         version, body, raw = opts.get("version", "p1"), opts.get("body"), opts.get("raw")
-        run_id = uuid4()
-        async with plain_session(self.engines[DbRole.SERVICE]) as s:
-            await insert_run(
-                s,
-                run_id=run_id,
-                tenant_id=self.tenant,
-                queue=Queue.TENANT,
-                trace_id=uuid4(),
-                source_object_key=f"runs/{run_id}",
-                source_id=self.source,
-            )
+        run_id = opts.get("run_id") or uuid4()
+        if "run_id" not in opts:
+            async with plain_session(self.engines[DbRole.SERVICE]) as s:
+                await insert_run(
+                    s,
+                    run_id=run_id,
+                    tenant_id=self.tenant,
+                    queue=Queue.TENANT,
+                    trace_id=uuid4(),
+                    source_object_key=f"runs/{run_id}",
+                    source_id=self.source,
+                )
         text_blob = body if body is not None else "|".join(c.chunk_hash for c in chunks)
         req = IngestRequest(
             run_id,
@@ -82,6 +84,7 @@ class Crawler:
             can_express_decline=opts.get("can_express_decline"),
             rebaseline=opts.get("rebaseline", False),
             shapes=opts.get("shapes", ()),
+            release_of=opts.get("release_of"),
         )
         async with tenant_session(self.engines[DbRole.TENANT], TenantContext(self.tenant)) as s:
             return await ingest(s, req, self.settings), run_id

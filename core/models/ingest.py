@@ -119,6 +119,9 @@ class DeltaConfig:
     halt_fraction: float
     halt_min_live_chunks: int
     override_halt: bool = False  # a verified release run skips ONLY the halt check
+    # A person released a vanish-halted re-baseline (ADR 0040 addendum): only that run sets it, and it
+    # lifts the vanish check alone. Every other guard stays.
+    vanish_released: bool = False
 
 
 @dataclass(frozen=True)
