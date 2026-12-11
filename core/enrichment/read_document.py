@@ -18,6 +18,7 @@ from pydantic import BaseModel
 from core.chunking import legend_schema, sections_schema
 from core.chunking.read_page import PageRead, llm_read_legend, llm_read_page
 from core.chunking.vision import Extractor, reading_order_text
+from core.config.settings import WrapGeometry
 from core.enrichment.legend_candidates import (
     LegendCandidate,
     candidates_from_reading,
@@ -38,6 +39,7 @@ from core.models.ingest import IncomingChunk
 _ITEMS = tuple(
     f"unverified_{k}" for k in ("class", "condition", "heading", "status", "row_condition")
 )
+_WRAPPED = {"class": "classes_wrapped", "heading": "headings_wrapped"}
 _EMPTY: Mapping[tuple[str | None, str], Any] = MappingProxyType({})  # values are LevelRow
 
 
@@ -50,6 +52,7 @@ class ReadConfig:
     row_tol: float | None = None  # None: no geometry (fail closed)
     concurrency: int | None = None  # None: one page at a time
     sections_version: str = sections_schema.PROMPT_VERSION  # which sections prompt (v2 default)
+    wrap: WrapGeometry | None = None  # None: a wrapped label is never proved by geometry
 
 
 @dataclass(frozen=True)
@@ -113,10 +116,12 @@ def _assemble(
 ) -> _PageOut:
     sec, leg = pair
     fails = tuple(f"{k}:{r.failure}" for k, r in (("sections", sec), ("legend", leg)) if r.failure)
-    geo = PageGeometry(page, cfg.row_tol)  # row_tol None: no status in-row, headings still measured
+    geo = PageGeometry(
+        page, cfg.row_tol, cfg.wrap
+    )  # row_tol None: no status in-row, headings still measured
     ctx = dataclasses.replace(cfg.ctx, page_text=reading_order_text(page))  # page-local checks
     rows: list[tuple[IncomingChunk, SectionDrafts]] = []
-    counts = dict.fromkeys(_ITEMS, 0)
+    counts = dict.fromkeys(_ITEMS, 0) | {"classes_wrapped": 0, "headings_wrapped": 0}
     if sec.reading is not None:
         rows = [(c, rows_from_reading(sec.reading, c, dict(cfg.table), ctx, geo)) for c in chunks]
         counts["headings_null"] = sum(s.heading is None for s in sec.reading.sections)
@@ -124,6 +129,8 @@ def _assemble(
         for kind, _ in _unverified_for_page([d for _, d in rows]):
             if f"unverified_{kind}" in counts:
                 counts[f"unverified_{kind}"] += 1
+        for item in {w for _, d in rows for w in d.wrapped}:  # once per page, as the other counts
+            counts[_WRAPPED[item.split(":", 1)[0]]] += 1
         counts.update(_lob_counts(sec.reading, [d for _, d in rows]))
     heads = tuple(dict.fromkeys(h for _, d in rows for h in d.headings))
     lobs = tuple(dict.fromkeys(t for _, d in rows for t in d.lobs))
