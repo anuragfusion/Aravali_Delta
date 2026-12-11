@@ -33,4 +33,10 @@ async def retrieve(
     result, unconfirmed = await asyncio.gather(
         search_scopes(deps, ctx, probe, req.k, req.include_global), unknown_state(req.unconfirmed)
     )
-    return SearchResult(result.hits, {**timer.ms, **result.timings_ms}, unconfirmed)
+    timings = {**timer.ms, **result.timings_ms}
+    if not (req.with_unstated and req.filters.jurisdictions):
+        return SearchResult(result.hits, timings, unconfirmed=unconfirmed)
+    # ADR 0052: the same question over the chunks no jurisdiction filter can match, kept apart
+    apart = await search_scopes(deps, ctx, replace(probe, unstated=True), req.k, req.include_global)
+    timings |= {f"unstated_{k}": v for k, v in apart.timings_ms.items()}
+    return SearchResult(result.hits, timings, unconfirmed=unconfirmed, unstated=apart.hits)

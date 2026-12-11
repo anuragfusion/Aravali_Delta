@@ -6,9 +6,10 @@ of the first holding every word of it in any order.
 
     EMBEDDING_MODEL=ollama/bge-m3 uv run python -m ops.retrieval_eval --out DIR [--state US-TX] [--k 10]
 
-Two modes per question. `carrier` sends the carrier filter only: what the text and the ranking can do.
-`state` adds one state, as /v1/retrieve always sends a state set: what an agent gets today, where a
-chunk of unknown jurisdiction never matches a state (core/retrieval/filters.py). Read-only: spend
+Three modes per question. `carrier` sends the carrier filter only: what the text and the ranking can
+do. `state` adds one state, as /v1/retrieve always sends a state set: a chunk of unknown jurisdiction
+never matches a state (core/retrieval/filters.py). `state+unstated` reads the state's matches and then
+the chunks from guides naming no states that come back apart (ADR 0052): what an agent can now see. Read-only: spend
 records are dropped. Point it at a copy of the database with PG_DB=<name>. The held-back half of the
 questions (docs/14: never tuned against) is reported as totals; its rows go to their own file.
 """
@@ -39,7 +40,7 @@ from core.retrieval.search import retrieve
 from ops.fact_check import status
 
 QUESTIONS = Path(__file__).with_name("eval_questions.jsonl")
-MODES = ("carrier", "state")
+MODES = ("carrier", "state", "state+unstated")
 TENANT = "agy_eval"
 
 
@@ -128,10 +129,11 @@ async def carrier_ids(engine: AsyncEngine) -> dict[str, UUID]:
 
 
 async def ask(deps: RetrievalDeps, q: EvalQuestion, mode: str, carrier: UUID, args: Any) -> Outcome:
-    states = (args.state,) if mode == "state" else ()
-    req = SearchRequest(q.question, build_filters(states, (carrier,)), args.k)
+    states = (args.state,) if mode.startswith("state") else ()
+    apart = mode == "state+unstated"  # ADR 0052: the matches, then the guides naming no states
+    req = SearchRequest(q.question, build_filters(states, (carrier,)), args.k, with_unstated=apart)
     res = await retrieve(deps, TenantContext(TENANT), req, str(uuid4()))
-    texts = [f"{h.display_path} {h.text}" for h in res.hits]
+    texts = [f"{h.display_path} {h.text}" for h in (*res.hits, *res.unstated)]
     intact, garbled = first_ranks(q.quote, texts)
     return Outcome(q.id, mode, q.split, q.carrier, q.visual, intact, garbled, len(res.hits))
 

@@ -16,4 +16,6 @@ Read it as `version.ENRICHMENT_VERSION` at call time, never copied at import.
 #     `row_note_unmatched_acronym` (a count, never scope; ADR 0046 addendum)
 # e6: a negation right after a list of states refuses the list, as one before it does (docs/verify.md;
 #     shubham e4, renumbered at the merge)
-ENRICHMENT_VERSION = "e6"
+# e7: a guide whose own line says "Available in all 50 states" gives that territory to its silent chunks
+#     when no title names states (ADR 0052 decision 5; shubham e5, renumbered at the merge)
+ENRICHMENT_VERSION = "e7"

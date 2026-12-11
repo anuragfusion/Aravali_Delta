@@ -1,7 +1,7 @@
 """Retrieval types: what is asked, and what comes back. Pure data."""
 
 import re
-from dataclasses import dataclass, field
+from dataclasses import KW_ONLY, dataclass, field
 from datetime import date
 from uuid import UUID
 
@@ -40,7 +40,13 @@ class SearchRequest:
     filters: Filters = field(default_factory=Filters)
     k: int = 8
     include_global: bool = True
+    # Merge (2026-12-29): the two unknown-state searches are keyword-only, so no caller binds one by
+    # position to the other.
+    _: KW_ONLY
     unconfirmed: Filters | None = None  # a second, separate search (ADR 0059)
+    # ADR 0052: with a jurisdiction filter, also return the chunks whose guide names no states, apart
+    # (`SearchResult.unstated`). The caller decides it is within the reach of "all states".
+    with_unstated: bool = False
 
     def __post_init__(self) -> None:
         if self.k < 1:
@@ -81,3 +87,6 @@ class SearchResult:
     hits: tuple[Hit, ...]
     timings_ms: dict[str, float]
     unconfirmed: tuple[Hit, ...] = ()  # never merged into `hits`: their state is unknown
+    # ADR 0052: chunks of the filtered carriers whose jurisdiction is unstated. Never a match for the
+    # requested jurisdictions (invariant 2) and never read by resolution: context, not confirmed.
+    unstated: tuple[Hit, ...] = ()
