@@ -10,6 +10,7 @@ that line, never a condition on this one. A star that cannot be resolved (no "*"
 import re
 from collections.abc import Sequence
 from dataclasses import dataclass
+from typing import Literal
 
 from core.enrichment.wording import LOB_NAMES
 from core.models.appetite import Condition
@@ -71,3 +72,51 @@ def disclaimer_texts(rows: Sequence[tuple[str, str | None]]) -> frozenset[str]:
     texts = {t for _, t in rows}
     (only,) = texts if len(texts) == 1 else (None,)
     return frozenset({only}) if only else frozenset()
+
+
+ROW_NOTE = "row_note"
+ROW_NOTE_SEVERAL = "row_note_several_lines"
+RowNoteOutcome = Literal["column", "several", "all_lines", "another_line", "no_note"]
+
+
+@dataclass(frozen=True)
+class RowNoteScope:
+    """`outcome` is the step taken (ADR 0046 addendum 2026-12-12); `condition` is what THIS line's row
+    carries (None when the note is about another of the row's lines); `unresolved` is step 2's note."""
+
+    outcome: RowNoteOutcome
+    condition: Condition | None = None
+    unresolved: Condition | None = None
+
+
+def _names_column(note: str, label: str, codes: Sequence[str]) -> bool:
+    phrase = " ".join(label.replace("*", " ").split())
+    if phrase and re.search(rf"(?<!\w){re.escape(phrase)}(?!\w)", note, re.I):
+        return True
+    return any(_CODES[c].search(note) for c in codes if c in _CODES)
+
+
+def row_note_scope(
+    lob: str, note: str | None, columns: Sequence[tuple[str, Sequence[str]]]
+) -> RowNoteScope:
+    """Where a matrix row's own note applies, for the draft of `lob`. `columns` are this row's own
+    populated columns: (printed header, the codes enrichment gives it). Pure; the shape of the note
+    against the row decides, never who printed it.
+    1. The note names one of the row's columns (header phrase or code): only that column's lines carry
+       it. Several: every line of the row, kind `row_note_several_lines`.
+    2. Else a line (LOB_NAMES) outside the row's own: not a condition, an unresolved note.
+    3. Else every line of the row."""
+    if not note:
+        return RowNoteScope("no_note")
+    named = [codes for label, codes in columns if _names_column(note, label, codes)]
+    if len(named) > 1:
+        return RowNoteScope("several", Condition(ROW_NOTE_SEVERAL, note))
+    if named:
+        return RowNoteScope("column", Condition(ROW_NOTE, note) if lob in named[0] else None)
+    outside = lobs_named(note) - {c for _, codes in columns for c in codes}
+    if outside:
+        return RowNoteScope(
+            "another_line",
+            unresolved=Condition(NAMES_ANOTHER_LINE, note, ",".join(sorted(lobs_named(note)))),
+        )
+    return RowNoteScope("all_lines", Condition(ROW_NOTE, note))

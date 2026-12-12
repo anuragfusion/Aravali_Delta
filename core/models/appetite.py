@@ -30,6 +30,9 @@ class Cell:
     printed_label: str | None = (
         None  # the class label as printed, when `row_label` is its core name
     )
+    row_note: str | None = (
+        None  # the matrix row's own note (ADR 0046 addendum); a class note is not
+    )
 
 
 @dataclass(frozen=True)
@@ -52,6 +55,7 @@ class AppetiteDraft:
     ] = ()  # notes whose scope is not known: shown, never a condition
     disclaimers: tuple[str, ...] = ()  # a note every row of the document carries (ADR 0046)
     excluded: tuple[str, ...] = ()  # states the row's own note says it does not apply in
+    row_note: Condition | None = None  # the matrix row's note, where it applies (ADR 0046 addendum)
 
 
 @dataclass(frozen=True)

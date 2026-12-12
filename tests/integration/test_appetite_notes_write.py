@@ -68,3 +68,9 @@ async def test_an_unresolved_note_with_no_target_line_is_never_dropped_by_the_st
     That must drop the KEY only, never the note: kind and text are kept, even an empty text."""
     (st,) = await _written(engines, replace(DRAFT, unresolved=(note,)))
     assert st.unresolved == (note,)
+
+
+async def test_a_row_note_is_stored_and_read_back_as_a_condition(engines: Any) -> None:
+    note = Condition("row_note", "note-x applies to this class.")
+    (st,) = await _written(engines, replace(DRAFT, row_note=note))
+    assert st.conditions == (note,) and st.unresolved == () and st.disclaimers == ()
