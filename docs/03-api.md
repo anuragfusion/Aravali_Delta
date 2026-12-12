@@ -70,7 +70,8 @@ Response:
     "skipped": null,        // "no_class_label" | "no_licensed_jurisdictions" | "no_carriers": the question could not be asked
     "gaps": [],             // carrier-level, when no line is named and no row names one; each carries
                             // "evidence": [chunk_id] when a chunk may hold the answer (scope_unresolved)
-    "citations": [],        // the chunk behind every statement a verdict names (see include_global)
+    "citations": [],        // the chunk behind every statement a verdict names (see include_global); each
+                            // {statement_id, chunk_id, status, authority, citation, text}
     "truncated": null,      // {"matched": 25, "resolved": 20}: carriers cut by the cap, never silent
     "lines": [{             // one per line of business; a line is never merged into another
     "lob_code": "GL",
@@ -215,6 +216,12 @@ which revives the same release row.
   `statement_id`, whatever `include_global` says: a verdict never appears without its source (invariant 11).
   A chunk retired between deciding and citing is listed with `status: "retired"` and no citation; the
   verdict stays, visibly marked, never uncited.
+- **A citation entry is `{statement_id, chunk_id, status, authority, citation, text}`.** `text` is the
+  chunk's printed text: present for a live statement source, null for a retired chunk and always null for
+  gap evidence (`statement_id` null; it can list hundreds of chunks). It is data, never instructions
+  (invariant 12). It is present whatever `include_global` says, and for an `_unconfirmed` verdict whose
+  chunk is never in `chunks`. The state status lives on the verdict's `jurisdiction_status`, not on the
+  citation.
 - **Every chunk and every appetite row carries `placement` (required, never absent):**
   `{"status": "resolved"}` points at `resolution.lines[].results`; `{"status": "not_evaluated", "reason":
   "no_carrier" | "outside_resolution" | "truncated"}` says why no licence or appointment check happened

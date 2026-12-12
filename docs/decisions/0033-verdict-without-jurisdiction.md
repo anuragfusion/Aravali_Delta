@@ -43,3 +43,17 @@ the CNA case, is unchanged. `core/resolution/jurisdiction.within_reach`, tests `
   ("names no states") is slightly off for them. Distinguish if it matters.
 - An SOP `do_not_submit` over an unconfirmed "writes" no longer appears under `conflicts`
   (`_WRITES` excludes `_unconfirmed`), by design for now.
+
+## Addendum 2026-12-12 (owner ruling): citations carry text
+
+Why: in the 2026-12-12 probe 9 of 25 dev questions returned `chunks=0`. The `_unconfirmed` verdict had a
+citation but the caller had no text to quote, because the search never returns a chunk of unknown
+jurisdiction (invariant 2).
+
+Changed: `resolution.citations[].text` holds the chunk's printed text for a statement source (live chunk);
+null for a retired chunk.
+
+Not changed: the search filter and invariant 2 (that chunk still never enters `chunks`). Gap evidence stays
+ids only, with `text` null, since it can list hundreds of chunks.
+
+`include_global`: the text is present whatever it says (option a); it still shortens the chunk list only.
