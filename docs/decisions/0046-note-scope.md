@@ -87,8 +87,14 @@ column (whole word, case-sensitive).
    existing ruling; it is not a new decision, and `LOB_NAMES` decides nothing else here.
 3. Else a `row_note` condition on every line of the row.
 
-Outcomes: `column`, `several`, `all_lines`, `another_line`, `no_note`. A row note carried by every row of
+Outcomes: `column`, `several`, `all_lines`, `another_line`, `marker`, `no_note`. A row note carried by every row of
 the document (`disclaimer_texts`, MIN_CLASSES) is a disclaimer. A star note and a row note are separate
 fields and neither overwrites the other. Stored in `provenance.conditions`; resolution is unchanged (any
 kind is shown, only `partial_jurisdiction` is special), so a row note never changes a verdict
 (`test_a_row_note_never_changes_the_verdict`). Re-enrich takes the e4 bump: rows with a row note change.
+
+Addendum 2026-12-12 (owner ruling, before the first release of e4). Step 0: a row note with no letter or
+digit (a bare marker such as "+") is a reference to text printed elsewhere and says nothing alone. It is
+never a condition: every line of the row carries an unresolved `marker_without_meaning` with the marker as
+its text (outcome `marker`), the row-note twin of `star_without_note`. Shown and counted, never dropped.
+Same e4: nothing has been released under it yet.

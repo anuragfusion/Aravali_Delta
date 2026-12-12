@@ -89,7 +89,7 @@ Response:
                                         "text":"…", "statement_ids":["row_id"]}],
                          "document_disclaimers":[{"kind":"document_disclaimer", "text":"…",
                                                   "statement_ids":["row_id"]}],
-                         "unresolved_notes":[{"kind":"note_names_another_line|star_without_note|several_star_notes|exclusion_not_applied",
+                         "unresolved_notes":[{"kind":"note_names_another_line|note_scoped_to_other_line|marker_without_meaning|star_without_note|several_star_notes|exclusion_not_applied",
                                               "text":"…", "target_lob":"GL|null", "statement_ids":["row_id"]}]},
       "recommendation": {"verdict":"submit|do_not_submit|prefer|no_rule|unresolved",
                          "rules":["sop_rule_id"], "reason":"…"},

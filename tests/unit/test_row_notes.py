@@ -140,3 +140,18 @@ def test_a_note_scoped_to_one_line_leaves_a_mark_on_the_other_lines_never_silent
         row_note_scope("GL", note, [("Workers' Comp", ("WC",)), ("GL", ("GL",))]).outcome
         == "column"
     )
+
+
+@pytest.mark.parametrize("mark", ["+", "*", " † "])
+def test_a_row_note_that_is_only_a_marker_is_never_a_condition_but_an_unresolved_marker(
+    mark: str,
+) -> None:
+    """A marker points at text printed elsewhere; alone it says nothing to a producer (owner ruling
+    2026-12-12). It is shown and counted as unresolved, never a condition, never dropped."""
+    got = drafts([row(mark, "BOP", "GL"), row(None, "BOP", "GL", label="class-b")])
+    for lob in ("BOP", "GL"):
+        d = got[("class-a", lob)]
+        assert d.row_note is None
+        assert [(u.kind, u.text) for u in d.unresolved] == [("marker_without_meaning", mark)]
+        assert d.appetite == got[("class-b", lob)].appetite
+    assert row_note_scope("BOP", mark, [("BOP", ("BOP",))]).outcome == "marker"
