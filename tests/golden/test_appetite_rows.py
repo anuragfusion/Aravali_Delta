@@ -118,3 +118,19 @@ def test_a_starred_row_keeps_its_footnote_and_its_level() -> None:
 def test_an_other_companys_paper_is_never_read_as_the_carriers_appetite() -> None:
     swatch = [d for d in rows("Travelers") if "Northfield" in d.raw_label]
     assert swatch and all(d.appetite == "unknown" for d in swatch)
+
+
+def test_a_travelers_row_note_is_a_condition_on_every_line_of_its_row() -> None:
+    """ADR 0046 addendum 2026-12-12: the row's own note reaches the verdict's conditions."""
+    got = [d for d in rows("Travelers") if d.class_label.startswith("Beauty Salons, Hairstylists")]
+    assert got and all(
+        d.row_note and d.row_note.text == "Permanent makeup/tattoos are not eligible." for d in got
+    )
+
+
+def test_a_biberk_row_note_naming_wc_is_a_condition_on_the_wc_row_only() -> None:
+    note = "WC not eligible: FL, IL, ME, NH, NV, VA"
+    junk = "Junk Removal (Non-Construction)"
+    assert (wc := one("biBERK", junk, "WC").row_note) and wc.text == note
+    assert one("biBERK", junk, "GL").row_note is None
+    assert one("biBERK", junk, "BOP").row_note is None

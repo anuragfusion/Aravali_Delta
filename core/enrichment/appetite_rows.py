@@ -9,7 +9,13 @@ Every row carries the cell's own sentence as evidence, checked to be inside the 
 from collections.abc import Sequence
 from dataclasses import replace
 
-from core.enrichment.note_scope import NoteScope, StarLine, disclaimer_texts, note_scope
+from core.enrichment.note_scope import (
+    NoteScope,
+    StarLine,
+    disclaimer_texts,
+    note_scope,
+    row_note_scope,
+)
 from core.enrichment.wording import (
     BOTH_MARKS,
     E_AND_O_MODIFIER,
@@ -69,8 +75,24 @@ def _draft(cell: Cell, lob: str, level: str, conf: float, ns: NoteScope | None) 
     )  # fmt: skip
 
 
+def _with_row_note(
+    d: AppetiteDraft, note: str | None, columns: list[tuple[str, tuple[str, ...]]], disclaimed: bool
+) -> AppetiteDraft:
+    """The matrix row's own note on a draft (ADR 0046 addendum). The star footnote is not touched."""
+    if not note:
+        return d
+    if disclaimed:  # every row of the document carries it: it tells no row from another
+        return replace(d, disclaimers=(*d.disclaimers, note))
+    rs = row_note_scope(d.lob_code, note, columns)
+    unresolved = (*d.unresolved, *([rs.unresolved] if rs.unresolved else []))
+    return replace(d, row_note=rs.condition, unresolved=unresolved)
+
+
 def map_cells(
-    chunk: IncomingChunk, carrier: str | None, stars: Sequence[StarLine] = ()
+    chunk: IncomingChunk,
+    carrier: str | None,
+    stars: Sequence[StarLine] = (),
+    disclaimed: frozenset[str] = frozenset(),
 ) -> tuple[tuple[AppetiteDraft, ...], tuple[str, ...]]:
     """The rows a table-row chunk states, and what was skipped (a column with no line, a cell whose
     sentence is not in the chunk). A starred cell's note is resolved by `note_scope` (ADR 0046)."""
@@ -78,6 +100,7 @@ def map_cells(
     skipped: list[str] = []
     mapped = [(cell, _lobs(cell)) for cell in chunk.cells if cell.text in chunk.text]
     chunk_lobs = frozenset(lob for _, lobs in mapped for lob in lobs)
+    columns = [(c.column_label, lobs) for c, lobs in mapped if lobs]
     for cell in chunk.cells:
         if cell.text not in chunk.text:
             skipped.append(f"evidence not in chunk: {cell.column_label}")
@@ -89,9 +112,12 @@ def map_cells(
         level, conf = level_for(cell.meaning, carrier)
         starred = cell.row_label.rstrip().endswith("*") or cell.column_label.rstrip().endswith("*")
         drafts += [
-            _draft(cell, lob, level, conf, note_scope(lob, chunk_lobs, stars) if starred else None)
+            _with_row_note(
+                _draft(cell, lob, level, conf, note_scope(lob, chunk_lobs, stars) if starred else None),
+                cell.row_note, columns, cell.row_note in disclaimed,
+            )
             for lob in lobs
-        ]
+        ]  # fmt: skip
     return tuple(drafts), tuple(skipped)
 
 
@@ -106,7 +132,9 @@ def _split_disclaimers(chunks: list[IncomingChunk]) -> list[IncomingChunk]:
         replace(
             c,
             appetite=tuple(
-                replace(d, footnote=None, disclaimers=(d.footnote,)) if d.footnote in texts else d
+                replace(d, footnote=None, disclaimers=(*d.disclaimers, d.footnote))
+                if d.footnote in texts
+                else d
                 for d in c.appetite
             ),
         )  # fmt: skip
@@ -121,11 +149,14 @@ def attach_appetite(
     out: list[IncomingChunk] = []
     skipped: list[str] = []
     stars = _star_lines(chunks)
+    disclaimed = disclaimer_texts(
+        [(x.row_label, x.row_note) for c in chunks if c.chunk_kind == "table_row" for x in c.cells]
+    )
     for c in chunks:
         if c.chunk_kind != "table_row" or not c.cells:
             out.append(c)
             continue
-        drafts, skips = map_cells(c, carrier, stars.get(c.page_start, []))
+        drafts, skips = map_cells(c, carrier, stars.get(c.page_start, []), disclaimed)
         out.append(replace(c, appetite=drafts))
         skipped += skips
     return _split_disclaimers(out), tuple(skipped)
