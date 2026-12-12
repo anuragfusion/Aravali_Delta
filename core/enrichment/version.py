@@ -12,4 +12,6 @@ Read it as `version.ENRICHMENT_VERSION` at call time, never copied at import.
 #     a document is a disclaimer; an unresolved note is kept apart; a read exclusion reaches its row (ADR 0046)
 # e4: a matrix row's own note is a `row_note` condition on the lines it is about, an unresolved note when
 #     it names a line the row has no column for, a disclaimer when every row carries it (ADR 0046 addendum)
-ENRICHMENT_VERSION = "e4"
+# e5: a row note's acronym that is a column header's initials, unmatched by step 1, is marked
+#     `row_note_unmatched_acronym` (a count, never scope; ADR 0046 addendum)
+ENRICHMENT_VERSION = "e5"

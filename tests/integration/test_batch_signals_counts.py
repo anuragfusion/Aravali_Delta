@@ -8,7 +8,8 @@ from sqlalchemy import text
 from core.config.settings import DbRole
 from core.db import plain_session
 from core.db.repositories.ops import fetch_batch_signals
-from tests.factories import GLOBAL, make_chain
+from core.models.ids import uuid7
+from tests.factories import GLOBAL, make_carrier, make_chain
 
 pytestmark = pytest.mark.integration
 RATIO = 0.5
@@ -81,3 +82,42 @@ async def test_a_chunk_parked_off_its_slot_is_counted_and_it_must_drain(engines:
             text("UPDATE chunk_ledger SET slot_key = slot_key || '#parked:' || chunk_id::text "
                  "WHERE chunk_id = :c"), {"c": parked})  # fmt: skip
     assert (await counts(engines))["parked_chunks"] == before["parked_chunks"] + 1
+
+
+async def _acronym_row(s: Any, carrier: Any, chunk: Any, prov: str, label: str = "Class A") -> None:
+    await s.execute(text("INSERT INTO lines_of_business (lob_code, name) VALUES ('TEST_LOB', 't') "
+                         "ON CONFLICT DO NOTHING"))  # fmt: skip
+    await s.execute(
+        text(
+            "INSERT INTO appetite_rows (appetite_row_id, tenant_id, carrier_id, lob_code, "
+            "class_label, jurisdiction_code, jurisdiction_mode, scope_resolution, appetite, "
+            "source_chunk_id, authority_type, authority_rank, state, source_confirmed, provenance) "
+            "VALUES (:id, 'GLOBAL', :c, 'TEST_LOB', :label, NULL, 'unknown', 'unknown', "
+            "'target', :ch, 'carrier_published', 10, 'live', false, CAST(:p AS jsonb))"
+        ),
+        {"id": uuid7(), "c": carrier, "ch": chunk, "p": prov, "label": label},
+    )
+
+
+async def test_a_live_row_with_an_unmatched_acronym_mark_is_counted_and_a_retired_one_is_not(
+    engines: Any,
+) -> None:
+    before = await counts(engines)
+    mark = (
+        '{"unresolved_notes":[{"kind":"row_note_unmatched_acronym","text":"n","target_lob":"PL"}]}'
+    )
+    other = '{"unresolved_notes":[{"kind":"note_names_another_line","text":"n"}]}'
+    async with plain_session(engines[DbRole.SERVICE]) as s:
+        carrier = await make_carrier(s)
+        _, _, live = await make_chain(s, GLOBAL)
+        _, _, gone = await make_chain(s, GLOBAL)
+        _, _, unmarked = await make_chain(s, GLOBAL)
+        await _acronym_row(s, carrier, live, mark)
+        await _acronym_row(s, carrier, live, mark, "Class B")  # the same note on a second line
+        await _acronym_row(s, carrier, gone, mark)
+        await _acronym_row(s, carrier, unmarked, other)
+        await s.execute(text("UPDATE chunk_ledger SET state = 'retired', retired_at = now() "
+                             "WHERE chunk_id = :c AND tenant_id = 'GLOBAL'"), {"c": gone})  # fmt: skip
+    after = await counts(engines)
+    # one printed note, counted once however many lines it sits on
+    assert after["row_note_unmatched_acronym"] == before["row_note_unmatched_acronym"] + 1

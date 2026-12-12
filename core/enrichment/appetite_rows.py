@@ -84,7 +84,7 @@ def _with_row_note(
     if disclaimed:  # every row of the document carries it: it tells no row from another
         return replace(d, disclaimers=(*d.disclaimers, note))
     rs = row_note_scope(d.lob_code, note, columns)
-    unresolved = (*d.unresolved, *([rs.unresolved] if rs.unresolved else []))
+    unresolved = (*d.unresolved, *filter(None, (rs.unresolved, rs.acronym)))
     return replace(d, row_note=rs.condition, unresolved=unresolved)
 
 

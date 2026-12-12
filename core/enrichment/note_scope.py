@@ -14,6 +14,7 @@ from typing import Literal
 
 from core.enrichment.wording import LOB_NAMES
 from core.models.appetite import Condition
+from seeds.jurisdictions import CA_PROVINCES, CA_TERRITORIES, US_DISTRICT, US_STATES, US_TERRITORIES
 
 STAR_WITHOUT_NOTE = "star_without_note"
 SEVERAL_STAR_NOTES = "several_star_notes"
@@ -81,6 +82,13 @@ SCOPED_TO_OTHER_LINE = "note_scoped_to_other_line"
 # a note with no letter or digit is a reference to text printed elsewhere, never a condition (owner
 # ruling 2026-12-12; docs/verify.md): the row_note twin of star_without_note
 MARKER_WITHOUT_MEANING = "marker_without_meaning"
+# a measurement, never scope (owner ruling 2026-12-12, ADR 0046): an uppercase acronym in a note that
+# is the initials of one of the row's own column headers but did not match step 1
+UNMATCHED_ACRONYM = "row_note_unmatched_acronym"
+_ACRONYM = re.compile(r"(?<![A-Za-z&/])[A-Z][A-Z&/]*[A-Z](?![A-Za-z&/])")
+_JURISDICTION_CODES = frozenset(
+    {*US_STATES, *US_DISTRICT, *US_TERRITORIES, *CA_PROVINCES, *CA_TERRITORIES}
+)
 RowNoteOutcome = Literal["column", "several", "all_lines", "another_line", "marker", "no_note"]
 
 
@@ -92,6 +100,29 @@ class RowNoteScope:
     outcome: RowNoteOutcome
     condition: Condition | None = None
     unresolved: Condition | None = None
+    acronym: Condition | None = None  # a count of what step 1 left unmatched, never scope
+
+
+def _initials(label: str) -> str:
+    text = re.sub(r"\([^)]*\)", " ", label).translate(str.maketrans("", "", "*'’"))
+    return "".join(w[0].upper() for w in re.split(r"[\s/-]+", text) if w)
+
+
+def _unmatched_acronym(note: str, columns: Sequence[tuple[str, Sequence[str]]]) -> Condition | None:
+    """Tokens of `note` that are a prefix (2+) of a column header's initials; never a state code or
+    one of the row's column codes."""
+    codes = {c for _, cs in columns for c in cs}
+    initials = [_initials(label) for label, _ in columns]
+    found = sorted(
+        {
+            t
+            for t in _ACRONYM.findall(note)
+            if t not in _JURISDICTION_CODES
+            and t not in codes
+            and any(i.startswith(t) for i in initials)
+        }
+    )
+    return Condition(UNMATCHED_ACRONYM, note, ",".join(found)) if found else None
 
 
 def _names_column(note: str, label: str, codes: Sequence[str]) -> bool:
@@ -112,7 +143,9 @@ def row_note_scope(
        it; the others carry an unresolved `note_scoped_to_other_line`. Several: every line of the row,
        kind `row_note_several_lines`.
     2. Else a line (LOB_NAMES) outside the row's own: not a condition, an unresolved note.
-    3. Else every line of the row."""
+    3. Else every line of the row.
+    On 2 and 3 only, `acronym` marks a note acronym that is a column header's initials: a count, never
+    scope."""
     if not note:
         return RowNoteScope("no_note")
     if not re.search(r"[^\W_]", note):
@@ -127,8 +160,10 @@ def row_note_scope(
         return RowNoteScope("column", unresolved=mark)
     outside = lobs_named(note) - {c for _, codes in columns for c in codes}
     if outside:
+        other = Condition(NAMES_ANOTHER_LINE, note, ",".join(sorted(lobs_named(note))))
         return RowNoteScope(
-            "another_line",
-            unresolved=Condition(NAMES_ANOTHER_LINE, note, ",".join(sorted(lobs_named(note)))),
+            "another_line", unresolved=other, acronym=_unmatched_acronym(note, columns)
         )
-    return RowNoteScope("all_lines", Condition(ROW_NOTE, note))
+    return RowNoteScope(
+        "all_lines", Condition(ROW_NOTE, note), acronym=_unmatched_acronym(note, columns)
+    )

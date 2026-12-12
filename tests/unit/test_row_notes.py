@@ -155,3 +155,29 @@ def test_a_row_note_that_is_only_a_marker_is_never_a_condition_but_an_unresolved
         assert [(u.kind, u.text) for u in d.unresolved] == [("marker_without_meaning", mark)]
         assert d.appetite == got[("class-b", lob)].appetite
     assert row_note_scope("BOP", mark, [("BOP", ("BOP",))]).outcome == "marker"
+
+
+def test_a_row_note_acronym_that_is_a_columns_initials_but_not_matched_is_marked_never_scoped() -> (
+    None
+):
+    """Measurement (b), owner ruling 2026-12-12: counted, never scope."""
+    got = drafts([row("PL referrals only.", "BOP", "Professional Liability- E/O")])
+    plain = drafts([row(None, "BOP", "Professional Liability- E/O")])
+    for lob in ("BOP", "EO"):
+        d = got[("class-a", lob)]
+        assert kinds(d) == [("row_note", "PL referrals only.")]  # step 3, exactly as before
+        assert [(u.kind, u.text) for u in d.unresolved] == [
+            ("row_note_unmatched_acronym", "PL referrals only.")
+        ]
+        assert d.unresolved[0].target_lob == "PL"
+        assert d.appetite == plain[("class-a", lob)].appetite
+
+
+def test_a_state_code_is_never_an_unmatched_acronym() -> None:
+    d = drafts([row("Not available in CA.", "BOP", "Commercial Auto")])[("class-a", "BOP")]
+    assert [u.kind for u in d.unresolved] == []
+
+
+def test_a_note_that_names_its_column_directly_carries_no_unmatched_acronym_mark() -> None:
+    got = drafts([row("GL only", "BOP", "GL")])
+    assert [u.kind for d in got.values() for u in d.unresolved if "acronym" in u.kind] == []
