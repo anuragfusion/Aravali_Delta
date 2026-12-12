@@ -63,3 +63,13 @@ def test_classify_batch_size_is_twenty_again() -> None:
 
 def test_label_wrap_is_off_by_default() -> None:
     assert build_settings().label_wrap is None  # fail closed, like status_row_tol_points
+
+
+def test_the_reader_renders_at_130_dpi_by_default() -> None:
+    assert build_settings().reader_dpi == 130  # 100 dpi lost a dense matrix (docs/verify.md)
+
+
+def test_the_bakeoff_and_the_reader_render_at_the_same_dpi() -> None:
+    from ops.vision_probe import DPI
+
+    assert build_settings().reader_dpi == DPI  # a bake-off number describes the reader only then
