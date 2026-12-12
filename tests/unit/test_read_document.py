@@ -227,3 +227,43 @@ async def test_a_rejected_page_round_trips_through_save_and_load() -> None:
     assert back[1].failure == "rejected" and back == pairs[1]
     out = rd.derive(d, {1: back}, [chunk(1)], cfg())
     assert out.unread_pages == (1,) and out.failures == {1: ("legend:rejected",)}
+
+
+# --- stored replies (ADR 0051): a stored half is never read again; a failed half is never stored
+
+
+async def _stored(d: ParsedDocument) -> dict[tuple[int, str], Any]:
+    pairs = await rd.read_pages(Fake(), d, None, cfg())  # type: ignore[arg-type]
+    halves = {(n, k): v for n, p in pairs.items() for k, v in rd.save_pair(p).items()}
+    return {(n, k): json.loads(json.dumps(v)) for (n, k), v in halves.items()}
+
+
+async def test_all_halves_stored_means_no_model_call_and_the_same_derive() -> None:
+    d, cs = doc(2), [chunk(1), chunk(2)]
+    want = await read_document(Fake(), d, None, cs, cfg())  # type: ignore[arg-type]
+    g = Fake()
+    pairs, new = await rd.read_missing(g, d, None, cfg(), await _stored(d))  # type: ignore[arg-type]
+    assert g.calls == [] and new == {}
+    assert rd.derive(d, pairs, cs, cfg()) == want
+
+
+async def test_one_missing_half_means_exactly_one_model_call() -> None:
+    d = doc(2)
+    stored = await _stored(d)
+    del stored[(2, "legend")]
+    g = Fake()
+    pairs, new = await rd.read_missing(g, d, None, cfg(), stored)  # type: ignore[arg-type]
+    assert g.calls == [(2, "legend")] and set(new) == {(2, "legend")}
+    assert new[(2, "legend")] == rd.save_pair(pairs[2])["legend"]
+
+
+async def test_a_failed_half_is_never_returned_for_storing() -> None:
+    g = Fake(fail={(1, "sections"): GatewayError("x"), (2, "legend"): OffSchemaError("x")})
+    pairs, new = await rd.read_missing(g, doc(2), None, cfg(), {})  # type: ignore[arg-type]
+    assert set(new) == {(1, "legend"), (2, "sections")}
+    assert pairs[1][0].failure == "gateway" and pairs[2][1].failure == "off_schema"
+
+
+def test_version_for_equals_what_derive_reports() -> None:
+    for c in (cfg(), ReadConfig(scope=SCOPE, alias="alias-2", ctx=CTX)):
+        assert rd.version_for(c) == rd.derive(doc(0), {}, [], c).reader_version

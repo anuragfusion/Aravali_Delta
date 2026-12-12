@@ -149,6 +149,15 @@ lines_of_business (lob_code)` (the only list of codes; an unknown code is refuse
 are NULL exactly when both are NULL. `confirm_lob_entry()` (SECURITY DEFINER, service role) is the one
 writer of `code`, once; both confirm functions return `wrong_kind` for the other kind (migration 0041).
 
+`reader_replies` — a page reader's validated reply, stored once (ADR 0051, migration 0042). The reply
+is an artifact like the document bytes. `raw_hash TEXT` (SHA-256 hex of the bytes, CHECK 64 hex),
+`page INT >= 1`, `reader` (`sections` | `legend`), `reader_version TEXT` (non-blank), `reply JSONB NOT
+NULL` (a saved half: `reading`, `failure`, `prompt_version`), `created_at`. PK `(raw_hash, page,
+reader, reader_version)`. **No `tenant_id`**: only GLOBAL carrier documents are read; the agency roles
+have no grant at all. The ingest (`aravali_global`) and service roles INSERT and SELECT; no role has
+UPDATE or DELETE, so a stored reply is never overwritten (inserts are `ON CONFLICT DO NOTHING`). RLS is
+enabled and forced as a second wall. A failed read is never stored.
+
 `chunk_ledger` — one row per chunk version. The source of truth.
 | Column | Note |
 |---|---|

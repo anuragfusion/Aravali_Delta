@@ -26,7 +26,8 @@ pytestmark = pytest.mark.integration
 Engines = dict[DbRole, AsyncEngine]
 
 # Tables with no tenant_id: shared reference data. tenant_groups has none by design (a group spans
-# tenants); it is service-only by grant, asserted below.
+# tenants); it is service-only by grant, asserted below. reader_replies holds replies for GLOBAL
+# documents only and no agency role has a grant on it (ADR 0051).
 NO_TENANT_COLUMN = {
     "alembic_version",
     "carrier_groups",
@@ -38,6 +39,7 @@ NO_TENANT_COLUMN = {
     "jurisdiction_line_rules",
     "jurisdictions",
     "lines_of_business",
+    "reader_replies",
     "tenant_groups",
 }
 

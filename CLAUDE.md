@@ -94,7 +94,7 @@ silent in production.
    proposing to retire or replace more than 30% of a source halts and
    stores nothing. Two runs are exempt from the halt, and only these: an
    approved release of that same halt, and an explicit re-baseline of
-   unchanged bytes under a new parser or normaliser version. Neither is
+   unchanged bytes under a new parser, normaliser or reader version. Neither is
    exempt from any other rule in this invariant.
    A quarantined replacement never retires its predecessor.
 4. **An explicit withdrawal is an insert, not a delete.**

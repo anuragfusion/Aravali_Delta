@@ -41,6 +41,7 @@ _ITEMS = tuple(
 )
 _WRAPPED = {"class": "classes_wrapped", "heading": "headings_wrapped"}
 _EMPTY: Mapping[tuple[str | None, str], Any] = MappingProxyType({})  # values are LevelRow
+_EMPTY_STORED: Mapping[tuple[int, str], Mapping[str, Any]] = MappingProxyType({})
 
 
 @dataclass(frozen=True)
@@ -76,15 +77,19 @@ class _PageOut:
 PagePair = tuple[PageRead[sections_schema.SectionsReading], PageRead[legend_schema.LegendReading]]
 
 
-async def _pair(
-    gateway: Extractor, page: Page, png: bytes | None, cfg: ReadConfig, sem: asyncio.Semaphore
-) -> PagePair:
-    scope = cfg.scope
-    async with sem:
-        return (
-            await llm_read_page(gateway, page, png, scope, cfg.sections_version),
-            await llm_read_legend(gateway, page, png, scope),
-        )
+_KINDS = ("sections", "legend")
+_SCHEMAS: Mapping[str, type[BaseModel]] = MappingProxyType(
+    {"sections": sections_schema.SectionsReading, "legend": legend_schema.LegendReading}
+)
+Stored = Mapping[tuple[int, str], Mapping[str, Any]]  # (page, reader) -> a saved half (ADR 0051)
+
+
+async def _read_half(
+    gateway: Extractor, page: Page, png: bytes | None, cfg: ReadConfig, kind: str
+) -> PageRead[Any]:
+    if kind == "sections":
+        return await llm_read_page(gateway, page, png, cfg.scope, cfg.sections_version)
+    return await llm_read_legend(gateway, page, png, cfg.scope)
 
 
 def _unverified_for_page(drafts: Sequence[SectionDrafts]) -> set[tuple[str, str]]:
@@ -145,15 +150,46 @@ def _assemble(
     return _PageOut(tuple(rows), cands, fails, counts)
 
 
+async def read_missing(
+    gateway: Extractor,
+    doc: ParsedDocument,
+    pngs: Mapping[int, bytes] | None,
+    cfg: ReadConfig,
+    stored: Stored,
+) -> tuple[dict[int, PagePair], dict[tuple[int, str], dict[str, Any]]]:
+    """Both halves of every page, by page number, and the NEW halves to store. A stored half makes no
+    model call. A failed half is never returned for storing: it is read again next crawl (ADR 0051)."""
+    sem = asyncio.Semaphore(cfg.concurrency or 1)
+
+    async def pair(page: Page) -> PagePair:
+        """A stored half is loaded, never read again; only a missing half calls the model."""
+        n, png = page.number, (pngs or {}).get(page.number)
+        halves: dict[str, PageRead[Any]] = {
+            k: _load_half(stored[(n, k)], _SCHEMAS[k]) for k in _KINDS if (n, k) in stored
+        }
+        if len(halves) < len(_KINDS):
+            async with sem:
+                for k in _KINDS:
+                    if k not in halves:
+                        halves[k] = await _read_half(gateway, page, png, cfg, k)
+        return (halves["sections"], halves["legend"])
+
+    got = await asyncio.gather(*(pair(p) for p in doc.pages))
+    pairs = {p.number: pr for p, pr in zip(doc.pages, got, strict=True)}
+    new = {
+        (n, k): _save_half(r)
+        for n, pr in pairs.items()
+        for k, r in zip(_KINDS, pr, strict=True)
+        if (n, k) not in stored and r.reading is not None and r.failure is None
+    }
+    return pairs, new
+
+
 async def read_pages(
     gateway: Extractor, doc: ParsedDocument, pngs: Mapping[int, bytes] | None, cfg: ReadConfig
 ) -> dict[int, PagePair]:
     """The model calls only: both reads of every page, by page number."""
-    sem = asyncio.Semaphore(cfg.concurrency or 1)
-    pairs = await asyncio.gather(
-        *(_pair(gateway, p, (pngs or {}).get(p.number), cfg, sem) for p in doc.pages)
-    )
-    return {p.number: pr for p, pr in zip(doc.pages, pairs, strict=True)}
+    return (await read_missing(gateway, doc, pngs, cfg, _EMPTY_STORED))[0]
 
 
 def _save_half(r: PageRead[Any]) -> dict[str, Any]:
@@ -179,6 +215,12 @@ def load_pair(d: Mapping[str, Any]) -> PagePair:
     )
 
 
+def version_for(cfg: ReadConfig) -> str:
+    """Pure: both prompts and the alias. The key a stored reply is kept under (ADR 0051)."""
+    system = sections_schema.PROMPTS[cfg.sections_version] + "\0" + legend_schema.SYSTEM
+    return reader_version(system, cfg.alias)
+
+
 def derive(
     doc: ParsedDocument,
     pairs: Mapping[int, PagePair],
@@ -198,15 +240,13 @@ def derive(
         for k, v in o.counts.items():
             total[k] = total.get(k, 0) + v
     failures = {p.number: o.failures for p, o in zip(doc.pages, outs, strict=True) if o.failures}
-    system = sections_schema.PROMPTS[cfg.sections_version] + "\0" + legend_schema.SYSTEM
-    version = reader_version(system, cfg.alias)
     return DocumentRead(
         tuple(r for o in outs for r in o.rows),
         tuple(c for o in outs for c in o.legend),
         tuple(failures),
         failures,
         total,
-        version,
+        version_for(cfg),
     )
 
 
