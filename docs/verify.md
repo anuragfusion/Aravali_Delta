@@ -5,6 +5,18 @@ source. Nothing in this file should drive an answer until it has one.
 
 Mark the corresponding code with `# VERIFY:` and link back here.
 
+## The project's actual state (2026-12-12, owner ruling: kept at the top)
+
+- **Catching a change works for any carrier.** Crawl, hashes, the three-way diff, the two-crawl rule,
+  the 30% halt, supersede, citations and the ops signals name no carrier: however a document changes,
+  no chunk is deleted without evidence and a large change stops for a person.
+- **Understanding a document does not.** Tables, legends, levels and lines are read by pattern code
+  fitted to six carriers' layouts, and the meaning of a printed word comes from tables keyed by carrier
+  (`core/enrichment/wording.py` `LEVELS`, `LOBS`, `LOB_NAMES`). 81 of 112 live GLOBAL documents give
+  no appetite row. A new carrier's text is searchable and cited; its appetite is mostly `unknown` or a gap.
+- **Deleted so far: 0 lines** of carrier or pattern code. Built and not yet wired: `seeds/level_words.csv`
+  + `level_words.py`, `document_legend_entries` + `confirm_legend_entry`, the page reader (ops only).
+
 | Claim | Where | What would settle it | Depends on it |
 |---|---|---|---|
 | Monopolistic WC states are ND, OH, WA, WY | `seeds/jurisdictions.py` | Current state regulator or NCCI material | `jurisdiction_line_rules.private_market`, every "all non-monopolistic states" expansion |
