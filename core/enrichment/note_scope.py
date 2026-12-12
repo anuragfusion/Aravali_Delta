@@ -78,7 +78,10 @@ ROW_NOTE = "row_note"
 ROW_NOTE_SEVERAL = "row_note_several_lines"
 # a line step 1 left out: never silently dropped, shown and counted (owner ruling 2026-12-12)
 SCOPED_TO_OTHER_LINE = "note_scoped_to_other_line"
-RowNoteOutcome = Literal["column", "several", "all_lines", "another_line", "no_note"]
+# a note with no letter or digit is a reference to text printed elsewhere, never a condition (owner
+# ruling 2026-12-12; docs/verify.md): the row_note twin of star_without_note
+MARKER_WITHOUT_MEANING = "marker_without_meaning"
+RowNoteOutcome = Literal["column", "several", "all_lines", "another_line", "marker", "no_note"]
 
 
 @dataclass(frozen=True)
@@ -104,6 +107,7 @@ def row_note_scope(
     """Where a matrix row's own note applies, for the draft of `lob`. `columns` are this row's own
     populated columns: (printed header, the codes enrichment gives it). Pure; the shape of the note
     against the row decides, never who printed it.
+    0. No letter or digit (a bare marker): an unresolved `marker_without_meaning` on every line.
     1. The note names one of the row's columns (header phrase or code): only that column's lines carry
        it; the others carry an unresolved `note_scoped_to_other_line`. Several: every line of the row,
        kind `row_note_several_lines`.
@@ -111,6 +115,8 @@ def row_note_scope(
     3. Else every line of the row."""
     if not note:
         return RowNoteScope("no_note")
+    if not re.search(r"[^\W_]", note):
+        return RowNoteScope("marker", unresolved=Condition(MARKER_WITHOUT_MEANING, note))
     named = [codes for label, codes in columns if _names_column(note, label, codes)]
     if len(named) > 1:
         return RowNoteScope("several", Condition(ROW_NOTE_SEVERAL, note))
