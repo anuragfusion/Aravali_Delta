@@ -17,6 +17,7 @@ from core.db.session import queue_session
 from core.enrichment import version as enrichment_version
 from core.enrichment.appetite_rows import attach_appetite
 from core.enrichment.embed import embed_new, embedding_identity
+from core.enrichment.legend_collect import collect_legend_candidates
 from core.enrichment.reference import Context
 from core.enrichment.run import Env, KnownHashes, carry_model_output, enrich_all
 from core.enrichment.tier1_structural import lexical_text
@@ -82,7 +83,7 @@ async def run_re_enrich(deps: IngestDeps, run: RunScope, mode: str, now: datetim
     """Refusals raise (the caller records them on the run, as for an ingest)."""
     inputs = await _load(deps, run)
     data = await _read(deps, run, inputs.given)
-    doc, _, chunks = await derive_chunks(deps.settings, data, inputs.authority)
+    doc, analysis, chunks = await derive_chunks(deps.settings, data, inputs.authority)
     versions = versions_for(doc)
     todo = await _todo(deps, inputs, chunks, versions, mode, now)
     scope = CallScope(run.tenant_id, str(run.trace_id))
@@ -108,6 +109,9 @@ async def run_re_enrich(deps: IngestDeps, run: RunScope, mode: str, now: datetim
         versions, enrichment_version.ENRICHMENT_VERSION, now,
         lexical={c.chunk_hash: lexical_text(c.stable_path, c.text) for c in mine},
         vectors=vectors, embedding=embedding_identity(s), release_of=inputs.given.release_of,
+        legend_entries=collect_legend_candidates(
+            chunks, [m.legend for m in analysis.matrices if m.legend]
+        ),
     )  # fmt: skip
     async with queue_session(deps.engine, deps.queue, run.tenant_id) as session:
         return await apply_re_enrich(session, req, s)

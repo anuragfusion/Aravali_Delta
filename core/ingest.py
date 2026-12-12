@@ -38,6 +38,8 @@ from core.enrichment import version as enrichment_version
 from core.enrichment.appetite_rows import attach_appetite
 from core.enrichment.decline import can_express_decline, legend_entries
 from core.enrichment.embed import embed_new, embedding_identity
+from core.enrichment.legend_candidates import LegendCandidate
+from core.enrichment.legend_collect import collect_legend_candidates
 from core.enrichment.reference import Context
 from core.enrichment.run import Env, KnownHashes, enrich_all
 from core.hashing.apply import SourceBusyError, ingest
@@ -140,6 +142,7 @@ class Prepared:
     vectors: dict[str, VectorInput]
     can_express_decline: bool | None = None
     shapes: tuple[PageShape, ...] = ()
+    legend_entries: tuple[LegendCandidate, ...] = ()
 
 
 def _since(t: float) -> float:
@@ -189,7 +192,8 @@ async def _prepare(deps: IngestDeps, data: bytes, inputs: Inputs) -> Prepared:
     )
     log.info("ingest.stage", stage="embed", state="done", vectors=len(vectors), s=_since(t))
     decline = can_express_decline(legend_entries(analysis.matrices, inputs.carrier_name))
-    return Prepared(doc, enriched, vectors, decline, _shapes(doc, analysis))
+    entries = collect_legend_candidates(chunks, [m.legend for m in analysis.matrices if m.legend])
+    return Prepared(doc, enriched, vectors, decline, _shapes(doc, analysis), entries)
 
 
 def _shapes(doc: Any, analysis: Any) -> tuple[PageShape, ...]:
@@ -222,6 +226,7 @@ def _request(
         rebaseline=inputs.given.mode == "rebaseline",
         enrichment_version=enrichment_version.ENRICHMENT_VERSION,
         shapes=prepared.shapes,
+        legend_entries=prepared.legend_entries,
     )
 
 
