@@ -21,7 +21,7 @@ from core.db.repositories import re_enrich as repo
 from core.db.repositories import release as release_repo
 from core.db.repositories import runs as run_repo
 from core.db.repositories import sources as src
-from core.hashing.apply import SourceBusyError
+from core.hashing.apply import SourceBusyError, write_legend_entries
 from core.hashing.delta import check_halt
 from core.hashing.re_enrich import Matched, match, refusal, retry_delay
 from core.hashing.rows_fell import check_rows_halt
@@ -175,6 +175,7 @@ async def _re_enrich(r: _Run, m: Matched, live_count: int) -> IngestResult:
     if r.req.release_of is not None and await _drifted(r, proposed):
         return await _finish(r, "halted", "release_drift", proposed)
     await repo.touch_enrichment_version(r.session, same, r.req.enrichment_version)
+    await write_legend_entries(r.session, r.source, r.document_id, r.req.legend_entries)
     r.touched = len(same)
     for old, new in changed:
         await _supersede(r, old, new)

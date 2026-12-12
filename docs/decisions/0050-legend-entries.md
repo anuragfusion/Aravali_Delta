@@ -94,3 +94,28 @@ the reader and verified in code, like a legend or heading. It is data, not a dec
   belt-and-braces; it cannot fire alone, so it has no test of its own.
 - Both definer functions set `search_path = pg_catalog, public, pg_temp` (0040 used
   `public, pg_temp`; 0041 puts pg_catalog first so nothing in `public` can shadow a built-in).
+
+## Addendum 2026-12-12 (owner plan W1: "meaning becomes data"): ingest writes the entries, level NULL
+
+Nothing wrote `document_legend_entries` until now. Ingest does, so a named human can confirm levels before
+the reading is switched to them (W3). It changes no chunk, row, hash or version.
+
+- **What is collected** (`core/enrichment/legend_collect.py`, pure): kind `legend`, one entry per distinct
+  printed wording `level_for` would look up. (1) Every matrix legend label (`Legend.entries[].label`): mark
+  is the entry's symbol, `None` for a colour swatch; page is the legend's page; one per (page, mark,
+  wording). (2) Every `table_row` `Cell.meaning` whose wording no legend entry already prints: once, on the
+  first page seen, mark `None` (a cell carries no mark of its own). `mark_is_hint` is False and the
+  evidence is the wording itself.
+- **What is excluded:** a meaning the code composes and the page does not print: the double-mark text
+  `Both marks are shown: ...` (`wording.BOTH_MARKS`, the same test `level_for` uses). Glyph modifiers
+  (`Legend.glyphs`: `+`, `*`) modify and rate nothing, so they are not level entries.
+- **Where it is written:** inside the run's own transaction, only on a path that writes the document: a
+  changed crawl or upload (new `document_id`), a re-baseline and a re-enrich (the latest document).
+  A noop, a halt and an enrich-retry write none. GLOBAL only: a tenant document writes nothing. A repeat is
+  a no-op through the table's `UNIQUE NULLS NOT DISTINCT (document_id, page, kind, mark, wording)`, so a
+  re-run on the same bytes (same `document_id`) never doubles.
+- **Backfill:** `python -m ops.backfill_legend_entries SOURCE_ID ... | --all` re-derives the chunks of a
+  source's latest document from its stored bytes (no model call), inserts the entries in one transaction
+  and prints inserted / already present per source. It touches no chunk, row or run.
+- **Not done:** `lob` and `heading` entries from the page reader are unchanged (still not wired). A
+  glyph modifier may deserve its own kind later; none is added here.

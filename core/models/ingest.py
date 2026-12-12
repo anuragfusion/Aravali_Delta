@@ -3,11 +3,14 @@
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
-from typing import Any
+from typing import TYPE_CHECKING, Any
 from uuid import UUID
 
 from core.models.appetite import AppetiteDraft, Cell
 from core.models.shape import PageShape
+
+if TYPE_CHECKING:  # a type only: core.enrichment imports this module
+    from core.enrichment.legend_candidates import LegendCandidate
 
 
 class HaltForReview(Exception):
@@ -198,6 +201,7 @@ class IngestRequest:
     rebaseline: bool = False  # the same bytes re-read under a new version (ADR 0040)
     enrichment_version: str | None = None  # the enrichment code that enriched `chunks` (ADR 0044)
     shapes: tuple[PageShape, ...] = ()  # what each page's reader matched (ADR 0048)
+    legend_entries: "tuple[LegendCandidate, ...]" = ()  # printed wordings, level NULL (ADR 0050)
 
     @property
     def row_count(self) -> int:
@@ -316,3 +320,4 @@ class ReEnrichRequest:
     vectors: Mapping[str, VectorInput] = field(default_factory=dict)  # a retry's new vectors
     embedding: Embedding | None = None
     release_of: UUID | None = None
+    legend_entries: "tuple[LegendCandidate, ...]" = ()  # printed wordings, level NULL (ADR 0050)

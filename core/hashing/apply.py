@@ -5,6 +5,7 @@ A halted run stores nothing but its own record and the source's `halted` status.
 that is quarantined never retires its predecessor. Nothing is ever deleted.
 """
 
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from datetime import timedelta
 from uuid import UUID
@@ -15,9 +16,11 @@ from core.config.settings import Settings
 from core.db.repositories import appetite as appetite_repo
 from core.db.repositories import documents as docs
 from core.db.repositories import ledger, vectors
+from core.db.repositories import legend as legend_repo
 from core.db.repositories import release as release_repo
 from core.db.repositories import runs as run_repo
 from core.db.repositories import sources as src
+from core.enrichment.legend_candidates import LegendCandidate
 from core.hashing.delta import check_absence_halt, compute_delta
 from core.hashing.rebaseline import rebaseline_refusal
 from core.hashing.retirement import advance_absence
@@ -46,6 +49,15 @@ from core.models.ingest import (
     initial_state,
 )
 from core.models.release import COUNT_KEYS
+
+
+async def write_legend_entries(
+    session: AsyncSession, source: SourceRow, document_id: UUID, entries: Sequence[LegendCandidate]
+) -> None:
+    """Level NULL, in the run's own transaction (ADR 0050). GLOBAL only: a tenant document has none.
+    A repeat is a no-op (UNIQUE NULLS NOT DISTINCT), so the same document never doubles."""
+    if source.tenant_id == GLOBAL:
+        await legend_repo.insert_legend_entries(session, document_id, entries)
 
 
 class SourceBusyError(RuntimeError):
@@ -248,6 +260,7 @@ async def _changed(r: _Run, live: list[LiveChunk], latest: DocumentRow | None) -
     )
     if latest is not None:
         await docs.touch_supersede_document(r.session, latest.document_id, r.document_id)
+    await write_legend_entries(r.session, r.source, r.document_id, r.req.legend_entries)
     await _write(r, delta)
     await src.touch_source_changed(
         r.session, r.source.source_id, r.req.now, r.req.etag, r.req.last_modified
@@ -305,6 +318,7 @@ async def _rebaseline(r: _Run, live: list[LiveChunk], latest: DocumentRow) -> In
     await docs.touch_document_read(
         r.session, latest.document_id, r.req.can_express_decline, r.req.shapes, r.req.row_count
     )
+    await write_legend_entries(r.session, r.source, r.document_id, r.req.legend_entries)
     await _write(r, delta)
     return await _finish(r, "ok")
 
