@@ -73,3 +73,9 @@ def test_the_bakeoff_and_the_reader_render_at_the_same_dpi() -> None:
     from ops.vision_probe import DPI
 
     assert build_settings().reader_dpi == DPI  # a bake-off number describes the reader only then
+
+
+def test_the_reader_image_limit_defaults() -> None:
+    s = build_settings()
+    assert s.reader_image_max_bytes == 5_242_880  # base64 size; VERIFY row READER IMAGE LIMIT
+    assert s.reader_min_dpi == 72  # unmeasured floor

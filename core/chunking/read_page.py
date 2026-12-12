@@ -7,21 +7,25 @@ None and `failure` says why. The task and the model are the gateway's business, 
 
 from dataclasses import dataclass
 
+import structlog
 from pydantic import BaseModel
 
 from core.chunking import legend_schema
 from core.chunking.legend_schema import LegendReading
 from core.chunking.sections_schema import PROMPT_VERSION, PROMPTS, SectionsReading, ask
 from core.chunking.vision import Extractor, reading_order_text
-from core.llm.errors import GatewayError, OffSchemaError, OutputTruncatedError
+from core.llm.errors import GatewayError, OffSchemaError, OutputTruncatedError, is_transient_status
 from core.models.blocks import Page
 from core.models.context import CallScope
+
+log = structlog.get_logger()
 
 
 @dataclass(frozen=True)
 class PageRead[R: BaseModel]:
     reading: R | None  # None = the page is UNREAD
-    failure: str | None  # "off_schema" | "truncated" | "gateway"
+    # "off_schema" | "truncated" | "gateway" (may work later) | "rejected" (a 4xx that will not)
+    failure: str | None
     prompt_version: str
 
 
@@ -48,8 +52,12 @@ async def _read[R: BaseModel](
         return PageRead(None, "truncated", version)
     except OffSchemaError:
         return PageRead(None, "off_schema", version)
-    except GatewayError:
-        return PageRead(None, "gateway", version)
+    except GatewayError as exc:
+        if exc.status is None or is_transient_status(exc.status) or exc.status < 400:
+            return PageRead(None, "gateway", version)
+        # never exc.detail: it can quote the request
+        log.warning("reader.page_rejected", status=exc.status)
+        return PageRead(None, "rejected", version)
     assert isinstance(reading, schema)
     return PageRead(reading, None, version)
 

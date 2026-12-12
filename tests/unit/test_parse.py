@@ -1,5 +1,7 @@
 """The LiteParse adapter, against a tiny PDF built by hand (no network, no fixtures)."""
 
+from collections.abc import Callable
+
 import pytest
 
 from core.chunking.marks import is_chromatic
@@ -61,3 +63,59 @@ def test_a_page_can_be_rendered_and_the_square_is_green_on_it() -> None:
     assert (
         seen is not None and seen[2:4] > seen[0:2] and seen[2:4] > seen[4:6]
     )  # more green than red or blue
+
+
+def _fake_renderer(
+    monkeypatch: pytest.MonkeyPatch, size_at: Callable[[int], int]
+) -> list[tuple[list[int], int]]:
+    from core.chunking import parse
+
+    calls: list[tuple[list[int], int]] = []
+
+    def fake(data: bytes, pages: list[int], dpi: int = 100) -> dict[int, bytes]:
+        calls.append((pages, dpi))
+        return {p: b"x" * size_at(dpi) for p in pages}
+
+    monkeypatch.setattr(parse, "render_pages", fake)
+    return calls
+
+
+LIMIT = 5_242_880
+
+
+def test_pages_under_the_limit_keep_the_reader_dpi(monkeypatch: pytest.MonkeyPatch) -> None:
+    from core.chunking.parse import render_within
+
+    calls = _fake_renderer(monkeypatch, lambda dpi: 1000)
+    out = render_within(b"pdf", [1, 2], 130, LIMIT, 72)
+    assert calls == [([1, 2], 130)] and set(out) == {1, 2}
+
+
+def test_an_image_over_the_limit_is_rerendered_at_a_lower_dpi_until_it_fits(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from core.chunking.parse import render_within
+
+    calls = _fake_renderer(monkeypatch, lambda dpi: dpi * dpi * 300)  # 130 dpi: 5.07 MB raw, over
+    out = render_within(b"pdf", [1, 2], 130, LIMIT, 72)
+    assert calls[0] == ([1, 2], 130) and all(pg in ([1], [2]) for pg, _ in calls[1:])
+    assert {pg[0] for pg, _ in calls[1:]} == {1, 2} and calls[-1][1] < 130
+    assert -(-len(out[1]) // 3) * 4 <= LIMIT
+
+
+def test_an_image_that_does_not_fit_at_the_minimum_dpi_is_still_sent_at_the_minimum_dpi(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from core.chunking.parse import render_within
+
+    calls = _fake_renderer(monkeypatch, lambda dpi: 9_000_000)
+    out = render_within(b"pdf", [3], 130, LIMIT, 72)
+    assert 3 in out and calls[-1] == ([3], 72)  # kept: the gateway rejects it, never text-only
+
+
+def test_the_limit_is_on_the_base64_size_not_the_raw_size(monkeypatch: pytest.MonkeyPatch) -> None:
+    from core.chunking.parse import render_within
+
+    calls = _fake_renderer(monkeypatch, lambda dpi: 4_000_000 if dpi == 130 else 1_000_000)
+    out = render_within(b"pdf", [1], 130, LIMIT, 72)  # 4,000,000 raw = 5,333,336 b64 > limit
+    assert len(calls) == 2 and len(out[1]) == 1_000_000

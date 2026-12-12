@@ -8,16 +8,19 @@ guess (see checks.py).
 
 import bisect
 import importlib.metadata
+import math
 import tempfile
 import threading
 from typing import Any
 
 import pypdfium2 as pdfium  # type: ignore[import-untyped]
+import structlog
 from liteparse import LiteParse
 
 from core.chunking.spacing import respace
 from core.models.blocks import BBox, Glyph, Line, Page, ParsedDocument, Shape, Word
 
+log = structlog.get_logger()
 PARSER = "liteparse"
 SPACING = "s1"  # word gaps from glyph advances (ADR 0042); part of the parser version
 _BOLD_WEIGHT = 600
@@ -134,3 +137,37 @@ def render_pages(data: bytes, pages: list[int], dpi: int = 100) -> dict[int, byt
             f.name, page_numbers=pages
         )
     return {s.page_num: s.image_bytes for s in shots}
+
+
+def _b64_size(n: int) -> int:
+    return 4 * math.ceil(n / 3)
+
+
+def _shrink_page(data: bytes, page: int, dpi: int, png: bytes, limits: tuple[int, int]) -> bytes:
+    """Re-render one page at lower dpi until its base64 size fits, or `floor` is reached. At the floor
+    the image is KEPT even if too big: the gateway rejects it and the page is unread, never text-only."""
+    limit, floor = limits
+    at = dpi
+    while _b64_size(len(png)) > limit and at > floor:
+        nxt = max(floor, math.floor(at * math.sqrt(limit / _b64_size(len(png))) * 0.95))
+        nxt = min(nxt, at - 1)  # always progress
+        png = render_pages(data, [page], dpi=nxt)[page]
+        log.warning("reader.image_shrunk", page=page, from_dpi=at, to_dpi=nxt, bytes=len(png))
+        at = nxt
+    if _b64_size(len(png)) > limit:
+        log.warning("reader.image_too_large", page=page, dpi=at, bytes=len(png))
+    return png
+
+
+def render_within(
+    data: bytes, pages: list[int], dpi: int, max_b64_bytes: int, min_dpi: int
+) -> dict[int, bytes]:
+    """render_pages at `dpi`, then each page whose base64 size is over the provider's limit re-rendered
+    smaller (VERIFY: docs/verify.md READER IMAGE LIMIT). Never drops a page."""
+    shots = render_pages(data, pages, dpi=dpi)
+    return {
+        n: _shrink_page(data, n, dpi, png, (max_b64_bytes, min_dpi))
+        if _b64_size(len(png)) > max_b64_bytes
+        else png
+        for n, png in shots.items()
+    }

@@ -17,6 +17,7 @@ from core.llm.errors import GatewayError, OffSchemaError
 from core.models.blocks import BBox, Page, ParsedDocument, Word
 from core.models.context import CallScope
 from core.models.ingest import IncomingChunk
+from tests.conftest import build_settings
 
 SCOPE = CallScope("GLOBAL", "0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b")
 CTX = Context(carrier="carrier-A", lobs=("GL",))
@@ -209,6 +210,20 @@ def test_the_reader_renders_pages_at_the_configured_dpi(monkeypatch: pytest.Monk
         seen["dpi"], seen["pages"] = dpi, pages
         return {p: b"png" for p in pages}
 
-    monkeypatch.setattr(rd, "render_pages", fake)
-    out = rd.render_for_reader(b"pdf", [1, 2], 137)
+    import core.chunking.parse as parse
+
+    monkeypatch.setattr(parse, "render_pages", fake)
+    out = rd.render_for_reader(b"pdf", [1, 2], build_settings(reader_dpi=137))
     assert seen == {"dpi": 137, "pages": [1, 2]} and set(out) == {1, 2}
+
+
+async def test_a_rejected_page_round_trips_through_save_and_load() -> None:
+    d = doc(1)
+    pairs = await rd.read_pages(
+        Fake(fail={(1, "legend"): GatewayError("x", status=400)}), d, None, cfg()
+    )  # type: ignore[arg-type]
+    assert pairs[1][1].failure == "rejected"
+    back = rd.load_pair(json.loads(json.dumps(rd.save_pair(pairs[1]))))
+    assert back[1].failure == "rejected" and back == pairs[1]
+    out = rd.derive(d, {1: back}, [chunk(1)], cfg())
+    assert out.unread_pages == (1,) and out.failures == {1: ("legend:rejected",)}
