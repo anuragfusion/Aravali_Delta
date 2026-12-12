@@ -48,8 +48,11 @@ producers; the Phase E probe is still to come (docs/verify.md).
    is read again only when one of those changes. Tenant documents are out of scope (invariant 16, and
    the provider's data terms are unverified).
 2. **What is kept.** A row label, cell value, list item or heading only if both reads produce it
-   (normalised) and the page's own words support it (ADR 0018's check, whole words, in order within 40
-   words). Marks are never kept: a mark's reading cannot be proved (ADR 0018 unchanged).
+   (normalised), **under the same parent** (a cell value under the same row label or group, a list item
+   under the same heading or section, a row label under the same group; table titles are ignored, as
+   `vision_compare` ignores them, because two reads word them differently), and the page's own words
+   support it (ADR 0018's check, whole words, in order within 40 words). Marks are never kept: a mark's
+   reading cannot be proved (ADR 0018 unchanged).
 3. **Chunk text is the page's words.** Each kept string is replaced by the LiteParse words that support
    it, never the model's spelling. The trial used the verified model strings; this must change before
    anything is live.
@@ -70,19 +73,22 @@ Code proves that each string is printed on the page. It cannot prove the **group
 model put under which row or heading. A wrong grouping is a misattribution, such as a class placed under
 the wrong line of business. That is the one thing ADR 0018 keeps a person for. Bounds proposed:
 
-- both reads must give the same parent (row label or heading) for a kept string; the trial did not
-  require this, so its recall cost must be measured first;
+- both reads must give the same parent for a kept string (decision 2). Measured on the same readings
+  (no new model calls): 3,617 chunks instead of 3,631, and **no cost** with the carrier filter: Recall@5
+  89.1% / 84.2%, Recall@10 92.9% / 88.7%, the same questions found; Recall@1 66.8% to 67.4% (development).
+  A first attempt that also required the same table title rejected rows both reads agreed on (Recall@5
+  85.3% / 83.6%); titles are therefore ignored. It guards against one read misplacing an item; like
+  ADR 0018's comparison, it cannot catch both reads misplacing it the same way;
 - a person reviews a sample of each carrier's model chunks before its first release;
 - the rule chunk stays beside it, so the page's own order is always there for the answering model.
 
 ## Open
 
-1. The recall cost of requiring the same parent in both reads (above).
-2. A new model or prompt version changes the structure of every page. Whether that is a parser version
+1. A new model or prompt version changes the structure of every page. Whether that is a parser version
    for invariant 3 (an explicit re-baseline of unchanged bytes) or needs its own rule.
-3. Ingest time: two calls per page, 10 to 30 seconds each, read with bounded concurrency in the worker.
-4. Gateway reliability: Bedrock image calls have failed in bursts before (ADR 0038, docs/verify.md).
-5. Whether, later, a model chunk may replace the rule text for the region it covers (needs region
+2. Ingest time: two calls per page, 10 to 30 seconds each, read with bounded concurrency in the worker.
+3. Gateway reliability: Bedrock image calls have failed in bursts before (ADR 0038, docs/verify.md).
+4. Whether, later, a model chunk may replace the rule text for the region it covers (needs region
    mapping; not proposed).
 
 ## Rejected, or not now
