@@ -198,3 +198,17 @@ async def test_derive_of_saved_and_loaded_pairs_equals_read_document() -> None:
 async def test_wrapped_counts_are_zero_when_wrap_is_off() -> None:
     r = await read_document(Fake(), doc(1), None, [chunk(1)], cfg())  # type: ignore[arg-type]
     assert (r.counts["classes_wrapped"], r.counts["headings_wrapped"]) == (0, 0)
+
+
+def test_the_reader_renders_pages_at_the_configured_dpi(monkeypatch: pytest.MonkeyPatch) -> None:
+    import ops.read_document as rd
+
+    seen: dict[str, object] = {}
+
+    def fake(data: bytes, pages: list[int], dpi: int = 100) -> dict[int, bytes]:
+        seen["dpi"], seen["pages"] = dpi, pages
+        return {p: b"png" for p in pages}
+
+    monkeypatch.setattr(rd, "render_pages", fake)
+    out = rd.render_for_reader(b"pdf", [1, 2], 137)
+    assert seen == {"dpi": 137, "pages": [1, 2]} and set(out) == {1, 2}
