@@ -76,6 +76,8 @@ def disclaimer_texts(rows: Sequence[tuple[str, str | None]]) -> frozenset[str]:
 
 ROW_NOTE = "row_note"
 ROW_NOTE_SEVERAL = "row_note_several_lines"
+# a line step 1 left out: never silently dropped, shown and counted (owner ruling 2026-12-12)
+SCOPED_TO_OTHER_LINE = "note_scoped_to_other_line"
 RowNoteOutcome = Literal["column", "several", "all_lines", "another_line", "no_note"]
 
 
@@ -103,7 +105,8 @@ def row_note_scope(
     populated columns: (printed header, the codes enrichment gives it). Pure; the shape of the note
     against the row decides, never who printed it.
     1. The note names one of the row's columns (header phrase or code): only that column's lines carry
-       it. Several: every line of the row, kind `row_note_several_lines`.
+       it; the others carry an unresolved `note_scoped_to_other_line`. Several: every line of the row,
+       kind `row_note_several_lines`.
     2. Else a line (LOB_NAMES) outside the row's own: not a condition, an unresolved note.
     3. Else every line of the row."""
     if not note:
@@ -111,8 +114,11 @@ def row_note_scope(
     named = [codes for label, codes in columns if _names_column(note, label, codes)]
     if len(named) > 1:
         return RowNoteScope("several", Condition(ROW_NOTE_SEVERAL, note))
-    if named:
-        return RowNoteScope("column", Condition(ROW_NOTE, note) if lob in named[0] else None)
+    if named and lob in named[0]:
+        return RowNoteScope("column", Condition(ROW_NOTE, note))
+    if named:  # removing a note is worse than adding one: the other lines keep a visible mark
+        mark = Condition(SCOPED_TO_OTHER_LINE, note, ",".join(named[0]))
+        return RowNoteScope("column", unresolved=mark)
     outside = lobs_named(note) - {c for _, codes in columns for c in codes}
     if outside:
         return RowNoteScope(
