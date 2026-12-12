@@ -183,6 +183,23 @@ async def fetch_parked_chunks(session: AsyncSession) -> int:
     )
 
 
+async def fetch_unmatched_acronym_rows(session: AsyncSession) -> int:
+    """Matrix rows (live chunks, one per printed row) whose row note carries an acronym that is a column
+    header's initials and matched nothing (ADR 0046 addendum, measurement only): a note is counted
+    once, not once per line it sits on. Falls to 0 when confirmed mappings arrive."""
+    return int(
+        await session.scalar(
+            text(
+                "SELECT count(DISTINCT c.chunk_id) FROM appetite_rows a "
+                "JOIN chunk_ledger c ON c.chunk_id = a.source_chunk_id "
+                "WHERE a.state = 'live' AND c.state = 'live' AND a.provenance->'unresolved_notes' "
+                '@> \'[{"kind": "row_note_unmatched_acronym"}]\'::jsonb'
+            )
+        )
+        or 0
+    )
+
+
 async def fetch_batch_signals(session: AsyncSession, rows_fell_ratio: float) -> dict[str, int]:
     """What is printed after every ingest batch (owner ruling 2026-12-09). `no_rows` and `rows_dropped`
     count each source once, under the health that outranks them (a halted source is `halted`).
@@ -201,4 +218,5 @@ async def fetch_batch_signals(session: AsyncSession, rows_fell_ratio: float) -> 
         "retry_orphans": await fetch_retry_orphans(session),
         "prose_declared": await fetch_prose_declared_count(session),
         "parked_chunks": await fetch_parked_chunks(session),
+        "row_note_unmatched_acronym": await fetch_unmatched_acronym_rows(session),
     }

@@ -98,3 +98,13 @@ digit (a bare marker such as "+") is a reference to text printed elsewhere and s
 never a condition: every line of the row carries an unresolved `marker_without_meaning` with the marker as
 its text (outcome `marker`), the row-note twin of `star_without_note`. Shown and counted, never dropped.
 Same e4: nothing has been released under it yet.
+
+Addendum 2026-12-12 (owner ruling, measurement (b), ENRICHMENT_VERSION e5). A row note that carries an
+uppercase acronym that is a prefix (2+ letters) of the initials of one of the row's own column headers, and
+that step 1 did not match, carries an unresolved `row_note_unmatched_acronym` (text = the note, target = the
+acronym). It is counted after every batch (`row_note_unmatched_acronym` in the batch signals) and it NEVER
+changes scope, conditions or appetite. Why initials are not a rule: the evidence is one carrier's documents
+(8 rows, one acronym), and a header's initials can equal a state code (a "COMM AUTO" column gives "CA"), so
+state and province codes are excluded and a column's own code is not an acronym. It should fall to 0 when
+confirmed mappings arrive. Tests: `test_a_row_note_acronym_that_is_a_columns_initials_but_not_matched_is_marked_never_scoped`,
+`test_a_state_code_is_never_an_unmatched_acronym`.
