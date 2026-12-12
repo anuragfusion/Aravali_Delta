@@ -369,3 +369,17 @@ def test_biberk_rows_notes_and_sections_match_the_page(biberk) -> None:  # type:
         "EDUCATION & PUBLIC WORKS/ORGANIZATIONS"
     )
     assert not m.footnotes  # a row's note is never applied to the whole table
+
+
+def test_biberk_real_row_notes_are_untouched_by_the_notes_zone_rules(biberk) -> None:  # type: ignore[no-untyped-def]
+    """A notes column under the rules is still read (ADR 0024 addendum 2026-12-12): 168 statements."""
+    _, a = biberk
+    texts = [s.text for _, ss in a.statements for s in ss]
+    assert sum("Row note" in t for t in texts) == 168
+    assert any("WC not eligible: FL, IL, ME, NH, NV, VA" in t for t in texts)
+
+
+def test_travelers_the_header_caveats_last_line_is_not_a_row_note(travelers) -> None:  # type: ignore[no-untyped-def]
+    _, a = travelers
+    texts = [s.text for _, ss in a.statements for s in ss]
+    assert not any(t.endswith("Row note: for this class of business.") for t in texts)

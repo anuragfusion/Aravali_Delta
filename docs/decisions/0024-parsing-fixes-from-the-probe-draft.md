@@ -40,3 +40,26 @@ recorded before these fixes, so none measures lost text.
 AmTrust's "*BOP not available in: ..." list sits under the Auto Service segment label. Whether it governs
 that segment only or the whole program is not decidable from the document; the owner is asking the
 carrier. Until then the chunk keeps the text and no scope is applied.
+
+## Addendum 2026-12-12: the notes zone stops at the rules; a header caveat is not also a row note
+Chunker c7 to c8. Two defects in item 2's implementation (owner approved the fix).
+
+A. **The zone ran past the rules.** Item 2 says a real notes column sits UNDER the row rules, but
+   `_notes_zone`, when title words existed above-right of the table, returned `(lo, max(sep_x, page
+   width - 5))`. Measured on Chubb "California: Chubb Small Business Appetite Guide" p1: last mark
+   column 514, zone start 528, rules end 578 (50pt, passes `MIN_NOTES_ROOM`), a marketing headline
+   above-right, so the zone was 528..930 and the side panel right of the rules became the row note of
+   every row. Now a ruled table's zone ends at its rules; it extends to the page edge only when there
+   are no rules and a notes title exists. `MIN_NOTES_ROOM` is unchanged.
+B. **A header caveat was also row 0's note.** Travelers Select Accounts p7 (rules to 942, a real notes
+   column; header "D&O NOTES Northfield E&S offers property and general liability coverage for this
+   class of business."): `_header_notes` correctly took the caveat as a Table note, but row 0's note
+   band is widened up to the header bottom, so its last line ("for this class of business.") was also
+   row 0's "Row note" (80 such notes). The header-note words are now removed from the page words the
+   rows read, so the two are disjoint.
+
+Measured on the committed samples (HEAD's matrix.py against the new one): biBERK unchanged (1603
+statements, 168 row notes, identical text); Travelers 144 statements change, row notes 1028 to 948,
+every change the loss of the trailing "Row note: for this class of business."; the other samples
+unchanged. No golden JSON changed. The Chubb 2024 sample shows no change, so the Chubb panel case
+above is not reproduced by a committed fixture (a synthetic unit test covers it).
