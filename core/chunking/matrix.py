@@ -161,7 +161,12 @@ def build_matrix(
     n_lo, n_hi, n_title = _notes_zone(page, grid, top, spacing, sep_x)
     used += n_title
     ext = (lx0, first_x0, n_lo, n_hi, ruled, header_bottom)
-    rows = _rows(page, grid, bounds, ext, used)
+    hdr = _header_notes(page, top, grid.cols[-1] + spacing / 2 + 2.0, sep_x, header_bottom)
+    hdr = hdr if sep_x else ([], [])
+    taken = set(hdr[1])  # a word in the header caveat is never also a row note
+    rows = _rows(
+        replace(page, words=tuple(w for w in page.words if w not in taken)), grid, bounds, ext, used
+    )
     rows = _sections(page, rows, (lx0, first_x0), used)
     if not any(r.section for r in rows):  # a table with headings of its own is left alone
         rows = seg.apply_segments(rows, seg.segment_bands(page, lx0, rows, used))
@@ -172,9 +177,7 @@ def build_matrix(
         w for w in page.words if (w.box, w.text.strip()) in mark_words
     ]  # the symbols ARE the marks
     x_hi = sep_x if sep_x else grid.cols[-1] + spacing / 2
-    context = _context(
-        page, (top, bottom, header_bottom), (lx0, x_hi, sep_x, grid.cols[-1] + spacing / 2), legend
-    )
+    context = _context(page, (top, bottom), (lx0, x_hi), hdr, legend)
     used += context.words
     return _finish(
         page,
@@ -245,19 +248,18 @@ class _Context:
 
 def _context(
     page: Page,
-    vertical: tuple[float, float, float],
-    horizontal: tuple[float, float, float, float],
+    vertical: tuple[float, float],
+    horizontal: tuple[float, float],
+    header_notes: tuple[list[str], list[Word]],
     legend: Legend | None,
 ) -> _Context:
     """The text that frames a table: its caption above, the caveats beside the notes header and
     the footnotes below."""
-    top, bottom, header_bottom = vertical
-    lx0, x_hi, sep_x, grid_right = horizontal
+    top, bottom = vertical
+    lx0, x_hi = horizontal
     caption, cap_words = _caption(page, top - 1.0, lx0, x_hi)
     foot, foot_words = _footnotes(page, bottom, lx0, x_hi, legend.text_boxes if legend else ())
-    hnotes, hwords = (
-        _header_notes(page, top, grid_right + 2.0, sep_x, header_bottom) if sep_x else ([], [])
-    )
+    hnotes, hwords = header_notes
     return _Context(caption, hnotes + foot, cap_words + foot_words + hwords)
 
 
@@ -268,9 +270,9 @@ MIN_NOTES_ROOM = 40.0
 def _notes_zone(
     page: Page, grid: Grid, top: float, spacing: float, sep_x: float
 ) -> tuple[float, float, list[Word]]:
-    """Where a notes column lives: right of the marks. A header right of the last column means the
-    column exists and runs to the page edge (the rules often stop short of it). Without such a header
-    it ends at the ruled edge, if any. Returns (left, right, header words); (0, 0, []) is none."""
+    """Where a notes column lives: right of the marks. A ruled table's column ends at the rules (past
+    them is a side panel). An unruled one exists only if a header sits right of the last column, and
+    then runs to the page edge. Returns (left, right, header words); (0, 0, []) is none."""
     lo = grid.cols[-1] + spacing / 2
     if sep_x and sep_x - lo < MIN_NOTES_ROOM:
         # The row rules stop at the marks. Text beyond them is a side panel (AmTrust's and Chubb's
@@ -282,9 +284,9 @@ def _notes_zone(
         for w in page.words
         if w.rotation == 0.0 and top - 70.0 <= w.box.y0 and w.box.y1 <= top + 2.0 and w.box.x0 >= lo
     ]
-    if title:
-        return lo, max(sep_x, page.width - 5.0), ([] if sep_x else title)
-    return (lo, sep_x, []) if sep_x else (0.0, 0.0, [])
+    if sep_x:  # a ruled table's notes column sits under its rules (ADR 0024 addendum 2026-12-12)
+        return lo, sep_x, []
+    return (lo, page.width - 5.0, title) if title else (0.0, 0.0, [])
 
 
 def _rows(

@@ -266,3 +266,56 @@ def test_a_symbol_that_contains_a_slash_still_matches_directly() -> None:
     key = [key_line("Key: Y=Yes N=No N/A=Not Applicable")]
     got = by_cell(run(text_page(1, ROWS, COLS, full("Y") | {(1, 2): "N/A"}, key=key)))
     assert got[(1, 2)].meaning == "Not Applicable"
+
+
+# ---- the notes zone ends where the rules end; a header caveat is not also a row note -------------
+
+
+def test_a_notes_zone_under_rules_stops_at_the_rules_not_the_page_edge() -> None:
+    """Rules 45pt past the last mark pass MIN_NOTES_ROOM, and a headline sits above-right (as on Chubb):
+    the panel right of the rules must still not become anyone's row note."""
+    from tests.unit.pdf_builders import COL_DX, COL_X0
+
+    key = [key_line("Key: Y=Yes N=No")]
+    p = panel(ruled(text_page(1, ROWS, COLS, full("Y"), key=key), COL_X0 + COL_DX * len(COLS) + 30))
+    got = by_cell(run(p))
+    assert got and all("Row note" not in s.text for s in got.values())
+
+
+def test_an_unruled_table_with_a_notes_title_still_reads_its_notes_column() -> None:
+    key = [key_line("Key: Y=Yes N=No")]
+    p = text_page(
+        1,
+        ROWS,
+        COLS,
+        full("Y"),
+        key=key,
+        notes={2: "note-a"},
+        notes_header="Guidelines",
+    )
+    assert p.lines == ()
+    got = by_cell(run(p))
+    assert "Row note" in got[(2, 0)].text and "note-a" in got[(2, 0)].text
+
+
+def test_a_word_in_the_header_caveat_is_never_also_the_first_rows_note() -> None:
+    from dataclasses import replace
+
+    from tests.unit.pdf_builders import COL_DX, COL_X0, ROW_Y0, word
+
+    key = [key_line("Key: Y=Yes N=No")]
+    base = text_page(1, ROWS, COLS, full("Y"), key=key, notes_header="NOTES")
+    x = COL_X0 + COL_DX * len(COLS) + 20
+    caveat = (
+        word("caveat-first-line", x, ROW_Y0 - 52, 120.0),  # starts in the header block, two lines
+        word("caveat-tail", x, ROW_Y0 - 34, 120.0),  # its centre sits at the header's bottom edge
+    )
+    p = ruled(replace(base, words=(*base.words, *caveat)), COL_X0 + COL_DX * len(COLS) + 160)
+    from core.chunking.chunk import ChunkConfig, chunk_document
+
+    d = doc(p)
+    a = analyse(d)
+    got = by_cell(a)
+    assert got and all("Row note" not in s.text for s in got.values())
+    texts = [c.text for c in chunk_document(d, a, ChunkConfig("carrier_published"))]
+    assert any("caveat-tail" in t for t in texts)  # still said, as a table note
