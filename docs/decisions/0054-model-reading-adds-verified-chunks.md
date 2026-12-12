@@ -56,7 +56,9 @@ producers; the Phase E probe is still to come (docs/verify.md).
 3. **Chunk text is the page's words.** Each kept string is replaced by the LiteParse words that support
    it, never the model's spelling. The trial used the verified model strings; this must change before
    anything is live.
-4. **Added, never replacing.** Removing the rule chunks measured worse: the reader returns tables and
+4. **Added, never replacing.** A table row is one chunk: its group, label and kept cells, with the
+   column-header line only when the cells line up one to one with the columns (below); a list is one
+   chunk, split under 350 tokens. Removing the rule chunks measured worse: the reader returns tables and
    lists, not paragraphs. The rule chunks stay as they are; the model's chunks sit beside them.
 5. **Enriched like any chunk.** Jurisdiction, lines and classes come from the chunk's own text through
    the normal enrichment (invariant 2: unknown stays empty). The trial copied the page's first chunk's
@@ -79,7 +81,16 @@ the wrong line of business. That is the one thing ADR 0018 keeps a person for. B
   A first attempt that also required the same table title rejected rows both reads agreed on (Recall@5
   85.3% / 83.6%); titles are therefore ignored. It guards against one read misplacing an item; like
   ADR 0018's comparison, it cannot catch both reads misplacing it the same way;
-- a person reviews a sample of each carrier's model chunks before its first release;
+- a person reviews a sample of each carrier's model chunks before its first release. A first sample
+  check, by Claude against the rendered pages and not by a person (2026-12-12): 24 chunks drawn one per
+  carrier and kind from the 3,617, 19 compared with the page, 17 grouped correctly (two-column lists
+  among them, which the rules read across) and 2 misleading. Both were tables whose columns are not
+  rows: IAT's "Undesirable Classes" (four independent column lists, paired across a line), and QBE's
+  appetite grid (one unlabelled target-to-restricted scale across four columns; the values shifted
+  against the header, so "Casinos" read as restricted). A column-header line is therefore printed only
+  when a row's values line up one to one with the columns. Also seen: a row's cells lost when the model
+  merged them (Intact's marine package), and declines lost with the marks (EMC's crosses), which the rule
+  chunks keep;
 - the rule chunk stays beside it, so the page's own order is always there for the answering model.
 
 ## Open
