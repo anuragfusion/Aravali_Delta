@@ -100,3 +100,14 @@ async def fetch_carrier_source_ids(
         {"t": tenant_id, "n": carrier_name, "u": url_contains},
     )
     return [r[0] for r in rows]
+
+
+async def fetch_active_global_source_ids(session: AsyncSession) -> list[UUID]:
+    """Every GLOBAL source whose status is `active`, oldest id first."""
+    rows = await session.execute(
+        text(
+            "SELECT source_id FROM sources_registry "
+            "WHERE tenant_id = 'GLOBAL' AND status = 'active' ORDER BY source_id"
+        )
+    )
+    return [r[0] for r in rows]
