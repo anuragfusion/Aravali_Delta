@@ -11,6 +11,7 @@ import pytest
 import pytest_asyncio
 from sqlalchemy import text
 
+import core.chunking.parse as parse_mod
 import core.ingest as ingest_mod
 import ops.read_document as cli
 from core.chunking import sections_schema
@@ -59,7 +60,7 @@ class Fake:
 async def doc(engines: Any, monkeypatch: pytest.MonkeyPatch) -> UUID:
     d, analysis = table_document(6)
     monkeypatch.setattr(ingest_mod, "read_pdf", lambda data: (d, analysis))
-    monkeypatch.setattr(cli, "render_pages", lambda data, pages, dpi=100: {})
+    monkeypatch.setattr(parse_mod, "render_pages", lambda data, pages, dpi=100: {})
     async with plain_session(engines[DbRole.SERVICE]) as s:
         source = await make_source(s, GLOBAL, "carrier_site")
         document = await make_document(s, GLOBAL, source)

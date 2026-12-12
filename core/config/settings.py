@@ -155,6 +155,12 @@ class Settings(BaseSettings):
     # the page image a reader is sent. 130 is what the bake-off measured (ops/vision_probe.DPI); at 100
     # a dense matrix read as empty (Chubb 2025 p1: 0 classes vs 32). VERIFY: docs/verify.md
     reader_dpi: int = 130
+    # Limit on the BASE64-encoded image Bedrock accepts; a bigger page is re-rendered at a lower dpi.
+    # VERIFY: evidence is only Bedrock's 400 message (docs/verify.md READER IMAGE LIMIT), not its docs.
+    reader_image_max_bytes: int = 5_242_880
+    # The dpi below which a too-large page is not shrunk further (it is then rejected, never read as
+    # text only). VERIFY: not measured.
+    reader_min_dpi: int = 72
 
     # A drawn mark matches a swatch of its own colour only if their rendered ink shares differ by at most
     # this much (a half circle must not match a lone filled swatch). VERIFY: measured on QBE only; None
