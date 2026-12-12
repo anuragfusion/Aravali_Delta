@@ -15,7 +15,7 @@ from core.db import AsyncEngine, plain_session
 from core.db.repositories import release as repo
 from core.enrichment import version as enrichment_version
 from core.ingest import IngestRefused
-from core.models.release import COUNT_KEYS, HaltedRun, ReleaseError
+from core.models.release import HaltedRun, ReleaseError, seen_keys
 from core.models.runs import Queue
 from core.rederive import BytesGone, rederive_diff
 from core.storage.ports import ObjectStore
@@ -54,8 +54,8 @@ async def _check_unchanged(
         raise ReleaseError(
             "drift", f"the stored document is now refused: {refused.code}"
         ) from refused
-    seen = {k: run.proposed.get(k) for k in COUNT_KEYS}
-    if seen != {k: now.counts.get(k) for k in COUNT_KEYS}:
+    keys = seen_keys(run.proposed)
+    if {k: run.proposed.get(k) for k in keys} != {k: now.counts.get(k) for k in keys}:
         raise ReleaseError("drift", "the proposed change differs from the one that halted")
     if (now.parser_version, now.normaliser_version) != (run.parser_version, run.normaliser_version):
         raise ReleaseError("drift", "the parser or normaliser changed since the halt")

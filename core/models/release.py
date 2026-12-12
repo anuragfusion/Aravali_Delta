@@ -14,6 +14,13 @@ class ReleaseError(Exception):
 
 
 COUNT_KEYS = ("to_embed", "to_touch", "replaced", "absent", "live")  # what the reviewer saw
+# A confirming crawl's halt on unchanged bytes has no delta (check_absence_halt): it records these only.
+ABSENCE_KEYS = ("absent", "live")
+
+
+def seen_keys(proposed: dict[str, Any]) -> tuple[str, ...]:
+    """The counts a halt recorded, so the release compares exactly what the reviewer saw."""
+    return ABSENCE_KEYS if set(proposed) == set(ABSENCE_KEYS) else COUNT_KEYS
 
 
 @dataclass(frozen=True)
