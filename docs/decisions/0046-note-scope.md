@@ -70,3 +70,25 @@ Builds on ADR 0043 (conditions) and ADR 0044 (re-derivation).
 Every Hartford row changes (its footer moves from `footnote` to `disclaimers`), so a re-enrich of those
 guides halts by ADR 0044's 30% rule. That halt is real, a change of what the rows say, and is to be
 explained and approved by a person, never by the run.
+
+## Addendum 2026-12-12: a matrix row's own note (ENRICHMENT_VERSION e4)
+
+A matrix row's note (`Row.note`: "Permanent makeup/tattoos are not eligible.", "WC not eligible: FL, ...")
+reached only the chunk text; `Cell.row_note` now carries it (chunk text and CHUNKER_VERSION unchanged).
+A class note (`Row.detail`) is not a condition. Evaluated per draft by `note_scope.row_note_scope`;
+candidates are only this row chunk's own populated columns, each in two forms: the printed header
+(`*` stripped, whitespace collapsed, whole phrase, case-insensitive) and the codes enrichment gives that
+column (whole word, case-sensitive).
+
+1. The note names exactly one of the row's columns: a `row_note` condition on that column's lines only.
+   Several: every line of the row, kind `row_note_several_lines` (the review flag).
+2. Else, `lobs_named(note)` names a line the row has no column for: not a condition; an unresolved
+   `note_names_another_line`, as star notes already are. This reuses `LOB_NAMES` only to preserve that
+   existing ruling; it is not a new decision, and `LOB_NAMES` decides nothing else here.
+3. Else a `row_note` condition on every line of the row.
+
+Outcomes: `column`, `several`, `all_lines`, `another_line`, `no_note`. A row note carried by every row of
+the document (`disclaimer_texts`, MIN_CLASSES) is a disclaimer. A star note and a row note are separate
+fields and neither overwrites the other. Stored in `provenance.conditions`; resolution is unchanged (any
+kind is shown, only `partial_jurisdiction` is special), so a row note never changes a verdict
+(`test_a_row_note_never_changes_the_verdict`). Re-enrich takes the e4 bump: rows with a row note change.

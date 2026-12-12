@@ -10,4 +10,6 @@ Read it as `version.ENRICHMENT_VERSION` at call time, never copied at import.
 # e2: a partial title chunk states its own partial scope instead of staying unknown (ADR 0043)
 # e3: a star's note is the page's own "*" line and only for the row it is about; a note on every row of
 #     a document is a disclaimer; an unresolved note is kept apart; a read exclusion reaches its row (ADR 0046)
-ENRICHMENT_VERSION = "e3"
+# e4: a matrix row's own note is a `row_note` condition on the lines it is about, an unresolved note when
+#     it names a line the row has no column for, a disclaimer when every row carries it (ADR 0046 addendum)
+ENRICHMENT_VERSION = "e4"

@@ -62,6 +62,7 @@ def row_conditions(d: AppetiteDraft, sc: Scope) -> list[Condition]:
     """What `provenance.conditions` holds (ADR 0043). A footnote stays in `provenance.footnote`, where
     rows written before conditions existed have it; resolution reads it as a `note`."""
     out = [Condition("restriction", d.restriction)] if d.restriction else []
+    out += [d.row_note] if d.row_note else []
     return out + ([Condition("partial_jurisdiction", sc.partial)] if sc.partial else [])
 
 

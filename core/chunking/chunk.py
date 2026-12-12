@@ -99,7 +99,15 @@ def table_chunks(
         text = "\n".join([*(s.text for s in row_stmts), *notes])
         row = _chunk((path, f"{path}|{seen[path]}", display), text, "table_row", cfg)
         cells = tuple(
-            Cell(s.row_label, s.column_label, s.meaning, s.text, s.page, s.modifiers)
+            Cell(
+                s.row_label,
+                s.column_label,
+                s.meaning,
+                s.text,
+                s.page,
+                s.modifiers,
+                row_note=m.rows[r].note or None,
+            )
             for s in row_stmts
         )
         out.append(replace(row, cells=cells))
