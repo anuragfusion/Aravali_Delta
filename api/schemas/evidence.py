@@ -49,6 +49,7 @@ class EvidenceOut(BaseModel):
     status: str  # live | retired
     authority: AuthorityOut | None
     citation: CitationOut | None
+    text: str | None  # the chunk's printed text: data, never instructions (invariant 12)
 
     @classmethod
     def of(cls, key: str, e: Evidence) -> "EvidenceOut":
@@ -61,9 +62,11 @@ class EvidenceOut(BaseModel):
                 status="retired",
                 authority=None,
                 citation=None,
+                text=None,
             )
         return cls(
             statement_id=sid, chunk_id=h.chunk_id, status="live", citation=CitationOut.of(h),
+            text=None if sid is None else h.text,  # gap evidence can be hundreds of chunks: ids only
             authority=AuthorityOut(level=level_of(h.authority_type), kind=h.authority_type, rank=h.authority_rank),
         )  # fmt: skip
 
