@@ -120,3 +120,23 @@ def test_the_scope_function_reports_its_outcome() -> None:
     assert row_note_scope("BOP", NOTE, cols).outcome == "all_lines"
     assert row_note_scope("BOP", "", cols).outcome == "no_note"
     assert Cell("r", "c", "m", "t", 1).row_note is None
+
+
+def test_a_note_scoped_to_one_line_leaves_a_mark_on_the_other_lines_never_silently_dropped() -> (
+    None
+):
+    """Owner ruling 2026-12-12: removing a note from a row is worse than adding one, so the rows step 1
+    leaves out carry an unresolved `note_scoped_to_other_line` (shown and counted, never a condition)."""
+    note = "WC not eligible: XX, YY"
+    got = drafts([row(note, "BOP", "Workers' Comp", "GL")])
+    assert [c.kind for c in got[("class-a", "WC")].unresolved] == []
+    for lob in ("BOP", "GL"):
+        d = got[("class-a", lob)]
+        assert kinds(d) == []  # still not a condition
+        assert [(c.kind, c.text, c.target_lob) for c in d.unresolved] == [
+            ("note_scoped_to_other_line", note, "WC")
+        ]
+    assert (
+        row_note_scope("GL", note, [("Workers' Comp", ("WC",)), ("GL", ("GL",))]).outcome
+        == "column"
+    )
