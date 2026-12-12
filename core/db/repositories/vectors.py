@@ -43,18 +43,17 @@ async def insert_vectors(
         )
 
 
-async def fetch_vector_copy(session: AsyncSession, chunk_id: UUID) -> tuple[str, Embedding] | None:
-    """A chunk's vector as stored, and the model that made it: to carry onto its next revision."""
-    row = (
-        await session.execute(
-            text(
-                "SELECT embedding::text, embedding_model, embedding_version FROM vector_store "
-                "WHERE chunk_id = :c"
-            ),
-            {"c": chunk_id},
-        )
-    ).first()
-    return None if row is None else (row[0], Embedding(row[1], row[2]))
+async def fetch_vector_copies(session: AsyncSession, chunk_id: UUID) -> list[tuple[str, Embedding]]:
+    """A chunk's vectors as stored, one per embedding generation, and the model that made each: to
+    carry onto its next revision. Every generation, never one row picked arbitrarily (ADR 0053)."""
+    rows = await session.execute(
+        text(
+            "SELECT embedding::text, embedding_model, embedding_version FROM vector_store "
+            "WHERE chunk_id = :c ORDER BY embedding_version"
+        ),
+        {"c": chunk_id},
+    )
+    return [(r[0], Embedding(r[1], r[2])) for r in rows]
 
 
 async def insert_vector_copy(  # noqa: PLR0913 - one vector row, every part by name
