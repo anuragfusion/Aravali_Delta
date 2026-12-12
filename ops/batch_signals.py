@@ -14,14 +14,14 @@ from core.db.repositories.ops import fetch_batch_signals
 
 SIGNALS = (
     "no_rows", "rows_dropped", "shapes_none", "shapes_unrecorded", "quarantined", "retry_orphans",
-    "prose_declared", "parked_chunks",
+    "prose_declared", "parked_chunks", "row_note_unmatched_acronym",
 )  # fmt: skip
 
 
 def format_signals(counts: Mapping[str, int]) -> list[str]:
     """A missing signal is a KeyError, never a zero (invariant 17): a count that was not computed
     must not look clean."""
-    return [f"{'!' if counts[name] else ' '} {name:<18} {counts[name]}" for name in SIGNALS]
+    return [f"{'!' if counts[name] else ' '} {name:<27} {counts[name]}" for name in SIGNALS]
 
 
 async def print_signals(engine: AsyncEngine, rows_fell_ratio: float) -> None:
