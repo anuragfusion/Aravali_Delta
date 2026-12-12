@@ -9,6 +9,7 @@ from typing import Any
 from uuid import UUID
 
 import pytest
+from sqlalchemy import text
 
 import core.enrichment.run as run_mod
 import core.enrichment.version as ev
@@ -104,6 +105,29 @@ async def test_re_enrich_carries_the_vector_and_embeds_nothing(
         s=source,
     )
     assert n == 0  # live means a vector
+
+
+async def test_re_enrich_carries_the_vector_of_every_generation(
+    engines: Any, settings: Settings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A chunk holds one vector per embedding generation (ADR 0053). Its next revision carries each,
+    so the generation read now never loses its vector (2026-12-12: a re-enrich carried one row, e1,
+    and 34 re-enriched chunks of the dev corpus had no vector under e3)."""
+    d, source, _ = await ingested(engines, settings, read_pdf_from(monkeypatch))
+    (slot,) = [r.slot_key for r in await ledger(engines, source, "text LIKE '%Row 0 %'")]
+    live = " FROM vector_store v JOIN chunk_ledger c USING (chunk_id)"
+    live += " WHERE c.source_id = :s AND c.slot_key = :k AND c.state = 'live'"
+    older = "SELECT write_chunk_vector(v.chunk_id, v.embedding::text, v.embedding_model, 'e-older',"
+    older += " 'Row 0', v.corpus_epoch)" + live
+    async with plain_session(engines[DbRole.GLOBAL]) as s:  # the role that writes vectors
+        await s.execute(text(older), {"s": source, "k": slot})
+    gens = "SELECT v.embedding_version, v.embedding::text, v.embedding_model" + live
+    was = sorted(await q(engines, gens, s=source, k=slot))
+    assert [g[0] for g in was] == sorted(["e-older", settings.embedding_version])
+    changing(monkeypatch, 5)
+    _, result = await re_enrich(engines, d, source)
+    assert result.outcome == "ok"
+    assert sorted(await q(engines, gens, s=source, k=slot)) == was
 
 
 async def test_an_unchanged_enrichment_is_kept_and_marked_current(
