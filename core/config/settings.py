@@ -152,6 +152,9 @@ class Settings(BaseSettings):
 
     # VERIFY: not measured; None = one page at a time
     reader_concurrency: int | None = None
+    # the page image a reader is sent. 130 is what the bake-off measured (ops/vision_probe.DPI); at 100
+    # a dense matrix read as empty (Chubb 2025 p1: 0 classes vs 32). VERIFY: docs/verify.md
+    reader_dpi: int = 130
 
     # A drawn mark matches a swatch of its own colour only if their rendered ink shares differ by at most
     # this much (a half circle must not match a lone filled swatch). VERIFY: measured on QBE only; None

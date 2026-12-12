@@ -98,6 +98,11 @@ class Loaded:
     stored_parser: str  # what the ingest run recorded
 
 
+def render_for_reader(data: bytes, pages: list[int], dpi: int) -> dict[int, bytes]:
+    """The page images a reader is sent, at the configured dpi (never render_pages' default)."""
+    return render_pages(data, pages, dpi=dpi)
+
+
 async def load_document(
     engine: AsyncEngine, store: ObjectStore, settings: Settings, document_id: UUID
 ) -> Loaded | str:
@@ -120,7 +125,7 @@ async def load_document(
         )
     # the one path ingest uses: parse, tables, chunks (no model, no write)
     doc, _, chunks = await ingest_mod.derive_chunks(settings, data, "carrier_published")
-    pngs = render_pages(data, [p.number for p in doc.pages])
+    pngs = render_for_reader(data, [p.number for p in doc.pages], settings.reader_dpi)
     return Loaded(doc, list(chunks), pngs, carrier, versions_for(doc).parser, last.versions.parser)
 
 
