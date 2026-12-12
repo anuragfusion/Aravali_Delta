@@ -9,8 +9,10 @@ import pytest
 import pytest_asyncio
 from sqlalchemy import text
 
+from api.schemas.evidence import EvidenceOut
 from core.config.settings import DbRole, Settings
 from core.db import plain_session
+from core.retrieve_all import Evidence
 from tests.fakes import FakeLitellm, make_app, token_for
 from tests.integration.test_assemble import licence
 from tests.integration.test_route import put
@@ -288,3 +290,60 @@ async def test_no_carrier_and_no_state_with_none_licensed_is_never_no_carriers(e
     b = body(env, jurisdictions=[], carrier_ids=[])
     res = (await post(env, b)).json()["resolution"]
     assert (res["skipped"], res["lines"], res["gaps"]) == ("no_licensed_jurisdictions", [], [])
+
+
+async def chunk_text(env: Any, chunk: Any) -> str:
+    async with plain_session(env["engines"][DbRole.SERVICE]) as s:
+        r = await s.execute(text("SELECT text FROM chunk_ledger WHERE chunk_id = :c"), {"c": chunk})
+        return r.scalar_one()  # type: ignore[no-any-return]
+
+
+def cite_of(j: dict[str, Any], chunk: Any) -> dict[str, Any]:
+    (c,) = [c for c in j["resolution"]["citations"] if c["chunk_id"] == str(chunk)]
+    return c
+
+
+async def test_a_verdict_citation_carries_its_chunk_text(env: Any) -> None:
+    chunk = await put(env["engines"], GLOBAL, env["w"].carrier, label=env["label"])
+    j = (await post(env, body(env))).json()
+    c = cite_of(j, chunk)
+    assert c["statement_id"] and c["text"] == await chunk_text(env, chunk) and c["text"]
+
+
+async def test_an_unconfirmed_verdict_is_cited_with_its_text_but_its_chunk_never_enters_the_chunk_list(
+    env: Any,
+) -> None:
+    w = env["w"]
+    chunk = await put(env["engines"], GLOBAL, w.carrier, label=env["label"], jur=None)
+    j = (await post(env, body(env))).json()
+    (one,) = j["resolution"]["lines"][0]["results"]
+    assert one["fact"]["verdict"].endswith("_unconfirmed")
+    winner = [c for c in j["resolution"]["citations"] if c["statement_id"] == one["fact"]["winner"]]
+    assert winner[0]["text"] == await chunk_text(env, chunk)
+    assert str(chunk) not in {c["chunk_id"] for c in j["chunks"]}  # invariant 2
+
+
+def test_a_retired_citation_carries_no_text() -> None:
+    assert EvidenceOut.of("stmt-1", Evidence(uuid4(), None)).text is None
+
+
+async def test_gap_evidence_carries_ids_only_never_text(env: Any) -> None:
+    w = env["w"]
+    chunk = await w.add("g", "global guide row", axis(0))
+    async with plain_session(env["engines"][DbRole.SERVICE]) as s:
+        await s.execute(
+            text("UPDATE vector_store SET lob_codes = ARRAY['GL'] WHERE chunk_id = :c"),
+            {"c": chunk},
+        )
+    j = (await post(env, body(env))).json()
+    (gap,) = j["resolution"]["gaps"]
+    assert gap["evidence"] == [str(chunk)]
+    c = cite_of(j, chunk)
+    assert c["statement_id"] is None and c["text"] is None
+
+
+async def test_citation_text_is_present_whatever_include_global_says(env: Any) -> None:
+    chunk = await put(env["engines"], GLOBAL, env["w"].carrier, label=env["label"])
+    for flag in (True, False):
+        j = (await post(env, {**body(env), "include_global": flag})).json()
+        assert cite_of(j, chunk)["text"] == await chunk_text(env, chunk)
