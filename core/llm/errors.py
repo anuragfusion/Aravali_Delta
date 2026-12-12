@@ -1,3 +1,8 @@
+def is_transient_status(status: int) -> bool:
+    """A 5xx, a 408 (timeout) or a 429 (rate limit) may work on the next try; any other 4xx will not."""
+    return status >= 500 or status in (408, 429)
+
+
 class GatewayError(RuntimeError):
     """The LiteLLM proxy returned an error or was unreachable.
 

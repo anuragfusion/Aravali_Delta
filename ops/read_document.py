@@ -22,7 +22,7 @@ import httpx
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 import core.ingest as ingest_mod
-from core.chunking.parse import render_pages
+from core.chunking.parse import render_within
 from core.chunking.sections_schema import PROMPT_VERSION, PROMPTS
 from core.chunking.version import versions_for
 from core.chunking.vision import Extractor
@@ -98,9 +98,12 @@ class Loaded:
     stored_parser: str  # what the ingest run recorded
 
 
-def render_for_reader(data: bytes, pages: list[int], dpi: int) -> dict[int, bytes]:
-    """The page images a reader is sent, at the configured dpi (never render_pages' default)."""
-    return render_pages(data, pages, dpi=dpi)
+def render_for_reader(data: bytes, pages: list[int], settings: Settings) -> dict[int, bytes]:
+    """The page images a reader is sent: at the configured dpi (never render_pages' default), shrunk
+    only as far as the provider's image limit needs."""
+    return render_within(
+        data, pages, settings.reader_dpi, settings.reader_image_max_bytes, settings.reader_min_dpi
+    )
 
 
 async def load_document(
@@ -125,7 +128,7 @@ async def load_document(
         )
     # the one path ingest uses: parse, tables, chunks (no model, no write)
     doc, _, chunks = await ingest_mod.derive_chunks(settings, data, "carrier_published")
-    pngs = render_for_reader(data, [p.number for p in doc.pages], settings.reader_dpi)
+    pngs = render_for_reader(data, [p.number for p in doc.pages], settings)
     return Loaded(doc, list(chunks), pngs, carrier, versions_for(doc).parser, last.versions.parser)
 
 

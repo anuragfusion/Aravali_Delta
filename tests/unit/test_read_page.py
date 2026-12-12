@@ -155,3 +155,36 @@ async def test_with_text_false_without_a_png_is_refused_before_any_call() -> Non
         with pytest.raises(ValueError, match="PNG"):
             await read(g, _page(), None, SCOPE, with_text=False)  # type: ignore[arg-type]
     assert g.calls == []
+
+
+async def test_a_400_from_the_gateway_is_a_rejected_page_not_a_gateway_failure() -> None:
+    g = FakeGateway(raises=GatewayError("bad (HTTP 400)", status=400, detail="image exceeds 5 MB"))
+    r = await llm_read_page(g, _page(), None, SCOPE)  # type: ignore[arg-type]
+    assert (r.reading, r.failure) == (None, "rejected")
+
+
+@pytest.mark.parametrize("status", [429, 408, 500, 503])
+async def test_a_transient_status_stays_a_gateway_failure(status: int) -> None:
+    g = FakeGateway(raises=GatewayError("x", status=status))
+    r = await llm_read_page(g, _page(), None, SCOPE)  # type: ignore[arg-type]
+    assert r.failure == "gateway"
+
+
+async def test_a_429_stays_a_gateway_failure() -> None:
+    r = await llm_read_page(FakeGateway(raises=GatewayError("x", status=429)), _page(), None, SCOPE)  # type: ignore[arg-type]
+    assert r.failure == "gateway"
+
+
+async def test_a_gateway_error_without_a_status_stays_a_gateway_failure() -> None:
+    r = await llm_read_page(FakeGateway(raises=GatewayError("x")), _page(), None, SCOPE)  # type: ignore[arg-type]
+    assert r.failure == "gateway"
+
+
+async def test_a_rejected_pages_detail_is_never_logged() -> None:
+    from structlog.testing import capture_logs
+
+    g = FakeGateway(raises=GatewayError("x", status=400, detail="SECRET-REQUEST-QUOTE"))
+    with capture_logs() as logs:
+        await llm_read_page(g, _page(), None, SCOPE)  # type: ignore[arg-type]
+    assert logs and logs[0]["status"] == 400
+    assert "SECRET-REQUEST-QUOTE" not in str(logs)
