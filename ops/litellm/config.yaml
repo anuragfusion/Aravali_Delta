@@ -17,9 +17,12 @@ model_list:
     model_info:
       mode: embedding
 
+  # haiku: the model every reader measurement was made with (G2a, 81 silent docs); owner choice
+  # 2026-12-13 for the first live reader run. VERIFY: reader_version hashes the ALIAS ("extract"), not
+  # this model, so changing the model here does NOT re-read stored pages (docs/verify.md; fix pending).
   - model_name: extract
     litellm_params:
-      model: bedrock/moonshotai.kimi-k2.5
+      model: bedrock/us.anthropic.claude-haiku-4-5-20251001-v1:0
       aws_region_name: os.environ/AWS_REGION
   # Not nemotron: it is text-only and refused every image call in the 2026-12-04 bake-off (HTTP 400,
   # "doesn't support the image content block"), and extract reads page images (ADR 0018).
