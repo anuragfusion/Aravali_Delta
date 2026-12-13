@@ -71,6 +71,7 @@ class SectionRow:
     level_source: str | None = None  # status | heading | None: what decided the level
     lob_text: str | None = None  # the section's verified PRINTED line (text, never a code)
     lob_source: str | None = None  # "section" | "run" | None
+    level_evidence: str | None = None  # the table row's evidence for the level (ADR 0054)
 
 
 @dataclass(frozen=True)
@@ -286,6 +287,7 @@ def _class_rows(
                 src,
                 lob,
                 how,
+                choice.evidence,
             )
             for lob, how in lines
         ],

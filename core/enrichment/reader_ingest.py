@@ -188,7 +188,7 @@ def _coded(row: SectionRow, version: str, codes: Codes) -> list[AppetiteDraft]:
         ("extractor", EXTRACTOR), ("reader_version", version),
         ("level_source", row.level_source), ("review_reason", row.review_reason),
         ("lob_text", row.lob_text),
-    )  # fmt: skip
+    ) + ((("level_evidence", row.level_evidence),) if row.level_evidence else ())  # fmt: skip
     found = codes.get((row.draft.page, row.lob_text), ())
     return [replace(row.draft, lob_code=code, reader=prov) for code in found]
 
