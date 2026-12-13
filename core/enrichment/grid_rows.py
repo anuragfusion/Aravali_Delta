@@ -20,7 +20,7 @@ from collections import Counter
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
-from core.chunking import cell_match, grid
+from core.chunking import cell_match, grid, page_key
 from core.chunking.cell_match import CellMatch, match_cell
 from core.chunking.grid import (
     EMPTY,
@@ -142,16 +142,30 @@ def read_cells(
     page: Page,
     image: PageImage | None,
     classes: Sequence[str],
-    wordings: Sequence[str],
+    key: Sequence[str] | PageKeys,
     cfg: CellConfig,
 ) -> tuple[CellMeaning, ...]:
-    """Each verified class's cells on this page, with the key wording each one's mark matched."""
-    keys = page_keys(page, image, wordings)
+    """Each verified class's cells on this page, with the key wording each one's mark matched.
+    `key`: the document's keys (rule C, page_key.document_keys), or wordings to measure on this page
+    alone."""
+    keys = key if isinstance(key, PageKeys) else page_keys(page, image, key)
     drawn = group_marks(page) + glyph_marks(page)
     tokens = _token_marks(page, keys, {m.box for m in drawn})
     marks = _without_fills(drawn, [m for m in drawn if m.symbol] + tokens) + tokens
     cells = grid_cells(page, place_labels(page, classes, cfg.wrap), marks)
     return tuple(_meaning(c, image, keys, cfg) for c in cells)
+
+
+def page_counts(
+    cells: Mapping[int, Sequence[CellMeaning]], keys: PageKeys | None
+) -> dict[str, int]:
+    """The run's per-document grid counts, every one present at zero: the pages read as a grid, and
+    each reason a legend wording got no document key for (rule C: a conflict is counted)."""
+    out = {"grid_pages": len(cells)}
+    out |= dict.fromkeys((f"grid_key_refused_{r}" for r in page_key.REASONS), 0)
+    for reason in keys.refused.values() if keys else ():
+        out[f"grid_key_refused_{reason}"] += 1
+    return out
 
 
 def section_rows_off_grid(

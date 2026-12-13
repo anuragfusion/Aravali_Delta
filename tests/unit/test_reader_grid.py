@@ -137,3 +137,50 @@ async def test_the_run_counts_carry_every_unknown_reason_even_at_zero() -> None:
         assert out.counts[f"grid_unknown_{reason}"] == 0, reason
     assert out.counts["grid_unknown"] == 0 and out.counts["grid_near_miss"] == 0
     assert out.counts["classes_verified_on_page"] == 0
+
+
+def key_less(number: int, key: tuple[str, str] | None = None) -> Page:
+    """The grid of grid_page() on another page, with no key printed (or the given key colours)."""
+    first = grid_page()
+    words = [w for w in first.words if w.box.y0 < 250]  # drop the key line
+    if key is not None:
+        words += [w for w in first.words if w.box.y0 >= 250 and w.text != "•"]
+        words += [word("•", 20, 300, 5.0, colour=key[0]), word("•", 120, 300, 5.0, colour=key[1])]
+    return Page(number, 400.0, 600.0, tuple(words), ())
+
+
+def two_page_chunks() -> list[IncomingChunk]:
+    return [CHUNK, replace(CHUNK, chunk_hash="h2", slot_key="slot-2", page_start=2)]
+
+
+async def test_a_page_without_a_key_reads_its_cells_against_the_document_key() -> None:
+    """Rule C (ADR 0055 B7): the key printed on page 1 is the key of page 2, which prints none."""
+    doc = ParsedDocument((grid_page(), key_less(2)), "p", "1")
+    renders = Renders()
+    out = await llm_read_silent(Fake(), doc, two_page_chunks(), cfg(), ReaderGiven({}, {}, renders))  # type: ignore[arg-type]
+    c = out.counts
+    assert (c["grid_pages"], c["grid_cells"], c["grid_cell_hits"], c["grid_unknown"]) == (
+        2,
+        8,
+        6,
+        0,
+    )
+    assert c["grid_unknown_no_key_on_page"] == 0
+    assert {k: v for k, v in c.items() if k.startswith("grid_key_refused_")} == {
+        "grid_key_refused_no_mark_beside_wording": 0, "grid_key_refused_wording_has_no_words": 0,
+        "grid_key_refused_mark_not_measured": 0, "grid_key_refused_repeated_key_disagrees": 0,
+        "grid_key_refused_same_signature_two_wordings": 0,
+    }  # fmt: skip
+
+
+async def test_two_pages_printing_different_keys_are_a_conflict_and_no_cell_matches() -> None:
+    """Rule C: the same wording beside another mark on page 2 is a second legend, a conflict: no key,
+    so no cell matches a wording (a token mark is found only through a key: no grid is detected, as
+    for a refused key on one page), and the conflict is counted with its reason."""
+    doc = ParsedDocument((grid_page(), key_less(2, (GREEN, RED))), "p", "1")
+    out = await llm_read_silent(
+        Fake(), doc, two_page_chunks(), cfg(), ReaderGiven({}, {}, Renders())
+    )  # type: ignore[arg-type]
+    c = out.counts
+    assert (c["grid_pages"], c["grid_cell_hits"], c["grid_rows_written"]) == (0, 0, 0)
+    assert c["grid_key_refused_repeated_key_disagrees"] == 2
