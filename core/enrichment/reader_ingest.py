@@ -66,7 +66,8 @@ SECTION_PATH = "Reader section"
 # s2 (ADR 0055 B5): a class swallowed by a quarantined chunk may verify on the page, placed.
 # s3 (ADR 0055 B6): a grid class's rows come from its cells under its column headers.
 # s4 (ADR 0055 B7): a grid page's cells are read against the document's key (rule C).
-SECTIONS_VERSION = "s4"
+# s5 (ADR 0055 B8): a cell hit is unknown when the key looks to miss a wording.
+SECTIONS_VERSION = "s5"
 Codes = Mapping[tuple[int, str], tuple[str, ...]]  # (page, printed line) -> confirmed codes
 Render = Callable[[list[int]], Awaitable[Mapping[int, bytes]]]
 Wordings = Sequence[LegendCandidate]  # the legend reader's verified candidates

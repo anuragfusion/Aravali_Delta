@@ -180,3 +180,56 @@ def test_document_keys_drawn_swatch_measured_on_its_own_page() -> None:
     assert document_keys([(keyed, None), (bare, bare_img)], names).refused == dict.fromkeys(
         names, UNMEASURED
     )
+
+
+def test_drawn_key_looks_incomplete_when_a_key_row_swatch_has_another_label() -> None:
+    """Guard (ADR 0055 B8): a measurable drawn swatch beside text in a drawn key's row, whose label is
+    no keyed wording, means the reader missed a wording; all wordings given: no flag."""
+    names = ["Meaning one", "Meaning two", "Meaning three"]
+    shapes, words = _strip(20, [1.0, 0.5, 0.2])
+    page, img = _page(shapes, words)
+    assert page_keys(page, img, names).drawn_incomplete is False
+    assert page_keys(page, img, names[:2]).drawn_incomplete is True  # "Meaning three" missed
+    assert page_keys(page, img, names[1:]).drawn_incomplete is True  # the first one missed
+
+
+def test_drawn_key_looks_incomplete_in_a_key_column() -> None:
+    """A key printed as a column (one swatch per line): a missed wording below is in its column."""
+    shapes = [(square(25, 25 + 30 * i, BLUE), ink) for i, ink in enumerate([1.0, 0.5, 0.2])]
+    words = [word(n, 34, 20 + 30 * i, 70.0) for i, n in enumerate(["Meaning one", "Meaning two",
+                                                                   "Meaning three"])]  # fmt: skip
+    page, img = _page(shapes, words)
+    assert page_keys(page, img, ["Meaning one", "Meaning two"]).drawn_incomplete is True
+
+
+def test_a_swatch_off_the_key_rows_and_columns_is_not_the_key() -> None:
+    """A labelled swatch elsewhere on the page (in no key row or column) does not flag; nor does a
+    page with no image (nothing measured), nor a token-only key."""
+    shapes, words = _strip(20, [1.0, 0.5])
+    shapes.append((square(300, 155, BLUE), 0.3))
+    words.append(word("Something else", 309, 150, 70.0))
+    page, img = _page(shapes, words)
+    names = ["Meaning one", "Meaning two"]
+    assert page_keys(page, img, names).drawn_incomplete is False
+    s3, w3 = _strip(20, [1.0, 0.5, 0.2])
+    assert page_keys(_page(s3, w3)[0], None, names).drawn_incomplete is False
+    assert page_keys(_tokens((RED, GREEN)), None, ["Meaning one"]).drawn_incomplete is False
+
+
+def test_known_limit_a_missed_wording_with_a_grey_swatch_is_not_caught() -> None:
+    """ADR 0055 B8 limit: a swatch that is not measurable (not chromatic) cannot be counted."""
+    shapes, words = _strip(20, [1.0, 0.5])
+    shapes.append((square(265, 25, "808080"), 0.6))
+    words.append(word("Meaning three", 274, 20, 70.0))
+    page, img = _page(shapes, words)
+    assert page_keys(page, img, ["Meaning one", "Meaning two"]).drawn_incomplete is False
+
+
+def test_a_refused_drawn_wording_leaves_the_key_incomplete() -> None:
+    """A wording the reader gave whose drawn key is refused has no key: its swatch flags too."""
+    names = ["Meaning one", "Meaning two", "Meaning three"]
+    s1, w1 = _strip(20, [1.0, 0.5, 0.2])
+    s2, w2 = _strip(120, [0.7, 0.5, 0.2])  # "Meaning one" printed twice, the copies disagree
+    page, img = _page(s1 + s2, w1 + w2)
+    got = page_keys(page, img, names)
+    assert got.refused == {"Meaning one": REPEAT_DISAGREES} and got.drawn_incomplete is True

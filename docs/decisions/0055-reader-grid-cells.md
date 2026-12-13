@@ -1,6 +1,6 @@
 # ADR 0055: grid-cell meaning for the page reader, by measured geometry (owner plan P4b)
 
-Status: **owner-approved design 2026-12-13; B1-B5 built; B6 (wiring, signals) built for owner review; B7 (rule C bug fix) built.** Follows ADR 0038, 0050, 0053
+Status: **owner-approved design 2026-12-13; B1-B5 built; B6 (wiring, signals) built for owner review; B7 (rule C bug fix) built; B8 (key completeness guard) built.** Follows ADR 0038, 0050, 0053
 and 0054.
 
 ## Context
@@ -281,13 +281,68 @@ The extra `no_header`, `two_marks` and `empty` are cells now found on the 27 pag
 unchanged** (120 cells, 120 hits, 0 unknown, 74 / 31 / 15 with test confirmations; `grid_pages` 1,
 nothing refused).
 
-**Risk 1 guard (owner ruling, not built: QBE flags).** Proposed: per page, distinct mark signatures
+**Risk 1 guard (owner ruling, not built: QBE flags; replaced by B8).** Proposed: per page, distinct mark signatures
 among the cells ((colour, round(ink)) for drawn marks, (colour, glyph) for glyph and token marks;
 colour as the matcher snapped it) above the number of keys flags `key_looks_incomplete`. Measured
 before building, as the ruling required: QBE flags at both precisions (1 decimal: 6 distinct vs 3 keys;
 2 decimals: 20 vs 3), so all 120 QBE hits would become unknown. QBE inks by wording: Strong
 0.679-0.753, Judicious 0.444-0.538, Restricted 0.219-0.258 (keys 0.689 / 0.464 / 0.235). Penn: 0 of
 54 pages flag at either precision (token marks carry no ink). Stopped for an owner ruling.
+
+## B8: the key's completeness guard (risk 1, owner-approved design)
+
+The risk: the legend reader misses one wording, so the document has fewer keys, and a cell whose mark
+belongs to the missed wording matches a same-colour neighbour inside the 0.17 ink band (or a glyph
+cell's shade snaps onto a neighbour's colour): a WRONG wording, not unknown. B7's first guard (distinct
+(colour, round(ink)) among cell marks) flagged QBE, because ink spreads within a kind. Built instead:
+
+- **Token / glyph marks, per page** (`grid_rows._glyph_incomplete`). The distinct (glyph, colour)
+  signatures among the page's ok cells' token/glyph marks, each in its OWN printed colour (before
+  `snap_colour`: snapping is how a missed wording's nearby shade would become its neighbour's), against
+  the number of glyph/token keys. More signatures than keys: every token/glyph hit on the page is unknown.
+- **Drawn marks, legend side, per document** (`page_key._drawn_incomplete`, `PageKeys.drawn_incomplete`).
+  On every page that prints a copy of a drawn key, the measurable drawn swatches (chromatic, rendered
+  ink) with a label beside them (`label_after`, the same anchors `document_keys` reads keys from) that
+  stand in a drawn key's ROW or COLUMN. **Vicinity** = the legend block as measured: a swatch whose box
+  overlaps a drawn key swatch's box vertically (same row) or horizontally (same column) on that page. No
+  distance, no constant, no ink rounding, no clustering. Their distinct labels (a label holding a keyed
+  wording counts as that wording, so a key printed twice counts once) against the wordings with a drawn
+  key. More: every drawn-mark hit in the document is unknown. A reader wording whose drawn key was
+  REFUSED (e.g. `repeated_key_disagrees`) has no key, so its swatch flags too (its cells could match a
+  neighbour the same way).
+- **Effect.** Only HITS change: reason `key_looks_incomplete`, no wording, no row. A cell already
+  unknown keeps its own reason. Counted `grid_unknown_key_looks_incomplete` (present at zero), summed as
+  the batch signal `reader_grid_key_incomplete`. `SECTIONS_VERSION` s4 -> s5.
+- **Known limits.** A missed wording whose swatch is not measurable (grey, faded, no rendered ink) is
+  not caught (tested). A missed wording printed outside every keyed swatch's row and column (a key
+  laid out irregularly) is not caught. Cross-kind (ruling 2): a glyph cell may match a drawn key by
+  colour, but the glyph guard counts only glyph keys (as ruled), so such a page flags: unknown, not wrong.
+  Two vector shades of one printed glyph colour (why snap exists) flag a page: unknown, not wrong.
+
+**Measured.**
+
+| | flag | cells / hits / unknown | key_looks_incomplete |
+|---|---|---|---|
+| QBE, stand-in legend (3 wordings) | no | 120 / 120 / 0 | 0 |
+| QBE, the dev store's RECORDED legend reply (the same 3 wordings) | no | 120 / 120 / 0 | 0 |
+| QBE minus "Strong Appetite" | drawn | 120 / 0 / 120 | 46 (74 ink_outside_band) |
+| QBE minus "Judicious Appetite" | drawn | 120 / 0 / 120 | 92 (28 ink_outside_band) |
+| QBE minus "Restricted Appetite" | drawn | 120 / 0 / 120 | 105 (15 ink_outside_band) |
+
+Without the guard, "Judicious" missed gives 92 hits where only 89 cells (74 Strong + 15 Restricted)
+are right: **3 cells would be WRONG** (the 3 near misses), which is risk 1 on a real document. The
+guard turns them unknown. Golden: tests/golden/test_reader_grid_real.py (one case per wording).
+
+**Penn National** (B7's harness, crude text-layer labels, 54 grid pages): unchanged, 3331 hits
+(2790 / 441 / 100), white "•" 100 of 112, 0 `key_looks_incomplete`; glyph guard 0 of 54 pages flag
+(raw colours, and snapped); the drawn guard does not flag with every key page rendered (no drawn
+key). Penn's stored replies in the dev store lack one half (page 26), so the full stored-reply run
+would need a model call and was not made.
+
+**Other samples.** No other samples.json document has a recorded legend reply (fixtures or dev store),
+so the guard cannot run on them without a model call. The dev store holds legend replies with
+colour/glyph wordings for documents that are not samples; their bytes need object-store credentials
+this run did not have.
 
 ## Rule for new layout code (anti-loop, owner 2026-12-13)
 

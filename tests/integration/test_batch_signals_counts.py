@@ -173,7 +173,8 @@ async def test_reader_grid_unknown_and_near_misses_come_from_each_sources_last_o
     misses, summed over each source's last ok run; a run from before B6 (no grid key) adds nothing."""
     before = await counts(engines)
     grid = ('{"pages_unread": 0, "rows_verified": 0, "rows_written": 0, "rows_no_code": 0, '
-            '"grid_unknown": 4, "grid_unknown_unmeasurable_mark": 3, "grid_near_miss": 2}')  # fmt: skip
+            '"grid_unknown": 4, "grid_unknown_unmeasurable_mark": 3, "grid_near_miss": 2, '
+            '"grid_unknown_key_looks_incomplete": 1}')  # fmt: skip
     old = '{"pages_unread": 0, "rows_verified": 1, "rows_written": 1, "rows_no_code": 0}'
     async with plain_session(engines[DbRole.SERVICE]) as s:
         src_a, _, _ = await make_chain(s, GLOBAL)
@@ -185,6 +186,7 @@ async def test_reader_grid_unknown_and_near_misses_come_from_each_sources_last_o
     assert after["reader_grid_unknown"] == before["reader_grid_unknown"] + 4
     assert after["reader_grid_unmeasurable"] == before["reader_grid_unmeasurable"] + 3
     assert after["reader_grid_near_miss"] == before["reader_grid_near_miss"] + 2
+    assert after["reader_grid_key_incomplete"] == before["reader_grid_key_incomplete"] + 1  # B8
 
 
 async def test_a_live_reader_row_is_counted_and_a_pattern_or_retired_one_is_not(

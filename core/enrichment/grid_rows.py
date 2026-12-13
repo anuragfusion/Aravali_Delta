@@ -14,11 +14,16 @@ A class placed in a grid (grid.place_labels: printed once, as whole runs) takes,
 B6 (`apply_grid`): a section with a class in a grid is a GRID SECTION. Its grid classes' section rows
 are dropped, its cells give the rows, its column headers are queued, and its own printed line (the
 joined header string) is not queued unless a non-grid section of the page printed the same line.
+
+B8, the key's completeness guard: a hit is unknown (`key_looks_incomplete`) when the key looks to
+miss a wording a cell's mark could belong to: a drawn-mark cell when the document's drawn key does
+(page_key.PageKeys.drawn_incomplete); a token/glyph-mark cell when its page's cells show more
+distinct (glyph, colour) signatures, their own colours before any snap, than the key has glyph keys.
 """
 
 from collections import Counter
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from core.chunking import cell_match, grid, page_key
 from core.chunking.cell_match import CellMatch, match_cell
@@ -50,11 +55,14 @@ LEVEL_SOURCE = "cell"
 STATUS_AND_CELL_DISAGREE = "status_and_cell_disagree"
 ROWS_NO_CODE = "rows_no_code"
 GRID_SECTION_LINE_IGNORED = "grid_section_line_ignored"
+KEY_INCOMPLETE = "key_looks_incomplete"  # B8
 _NOT_IN_GRID = frozenset({LABEL_NOT_PLACED, LABEL_FOUND_TWICE, NO_COLUMNS})
 # every reason a cell in a grid can be unknown for: in the run's counts even at zero (invariant 17)
 UNKNOWN_REASONS = tuple(
     dict.fromkeys(
-        r for r in grid.REASONS + cell_match.REASONS if r not in _NOT_IN_GRID | {OK, EMPTY}
+        r
+        for r in grid.REASONS + cell_match.REASONS + (KEY_INCOMPLETE,)
+        if r not in _NOT_IN_GRID | {OK, EMPTY}
     )
 )
 _RUN_KEYS = {"cells": "cells", "cells_empty": "cells_empty", "cells_with_wording": "cell_hits",
@@ -131,10 +139,26 @@ def _evidence(m: CellMatch) -> tuple[tuple[str, str], ...]:
     return sig + ((("cell_ink_distance", f"{ink:.3f}"),) if ink is not None else ())
 
 
-def _meaning(c: GridCell, image: PageImage | None, keys: PageKeys, cfg: CellConfig) -> CellMeaning:
+def _glyph_incomplete(cells: Sequence[GridCell], keys: PageKeys) -> bool:
+    """B8, per page: more distinct (glyph, colour) signatures among the cells' token/glyph marks, as
+    printed (before any colour snap: a missed wording's shade could snap to a key's), than glyph keys."""
+    sigs = {
+        glyph_signature(c.mark.symbol, c.mark.colour or None)
+        for c in cells
+        if c.reason == OK and c.mark is not None and c.mark.symbol
+    }
+    return len(sigs) > sum(1 for k in keys.keys if k.sig.glyph is not None)
+
+
+def _meaning(
+    c: GridCell, image: PageImage | None, keys: PageKeys, cfg: CellConfig, glyph_off: bool
+) -> CellMeaning:
     if c.reason != OK or c.mark is None:
         return CellMeaning(c.label, c.header, None, c.reason, False, ())
     got = match_cell(image, c.mark, keys, cfg.band, cfg.near_edge)
+    off = glyph_off if c.mark.symbol else keys.drawn_incomplete
+    if off and got.wording is not None:
+        got = replace(got, wording=None, reason=KEY_INCOMPLETE)
     return CellMeaning(c.label, c.header, got.wording, got.reason, got.near_miss, _evidence(got))
 
 
@@ -153,7 +177,8 @@ def read_cells(
     tokens = _token_marks(page, keys, {m.box for m in drawn})
     marks = _without_fills(drawn, [m for m in drawn if m.symbol] + tokens) + tokens
     cells = grid_cells(page, place_labels(page, classes, cfg.wrap), marks)
-    return tuple(_meaning(c, image, keys, cfg) for c in cells)
+    off = _glyph_incomplete(cells, keys)
+    return tuple(_meaning(c, image, keys, cfg, off) for c in cells)
 
 
 def page_counts(

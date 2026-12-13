@@ -57,7 +57,9 @@ class Counted:
         return await self.inner(pages)
 
 
-async def _run(codes: Any = None, table: Any = None) -> tuple[ReaderResult, Counted]:
+async def _run(
+    codes: Any = None, table: Any = None, key: list[str] = PRINTED_KEY
+) -> tuple[ReaderResult, Counted]:
     path = HERE.parent / "fixtures" / "samples" / QBE
     if not path.exists():
         pytest.skip(f"{QBE} not fetched: run `uv run python -m ops.fetch_samples`")
@@ -67,7 +69,7 @@ async def _run(codes: Any = None, table: Any = None) -> tuple[ReaderResult, Coun
     reply = json.loads((HERE.parent / "fixtures" / "reader_replies" / REPLY).read_text())
     half = reply["pages"]["1"]["sections"]
     legend = {"reading": {"legend": [{"mark": None, "wording": w, "evidence": w}
-                                     for w in PRINTED_KEY]},
+                                     for w in key]},
               "failure": None, "prompt_version": "legend-v1"}  # fmt: skip
     doc, a = read_pdf(data)
     assert [p.number for p in doc.pages] == [1]
@@ -101,6 +103,7 @@ async def test_qbe_grid_in_the_run_queues_the_headers_and_writes_nothing_unconfi
     assert (c["rows_written"], c["rows_no_code"], c["grid_rows_no_code"]) == (0, 120, 120)
     assert c["grid_section_rows_dropped"] == 24 and c["grid_section_line_ignored"] == 1
     assert c["grid_unknown_unmeasurable_mark"] == 0
+    assert c["grid_unknown_key_looks_incomplete"] == 0  # B8: the full printed key does not flag
     assert c["grid_pages"] == 1  # B7: the one page, its key the document's
     assert not any(v for k, v in c.items() if k.startswith("grid_key_refused_"))
     lobs = [x.wording for x in out.legend if x.kind == "lob"]
@@ -128,3 +131,19 @@ async def test_qbe_grid_in_the_run_with_test_confirmations_writes_120_cell_rows(
     assert {dict(r.reader)["lob_text"] for r in rows} == set(HEADERS)
     by_level = {lvl: sum(r.appetite == lvl for r in rows) for lvl in test_levels}
     assert by_level == {"target": 74, "acceptable": 31, "restricted": 15}  # as B4 measured
+
+
+@pytest.mark.parametrize("missed", PRINTED_KEY)
+async def test_qbe_grid_a_legend_missing_one_wording_flags_and_no_cell_gets_a_wording(
+    missed: str,
+) -> None:
+    """ADR 0055 B8 on the real grid: the stand-in legend with one printed wording left out (as a
+    legend reader that missed it would give). The missed wording's swatch stands beside its printed
+    label in the key row, so the drawn key looks incomplete: no cell is named (a cell of the missed
+    wording could otherwise match a same-colour neighbour within the ink band), all 120 unknown."""
+    out, _ = await _run(key=[w for w in PRINTED_KEY if w != missed])
+    c = out.counts
+    assert c is not None
+    assert (c["grid_cells"], c["grid_cell_hits"], c["grid_unknown"]) == (120, 0, 120)
+    assert c["grid_unknown_key_looks_incomplete"] > 0
+    assert all(sec.appetite == () for sec in out.sections)
