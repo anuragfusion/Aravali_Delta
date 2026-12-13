@@ -158,5 +158,10 @@
   "url": "https://hig-res.cloudinary.com/image/upload/mid_large_size_appetite_guide.pdf",
   "sha256": "faa0abf8f6e8777dae342c66d2ea860f5c45bfa5137d777cb47f236e71f6c62f",
   "fetched": "2026-12-04"
+ },
+ "qbe-consumer-goods-appetite-grid.pdf": {
+  "url": "https://www.qbe.com/media/qbe/north-america/usa/files/corporate-insurance/pc-consumer-goods-appetite-grid.pdf",
+  "sha256": "0757539cb23131f999e0dd89dbba8594544d64713db01f613c974742d1611458",
+  "fetched": "2026-12-13"
  }
 }
