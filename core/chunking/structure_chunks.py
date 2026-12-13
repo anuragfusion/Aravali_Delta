@@ -159,6 +159,9 @@ def chunks_from_structure(
 
 # ---- reading chunks for the delta engine (ADR 0056) ------------------------------------------------
 _SLUG = re.compile(r"[^a-z0-9]+")
+# The reading chunks' format, carried into the parser version with the reader version (ADR 0056 decision 6):
+# f1 stable path "Model reading › … › kind:first line"; f2 the heading path alone.
+READING_FORMAT = "f2"
 _KIND = {"row": "table_row", "list": "list"}  # paragraphs and unplaced runs are prose
 
 
@@ -181,8 +184,11 @@ def _incoming(
     if not body:
         return None
     first = rc.text.split("\n")[0].split(" | ")[0]
-    stable = " › ".join(("Model reading", *rc.path, f"{rc.kind}:{_slug(first)}"))  # no ordinals
-    base = f"reading|{_slug(stable)}"  # the slug is cut short: count repeats of the slot itself
+    # The heading path alone, as rule chunks have: it is what the chunk is embedded and indexed under,
+    # and "Model reading › … › kind:first line" there cost 1 to 3 points of Recall@5 (measured 2026-12-13).
+    stable = " > ".join(rc.path) or "Page"
+    # identity lives in the slot: no ordinals; the slug is cut short, so repeats of the slot are counted
+    base = f"reading|{_slug(f'{stable} {rc.kind} {first}')}"
     seen[base] += 1
     slot = base + (f"|{seen[base]}" if seen[base] > 1 else "")
     display = f"Model reading p{rc.page} › " + (" › ".join(rc.path) or "Page")

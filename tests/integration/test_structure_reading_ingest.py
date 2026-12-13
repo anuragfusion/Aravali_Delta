@@ -75,7 +75,9 @@ async def test_reading_chunks_sit_beside_todays_and_a_rederivation_asks_no_model
     (version,) = (
         await rows(engines, "SELECT parser_version FROM ingestion_runs WHERE run_id = :r", r=run)
     )[0]
-    assert re.search(r"\+r[0-9a-f]{12}$", version)
+    assert re.search(
+        r"\+r[0-9a-f]{12}\.f\d+$", version
+    )  # the reader version and the reading-chunk format
     reads = gw.reads
     assert (await rows(engines, "SELECT count(*) FROM page_readings"))[0][0] >= reads
     again = await rederive_diff(engines[DbRole.SERVICE], store, on, run)

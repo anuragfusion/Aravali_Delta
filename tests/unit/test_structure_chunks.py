@@ -95,3 +95,21 @@ def test_two_long_paths_cut_to_the_same_slug_get_their_own_slots() -> None:
         ReadChunk(1, (long + " B",), "first", "list", "L2", ("T2",), None), "r1", "cp", seen
     )
     assert a is not None and b is not None and a.slot_key != b.slot_key
+
+
+def test_a_reading_chunk_is_searched_under_its_heading_path_alone() -> None:
+    """Measured 2026-12-13: a stable path of 'Model reading › … › kind:first-line' in the embedding and
+    lexical text cost 1 to 3 points of Recall@5; the heading path alone, as rule chunks have, does not."""
+    from core.chunking.structure_chunks import READING_FORMAT, ReadChunk, _incoming
+
+    seen: Counter[str] = Counter()
+    rc = ReadChunk(3, ("Guide part", "Sub part"), "Row A | Col: x", "row", "X1", ("T1",), None)
+    got = _incoming(rc, "r1", "cp", seen)
+    assert got is not None and got.stable_path == "Guide part > Sub part"
+    assert got.display_path == "Model reading p3 › Guide part › Sub part"
+    assert got.slot_key.startswith("reading|") and "row" in got.slot_key and "row-a" in got.slot_key
+    bare = _incoming(
+        ReadChunk(1, (), "Loose words", "unplaced", "U", ("T2",), None), "r1", "cp", seen
+    )
+    assert bare is not None and bare.stable_path == "Page"
+    assert READING_FORMAT

@@ -23,7 +23,7 @@ from core.chunking.chunk import ChunkConfig, chunk_document
 from core.chunking.document import boilerplate
 from core.chunking.pipeline import read_pdf
 from core.chunking.shape import detect_shapes
-from core.chunking.structure_chunks import reading_chunks
+from core.chunking.structure_chunks import READING_FORMAT, reading_chunks
 from core.chunking.version import versions_for
 from core.config.settings import Settings
 from core.db import AsyncEngine, plain_session
@@ -167,7 +167,7 @@ async def derive_chunks(
     if reader is not None:
         readings = await reader(doc, data)
         chunks = [*chunks, *reading_chunks(readings, authority)]
-        doc = replace(doc, reader=readings.version)
+        doc = replace(doc, reader=f"{readings.version}.{READING_FORMAT}")
         log.info("ingest.stage", stage="read", pages=len(readings.pages), s=_since(t))
     if not chunks:
         raise IngestRefused("no_chunks")
