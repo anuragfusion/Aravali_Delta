@@ -10,6 +10,10 @@ The model names headings, classes and conditions. Three things are decided here,
    A heading that is null, unmapped or not on the chunk gives `unknown` and says why; the row is
    still made: no heading means the level is not known, not that it is not a class.
 3. THE VERSION is the caller's (`reader_version`): it keys a re-enrich.
+4. PAGE TEXT NEEDS LOCALITY (owner ruling 1, ADR 0055 B5; reader-wide). Whenever a check moves from
+   the chunk's text to the PAGE's text, it must also prove WHERE on the page: a heading above its
+   classes (`heading_above`), a status in its label's row (`status_in_row`), a class swallowed by a
+   quarantined chunk placed once as whole runs (`grid.place_labels`). A fourth case adds its own.
 
 Every row from this reader is `needs_review` (ADR 0018, ADR 0038 addendum). What the model was unsure
 of (`uncertain`) is carried through, never dropped. Tenant, authority, scope and state are in no field
@@ -17,11 +21,12 @@ here: they are the delta engine's, as for every draft.
 """
 
 import re
-from dataclasses import dataclass
+from collections.abc import Sequence
+from dataclasses import dataclass, replace
 
-from core.chunking.sections_schema import ReadClass, ReadSection, SectionsReading, Unsure
-from core.chunking.vision import norm
-from core.config.settings import WrapGeometry
+from core.chunking.grid import place_labels
+from core.chunking.sections_schema import ReadClass, ReadSection, SectionsReading
+from core.chunking.vision import norm, reading_order_text
 from core.enrichment.label_wrap import (
     LABEL_SPLIT_ACROSS_CHUNKS as LABEL_SPLIT_ACROSS_CHUNKS,
 )
@@ -33,6 +38,27 @@ from core.enrichment.row_locality import (
     is_symbol,
     nfkc,
     status_in_row,
+)
+from core.enrichment.sections_types import (
+    Context as Context,
+)
+from core.enrichment.sections_types import (
+    PageGeometry as PageGeometry,
+)
+from core.enrichment.sections_types import (
+    SectionCondition as SectionCondition,
+)
+from core.enrichment.sections_types import (
+    SectionDrafts as SectionDrafts,
+)
+from core.enrichment.sections_types import (
+    SectionRow as SectionRow,
+)
+from core.enrichment.sections_types import (
+    SectionRowCondition as SectionRowCondition,
+)
+from core.enrichment.sections_types import (
+    Unverified as Unverified,
 )
 from core.enrichment.wording import UNKNOWN_CONFIDENCE
 from core.hashing.normalise import normalise
@@ -49,88 +75,9 @@ NOT_IN_CHUNK = "not_in_chunk"
 NOT_ON_PAGE = "not_on_page"  # a printed line (page-local) that is not in this page's text
 STATUS_NOT_IN_ROW = "status_not_in_row"
 CLASS_NOT_IN_SECTION = "class_label_not_in_section"
+PAGE_LOCATED = "page_located"  # a class verified on the PAGE text, placed (ADR 0055 B5)
+_WRAPPED = "wrapped"
 _WRAP = re.compile(r"(\w)-[ \t]*\n[ \t]*(\w)")
-
-
-@dataclass(frozen=True)
-class Context:
-    carrier: str | None
-    lobs: tuple[
-        str, ...
-    ]  # the line(s) the owner names for the run; empty: no row without a section line
-    page_text: str = (
-        ""  # the page's reading-order text: page-local checks (a line); "" = chunk text
-    )
-
-
-@dataclass(frozen=True)
-class SectionRow:
-    draft: AppetiteDraft
-    review_reason: str | None  # why the level is unknown (None: the table gave it)
-    heading: str | None
-    level_source: str | None = None  # status | heading | None: what decided the level
-    lob_text: str | None = None  # the section's verified PRINTED line (text, never a code)
-    lob_source: str | None = None  # "section" | "run" | None
-    level_evidence: str | None = None  # the table row's evidence for the level (ADR 0054)
-
-
-@dataclass(frozen=True)
-class SectionCondition:
-    heading: str | None
-    text: str
-
-
-@dataclass(frozen=True)
-class SectionRowCondition:
-    class_label: str
-    text: str
-    heading: str | None
-
-
-@dataclass(frozen=True)
-class Unverified:
-    kind: str  # class | condition | heading | status | row_condition | line_of_business
-    text: str
-    reason: str
-
-
-@dataclass(frozen=True)
-class SectionDrafts:
-    rows: tuple[SectionRow, ...] = ()
-    conditions: tuple[SectionCondition, ...] = ()
-    unverified: tuple[Unverified, ...] = ()
-    uncertain: tuple[Unsure, ...] = ()
-    dropped_blank: int = 0
-    needs_review: bool = True  # always: a label can be proved on the page, a level cannot
-    wrapped: tuple[
-        str, ...
-    ] = ()  # "class:<label>" / "heading:<text>": verified only by the wrapped rule
-    row_conditions: tuple[SectionRowCondition, ...] = ()
-    headings: tuple[str, ...] = ()  # the verified headings of the page, for a later legend step
-    lobs: tuple[str, ...] = ()  # the verified PRINTED lines of the page (text), dedup in order
-    lob_named: int = 0  # sections whose printed line verified on the page
-    lob_null: int = 0  # sections where the model gave no line
-    # (label, verified printed status or None) for every class whose label stands on the chunk,
-    # with or without a line: what a reader section chunk may print (ADR 0053)
-    classes: tuple[tuple[str, str | None], ...] = ()
-
-    def counts(self) -> dict[str, int]:
-        kinds = [u.kind for u in self.unverified]
-        return {
-            "rows": len(self.rows),
-            "classes_unverified": kinds.count("class"),
-            "conditions_verified": len(self.conditions),
-            "conditions_unverified": kinds.count("condition"),
-            "headings_unverified": kinds.count("heading"),
-            "uncertain": len(self.uncertain),
-            "dropped_blank": self.dropped_blank,
-            "statuses_unverified": kinds.count("status"),
-            "row_conditions_verified": len(self.row_conditions),
-            "row_conditions_unverified": kinds.count("row_condition"),
-            "lob_named": self.lob_named,
-            "lob_null": self.lob_null,
-            "lob_unverified": kinds.count("line_of_business"),
-        }
 
 
 def text_forms(text: str) -> set[str]:
@@ -197,13 +144,6 @@ class _Head:
 
 
 @dataclass(frozen=True)
-class PageGeometry:
-    page: Page
-    row_tol: float | None  # None: unmeasured, so no status is ever in-row (fail closed)
-    wrap: WrapGeometry | None = None  # None: a wrapped label is never proved by geometry
-
-
-@dataclass(frozen=True)
 class _Gate:
     chunk: IncomingChunk
     page: set[str]
@@ -211,6 +151,7 @@ class _Gate:
     ctx: Context
     geo: PageGeometry | None
     page_no: int
+    elsewhere: set[str] | None = None  # every chunk's text forms; None: page verification closed
 
 
 def _status_ok(status: str, label: str, g: _Gate, bad: list[Unverified]) -> bool:
@@ -251,26 +192,55 @@ def _lines_for(hd: _Head, g: _Gate) -> list[tuple[str, str]]:
     return [(lob, "run") for lob in g.ctx.lobs]
 
 
-def _wrap_reason(label: str, g: _Gate) -> str | None:
-    """None: the label is on the chunk's text or proved by the wrapped rule. Else why not."""
-    if on_text(label, g.page):
+def page_context(ctx: Context, page: Page, chunks: Sequence[IncomingChunk]) -> Context:
+    """The run's context for one page: its reading-order text and every chunk printed on it."""
+    return replace(ctx, page_text=reading_order_text(page), page_chunks=tuple(chunks))
+
+
+def _elsewhere(chunk: IncomingChunk, ctx: Context) -> set[str] | None:
+    """The text forms of every chunk of the page, when THIS chunk is the page's first quarantined
+    chunk (the one that swallowed the table's words, and the one its classes' rows cite); else None."""
+    swallower = next((c for c in ctx.page_chunks if c.is_quarantined), None)
+    if swallower != chunk or not ctx.page_text:
         return None
+    return {f for c in ctx.page_chunks for f in text_forms(c.text)}
+
+
+def _page_located(label: str, g: _Gate) -> bool:
+    """On NO chunk of the page, printed on the page, and placed: printed exactly once as whole runs.
+    The placement is the locality (ruling 1); printed alone is never enough."""
+    if g.geo is None or g.elsewhere is None or on_text(label, g.elsewhere):
+        return False
+    if not on_text(label, text_forms(g.ctx.page_text)):
+        return False
+    return label in place_labels(g.geo.page, [label], g.geo.wrap).boxes
+
+
+def _verdict(label: str, g: _Gate) -> tuple[str | None, str | None]:
+    """(why the label is not verified or None, how it verified: None on the chunk's text, wrapped,
+    or page_located). Page text is tried only when the chunk check says not_in_chunk."""
+    if on_text(label, g.page):
+        return None, None
     geo = g.geo
-    return wrapped_reason(geo.page if geo else None, label, g.chunk.text, geo.wrap if geo else None)
+    why = wrapped_reason(geo.page if geo else None, label, g.chunk.text, geo.wrap if geo else None)
+    if why is None:
+        return None, _WRAPPED
+    if why == NOT_IN_CHUNK and _page_located(label, g):
+        return None, PAGE_LOCATED
+    return why, None
 
 
 def _class_rows(
     c: ReadClass, hd: _Head, g: _Gate, head: LevelChoice
-) -> tuple[list[SectionRow], list[Unverified], bool]:
-    """(rows, unverified, True when only the wrapped rule verified the label)."""
+) -> tuple[list[SectionRow], list[Unverified], str | None]:
+    """(rows, unverified, how the label verified: None on the chunk, wrapped or page_located)."""
     bad: list[Unverified] = []
-    why = _wrap_reason(c.label, g)
+    why, by = _verdict(c.label, g)
     if why is not None:
-        return [], [Unverified("class", c.label, why)], False
-    by_wrap = not on_text(c.label, g.page)
+        return [], [Unverified("class", c.label, why)], None
     lines = _lines_for(hd, g)
     if not lines:  # printed (so counted), but no line to make a row under
-        return [], [Unverified("class", c.label, NO_LINE)], by_wrap
+        return [], [Unverified("class", c.label, NO_LINE)], by
     choice, src = _status_choice(c, head, g, bad)
     reason = (hd.why if src != "status" else None) or choice.review_reason
     conf = UNKNOWN_CONFIDENCE if choice.confidence is None else choice.confidence
@@ -288,18 +258,19 @@ def _class_rows(
                 lob,
                 how,
                 choice.evidence,
+                by if by == PAGE_LOCATED else None,
             )
             for lob, how in lines
         ],
         bad,
-        by_wrap,
+        by,
     )
 
 
 def _printed_class(c: ReadClass, g: _Gate) -> tuple[str, str | None] | None:
     """(label, status) when the label is verified; the status only when verified in the label's row.
     A throwaway list: the rows' own checks (and their counts) are `_class_rows`'s, unchanged."""
-    if _wrap_reason(c.label, g) is not None:
+    if _verdict(c.label, g)[0] is not None:
         return None
     ok = c.printed_status is not None and _status_ok(c.printed_status, c.label, g, [])
     return c.label, (c.printed_status if ok else None)
@@ -333,6 +304,21 @@ def _conditions(
     return ok, bad
 
 
+def _gate(
+    chunk: IncomingChunk, table: dict[Key, LevelRow], ctx: Context, geo: PageGeometry | None
+) -> _Gate:
+    if chunk.page_start is None:
+        raise ValueError("a chunk with no page cannot be cited (invariant 11)")
+    page = text_forms(chunk.text)
+    return _Gate(chunk, page, table, ctx, geo, chunk.page_start, _elsewhere(chunk, ctx))
+
+
+def _located(sections: Sequence[ReadSection], g: _Gate) -> tuple[str, ...]:
+    """The class labels this chunk verified on the PAGE text (placed), once each, in reading order."""
+    labels = (c.label for s in sections for c in s.classes)
+    return tuple(dict.fromkeys(x for x in labels if _verdict(x, g)[1] == PAGE_LOCATED))
+
+
 def rows_from_reading(
     reading: SectionsReading,
     chunk: IncomingChunk,
@@ -340,9 +326,7 @@ def rows_from_reading(
     ctx: Context,
     geo: PageGeometry | None,
 ) -> SectionDrafts:
-    if chunk.page_start is None:
-        raise ValueError("a chunk with no page cannot be cited (invariant 11)")
-    g = _Gate(chunk, text_forms(chunk.text), table, ctx, geo, chunk.page_start)
+    g = _gate(chunk, table, ctx, geo)
     pg = text_forms(ctx.page_text) if ctx.page_text else g.page  # a line is page-local
     rows: list[SectionRow] = []
     conditions: list[SectionCondition] = []
@@ -360,10 +344,10 @@ def rows_from_reading(
         head = resolve_level(None, ctx.carrier, heading, table)
         hd = _Head(heading, why or head.review_reason, lob)
         for c in s.classes:
-            r, b, by_wrap = _class_rows(c, hd, g, head)
+            r, b, by = _class_rows(c, hd, g, head)
             rows += r
             bad += b
-            wrapped += [f"class:{c.label}"] * by_wrap
+            wrapped += [f"class:{c.label}"] * (by == _WRAPPED)
         conds, b = _conditions(s, heading, g)
         conditions += conds
         ok, b2 = _row_conditions(s, heading, g)
@@ -382,4 +366,5 @@ def rows_from_reading(
         lob_null=sum(not said for _, said in lines),
         wrapped=tuple(wrapped),
         classes=tuple(p for s in sections for c in s.classes if (p := _printed_class(c, g))),
+        page_located=_located(sections, g),
     )

@@ -116,3 +116,42 @@ tuple[GridCell(label, header, mark, reason), ...]`; reasons are the module's `RE
   five printed headers (tests/golden/test_page_key_real.py). Known limit: a mark-free text line between
   two placed labels (for example an unplaced row whose cells are all text) would start a block and be
   read as its header.
+
+## B5: page-text verification with locality, for classes (`core/enrichment/sections_rows.py`)
+
+**The general rule (ruling 1, reader-wide).** Whenever a reader check moves from the chunk's text to the
+PAGE's text, existence on the page is not enough: the check must also prove WHERE on the page. Headings
+do it (`heading_above`: above every class of the section), printed statuses do it (`status_in_row`: in
+the label's own row), and B5's grid classes do it (`grid.place_labels`: printed exactly once as whole
+runs). A fourth case must bring its own locality check; the rule is item 4 of sections_rows.py's module
+docstring so it cannot be missed.
+
+- **Part 1, a pure move.** The output types (`Context`, `PageGeometry`, `SectionRow`, `SectionCondition`,
+  `SectionRowCondition`, `Unverified`, `SectionDrafts`) moved to `core/enrichment/sections_types.py` and
+  are re-exported from `sections_rows`, so every import still works. The suite ran unchanged on that
+  part alone (2788 passed, lint clean).
+- **When a class may verify on the page.** All of: (1) the chunk check says `not_in_chunk` (neither the
+  chunk's text nor the wrapped rule; `label_split_across_chunks` never moves to the page); (2) the label
+  is on NO chunk of the page; (3) the page holds a quarantined chunk and THIS chunk is the page's first
+  one (the chunk that swallowed the table's words, so each such class is verified once per page and its
+  row cites that chunk); (4) the label is on the page's reading-order text; (5) `place_labels` places it.
+  Printed twice (`label_found_twice`) or only inside a longer run (`label_not_placed`) stays unverified
+  with its existing reason, `not_in_chunk`. No geometry: closed.
+- **Marked, not hidden.** Such a class is `SectionDrafts.page_located`; its rows carry
+  `SectionRow.verified_on = "page_located"`, and a written reader row's provenance gets
+  `("verified_on", "page_located")` (only when set: chunk-verified rows' provenance is unchanged).
+  The section chunk's TEXT rule is unchanged (verified spans only); the marker rides on its rows.
+- **Count.** `classes_verified_on_page` in the read's counts (`derive`), once per page.
+- **Not extended.** Conditions, row conditions, statuses and lines keep their own checks: a condition
+  printed on the page but in no chunk stays `not_in_chunk`.
+- **Version.** `SECTIONS_VERSION` s1 -> s2 (ADR 0053: any change to how section chunks are built bumps
+  it), so a grid document read under s1 can get its section chunk by a re-baseline of the same bytes.
+- **Real document (QBE consumer-goods grid, recorded reply).** Page 1 has two chunks: the quarantined
+  grid placeholder and one prose chunk. Without a quarantined chunk (as before B5): 0 of 24 classes
+  verify (24 `not_in_chunk`), no section chunk. With it: 24 of 24 verify on the page, 0 unverified, and
+  one section chunk prints all 24 labels (tests/golden/test_reader_page_located_real.py).
+- **Left for B6.** The QBE section's printed line is the joined column-header string ("Auto General
+  Liability Property Umbrella Workers' Comp"); it verifies on the page, so the 24 page-located rows sit
+  under it and it is queued as a `lob` candidate. No row is written without a confirmed code, but B4's
+  ruling (the joined header must not be used for a grid class) is enforced only once grid_rows is wired.
+  `classes_verified_on_page` is in the read's counts, not yet in the run's `reader_counts`.
