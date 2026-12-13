@@ -1,10 +1,11 @@
 """List and confirm legend entries (ADR 0050). A level is set only by a named human, once.
 
     uv run python -m ops.confirm_legend list DOCUMENT_ID
-    uv run python -m ops.confirm_legend confirm ENTRY_ID VALUE --reviewer NAME
+    uv run python -m ops.confirm_legend confirm ENTRY_ID VALUE [VALUE ...] --reviewer NAME
 
-VALUE is a level for a legend or heading entry, a line-of-business code for a lob entry (the
-database foreign key is the only validation of a code).
+VALUE is a level for a legend or heading entry (exactly one), a line-of-business code for a lob entry
+(the database foreign key is the only validation of a code). A printed line that names several lines
+may be confirmed with several codes, once (migration 0043): each code gives one row.
 
 Runs as the service role (the only one that may execute confirm_legend_entry and read the table).
 The reviewer is typed by the person; there is no default. Exit 0 only for `confirmed`.
@@ -25,10 +26,11 @@ from core.db.repositories.legend import (
     fetch_legend_entries,
     fetch_legend_entry_kind,
     touch_confirm_legend_entry,
+    touch_confirm_lob_codes,
     touch_confirm_lob_entry,
 )
 
-CODE_FK = "document_legend_entries_code_fkey"
+CODE_FKS = ("document_legend_entries_code_fkey", "legend_entry_codes_code_fkey")
 
 
 def constraint_name(exc: IntegrityError) -> str | None:
@@ -45,7 +47,7 @@ def parse(argv: list[str]) -> argparse.Namespace:
     sub.add_parser("list").add_argument("document_id", type=UUID)
     c = sub.add_parser("confirm")
     c.add_argument("entry_id", type=UUID)
-    c.add_argument("value", help="a level, or for a lob entry a lob_code")
+    c.add_argument("value", nargs="+", help="a level, or for a lob entry one or more lob_codes")
     c.add_argument("--reviewer", required=True, help="your name; must be in legend_confirmers")
     return p.parse_args(argv)
 
@@ -56,20 +58,22 @@ async def confirm(s: AsyncSession, args: argparse.Namespace, settings: Settings)
     kind = await fetch_legend_entry_kind(s, args.entry_id)
     if kind is None:
         return "refused: no such entry"
+    values: list[str] = args.value
     if kind != "lob":
-        if args.value not in LEVELS:
-            return f"refused: a level must be one of {', '.join(LEVELS)}"
-        return await touch_confirm_legend_entry(
-            s, args.entry_id, args.value, args.reviewer, allowed
-        )
+        if len(values) != 1 or values[0] not in LEVELS:
+            return f"refused: one level, one of {', '.join(LEVELS)}"
+        return await touch_confirm_legend_entry(s, args.entry_id, values[0], args.reviewer, allowed)
     try:
         async with s.begin_nested():
-            return await touch_confirm_lob_entry(
-                s, args.entry_id, args.value, args.reviewer, allowed
-            )
+            if len(values) == 1:
+                return await touch_confirm_lob_entry(
+                    s, args.entry_id, values[0], args.reviewer, allowed
+                )
+            return await touch_confirm_lob_codes(s, args.entry_id, values, args.reviewer, allowed)
     except IntegrityError as exc:
-        if constraint_name(exc) == CODE_FK:
-            return f"refused: {args.value!r} is not a code in lines_of_business; add it there first"
+        if constraint_name(exc) in CODE_FKS:
+            named = values[0] if len(values) == 1 else values
+            return f"refused: {named!r} is not a code in lines_of_business; add it there first"
         return "refused: the database refused this value"
 
 

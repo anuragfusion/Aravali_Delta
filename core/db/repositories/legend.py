@@ -87,3 +87,41 @@ async def touch_confirm_lob_entry(
     sql = text("SELECT confirm_lob_entry(:e, :c, :r)")
     out = str(await session.scalar(sql, {"e": entry_id, "c": code, "r": reviewer}))
     return "not_allowed" if out == "no_reviewer" else out
+
+
+async def touch_confirm_lob_codes(
+    session: AsyncSession,
+    entry_id: UUID,
+    codes: Sequence[str],
+    reviewer: str,
+    allowed: Sequence[str],
+) -> str:
+    """Several codes for one printed line (migration 0043), set once. Same returns as the single-code
+    function, plus 'no_codes'. An unknown code raises (FK to lines_of_business) and writes nothing."""
+    if not reviewer.strip() or reviewer not in allowed:
+        return "not_allowed"
+    sql = text("SELECT confirm_lob_entry_codes(:e, CAST(:c AS text[]), :r)")
+    out = str(await session.scalar(sql, {"e": entry_id, "c": list(codes), "r": reviewer}))
+    return "not_allowed" if out == "no_reviewer" else out
+
+
+_CODES = text(
+    """
+    SELECT e.page, e.wording, array_agg(DISTINCT x.code ORDER BY x.code) AS codes
+    FROM document_legend_entries e
+    CROSS JOIN LATERAL (SELECT e.code UNION SELECT c.code FROM legend_entry_codes c
+                        WHERE c.entry_id = e.entry_id) AS x (code)
+    WHERE e.document_id = :doc AND e.kind = 'lob' AND e.code IS NOT NULL
+      AND e.confirmed_by IS NOT NULL
+    GROUP BY e.page, e.wording
+    """
+)
+
+
+async def fetch_confirmed_lob_codes(
+    session: AsyncSession, document_id: UUID
+) -> dict[tuple[int, str], tuple[str, ...]]:
+    """(page, printed line) -> its confirmed codes, for THIS document only (ADR 0050: a superseded
+    document is confirmed again, never carried over). An unconfirmed entry is absent, never empty."""
+    rows = await session.execute(_CODES, {"doc": document_id})
+    return {(page, wording): tuple(codes) for page, wording, codes in rows}

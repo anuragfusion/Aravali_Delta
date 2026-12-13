@@ -29,3 +29,4 @@ class HaltedRun:
     proposed: dict[str, Any]
     mode: str = "normal"  # the halted run's: a re-enrich halt is released through re-enrich
     enrichment_version: str | None = None
+    reader_version: str | None = None  # what the reviewer saw was read under (ADR 0052)
