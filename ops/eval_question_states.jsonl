@@ -1,0 +1,30 @@
+{"id": "c8cac20871a6", "states": ["US-FL"], "note": "For Florida Roofers"}
+{"id": "04a1f2550d7b", "states": ["US-LA"], "note": "success story row: Louisiana"}
+{"id": "228e172d3d81", "states": ["US-FL"], "note": "success story row: Florida"}
+{"id": "3cf3b51b7b25", "states": ["US-FL"], "note": "success story row: Florida"}
+{"id": "41bef3bffa1c", "states": ["US-FL"], "note": "success story row: Florida"}
+{"id": "5fe19073542f", "states": ["US-GA"], "note": "success story row: Georgia"}
+{"id": "cbdf47b6f3cb", "states": ["US-TX"], "note": "success story row: Texas"}
+{"id": "4688389be88a", "states": ["US-FL", "US-CA"], "note": "success story rows: Florida, California"}
+{"id": "d7281e43862f", "states": ["US-NC"], "note": "success story row: North Carolina"}
+{"id": "f749f60e4e23", "states": ["US-TX"], "note": "success story row: Texas"}
+{"id": "3876ddaa344a", "states": ["US-FL"], "note": "success story row: Florida"}
+{"id": "4302476a8ca4", "states": ["US-FL"], "note": "success story row: Florida"}
+{"id": "8c20526afb0b", "states": ["US-TX"], "note": "success story row: Texas"}
+{"id": "8fbac2b385f0", "states": ["US-CA"], "note": "success story row: California"}
+{"id": "96ec0efc8a5d", "states": ["US-GA", "US-NC", "US-SC"], "note": "success story row: Georgia, North Carolina, South Carolina"}
+{"id": "b628ff9cc109", "states": ["US-CA"], "note": "negative: endorsements do not apply to CA"}
+{"id": "47f016b1e103", "states": ["US-NY"], "note": "negative: not available in NY"}
+{"id": "29f0f6f5586a", "states": ["US-TX", "US-OK", "US-LA"], "note": "Texas | Oklahoma | Louisiana (Gulf)"}
+{"id": "5991acad62bd", "states": ["US-CA"], "note": "California | Pacific Northwest | Midwest (regions not expanded)"}
+{"id": "6085e9a9f11a", "states": ["US-CT", "US-MA", "US-NH", "US-RI", "US-VT", "US-ME"], "note": "Expand presence in CT, MA, NH, RI, VT, ME"}
+{"id": "75d54bc7e9bf", "states": ["US-MD", "US-VA", "US-DE", "US-NJ"], "note": "entire region - MD, VA, DE, NJ"}
+{"id": "211be9caa82b", "states": ["US-LA"], "note": "Louisiana (The Gulf) slide"}
+{"id": "32e9def0713f", "states": ["US-FL"], "note": "Florida slide"}
+{"id": "06c647e7c441", "states": ["US-CA"], "note": "CA: No residential exposures"}
+{"id": "292698436b43", "states": ["US-AZ", "US-CO", "US-FL", "US-NV", "US-TX"], "note": "AZ, CO, FL, NV, TX: No new residential"}
+{"id": "72e8ac855c66", "states": ["US-CA", "US-IL", "US-NC", "US-NJ", "US-PA", "US-TX", "US-VA"], "note": "Roofing (CA, IL, NC, NJ, PA, TX, VA only)"}
+{"id": "30192fea91b9", "states": ["US-TX", "US-FL"], "note": "negative: Texas and Florida generally declined"}
+{"id": "69362ed59387", "states": ["US-MO", "US-NY", "US-CA", "US-ID", "US-NE", "US-LA"], "note": "negative: not yet available"}
+{"id": "238e066907d9", "states": ["US-FL"], "note": "negative: property value changes do not apply in Florida"}
+{"id": "0b6b442da0f0", "states": ["US-NY"], "note": "negative: not available on Long Island in New York"}
