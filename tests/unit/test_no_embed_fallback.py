@@ -1,5 +1,6 @@
-"""`embed` must have no fallback (ADR 0003). The test iterates the Task enum and checks the LOADED
-config, not a hardcoded key name: a hardcoded name passes vacuously if the task is ever renamed.
+"""`embed` must have no fallback (ADR 0003), and neither may `structure`: a reader version names one
+model (ADR 0056). The test iterates the Task enum and checks the LOADED config, not a hardcoded key
+name: a hardcoded name passes vacuously if the task is ever renamed.
 """
 
 from pathlib import Path
@@ -25,7 +26,7 @@ FALLBACKS: dict[str, list[str]] = {
 
 
 def test_the_task_list_is_exactly_the_documented_one() -> None:
-    assert {t.value for t in Task} == {"embed", "rerank", "extract", "classify"}
+    assert {t.value for t in Task} == {"embed", "rerank", "extract", "classify", "structure"}
     assert not {"answer", "summarise", "summarize"} & {t.value for t in Task}
 
 
@@ -52,3 +53,11 @@ def test_embed_has_no_fallback_in_the_litellm_config() -> None:
     assert embed_alias not in FALLBACKS
     assert all(embed_alias not in targets for targets in FALLBACKS.values())
     assert not any(a.startswith(f"{embed_alias}-") for a in ALIASES)
+
+
+@pytest.mark.parametrize("task", [Task.EMBED, Task.STRUCTURE])
+def test_a_one_model_task_has_no_fallback_anywhere(task: Task) -> None:
+    alias = build_settings().task_models[task].alias
+    assert build_settings().task_models[task].fallbacks == ()
+    assert alias not in FALLBACKS
+    assert all(alias not in targets for targets in FALLBACKS.values())

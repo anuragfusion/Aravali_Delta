@@ -111,3 +111,4 @@ class ParsedDocument:
     pages: tuple[Page, ...]
     parser: str
     parser_version: str
+    reader: str | None = None  # ADR 0056: the structure reader's version when it read this document

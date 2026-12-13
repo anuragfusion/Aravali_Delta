@@ -333,3 +333,18 @@ async def test_an_off_schema_reply_that_finished_normally_is_not_called_truncate
     with pytest.raises(OffSchemaError) as e:
         await Harness(reply).gateway.llm_classify("sys", "x", Verdict, SCOPE)
     assert not isinstance(e.value, OutputTruncatedError)
+
+
+async def test_a_structure_read_asks_the_structure_task_with_the_image_and_the_token_cap() -> None:
+    """ADR 0056: a page's structure is read under its own task, one model with no fallback."""
+    h = Harness(
+        {
+            "choices": [{"message": {"content": '{"polarity": "p", "confidence": 0.5}'}}],
+            "model": "m",
+            "usage": {},
+        }
+    )
+    await h.gateway.llm_read_page("sys", "runs", Verdict, SCOPE, (b"\x89PNG",))
+    body = json.loads(h.requests[0].content)
+    assert body["model"] == "structure" and body["metadata"]["task"] == "structure"
+    assert body["max_tokens"] > 1000 and isinstance(body["messages"][1]["content"], list)

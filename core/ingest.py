@@ -12,7 +12,7 @@ the document and never from a model (invariants 12, 18, 19). The order is fixed:
 import asyncio
 import time
 from collections import Counter
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from typing import Any
 from uuid import UUID
@@ -23,6 +23,7 @@ from core.chunking.chunk import ChunkConfig, chunk_document
 from core.chunking.document import boilerplate
 from core.chunking.pipeline import read_pdf
 from core.chunking.shape import detect_shapes
+from core.chunking.structure_chunks import reading_chunks
 from core.chunking.version import versions_for
 from core.config.settings import Settings
 from core.db import AsyncEngine, plain_session
@@ -58,6 +59,7 @@ from core.models.reference import Reference
 from core.models.runs import Queue, RunInput, RunScope, ScopeError, check_run_scope
 from core.models.shape import PageShape
 from core.observability.trace import bind_trace
+from core.reading import StructureReader, structure_reader
 from core.storage.ports import ObjectStore
 
 
@@ -148,9 +150,12 @@ def _since(t: float) -> float:
 
 
 async def derive_chunks(
-    settings: Settings, data: bytes, authority: str
+    settings: Settings, data: bytes, authority: str, reader: StructureReader | None = None
 ) -> tuple[Any, Any, list[Any]]:
-    """Bytes to chunks, with the refusals: the ONE path the worker and the re-derivation share."""
+    """Bytes to chunks, with the refusals: the ONE path the worker and the re-derivation share. With a
+    `reader` (ADR 0056) the model's reading of each page adds chunks beside the rule chunks, and the
+    document carries the reader version into its parser version; a re-derivation passes a reader of
+    cached readings only, so it yields the same chunks without asking a model."""
     t = time.monotonic()
     log.info("ingest.stage", stage="parse", state="start", bytes=len(data))
     doc, analysis = await asyncio.to_thread(read_pdf, data)  # blocking: LiteParse and a render
@@ -159,6 +164,11 @@ async def derive_chunks(
     if len(doc.pages) > settings.max_pdf_pages:
         raise IngestRefused("too_many_pages")
     chunks = chunk_document(doc, analysis, ChunkConfig(authority), boilerplate(doc))
+    if reader is not None:
+        readings = await reader(doc, data)
+        chunks = [*chunks, *reading_chunks(readings, authority)]
+        doc = replace(doc, reader=readings.version)
+        log.info("ingest.stage", stage="read", pages=len(readings.pages), s=_since(t))
     if not chunks:
         raise IngestRefused("no_chunks")
     log.info("ingest.stage", stage="chunk", state="done", chunks=len(chunks), s=_since(t))
@@ -166,8 +176,9 @@ async def derive_chunks(
 
 
 async def _prepare(deps: IngestDeps, data: bytes, inputs: Inputs) -> Prepared:
-    doc, analysis, chunks = await derive_chunks(deps.settings, data, inputs.authority)
     scope = CallScope(inputs.run.tenant_id, str(inputs.run.trace_id))
+    reader = structure_reader(deps.settings, deps.engine, deps.gateway, scope)
+    doc, analysis, chunks = await derive_chunks(deps.settings, data, inputs.authority, reader)
     env = Env(
         deps.gateway,
         inputs.ref,

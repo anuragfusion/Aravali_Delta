@@ -35,6 +35,7 @@ from core.models.ingest import (
     Versions,
 )
 from core.models.runs import RunScope
+from core.reading import structure_reader
 
 log = structlog.get_logger()
 MODES = ("re_enrich", "enrich_retry")
@@ -83,10 +84,11 @@ async def run_re_enrich(deps: IngestDeps, run: RunScope, mode: str, now: datetim
     """Refusals raise (the caller records them on the run, as for an ingest)."""
     inputs = await _load(deps, run)
     data = await _read(deps, run, inputs.given)
-    doc, _, chunks = await derive_chunks(deps.settings, data, inputs.authority)
+    scope = CallScope(run.tenant_id, str(run.trace_id))
+    cached = structure_reader(deps.settings, deps.engine, None, scope)  # a re-enrich asks no reader
+    doc, _, chunks = await derive_chunks(deps.settings, data, inputs.authority, cached)
     versions = versions_for(doc)
     todo = await _todo(deps, inputs, chunks, versions, mode, now)
-    scope = CallScope(run.tenant_id, str(run.trace_id))
     s = deps.settings
     env = Env(deps.gateway, inputs.ref, Context(country=inputs.country), scope,
               s.classify_batch_size, s.classify_enabled)  # fmt: skip

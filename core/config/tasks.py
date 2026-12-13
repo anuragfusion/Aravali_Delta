@@ -11,3 +11,4 @@ class Task(StrEnum):
     RERANK = "rerank"
     EXTRACT = "extract"
     CLASSIFY = "classify"
+    STRUCTURE = "structure"  # ADR 0056: one model, no fallback

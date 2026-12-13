@@ -17,7 +17,9 @@ from core.db import AsyncEngine, plain_session
 from core.db.repositories import jobs, ledger
 from core.db.repositories.sources import fetch_source
 from core.hashing.delta import diff_chunks
+from core.models.context import CallScope
 from core.models.ingest import IncomingChunk
+from core.reading import structure_reader
 from core.storage.ports import ObjectStore
 
 SAMPLE = 20
@@ -87,7 +89,8 @@ async def rederive_diff(
     data = await _stored_bytes(store, run["tenant_id"], run["source_object_key"])
     authority = ingest_mod.authority_for(source.tenant_id, source.source_type)
     # looked up at call time through the module: the very function the ingest job calls
-    doc, _, chunks = await ingest_mod.derive_chunks(settings, data, authority)
+    cached = structure_reader(settings, engine, None, CallScope(source.tenant_id, str(run_id)))
+    doc, _, chunks = await ingest_mod.derive_chunks(settings, data, authority, cached)
     delta = diff_chunks(live, chunks)
     old_ids = [o.chunk_id for o in delta.absent[:sample]] + [
         o.chunk_id for o, _ in delta.replaced[:sample]

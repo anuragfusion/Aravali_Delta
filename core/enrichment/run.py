@@ -132,9 +132,11 @@ async def enrich_all(
     `todo` names the chunks to enrich instead (a re-enrich, ADR 0044); the rest come back untouched.
     `classify=False` never asks the model: a re-enrich carries what it wrote (`carry_model_output`)."""
     out = list(chunks)
-    # the title is found among ALL chunks (an unchanged title chunk is not re-enriched, but it still
-    # names the scope of the chunks that are)
-    ctx = replace(env.ctx, document_scope=find_doc_scope(chunks, env.ref, env.ctx))
+    # the title is found among ALL of today's chunks (an unchanged title chunk is not re-enriched, but
+    # it still names the scope of the chunks that are); a model reading's copy of the title is not a
+    # second title (ADR 0056), or two titles would mean no scope at all
+    rule = [c for c in chunks if c.reader_version is None]
+    ctx = replace(env.ctx, document_scope=find_doc_scope(rule, env.ref, env.ctx))
     todo = not_in_ledger(chunks, known) if todo is None else list(todo)
     for i in todo:
         out[i] = enrich(chunks[i], env.ref, ctx)

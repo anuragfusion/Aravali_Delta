@@ -155,6 +155,19 @@ class LlmGateway:
         prompt = Prompt(system, data_text, tuple(images), long_output=True)
         return await self._chat(Task.EXTRACT, prompt, schema, scope)
 
+    async def llm_read_page(
+        self,
+        system: str,
+        data_text: str,
+        schema: type[T],
+        scope: CallScope,
+        images: Sequence[bytes] = (),
+    ) -> T:
+        """A page's structure, read by pointing at its runs (ADR 0056): the `structure` task, one
+        model and no fallback, with the long-output cap."""
+        prompt = Prompt(system, data_text, tuple(images), long_output=True)
+        return await self._chat(Task.STRUCTURE, prompt, schema, scope)
+
     async def llm_classify(
         self, system: str, data_text: str, schema: type[T], scope: CallScope
     ) -> T:

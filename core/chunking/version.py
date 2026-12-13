@@ -31,4 +31,8 @@ CHUNKER_VERSION = "c14"
 
 
 def versions_for(doc: ParsedDocument) -> Versions:
-    return Versions(f"{doc.parser}/{doc.parser_version}+{CHUNKER_VERSION}", NORMALISER_VERSION)
+    """The structure reader's version is part of the parser version (ADR 0056 ruling R4)."""
+    reader = f"+{doc.reader}" if doc.reader else ""
+    return Versions(
+        f"{doc.parser}/{doc.parser_version}+{CHUNKER_VERSION}{reader}", NORMALISER_VERSION
+    )

@@ -15,6 +15,7 @@ ERASE_ORDER: tuple[str, ...] = (
     "ingestion_runs", "crawl_attempts", "sources_registry", "tenant_carrier_appointments",
     "tenant_jurisdictions", "tenant_users", "business_units", "tenant_group_sharing",
     "tenant_group_members", "corpus_epochs", "virtual_keys", "tenant_models",
+    "page_readings",  # GLOBAL only by CHECK (ADR 0056): never a tenant's row; listed so none is ever missed
 )  # fmt: skip
 
 

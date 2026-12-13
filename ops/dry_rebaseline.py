@@ -35,8 +35,10 @@ from core.enrichment.reference import Context
 from core.enrichment.run import Env, KnownHashes, enrich_all
 from core.hashing.delta import check_absence_halt, check_halt, diff_chunks
 from core.hashing.rows_fell import HALT_VERDICTS, rows_verdict
+from core.models.context import CallScope
 from core.models.ingest import Delta, DeltaConfig, HaltForReview, IncomingChunk, LiveChunk
 from core.models.reference import Reference
+from core.reading import structure_reader
 from core.storage.ports import ObjectStore
 from core.storage.s3 import S3Store
 from ops.reading_report import Target, carrier_names, file_name, targets
@@ -131,7 +133,9 @@ async def _reading(d: Deps, t: Target) -> tuple[list[IncomingChunk], int]:
     """The chunks this checkout makes of the stored bytes, and the appetite rows they draft."""
     data = await d.store.get(t.source.tenant_id, t.object_key)
     authority = ingest_mod.authority_for(t.source.tenant_id, t.source.source_type)
-    _, _, chunks = await ingest_mod.derive_chunks(d.settings, data, authority)
+    scope = CallScope(t.source.tenant_id, "dry-rebaseline")
+    cached = structure_reader(d.settings, d.engine, None, scope)  # ADR 0056: never asks the reader
+    _, _, chunks = await ingest_mod.derive_chunks(d.settings, data, authority, cached)
     env = Env(None, d.ref, Context(country=t.country), None, enabled=False)  # never called
     enriched = await enrich_all(chunks, KnownHashes(), env, classify=False)
     rowed, _ = attach_appetite(enriched, t.carrier)

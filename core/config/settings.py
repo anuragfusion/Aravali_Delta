@@ -38,6 +38,9 @@ def _default_task_models() -> dict[Task, TaskConfig]:
         Task.RERANK: TaskConfig(alias="rerank"),
         Task.EXTRACT: TaskConfig(alias="extract", fallbacks=("extract-fallback",)),
         Task.CLASSIFY: TaskConfig(alias="classify", fallbacks=("classify-fallback",)),
+        Task.STRUCTURE: TaskConfig(
+            alias="structure"
+        ),  # NO fallback: one reader, one model (ADR 0056)
     }
 
 
@@ -151,6 +154,22 @@ class Settings(BaseSettings):
         2000  # a normal 20-row reply was seen at 60-213 tokens; a runaway reply must be cut off
     )
     vision_max_tokens: int = 16000  # output room for a page-sized table read by a model
+    # Structure reading (ADR 0056). Off until a person has checked one page per carrier (decision 8).
+    structure_reading_enabled: bool = False
+    structure_reads: int = 2  # reads per page; the better-checked one is kept (ADR 0056, measured)
+    structure_concurrency: int = 4  # page calls at once within one ingest run
+    structure_min_runs: int = 20  # a page with fewer runs is not read: too little to check
+    structure_budget_seconds: int = 900  # reading stops here; unread pages keep today's chunks
+    structure_dpi: int = (
+        130  # small print (footnote stars, icons) needs more than the render check's 100
+    )
+    structure_max_px: int = (
+        2000  # longest side of a page image; a slide at 130 dpi was refused (400)
+    )
+    # A tag for the model behind the `structure` alias, so the reader version changes when the model does
+    # (ADR 0056 decision 6). No model is named here (only ops/litellm/config.yaml names models): bump
+    # the tag whenever that file points `structure` at another model.
+    structure_reader_model: str = "m1"
     cache_ttl_seconds: int = 3600  # a backstop only; correctness comes from the key
 
     # Object storage (S3 or any S3-compatible store). Unset endpoint means AWS itself.

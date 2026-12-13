@@ -39,6 +39,13 @@ model_list:
       model: bedrock/us.anthropic.claude-haiku-4-5-20251001-v1:0
       aws_region_name: os.environ/AWS_REGION
 
+  # structure (ADR 0056): one model and NO fallback. A reader version names one model; a fallback
+  # would put two models' readings under one version. tests/unit/test_no_embed_fallback.py asserts it.
+  - model_name: structure
+    litellm_params:
+      model: bedrock/moonshotai.kimi-k2.5
+      aws_region_name: os.environ/AWS_REGION
+
   # BAKE-OFF (dev only, ops/model_bakeoff.py): one alias per candidate, NO fallbacks, so a failure
   # is that model's failure and never another model's answer. Not a task: no code calls these but
   # the bake-off. Remove when the extraction model is chosen.

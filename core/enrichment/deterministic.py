@@ -59,8 +59,13 @@ def enrich(chunk: IncomingChunk, ref: Reference, ctx: Context) -> IncomingChunk:
     still missing a required value is quarantined with the names of what is missing."""
     if chunk.is_quarantined:
         return chunk
-    r = _inherit(chunk, resolve(chunk.text, ref, ctx), ctx)
+    # ADR 0056 ruling R1: a model's reading never sets states, not even through its words' tagging;
+    # it takes the guide's own scope (title, "all 50 states") or stays unknown (invariant 2)
+    own = Resolved("unknown") if chunk.reader_version else resolve(chunk.text, ref, ctx)
+    r = _inherit(chunk, own, ctx)
     prov = structural(chunk, ctx) | _mode_prov(r)
+    if chunk.reader_version:
+        prov["structure_reader"] = Prov(chunk.reader_version, "llm", 1.0)
     found = find_effective_date(chunk.text)
     inferred = found is None and ctx.document_date is not None
     when = found or ctx.document_date

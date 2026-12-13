@@ -90,6 +90,9 @@ class IncomingChunk:
     provenance: dict[str, Any] = field(default_factory=dict)
     cells: tuple[Cell, ...] = ()  # a table row's cells, as the chunker read them
     appetite: tuple[AppetiteDraft, ...] = ()  # the rows made from those cells (core/enrichment)
+    # ADR 0056: set on a chunk a model's reading of the page made (its structure; every word LiteParse's).
+    # Enrichment reads it: no text tagger, the guide's own scope or unknown (ruling R1).
+    reader_version: str | None = None
 
 
 @dataclass(frozen=True)

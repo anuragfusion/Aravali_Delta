@@ -56,3 +56,26 @@ def test_a_list_is_one_chunk_under_its_full_heading_path() -> None:
 def test_runs_nobody_placed_still_become_text() -> None:
     last = chunks_from_structure({1: PAGE}, OUTLINE, {1: checked()})[-1]
     assert (last.kind, last.text) == ("unplaced", "stray words\nmore stray")
+
+
+def test_reading_chunks_keep_the_better_checked_read_and_say_where_they_come_from() -> None:
+    from core.chunking.structure_chunks import reading_chunks
+    from core.parsing.readings import Readings
+    from core.parsing.structure_schema import PageStructure
+
+    rows = {"tables": [], "lists": [{"parent": None, "items": [["T11"], ["T12"]]}]}
+    worse = PageStructure.model_validate({"lists": [{"parent": None, "items": [["T11"]]}]})
+    better = PageStructure.model_validate(rows)
+    readings = Readings("r123", {1: PAGE}, OUTLINE, {1: (worse, better)})
+    got = reading_chunks(readings, "carrier_published")
+    lists = [c for c in got if c.chunk_kind == "list"]
+    assert [c.text for c in lists] == ["Item one\nItem two"]
+    one = lists[0]
+    assert one.slot_key.startswith("reading|") and one.display_path.startswith("Model reading p1 ›")
+    assert (
+        one.reader_version == "r123"
+        and one.page_start == 1
+        and one.authority_type == "carrier_published"
+    )
+    assert reading_chunks(readings, "carrier_published") == got  # same readings, same chunks
+    assert all(c.chunk_kind in ("table_row", "list", "prose") for c in got)
