@@ -182,8 +182,9 @@ def _incoming(
         return None
     first = rc.text.split("\n")[0].split(" | ")[0]
     stable = " › ".join(("Model reading", *rc.path, f"{rc.kind}:{_slug(first)}"))  # no ordinals
-    seen[stable] += 1
-    slot = f"reading|{_slug(stable)}" + (f"|{seen[stable]}" if seen[stable] > 1 else "")
+    base = f"reading|{_slug(stable)}"  # the slug is cut short: count repeats of the slot itself
+    seen[base] += 1
+    slot = base + (f"|{seen[base]}" if seen[base] > 1 else "")
     display = f"Model reading p{rc.page} › " + (" › ".join(rc.path) or "Page")
     return IncomingChunk(chunk_hash(body, stable), slot, stable, display, 0, body, count_tokens(body),
                          _KIND.get(rc.kind, "prose"), authority, page_start=rc.page,

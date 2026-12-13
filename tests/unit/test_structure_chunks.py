@@ -1,6 +1,8 @@
 """Chunks from a checked structure (combined reading trial, plan 2026-12-13): the text is the page's runs,
 the path is the heading chain, and nothing unplaced is lost. Synthetic words."""
 
+from collections import Counter
+
 import pytest
 
 from core.chunking.structure_chunks import chunks_from_structure
@@ -79,3 +81,17 @@ def test_reading_chunks_keep_the_better_checked_read_and_say_where_they_come_fro
     )
     assert reading_chunks(readings, "carrier_published") == got  # same readings, same chunks
     assert all(c.chunk_kind in ("table_row", "list", "prose") for c in got)
+
+
+def test_two_long_paths_cut_to_the_same_slug_get_their_own_slots() -> None:
+    from core.chunking.structure_chunks import ReadChunk, _incoming
+
+    long = "Section " + "x" * 120
+    seen: Counter[str] = Counter()
+    a = _incoming(
+        ReadChunk(1, (long + " A",), "first", "list", "L1", ("T1",), None), "r1", "cp", seen
+    )
+    b = _incoming(
+        ReadChunk(1, (long + " B",), "first", "list", "L2", ("T2",), None), "r1", "cp", seen
+    )
+    assert a is not None and b is not None and a.slot_key != b.slot_key
