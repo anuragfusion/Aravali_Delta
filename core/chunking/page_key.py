@@ -13,6 +13,11 @@ Fail closed, with a reason per wording:
   between swatches of different wordings on that page (a threshold read off the page, not a constant);
 - two different wordings with the same signature: neither gets a key.
 
+The drawn key's completeness guard (B8): a measurable drawn swatch beside text in a drawn key's row
+or column, on a page that prints that key, whose label is no keyed wording, means the legend reader
+missed (or the code refused) a wording; `drawn_incomplete` says so and the caller makes drawn cells
+unknown. A missed wording whose swatch is not measurable (grey, faded) is not caught.
+
 Wordings are compared with the reader's normalisation (sections_rows.text_forms: NFKC, dashes,
 case, punctuation, hyphens), the same one legend and section candidates are verified with.
 """
@@ -23,7 +28,7 @@ from dataclasses import dataclass, field
 from itertools import combinations
 
 from core.chunking.label_beside import label_after, plain_words
-from core.chunking.marks import glyph_marks, group_marks, is_symbol_char
+from core.chunking.marks import glyph_marks, group_marks, is_chromatic, is_symbol_char
 from core.chunking.render import PageImage
 from core.chunking.signature import Signature, glyph_signature, mark_signature
 from core.enrichment.sections_rows import text_forms
@@ -49,6 +54,7 @@ class Key:
 class PageKeys:
     keys: tuple[Key, ...] = ()
     refused: Mapping[str, str] = field(default_factory=dict)  # wording -> reason
+    drawn_incomplete: bool = False  # B8: a drawn key's rows/columns hold a swatch no key explains
 
 
 @dataclass(frozen=True)
@@ -56,6 +62,8 @@ class _Anchor:
     forms: frozenset[str]  # the label's normalised forms
     sig: Signature | None
     how: str
+    page: int
+    box: BBox  # the mark (swatch, glyph or token word)
 
 
 def _forms(text: str) -> frozenset[str]:
@@ -70,7 +78,7 @@ def _is_token(ch: str) -> bool:
     return unicodedata.category(ch) == "Po" and not ch.isascii()
 
 
-def _token(words: list[Word], w: Word, marked: set[BBox]) -> _Anchor | None:
+def _token(words: list[Word], w: Word, marked: set[BBox], page: int) -> _Anchor | None:
     """A word that is one token, labelled by the words right of it; or a run whose first character is
     a token and whose rest is the label. The token carries the run's colour."""
     text = w.text.strip()
@@ -79,21 +87,21 @@ def _token(words: list[Word], w: Word, marked: set[BBox]) -> _Anchor | None:
     sig = glyph_signature(text[0], w.colour)
     rest = text[1:].strip(_SEP + " ")
     if rest:
-        return _Anchor(_forms(rest), sig, "token")
+        return _Anchor(_forms(rest), sig, "token", page, w.box)
     lab = label_after(words, w.box)
-    return _Anchor(_forms(lab[0]), sig, "token") if lab else None
+    return _Anchor(_forms(lab[0]), sig, "token", page, w.box) if lab else None
 
 
 def _anchors(page: Page, image: PageImage | None) -> list[_Anchor]:
     words = plain_words(page)
     marks = group_marks(page) + glyph_marks(page)
     out = [
-        _Anchor(_forms(lab[0]), mark_signature(image, m), "swatch")
+        _Anchor(_forms(lab[0]), mark_signature(image, m), "swatch", page.number, m.box)
         for m in marks
         if (lab := label_after(words, m.box))
     ]
     marked = {m.box for m in marks}
-    return out + [a for w in words if (a := _token(words, w, marked))]
+    return out + [a for w in words if (a := _token(words, w, marked, page.number))]
 
 
 def _ink_gap(found: Mapping[str, list[_Anchor]]) -> float | None:
@@ -143,6 +151,39 @@ def _drop_shared(keys: list[Key], refused: dict[str, str]) -> list[Key]:
     return kept
 
 
+def _aligned(a: BBox, b: BBox) -> bool:
+    """In one row (the boxes overlap vertically) or one column (they overlap horizontally)."""
+    return (a.y0 < b.y1 and b.y0 < a.y1) or (a.x0 < b.x1 and b.x0 < a.x1)
+
+
+def _measurable_swatch(a: _Anchor) -> bool:
+    s = a.sig
+    return (
+        a.how == "swatch"
+        and s is not None
+        and s.glyph is None
+        and bool(s.ink)
+        and is_chromatic(s.colour)
+    )
+
+
+def _drawn_incomplete(
+    anchors: list[_Anchor], found: Mapping[str, list[_Anchor]], keys: Sequence[Key]
+) -> bool:
+    """B8: more distinct labels beside measurable drawn swatches in the drawn keys' rows and columns
+    (on the pages printing them; the legend block as measured) than wordings with a drawn key. Each
+    label that holds a keyed wording counts as that wording, so a key printed twice counts once."""
+    drawn = [k for k in keys if k.sig.glyph is None]
+    spots = [(a.page, a.box) for k in drawn for a in found[k.wording]]
+    forms = [(k.wording, _forms(k.wording)) for k in drawn]
+    near = [
+        a for a in anchors
+        if _measurable_swatch(a) and any(n == a.page and _aligned(a.box, b) for n, b in spots)
+    ]  # fmt: skip
+    seen = {next((wd for wd, f in forms if a.forms & f), a.forms) for a in near}
+    return len(seen) > len(drawn)
+
+
 def document_keys(
     pages: Sequence[tuple[Page, PageImage | None]], wordings: Sequence[str]
 ) -> PageKeys:
@@ -166,7 +207,8 @@ def document_keys(
             keys.append(got)
         else:
             refused[wd] = got
-    return PageKeys(tuple(_drop_shared(keys, refused)), refused)
+    kept = _drop_shared(keys, refused)
+    return PageKeys(tuple(kept), refused, _drawn_incomplete(anchors, found, kept))
 
 
 def page_keys(page: Page, image: PageImage | None, wordings: Sequence[str]) -> PageKeys:
