@@ -137,3 +137,15 @@ def test_a_whole_state_title_still_reads_its_own_states() -> None:
     (title,) = run(chunk(TITLE))
     assert (title.jurisdictions, title.mode_inherited) == (("US-AZ",), False)
     assert "jurisdiction_partial" not in title.provenance
+
+
+def test_a_reader_section_list_chunk_is_never_the_title_but_inherits_it() -> None:
+    """ADR 0053: a section chunk on the title page must not make a second title (which would take the
+    scope away from every prose chunk); it inherits the title like any chunk."""
+    section = chunk("Small Business Appetite Guide - Nevada", chunk_kind="list")  # a title's shape
+    assert find_doc_scope([chunk(TITLE), section], REF, US) is not None  # still ONE title
+    _, classes, sec = run(
+        chunk(TITLE), chunk("A class list.", 2), chunk("Class A", chunk_kind="list")
+    )
+    assert classes.jurisdictions == ("US-AZ",) and classes.mode_inherited
+    assert sec.jurisdictions == ("US-AZ",) and sec.mode_inherited

@@ -6,7 +6,8 @@ the document and never from a model (invariants 12, 18, 19). The order is fixed:
 
   1. a short read session: scope, source, reference data, what the ledger already holds;
   2. no session open: read the bytes, parse, chunk, enrich (the only model calls); on a silent
-     GLOBAL document the page reader too, with its own short read and store sessions (core/reader_run);
+     GLOBAL document the page reader too, with its own short read and store sessions (core/reader_run),
+     and its section chunks (ADR 0053) enriched and embedded like every other chunk;
   3. one transaction: the delta engine applies the result.
 """
 
@@ -43,7 +44,7 @@ from core.enrichment.embed import embed_new, embedding_identity
 from core.enrichment.legend_candidates import LegendCandidate
 from core.enrichment.legend_collect import collect_legend_candidates
 from core.enrichment.reference import Context
-from core.enrichment.run import Env, KnownHashes, enrich_all
+from core.enrichment.run import Env, KnownHashes, enrich_all, not_in_ledger
 from core.hashing.apply import SourceBusyError, ingest
 from core.hashing.hashes import content_hash, raw_hash
 from core.models.context import GLOBAL, CallScope
@@ -191,7 +192,10 @@ async def _prepare(deps: IngestDeps, data: bytes, inputs: Inputs) -> Prepared:
     from core.reader_run import run_reader  # late: it imports this module
 
     reader = await run_reader(deps, inputs, data, doc, enriched)  # silent documents only
-    enriched = reader.chunks
+    enriched = [*reader.chunks, *reader.sections]  # section chunks enriched as every new chunk
+    if reader.sections:
+        new = [i for i in not_in_ledger(enriched, inputs.known) if i >= len(reader.chunks)]
+        enriched = await enrich_all(enriched, inputs.known, env, new)
     # An embedding outage raises here, before the transaction: nothing is written (ADR 0003).
     t = time.monotonic()
     log.info("ingest.stage", stage="embed", state="start")
