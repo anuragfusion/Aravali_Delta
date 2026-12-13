@@ -15,7 +15,7 @@ import unicodedata
 from collections.abc import Sequence
 from dataclasses import dataclass
 
-from core.chunking.legend import label_after
+from core.chunking.label_beside import label_after
 from core.chunking.marks import glyph_marks, group_marks
 from core.chunking.render import PageImage
 from core.models.blocks import BBox, Page, Word
@@ -134,7 +134,7 @@ def entry_swatch(
 ) -> Signature | None:
     """The swatch MEASURED beside an entry's wording on its page, or None.
 
-    1. Label-adjacent: exactly one swatch or glyph whose label (legend.label_after) is the wording.
+    1. Label-adjacent: exactly one swatch or glyph whose label (label_beside.label_after) is the wording.
     2. Same-line key: `line_wordings` are the wordings of every entry printed on that line; the
     swatches on the line are paired k-th to k-th by x, ONLY when the counts are equal.
     Anything else (no swatch, two candidates) is None."""

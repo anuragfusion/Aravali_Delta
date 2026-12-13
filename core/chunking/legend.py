@@ -6,6 +6,8 @@ quarantined; "green means write" is never assumed (the evidence-first rule).
 
 import re
 
+from core.chunking.label_beside import label_after as _label
+from core.chunking.label_beside import plain_words as _plain
 from core.chunking.marks import cluster_1d, glyph_marks, group_marks, is_symbol_char, same_colour
 from core.models.blocks import BBox, Page, Word
 from core.models.tables import Legend, LegendEntry, Mark
@@ -13,54 +15,7 @@ from core.models.tables import Legend, LegendEntry, Mark
 # VERIFY: that a lone "+", check mark or asterisk next to a swatch strip defines a symbol, and that the
 # same symbol on a mark adds that meaning (docs/verify.md). Unseen carriers may use other glyphs.
 GLYPHS = {"+", "✓", "✔", "*"}
-_NEAR = 14.0  # a label starts at most this far right of its swatch
-_JOIN = 12.0  # words closer than this on a line are one label
 _STRIP = 8.0  # swatches whose centres differ by less than this share a strip
-
-
-def _plain(page: Page) -> list[Word]:
-    return [w for w in page.words if w.rotation == 0.0]
-
-
-def _line_after(words: list[Word], first: Word) -> list[Word]:
-    """`first` plus the words continuing on its line, left to right, until a gap."""
-    same = sorted(
-        (w for w in words if abs(w.box.cy - first.box.cy) <= 3.0 and w.box.x0 >= first.box.x0),
-        key=lambda w: w.box.x0,
-    )
-    out = [same[0]]
-    for w in same[1:]:
-        if w.box.x0 - out[-1].box.x1 > _JOIN:
-            break
-        out.append(w)
-    return out
-
-
-def _label(words: list[Word], anchor: BBox) -> tuple[str, list[BBox]] | None:
-    """The label to the right of a swatch or glyph, with one continuation line below it."""
-    near = [
-        w
-        for w in words
-        if abs(w.box.cy - anchor.cy) <= max(anchor.h, 8.0) and -1.0 <= w.box.x0 - anchor.x1 <= _NEAR
-    ]
-    if not near:
-        return None
-    first = min(near, key=lambda w: w.box.x0)
-    line = _line_after(words, first)
-    parts, boxes = [w.text for w in line], [w.box for w in line]
-    below = [
-        w
-        for w in words
-        if abs(w.box.x0 - first.box.x0) <= 3.0
-        and -4.0 <= w.box.y0 - line[0].box.y1 <= 6.0
-        and w.box.y0 > line[0].box.y0 + 2.0
-        and w not in line
-    ]
-    if below:
-        cont = _line_after(words, min(below, key=lambda w: w.box.y0))
-        parts += [w.text for w in cont]
-        boxes += [w.box for w in cont]
-    return " ".join(parts), boxes
 
 
 def _glyph_entries(words: list[Word], strip_cy: float) -> list[tuple[str, str, list[BBox]]]:
@@ -187,6 +142,3 @@ def find_marks_and_legend(page: Page) -> tuple[Legend | None, list[Mark]]:
     return Legend(
         page.number, (*legend.entries, *key), legend.glyphs, (*legend.text_boxes, *boxes)
     ), rest
-
-
-label_after = _label  # public name for the label-to-the-right pairing (used by signature.py)
