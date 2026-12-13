@@ -22,7 +22,6 @@ import httpx
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 import core.ingest as ingest_mod
-from core.chunking.parse import render_within
 from core.chunking.sections_schema import PROMPT_VERSION, PROMPTS
 from core.chunking.version import versions_for
 from core.chunking.vision import Extractor
@@ -36,6 +35,7 @@ from core.db.repositories.runs import fetch_last_write
 from core.db.repositories.sources import fetch_source
 from core.db.repositories.spend import insert_spend
 from core.enrichment.read_document import ReadConfig, read_document
+from core.enrichment.reader_ingest import render_for_reader
 from core.enrichment.sections_rows import Context
 from core.hashing.hashes import raw_hash
 from core.llm.client import LlmGateway
@@ -96,14 +96,6 @@ class Loaded:
     carrier: str | None
     parser: str  # derived now
     stored_parser: str  # what the ingest run recorded
-
-
-def render_for_reader(data: bytes, pages: list[int], settings: Settings) -> dict[int, bytes]:
-    """The page images a reader is sent: at the configured dpi (never render_pages' default), shrunk
-    only as far as the provider's image limit needs."""
-    return render_within(
-        data, pages, settings.reader_dpi, settings.reader_image_max_bytes, settings.reader_min_dpi
-    )
 
 
 async def load_document(

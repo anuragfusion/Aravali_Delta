@@ -172,6 +172,8 @@ async def _finish(
             proposed,
             r.req.enrichment_version,
             (r.inserted, r.retired, r.leftovers),
+            r.req.reader_version,
+            r.req.reader_counts,
         ),  # fmt: skip
     )
     return IngestResult(outcome, r.inserted, r.retired, r.touched, reason)
@@ -197,7 +199,8 @@ async def _unchanged(r: _Run, live: list[LiveChunk]) -> IngestResult:
 
 
 async def _drifted(r: _Run, delta: Delta, live_count: int) -> bool:
-    """A release applies EXACTLY what the reviewer saw: same counts, same parser and normaliser."""
+    """A release applies EXACTLY what the reviewer saw: same counts, same parser, normaliser and
+    reader version (ADR 0052)."""
     assert r.req.release_of is not None
     seen = await release_repo.fetch_halted_baseline(r.session, r.req.release_of)
     if seen is None:
@@ -205,9 +208,10 @@ async def _drifted(r: _Run, delta: Delta, live_count: int) -> bool:
     now = delta.counts() | {"live": live_count}
     if any(seen.proposed.get(k) != now.get(k) for k in COUNT_KEYS):
         return True
-    return (seen.parser_version, seen.normaliser_version) != (
+    return (seen.parser_version, seen.normaliser_version, seen.reader_version) != (
         r.versions.parser,
         r.versions.normaliser,
+        r.req.reader_version,
     )
 
 
@@ -325,7 +329,13 @@ async def _rebaseline(r: _Run, live: list[LiveChunk], latest: DocumentRow) -> In
 
 async def _start_rebaseline(r: _Run, latest: DocumentRow | None) -> IngestResult:
     last = await run_repo.fetch_last_write(r.session, r.source.source_id)
-    refusal = rebaseline_refusal(r.req, r.source, latest, last.versions if last else None)
+    refusal = rebaseline_refusal(
+        r.req,
+        r.source,
+        latest,
+        last.versions if last else None,
+        last.reader_version if last else None,
+    )
     if refusal is not None or latest is None:
         raise RebaselineRefused(refusal or "rebaseline_no_document")
     return await _rebaseline(
