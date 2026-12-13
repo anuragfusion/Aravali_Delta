@@ -4,21 +4,25 @@ Order, after the pattern path has drafted its rows:
 
   1. the gate (no IO): setting on, GLOBAL, not one appetite draft in the document; else nothing;
   2. a short read session: the stored reply halves for (these bytes, this reader_version), and the
-     codes a human confirmed for this document (only when the source's latest document IS these bytes);
+     codes and levels a human confirmed for this document (only when the source's latest document IS
+     these bytes; ADR 0054: the level table is this document's confirmed entries, nothing else);
   3. no session open: the model reads only the missing halves;
   4. its own short transaction: the new halves are stored BEFORE the apply transaction opens, so a run
      that later halts still keeps them and its release re-derives with no model call (ADR 0051).
 """
 
+from dataclasses import replace
 from typing import Any
 
 import structlog
 
 from core.config.tasks import Task
 from core.db.repositories import documents as docs
-from core.db.repositories.legend import fetch_confirmed_lob_codes
+from core.db.repositories.legend import fetch_confirmed_lob_codes, fetch_legend_entries
 from core.db.repositories.reader_replies import fetch_reader_replies, insert_reader_replies
 from core.db.session import queue_session
+from core.enrichment.confirmed_levels import level_table
+from core.enrichment.level_words import Key, LevelRow
 from core.enrichment.read_document import ReadConfig, version_for
 from core.enrichment.reader_ingest import (
     Codes,
@@ -39,7 +43,7 @@ log = structlog.get_logger()
 
 
 def read_config(deps: IngestDeps, inputs: Inputs) -> ReadConfig:
-    """Levels unknown (the table stays empty) and no line named by the run (owner ruling)."""
+    """No line named by the run (owner ruling); the level table is added once it is read."""
     s = deps.settings
     return ReadConfig(
         CallScope(inputs.run.tenant_id, str(inputs.run.trace_id)),
@@ -49,13 +53,20 @@ def read_config(deps: IngestDeps, inputs: Inputs) -> ReadConfig:
     )  # fmt: skip
 
 
-async def _given(deps: IngestDeps, inputs: Inputs, raw: str, version: str) -> tuple[Any, Codes]:
+Table = dict[Key, LevelRow]
+
+
+async def _given(
+    deps: IngestDeps, inputs: Inputs, raw: str, version: str
+) -> tuple[Any, Codes, Table]:
     async with queue_session(deps.engine, deps.queue, inputs.run.tenant_id) as s:
         stored = await fetch_reader_replies(s, raw, version)
         latest = await docs.fetch_latest_document(s, inputs.source.source_id)
-        same = latest is not None and latest.raw_hash == raw  # never another document's codes
-        codes = await fetch_confirmed_lob_codes(s, latest.document_id) if same and latest else {}
-    return stored, codes
+        if latest is None or latest.raw_hash != raw:  # never another document's codes or levels
+            return stored, {}, {}
+        codes = await fetch_confirmed_lob_codes(s, latest.document_id)
+        entries = await fetch_legend_entries(s, latest.document_id)
+    return stored, codes, level_table(entries, deps.settings.confirmed_level_confidence)
 
 
 async def run_reader(
@@ -66,7 +77,8 @@ async def run_reader(
         return closed(chunks)
     cfg = read_config(deps, inputs)
     raw, version = raw_hash(data), version_for(cfg)
-    stored, codes = await _given(deps, inputs, raw, version)
+    stored, codes, table = await _given(deps, inputs, raw, version)
+    cfg = replace(cfg, table=table)  # not in the version: a confirmation never re-reads a page
     given = ReaderGiven(stored, codes, renderer(data, deps.settings))
     out = await llm_read_silent(deps.gateway, doc, chunks, cfg, given)
     if out.new_halves:
