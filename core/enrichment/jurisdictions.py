@@ -20,11 +20,14 @@ _CUE = re.compile(
 )
 # VERIFY: a state in a clause with a negation word is refused, not included (docs/verify.md)
 # VERIFY: a state is an inclusion only if its clause speaks of availability (docs/verify.md)
+# ADR 0057: a licence is not appetite (owner ruling 2026-12-14), so "licensed" and "admitted" are not
+# availability; "out of appetite" is the opposite of it.
 _AVAILABILITY = re.compile(
     r"\b(?:available|availability|write|writes|written|eligible|eligibility|offered|offers"
-    r"|appetite|licensed|operate|operates|admitted|approved|only|bind|binding|accept|accepts|accepted)\b",
+    r"|(?<!out of )appetite|operate|operates|approved|only|bind|binding|accept|accepts|accepted)\b",
     re.I,
 )
+_LICENCE = re.compile(r"\b(?:licen[cs]ed?|licen[cs]es|admitted)\b", re.I)
 _NOTE_MARK = re.compile(r"\b(?:Row|Table|Class) note:")
 _NEGATION = re.compile(
     r"\b(?:not|no|never|cannot|can't|ineligible|excluded?|excluding|except|exception|unavailable"
@@ -272,6 +275,22 @@ def _all_states(text: str, all_: re.Match[str], ref: Reference, ctx: Context) ->
     return Resolved(mode, codes, expression=ev, exclusions=tuple(named), evidence=ev)
 
 
+def _states_coverage(text: str, all_: re.Match[str]) -> bool:
+    """ADR 0057: an "all states" phrase is where the carrier writes unless its clause speaks only of a
+    licence ("licensed in all 50 states": a licence is not appetite). A bare "nationwide" is also a
+    carrier's name and a word for an insured ("a nationwide hauler"): it speaks of coverage only with
+    availability or an exception in its clause ("available nationwide", "nationwide except NY")."""
+    a = max((text.rfind(c, 0, all_.start()) for c in ".;\n"), default=-1) + 1
+    bound = _BOUND.search(text, all_.end())
+    end = bound.start() if bound else len(text)
+    available = _AVAILABILITY.search(text, a, end) is not None
+    if _LICENCE.search(text, a, end) and not available:
+        return False
+    if "nationwide" in all_.group().lower():
+        return available or _EXCEPT.search(text, all_.end(), end) is not None
+    return True
+
+
 def _hedged(text: str, all_: re.Match[str]) -> bool:
     """True if a negation or hedge sits in the same clause as the "all states" phrase."""
     a = max((text.rfind(c, 0, all_.start()) for c in ".;\n"), default=-1) + 1
@@ -307,7 +326,7 @@ def _resolve_body(text: str, ref: Reference, ctx: Context) -> Resolved:
         return Resolved(
             "varies_unspecified", evidence=_sentence(text, all_.start(), all_.end()), note=note
         )
-    if all_:
+    if all_ and _states_coverage(text, all_):
         return _all_states(text, all_, ref, ctx)
     varies = _VARIES.search(text)
     if varies:

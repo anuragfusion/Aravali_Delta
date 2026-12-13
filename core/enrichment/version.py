@@ -18,4 +18,7 @@ Read it as `version.ENRICHMENT_VERSION` at call time, never copied at import.
 #     shubham e4, renumbered at the merge)
 # e7: a guide whose own line says "Available in all 50 states" gives that territory to its silent chunks
 #     when no title names states (ADR 0052 decision 5; shubham e5, renumbered at the merge)
-ENRICHMENT_VERSION = "e7"
+# e8: a licence is not appetite ("licensed"/"admitted" are not availability; an "all states" phrase in a
+#     licence-only clause sets nothing), a bare "nationwide" needs availability or an exception in its
+#     clause, and "out of appetite" is not availability (ADR 0057) (shubham e6, renumbered at the merge)
+ENRICHMENT_VERSION = "e8"
