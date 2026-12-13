@@ -9,6 +9,7 @@ from datetime import UTC, datetime
 from uuid import UUID
 
 from core.chunking.grid import EMPTY, LABEL_NOT_PLACED, OK, TWO_MARKS
+from core.chunking.page_key import document_keys
 from core.enrichment.confirmed_levels import CONFIRMED_ENTRY, level_table
 from core.enrichment.grid_rows import (
     GRID_SECTION_LINE_IGNORED,
@@ -228,3 +229,32 @@ def test_a_drawn_fill_around_a_token_mark_is_its_cell_not_a_second_mark() -> Non
                      CellConfig(0.17, 0.02, None))  # fmt: skip
     by_cell = {(c.label, c.header): (c.wording, c.reason) for c in got}
     assert by_cell[("Row two", "Column B")][0] is None  # a drawn mark alone: no key of its kind
+
+
+def test_read_cells_uses_the_document_key_on_a_page_that_prints_none() -> None:
+    """Rule C (ADR 0055 B7): a grid page that prints no key reads its cells against the document's
+    key, measured where it is printed; given only wordings, the same page has no key (as before)."""
+    red, green = "d13239", "41ad49"
+    key_words: list[Word] = [
+        word("•", 20, 300, 5.0, colour=red), word("Meaning one", 30, 300, 70.0),
+        word("•", 120, 300, 5.0, colour=green), word("Meaning two", 130, 300, 70.0),
+    ]  # fmt: skip
+    grid_words: list[Word] = [
+        word("Column A", 185, 80, 30.0), word("Column B", 225, 80, 30.0),
+        word("Row one", 40, 100, 50.0), word("Row two", 40, 120, 50.0),
+        word("•", 198, 100, 5.0, colour=red), word("•", 238, 100, 5.0, colour=green),
+        word("•", 198, 120, 5.0, colour=green),
+    ]  # fmt: skip
+    names = ["Meaning one", "Meaning two"]
+    keys = document_keys([(Page(1, 400.0, 600.0, tuple(key_words), ()), None)], names)
+    page = Page(2, 400.0, 600.0, tuple(grid_words), ())
+    cfg = CellConfig(0.17, 0.02, None)
+    got = read_cells(page, None, ["Row one", "Row two"], keys, cfg)
+    assert {(c.label, c.header): (c.wording, c.reason) for c in got} == {
+        ("Row one", "Column A"): ("Meaning one", OK),
+        ("Row one", "Column B"): ("Meaning two", OK),
+        ("Row two", "Column A"): ("Meaning two", OK),
+        ("Row two", "Column B"): (None, EMPTY),
+    }
+    alone = read_cells(page, None, ["Row one", "Row two"], names, cfg)
+    assert {c.wording for c in alone} == {None}  # the page's own key: none printed

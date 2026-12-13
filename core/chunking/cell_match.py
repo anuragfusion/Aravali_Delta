@@ -1,8 +1,8 @@
 """A grid cell's mark matched to its page's own key (ADR 0055, P4b B2). The page reader's path only.
 
 The cell's mark is MEASURED (glyph and colour from the text layer, ink and colour from the rendered
-page) and matched to a Key that page_keys measured beside a printed wording on the same page. Every
-limit but one is read off the page's own keys:
+page) and matched to a Key measured beside a printed wording where the key is printed (B7, rule C:
+the document's keys, page_key.document_keys). Every limit but one is read off those keys:
 - a colour snaps to the nearest key colour within half the smallest gap between the page's distinct key
   colours (two vector shades of one printed colour);
 - the rendered colour replaces the vector colour only when it is nearer ANOTHER key colour than the

@@ -1,6 +1,6 @@
 # ADR 0055: grid-cell meaning for the page reader, by measured geometry (owner plan P4b)
 
-Status: **owner-approved design 2026-12-13; B1-B5 built; B6 (wiring, signals) built for owner review.** Follows ADR 0038, 0050, 0053
+Status: **owner-approved design 2026-12-13; B1-B5 built; B6 (wiring, signals) built for owner review; B7 (rule C bug fix) built.** Follows ADR 0038, 0050, 0053
 and 0054.
 
 ## Context
@@ -230,9 +230,64 @@ rest are unknown, never wrong:
    unchanged (1400 / 238); QBE unchanged (74 / 31 / 15).
 3. Placement limits of B3 (a wrapped label not placed, `no_header` on one page): unknown.
 
-**Left open.** Rule C across pages (item 1). A page whose drawn shapes of mark size beside verified
+**Left open.** Rule C across pages (item 1): fixed in B7. A page whose drawn shapes of mark size beside verified
 labels form a "grid" without being one (for example drawn bullets) loses its section rows to unknown
 cells and queues its "headers": unknown and queue noise, not a wrong row.
+
+## B7: the document's key, not the page's (a bug fix under rule C, not a new rule)
+
+Ruling 5 (rule C: one legend for the whole document) was already decided; B1-B6 still asked for the key
+on the SAME page as the cells, so a grid page that prints no key left every cell unknown. That was a
+bug against rule C. Fixed (`page_key.document_keys`, `reader_ingest._grid_cells`):
+
+- **Where the key is measured.** Every page the legend reader's key was verified on, and every page
+  with a verified class. Each key mark is measured on its OWN page's render (a drawn swatch's ink and
+  colour are pixels of the page that prints it; a key page with a drawn swatch is rendered for that,
+  zero model calls); each cell is measured, and render-checked, on its own page's render. Grid
+  detection uses the same document key without images (a text token is found only through a key).
+- **Rule C conflicts are unchanged, now across pages.** Copies of one wording's key on different
+  pages are one key only by the existing rule for a key printed twice on a page (same glyph and
+  colour; drawn inks within half the smallest ink gap between different wordings); otherwise
+  `repeated_key_disagrees`. Two wordings with one signature anywhere in the document:
+  `same_signature_two_wordings`. A refused wording has no key anywhere in the document; its cells
+  stay unknown. Each refusal is counted once per run: `grid_key_refused_<reason>` (every page_key
+  reason, present at zero). The cell reason `no_key_on_page` keeps its name (a stable count key); it
+  now means the document has no key.
+- **Page-local conditions about cells stay page-local, over the keys used.** Ruling 2 (a glyph cell
+  may cross to a drawn key only when every key colour is distinct) and the colour snap limit are read
+  off the document's keys, the keys actually matched against.
+- **Count (risk 3).** `grid_pages`: the pages read as a grid.
+- **Version.** `SECTIONS_VERSION` s3 -> s4 (rows built for a section change).
+
+**Penn National** (document 01a259d8-3272-..., the dev store copy measured in B6, not a committed
+sample; the same crude text-layer labels as B6; 54 grid pages). The key is three coloured "•" text
+tokens, found identical on 28 pages (no conflict, nothing refused, no drawn key so no extra render).
+
+| | before (page key) | after (document key) |
+|---|---|---|
+| grid pages with a token key / read as grid | 27 / 54 | 54 / 54 |
+| hits (Target / Additional / Not a desirable) | 1677 (1400 / 238 / 39) | 3331 (2790 / 441 / 100) |
+| white "•" cells matched, of 112 | 39 | 100 |
+| empty | 406 | 641 |
+| unknown: no_columns | 381 | 63 |
+| unknown: no_header | 29 | 101 |
+| unknown: two_marks | 14 | 23 |
+| unknown: label_found_twice | 26 | 26 |
+| unknown: outside_band | 3 | 0 |
+| unknown: no_key_on_page | 3 | 0 |
+
+The extra `no_header`, `two_marks` and `empty` are cells now found on the 27 pages that were
+`no_columns`, read by B3's placement limits (unknown, never a wording). **QBE consumer-goods:
+unchanged** (120 cells, 120 hits, 0 unknown, 74 / 31 / 15 with test confirmations; `grid_pages` 1,
+nothing refused).
+
+**Risk 1 guard (owner ruling, not built: QBE flags).** Proposed: per page, distinct mark signatures
+among the cells ((colour, round(ink)) for drawn marks, (colour, glyph) for glyph and token marks;
+colour as the matcher snapped it) above the number of keys flags `key_looks_incomplete`. Measured
+before building, as the ruling required: QBE flags at both precisions (1 decimal: 6 distinct vs 3 keys;
+2 decimals: 20 vs 3), so all 120 QBE hits would become unknown. QBE inks by wording: Strong
+0.679-0.753, Judicious 0.444-0.538, Restricted 0.219-0.258 (keys 0.689 / 0.464 / 0.235). Penn: 0 of
+54 pages flag at either precision (token marks carry no ink). Stopped for an owner ruling.
 
 ## Rule for new layout code (anti-loop, owner 2026-12-13)
 

@@ -2,9 +2,10 @@
 grid with the page reader's REAL recorded sections reply (tests/fixtures/reader_replies). No model is
 called. Skipped if the sample is absent (ops/fetch_samples.py); pinned by tests/golden/samples.json.
 
-The recorded fixture holds no legend half. The legend half below is a TEST stand-in for the legend
-reader's reply: the three key wordings exactly as printed on page 1, each its own evidence (the code
-verifies both on the page). Codes and levels in the second test are TEST values made in the test
+The recorded fixture holds no legend half. The legend half below is a STAND-IN, not a recorded legend
+reply: no legend reader was run on this document. It is the three key wordings exactly as printed on
+page 1, each its own evidence (the code verifies both on the page), with no mark. A recorded legend
+reply could differ (a missed or extra wording); this test does not show what the legend reader says. Codes and levels in the second test are TEST values made in the test
 (fictitious codes; levels given to the printed wordings): they stand for a named human's confirmation
 and are NOT claims about what the document means.
 """
@@ -100,6 +101,8 @@ async def test_qbe_grid_in_the_run_queues_the_headers_and_writes_nothing_unconfi
     assert (c["rows_written"], c["rows_no_code"], c["grid_rows_no_code"]) == (0, 120, 120)
     assert c["grid_section_rows_dropped"] == 24 and c["grid_section_line_ignored"] == 1
     assert c["grid_unknown_unmeasurable_mark"] == 0
+    assert c["grid_pages"] == 1  # B7: the one page, its key the document's
+    assert not any(v for k, v in c.items() if k.startswith("grid_key_refused_"))
     lobs = [x.wording for x in out.legend if x.kind == "lob"]
     assert lobs == HEADERS and JOINED not in lobs
     assert all(sec.appetite == () for sec in out.sections)

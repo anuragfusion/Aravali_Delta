@@ -17,6 +17,7 @@ from dataclasses import dataclass, replace
 from typing import Any
 
 from core.chunking.chunk import ChunkConfig, _chunk, _slug
+from core.chunking.page_key import UNMEASURED, PageKeys, document_keys, page_keys
 from core.chunking.parse import render_within
 from core.chunking.render import PageImage
 from core.chunking.sections_schema import ReadSection, SectionsReading
@@ -30,6 +31,7 @@ from core.enrichment.grid_rows import (
     GridSection,
     apply_grid,
     in_grid,
+    page_counts,
     queue,
     read_cells,
 )
@@ -63,9 +65,11 @@ SECTION_PATH = "Reader section"
 # bytes) WITHOUT a new reply key (the stored replies are still reused, no model call).
 # s2 (ADR 0055 B5): a class swallowed by a quarantined chunk may verify on the page, placed.
 # s3 (ADR 0055 B6): a grid class's rows come from its cells under its column headers.
-SECTIONS_VERSION = "s3"
+# s4 (ADR 0055 B7): a grid page's cells are read against the document's key (rule C).
+SECTIONS_VERSION = "s4"
 Codes = Mapping[tuple[int, str], tuple[str, ...]]  # (page, printed line) -> confirmed codes
 Render = Callable[[list[int]], Awaitable[Mapping[int, bytes]]]
+Wordings = Sequence[LegendCandidate]  # the legend reader's verified candidates
 
 
 @dataclass(frozen=True)
@@ -270,26 +274,40 @@ def _image(png: bytes | None, page: Page) -> PageImage | None:
     return None if png is None else PageImage.from_png(png, page.width)
 
 
+def _key_pages(doc: ParsedDocument, labels: Mapping[int, object], legend: Wordings) -> list[Page]:
+    """Where the key may be printed: every page the legend reader's key was verified on, and every
+    page with a verified class (rule C: one legend for the document, measured where it is printed)."""
+    want = set(labels) | {c.page for c in legend if c.kind == "legend"}
+    return [p for p in doc.pages if p.number in want]
+
+
 async def _grid_cells(
     doc: ParsedDocument,
     secs: Sequence[GridSection],
-    wordings: Sequence[str],
+    legend: Wordings,
     cfg: ReadConfig,
     pngs: _Pngs,
-) -> dict[int, tuple[CellMeaning, ...]]:
+) -> tuple[dict[int, tuple[CellMeaning, ...]], PageKeys | None]:
     """Every verified class's cells, on the pages where some are in a grid (found without the image:
-    placement and marks are the text and vector layers). A grid page is rendered even when its
-    replies are stored: rendering is not a model call."""
+    placement and marks are the text and vector layers), and the document's key. A grid page, and a
+    key page with a drawn swatch, are rendered even when the replies are stored: rendering is not a
+    model call. Each key mark is measured on its own page's render, each cell on its page's."""
     cc, labels = cfg.cells, _labels(secs)
     if cc is None or not labels:
-        return {}
+        return {}, None
+    wordings = tuple(dict.fromkeys(c.wording for c in legend if c.kind == "legend"))
+    keyed = _key_pages(doc, labels, legend)
+    blind = document_keys([(p, None) for p in keyed], wordings)
     pages = {p.number: p for p in doc.pages if p.number in labels}
-    grid = [n for n, p in pages.items() if in_grid(read_cells(p, None, labels[n], wordings, cc))]
-    need = [n for n in grid if n not in pngs.asked]
+    grid = [n for n, p in pages.items() if in_grid(read_cells(p, None, labels[n], blind, cc))]
+    if not grid:
+        return {}, blind
+    drawn = [p.number for p in keyed if UNMEASURED in page_keys(p, None, wordings).refused.values()]
+    need = [n for n in dict.fromkeys(grid + drawn) if n not in pngs.asked]
     got = {**pngs.got, **(await pngs.render(need) if need else {})}
-    return {
-        n: read_cells(pages[n], _image(got.get(n), pages[n]), labels[n], wordings, cc) for n in grid
-    }
+    keys = document_keys([(p, _image(got.get(p.number), p)) for p in keyed], wordings)
+    images = {n: _image(got.get(n), pages[n]) for n in grid}
+    return {n: read_cells(pages[n], images[n], labels[n], keys, cc) for n in grid}, keys
 
 
 def _run_counts(
@@ -322,15 +340,15 @@ async def llm_read_silent(
     found = verified_sections(doc, pairs, chunks, cfg)
     v = [f.verified for f in found]
     secs = [GridSection(f.page, x.classes, x.line, x.rows) for f, x in zip(found, v, strict=True)]
-    wordings = tuple(dict.fromkeys(c.wording for c in read.legend if c.kind == "legend"))
     images = _Pngs(pngs, frozenset(missing), given.render)
-    cells = await _grid_cells(doc, secs, wordings, cfg, images)
+    cells, keys = await _grid_cells(doc, secs, read.legend, cfg, images)
     grid = apply_grid(secs, cells, dict(cfg.table), given.codes, version)
     built = [(f.chunk, rows) for f, rows in zip(found, grid.rows, strict=True)]
     sections, counts = attach_section_rows(built, version, given.codes)
     sections = tuple(
         replace(c, appetite=c.appetite + d) for c, d in zip(sections, grid.drafts, strict=True)
     )
-    counts = _run_counts(read.counts, counts, None if cfg.cells is None else grid.counts)
+    grid_counts = grid.counts | page_counts(cells, keys)
+    counts = _run_counts(read.counts, counts, None if cfg.cells is None else grid_counts)
     legend = queue(read.legend, grid)
     return ReaderResult(list(chunks), new, legend, counts, version, sections)
