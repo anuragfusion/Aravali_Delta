@@ -35,6 +35,7 @@ from core.models.ingest import (
     Versions,
 )
 from core.models.runs import RunScope
+from core.reader_run import run_reader
 
 log = structlog.get_logger()
 MODES = ("re_enrich", "enrich_retry")
@@ -97,6 +98,10 @@ async def run_re_enrich(deps: IngestDeps, run: RunScope, mode: str, now: datetim
     if not redo:
         out = await _carried(deps, run, out, todo)
     enriched, _ = attach_appetite(out, inputs.carrier_name)
+    # a silent document's reader rows: stored replies (no model call) and this document's confirmed
+    # codes; the reader's row decides `changed` like any other enrichment (ADR 0052)
+    reader = await run_reader(deps, inputs, data, doc, enriched)
+    enriched = reader.chunks
     log.info("re_enrich.enriched", mode=mode, chunks=len(todo))
     mine = [enriched[i] for i in todo]
     vectors: dict[str, VectorInput] = {}
@@ -111,7 +116,8 @@ async def run_re_enrich(deps: IngestDeps, run: RunScope, mode: str, now: datetim
         vectors=vectors, embedding=embedding_identity(s), release_of=inputs.given.release_of,
         legend_entries=collect_legend_candidates(
             chunks, [m.legend for m in analysis.matrices if m.legend]
-        ),
+        ) + reader.legend,
+        reader_version=reader.reader_version, reader_counts=reader.counts,
     )  # fmt: skip
     async with queue_session(deps.engine, deps.queue, run.tenant_id) as session:
         return await apply_re_enrich(session, req, s)

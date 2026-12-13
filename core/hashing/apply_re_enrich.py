@@ -75,7 +75,8 @@ async def _finish(
     await run_repo.touch_run_result(
         r.session,
         RunResult(r.req.run_id, r.source.source_id, outcome, r.req.versions, reason, proposed,
-                  r.req.enrichment_version, (r.inserted, r.retired, 0)),
+                  r.req.enrichment_version, (r.inserted, r.retired, 0), r.req.reader_version,
+                  r.req.reader_counts),
     )  # fmt: skip
     return IngestResult(outcome, r.inserted, r.retired, r.touched, reason)
 
@@ -136,14 +137,16 @@ async def _split(r: _Run, m: Matched) -> tuple[list[UUID], list[tuple[LiveChunk,
 
 
 async def _drifted(r: _Run, proposed: dict[str, int]) -> bool:
-    """A release applies EXACTLY what the reviewer saw: counts, versions, and the enrichment version."""
+    """A release applies EXACTLY what the reviewer saw: counts, versions, the enrichment version and
+    the reader version (ADR 0052)."""
     assert r.req.release_of is not None
     seen = await release_repo.fetch_halted_baseline(r.session, r.req.release_of)
     if seen is None or any(seen.proposed.get(k) != proposed.get(k) for k in COUNT_KEYS):
         return True
     v = r.req.versions
-    return (seen.parser_version, seen.normaliser_version, seen.enrichment_version) != (
-        v.parser, v.normaliser, r.req.enrichment_version,
+    seen_as = (seen.parser_version, seen.normaliser_version, seen.enrichment_version)
+    return (*seen_as, seen.reader_version) != (
+        v.parser, v.normaliser, r.req.enrichment_version, r.req.reader_version,
     )  # fmt: skip
 
 

@@ -82,6 +82,8 @@ class Crawler:
             can_express_decline=opts.get("can_express_decline"),
             rebaseline=opts.get("rebaseline", False),
             shapes=opts.get("shapes", ()),
+            reader_version=opts.get("reader_version"),
+            reader_counts={"pages_unread": 0} if opts.get("reader_version") else None,
         )
         async with tenant_session(self.engines[DbRole.TENANT], TenantContext(self.tenant)) as s:
             return await ingest(s, req, self.settings), run_id

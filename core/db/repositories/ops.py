@@ -200,6 +200,30 @@ async def fetch_unmatched_acronym_rows(session: AsyncSession) -> int:
     )
 
 
+_READER = """
+WITH last_ok AS (  -- the run that wrote what each source serves now
+  SELECT DISTINCT ON (source_id) source_id, reader_counts FROM ingestion_runs
+  WHERE outcome = 'ok' AND source_id IS NOT NULL ORDER BY source_id, finished_at DESC, run_id DESC
+)
+SELECT count(*) FILTER (WHERE (reader_counts->>'pages_unread')::int > 0) AS pages_unread,
+       coalesce(sum((reader_counts->>'rows_no_code')::int), 0) AS rows_no_code,
+       (SELECT count(*) FROM appetite_rows a JOIN chunk_ledger c ON c.chunk_id = a.source_chunk_id
+        WHERE a.state = 'live' AND c.state = 'live' AND a.provenance->>'extractor' = 'reader') AS rows
+FROM last_ok WHERE reader_counts IS NOT NULL
+"""
+
+
+async def fetch_reader_signals(session: AsyncSession) -> dict[str, int]:
+    """The page reader in ingest (ADR 0052), from each source's last `ok` run: runs whose reader left a
+    page unread, verified rows it could not write (no confirmed code), and the live rows it wrote."""
+    r = (await session.execute(text(_READER))).one()
+    return {
+        "reader_pages_unread": int(r.pages_unread),
+        "reader_rows": int(r.rows),
+        "reader_rows_no_code": int(r.rows_no_code),
+    }
+
+
 async def fetch_batch_signals(session: AsyncSession, rows_fell_ratio: float) -> dict[str, int]:
     """What is printed after every ingest batch (owner ruling 2026-12-09). `no_rows` and `rows_dropped`
     count each source once, under the health that outranks them (a halted source is `halted`).
@@ -219,4 +243,4 @@ async def fetch_batch_signals(session: AsyncSession, rows_fell_ratio: float) -> 
         "prose_declared": await fetch_prose_declared_count(session),
         "parked_chunks": await fetch_parked_chunks(session),
         "row_note_unmatched_acronym": await fetch_unmatched_acronym_rows(session),
-    }
+    } | await fetch_reader_signals(session)

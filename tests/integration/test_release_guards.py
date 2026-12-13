@@ -85,6 +85,18 @@ async def test_a_release_run_whose_parser_version_differs_stores_nothing(
     await stored_nothing(h, release, "release_drift")
 
 
+async def test_a_release_run_whose_reader_version_differs_stores_nothing(
+    h: Halted, api: Api
+) -> None:
+    """ADR 0052: the reviewer saw rows read under one reader version; the worker now has another."""
+    release = await approved_release(h, api)
+    await x(h.engines, "UPDATE ingestion_runs SET reader_version = 'r-older',"
+            " reader_counts = '{}'::jsonb WHERE run_id = :r", r=h.run)  # fmt: skip
+    result = await run_ingest(h.deps, release)
+    assert result.outcome == "halted" and result.halt_reason == "release_drift"
+    await stored_nothing(h, release, "release_drift")
+
+
 async def test_a_release_run_whose_diff_matches_the_approved_one_is_applied(
     h: Halted, api: Api
 ) -> None:

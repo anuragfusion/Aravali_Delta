@@ -5,13 +5,15 @@ run row; the authority of the content comes from the run's scope and the source'
 the document and never from a model (invariants 12, 18, 19). The order is fixed:
 
   1. a short read session: scope, source, reference data, what the ledger already holds;
-  2. no session open: read the bytes, parse, chunk, enrich (the only model calls);
+  2. no session open: read the bytes, parse, chunk, enrich (the only model calls); on a silent
+     GLOBAL document the page reader too, with its own short read and store sessions (core/reader_run);
   3. one transaction: the delta engine applies the result.
 """
 
 import asyncio
 import time
 from collections import Counter
+from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any
@@ -143,6 +145,8 @@ class Prepared:
     can_express_decline: bool | None = None
     shapes: tuple[PageShape, ...] = ()
     legend_entries: tuple[LegendCandidate, ...] = ()
+    reader_version: str | None = None  # the page reader ran (ADR 0052); None: its gate was closed
+    reader_counts: Mapping[str, int] | None = None
 
 
 def _since(t: float) -> float:
@@ -184,6 +188,10 @@ async def _prepare(deps: IngestDeps, data: bytes, inputs: Inputs) -> Prepared:
     enriched, _ = attach_appetite(
         enriched, inputs.carrier_name
     )  # skipped cells: nothing is written
+    from core.reader_run import run_reader  # late: it imports this module
+
+    reader = await run_reader(deps, inputs, data, doc, enriched)  # silent documents only
+    enriched = reader.chunks
     # An embedding outage raises here, before the transaction: nothing is written (ADR 0003).
     t = time.monotonic()
     log.info("ingest.stage", stage="embed", state="start")
@@ -193,7 +201,10 @@ async def _prepare(deps: IngestDeps, data: bytes, inputs: Inputs) -> Prepared:
     log.info("ingest.stage", stage="embed", state="done", vectors=len(vectors), s=_since(t))
     decline = can_express_decline(legend_entries(analysis.matrices, inputs.carrier_name))
     entries = collect_legend_candidates(chunks, [m.legend for m in analysis.matrices if m.legend])
-    return Prepared(doc, enriched, vectors, decline, _shapes(doc, analysis), entries)
+    return Prepared(
+        doc, enriched, vectors, decline, _shapes(doc, analysis), entries + reader.legend,
+        reader.reader_version, reader.counts,
+    )  # fmt: skip
 
 
 def _shapes(doc: Any, analysis: Any) -> tuple[PageShape, ...]:
@@ -227,6 +238,8 @@ def _request(
         enrichment_version=enrichment_version.ENRICHMENT_VERSION,
         shapes=prepared.shapes,
         legend_entries=prepared.legend_entries,
+        reader_version=prepared.reader_version,
+        reader_counts=prepared.reader_counts,
     )
 
 

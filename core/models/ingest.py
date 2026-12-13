@@ -202,6 +202,8 @@ class IngestRequest:
     enrichment_version: str | None = None  # the enrichment code that enriched `chunks` (ADR 0044)
     shapes: tuple[PageShape, ...] = ()  # what each page's reader matched (ADR 0048)
     legend_entries: "tuple[LegendCandidate, ...]" = ()  # printed wordings, level NULL (ADR 0050)
+    reader_version: str | None = None  # None: the page reader did not run (ADR 0052)
+    reader_counts: Mapping[str, int] | None = None  # what it did; None exactly when the version is
 
     @property
     def row_count(self) -> int:
@@ -259,6 +261,8 @@ class RunResult:
     enrichment_version: str | None = None
     # what the run did (migration 0032): inserted, retired (rows that were live), leftovers superseded
     counts: tuple[int, int, int] = (0, 0, 0)
+    reader_version: str | None = None  # migration 0044: compared like the parser version
+    reader_counts: Mapping[str, int] | None = None
 
 
 @dataclass(frozen=True)
@@ -321,3 +325,5 @@ class ReEnrichRequest:
     embedding: Embedding | None = None
     release_of: UUID | None = None
     legend_entries: "tuple[LegendCandidate, ...]" = ()  # printed wordings, level NULL (ADR 0050)
+    reader_version: str | None = None  # None: the page reader did not run (ADR 0052)
+    reader_counts: Mapping[str, int] | None = None

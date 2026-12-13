@@ -170,6 +170,33 @@ async def test_a_rebaseline_under_the_same_versions_is_refused(
     assert await c.count() == 30
 
 
+async def test_a_rebaseline_when_only_the_reader_version_changed_is_not_refused(
+    engines: Any, settings: Settings
+) -> None:
+    """Invariant 3: a parser, normaliser OR reader version change is a re-baseline (ADR 0052)."""
+    c = await crawler(engines, settings)
+    base = [chunk(i) for i in range(30)]
+    assert (await c.run(base, raw=RAW, reader_version="r1"))[0].outcome == "ok"
+    res = await rebaseline(c, reread(base, 20), version="p1", reader_version="r2")
+    assert res.outcome == "ok"
+    ((rv,),) = await c.rows(
+        "SELECT reader_version FROM ingestion_runs WHERE source_id = :s AND outcome = 'ok' "
+        "ORDER BY finished_at DESC LIMIT 1"
+    )
+    assert rv == "r2"
+
+
+async def test_a_rebaseline_under_the_same_parser_normaliser_and_reader_version_is_refused(
+    engines: Any, settings: Settings
+) -> None:
+    c = await crawler(engines, settings)
+    base = [chunk(i) for i in range(30)]
+    assert (await c.run(base, raw=RAW, reader_version="r1"))[0].outcome == "ok"
+    with pytest.raises(RebaselineRefused, match="rebaseline_same_versions"):
+        await rebaseline(c, reread(base, 20), version="p1", reader_version="r1")
+    assert await c.count() == 30
+
+
 async def test_a_noop_crawl_under_the_new_version_does_not_block_the_rebaseline(
     engines: Any, settings: Settings
 ) -> None:

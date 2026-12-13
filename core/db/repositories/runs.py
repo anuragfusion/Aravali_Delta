@@ -87,7 +87,8 @@ async def touch_run_result(session: AsyncSession, res: RunResult) -> None:
             "UPDATE ingestion_runs SET outcome = :o, source_id = :s, parser_version = :pv, "
             "normaliser_version = :nv, halt_reason = :hr, enrichment_version = :ev, "
             "proposed_diff = CAST(:pd AS jsonb), chunks_inserted = :ci, chunks_retired = :cr, "
-            "leftovers_superseded = :cl, finished_at = now() WHERE run_id = :r"
+            "leftovers_superseded = :cl, reader_version = :rv, reader_counts = CAST(:rc AS jsonb), "
+            "finished_at = now() WHERE run_id = :r"
         ),
         {
             "r": res.run_id,
@@ -101,6 +102,8 @@ async def touch_run_result(session: AsyncSession, res: RunResult) -> None:
             "ci": res.counts[0],
             "cr": res.counts[1],
             "cl": res.counts[2],
+            "rv": res.reader_version,
+            "rc": None if res.reader_counts is None else json.dumps(dict(res.reader_counts)),
         },
     )
     if result.rowcount != 1:  # type: ignore[attr-defined]
@@ -135,6 +138,7 @@ class LastWrite(NamedTuple):
 
     object_key: str
     versions: Versions
+    reader_version: str | None = None  # the page reader's (ADR 0052); None: it did not run
 
 
 async def fetch_last_write(session: AsyncSession, source_id: UUID) -> LastWrite | None:
@@ -143,13 +147,14 @@ async def fetch_last_write(session: AsyncSession, source_id: UUID) -> LastWrite 
     row = (
         await session.execute(
             text(
-                "SELECT source_object_key, parser_version, normaliser_version FROM ingestion_runs "
+                "SELECT source_object_key, parser_version, normaliser_version, reader_version "
+                "FROM ingestion_runs "
                 "WHERE source_id = :s AND outcome = 'ok' ORDER BY finished_at DESC, run_id DESC LIMIT 1"
             ),
             {"s": source_id},
         )
     ).first()
-    return None if row is None else LastWrite(row[0], Versions(row[1], row[2]))
+    return None if row is None else LastWrite(row[0], Versions(row[1], row[2]), row[3])
 
 
 async def fetch_run_outcomes(

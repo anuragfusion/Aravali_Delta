@@ -56,6 +56,9 @@ class AppetiteDraft:
     disclaimers: tuple[str, ...] = ()  # a note every row of the document carries (ADR 0046)
     excluded: tuple[str, ...] = ()  # states the row's own note says it does not apply in
     row_note: Condition | None = None  # the matrix row's note, where it applies (ADR 0046 addendum)
+    # A page-reader row's provenance (ADR 0052): extractor, reader_version, level_source,
+    # review_reason, lob_text. Empty on every pattern-path row, which is then written unchanged.
+    reader: tuple[tuple[str, str | None], ...] = ()
 
 
 @dataclass(frozen=True)

@@ -121,3 +121,63 @@ async def test_a_live_row_with_an_unmatched_acronym_mark_is_counted_and_a_retire
     after = await counts(engines)
     # one printed note, counted once however many lines it sits on
     assert after["row_note_unmatched_acronym"] == before["row_note_unmatched_acronym"] + 1
+
+
+async def _run_with_reader(s: Any, source: Any, outcome: str, counts_json: str | None) -> None:
+    """A finished run of a source, as touch_run_result records it (migration 0044)."""
+    run = uuid7()
+    await s.execute(
+        text(
+            "INSERT INTO ingestion_runs (run_id, tenant_id, queue, trace_id, source_id, "
+            "source_object_key, outcome, created_at) VALUES (:r, 'GLOBAL', 'global-ingest', :t, :s, "
+            "'runs/x', 'pending', now())"
+        ),
+        {"r": run, "t": uuid7(), "s": source},
+    )
+    await s.execute(
+        text(
+            "UPDATE ingestion_runs SET outcome = :o, finished_at = clock_timestamp(), "
+            "reader_version = CASE WHEN CAST(:c AS jsonb) IS NULL THEN NULL ELSE 'r-test' END, "
+            "reader_counts = CAST(:c AS jsonb) WHERE run_id = :r"
+        ),
+        {"o": outcome, "c": counts_json, "r": run},
+    )
+
+
+async def test_reader_pages_unread_and_rows_no_code_come_from_each_sources_last_ok_run(
+    engines: Any,
+) -> None:
+    """ADR 0052: the run that wrote what a source serves now. An older ok run, a halted one and a run
+    whose reader did not open (NULL, never read as 0) are not counted."""
+    before = await counts(engines)
+    unread = '{"pages_unread": 2, "rows_verified": 5, "rows_written": 0, "rows_no_code": 5}'
+    clean = '{"pages_unread": 0, "rows_verified": 3, "rows_written": 3, "rows_no_code": 0}'
+    async with plain_session(engines[DbRole.SERVICE]) as s:
+        src_a, _, _ = await make_chain(s, GLOBAL)
+        src_b, _, _ = await make_chain(s, GLOBAL)
+        src_c, _, _ = await make_chain(s, GLOBAL)
+        await _run_with_reader(s, src_a, "ok", clean)  # older: replaced by the next
+        await _run_with_reader(s, src_a, "ok", unread)
+        await _run_with_reader(s, src_b, "ok", clean)
+        await _run_with_reader(s, src_b, "halted", unread)  # a halt wrote nothing
+        await _run_with_reader(s, src_c, "ok", None)  # the gate did not open
+    after = await counts(engines)
+    assert after["reader_pages_unread"] == before["reader_pages_unread"] + 1
+    assert after["reader_rows_no_code"] == before["reader_rows_no_code"] + 5
+
+
+async def test_a_live_reader_row_is_counted_and_a_pattern_or_retired_one_is_not(
+    engines: Any,
+) -> None:
+    before = await counts(engines)
+    reader = '{"extractor": "reader", "reader_version": "r-test"}'
+    async with plain_session(engines[DbRole.SERVICE]) as s:
+        carrier = await make_carrier(s)
+        _, _, live = await make_chain(s, GLOBAL)
+        _, _, gone = await make_chain(s, GLOBAL)
+        await _acronym_row(s, carrier, live, reader)
+        await _acronym_row(s, carrier, live, "{}", "Class B")  # a pattern row
+        await _acronym_row(s, carrier, gone, reader)
+        await s.execute(text("UPDATE chunk_ledger SET state = 'retired', retired_at = now() "
+                             "WHERE chunk_id = :c AND tenant_id = 'GLOBAL'"), {"c": gone})  # fmt: skip
+    assert (await counts(engines))["reader_rows"] == before["reader_rows"] + 1

@@ -77,7 +77,7 @@ class _PageOut:
 PagePair = tuple[PageRead[sections_schema.SectionsReading], PageRead[legend_schema.LegendReading]]
 
 
-_KINDS = ("sections", "legend")
+KINDS = ("sections", "legend")
 _SCHEMAS: Mapping[str, type[BaseModel]] = MappingProxyType(
     {"sections": sections_schema.SectionsReading, "legend": legend_schema.LegendReading}
 )
@@ -165,11 +165,11 @@ async def read_missing(
         """A stored half is loaded, never read again; only a missing half calls the model."""
         n, png = page.number, (pngs or {}).get(page.number)
         halves: dict[str, PageRead[Any]] = {
-            k: _load_half(stored[(n, k)], _SCHEMAS[k]) for k in _KINDS if (n, k) in stored
+            k: _load_half(stored[(n, k)], _SCHEMAS[k]) for k in KINDS if (n, k) in stored
         }
-        if len(halves) < len(_KINDS):
+        if len(halves) < len(KINDS):
             async with sem:
-                for k in _KINDS:
+                for k in KINDS:
                     if k not in halves:
                         halves[k] = await _read_half(gateway, page, png, cfg, k)
         return (halves["sections"], halves["legend"])
@@ -179,7 +179,7 @@ async def read_missing(
     new = {
         (n, k): _save_half(r)
         for n, pr in pairs.items()
-        for k, r in zip(_KINDS, pr, strict=True)
+        for k, r in zip(KINDS, pr, strict=True)
         if (n, k) not in stored and r.reading is not None and r.failure is None
     }
     return pairs, new

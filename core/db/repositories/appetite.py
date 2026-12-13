@@ -77,6 +77,8 @@ def appetite_params(c: IncomingChunk) -> list[dict[str, Any]]:
             base["label_raw"] = d.printed_label
         if d.disclaimers:
             base["disclaimers"] = list(d.disclaimers)
+        if d.reader:  # a page-reader row says so (ADR 0052); a pattern row has no such key
+            base |= dict(d.reader)
         scs, unapplied = draft_scopes(c, d)
         open_notes = [*d.unresolved, *([unapplied] if unapplied else [])]
         if open_notes:

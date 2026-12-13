@@ -167,3 +167,33 @@ async def test_the_cli_names_the_code_problem_only_for_the_code_fk(
     out = capsys.readouterr().out.strip()
     assert out == "refused: the database refused this value"
     assert (await stored(engines, doc)).code is None
+
+
+async def test_the_cli_confirms_a_lob_with_several_codes_once(
+    settings: Settings, engines: Any, lob_entry: tuple[UUID, UUID]
+) -> None:
+    """Migration 0043: one printed line, several codes (test codes read from the reference table)."""
+    from sqlalchemy import text
+
+    async with plain_session(engines[DbRole.SERVICE]) as s:
+        codes = list((await s.execute(
+            text("SELECT lob_code FROM lines_of_business ORDER BY 1 LIMIT 2")
+        )).scalars().all())  # fmt: skip
+    ldoc, le = lob_entry
+    argv = ["confirm", str(le), *codes, "--reviewer", "anurag"]
+    assert await run(parse(argv), settings) == 0
+    async with plain_session(engines[DbRole.SERVICE]) as s:
+        got = await legend.fetch_confirmed_lob_codes(s, ldoc)
+    assert got == {(1, "printed-line-1"): tuple(sorted(codes))}
+    assert await run(parse(argv), settings) == 1  # set once
+    bad = ["confirm", str(le), codes[0], "ZZZ_NOT_A_LINE", "--reviewer", "anurag"]
+    assert await run(parse(bad), settings) == 1
+
+
+async def test_the_cli_refuses_several_levels_for_a_legend_entry(
+    settings: Settings, engines: Any, entry: tuple[UUID, UUID]
+) -> None:
+    doc, e = entry
+    argv = ["confirm", str(e), "target", "declined", "--reviewer", "anurag"]
+    assert await run(parse(argv), settings) == 1
+    assert (await stored(engines, doc)).level is None

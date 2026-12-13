@@ -148,6 +148,15 @@ lines_of_business (lob_code)` (the only list of codes; an unknown code is refuse
 `code` exists only on a `lob`; `level` and `code` are never both set; `confirmed_by` and `confirmed_at`
 are NULL exactly when both are NULL. `confirm_lob_entry()` (SECURITY DEFINER, service role) is the one
 writer of `code`, once; both confirm functions return `wrong_kind` for the other kind (migration 0041).
+A printed line that names several lines may be confirmed with SEVERAL codes (migration 0043):
+`legend_entry_codes` (`entry_id UUID NOT NULL REFERENCES document_legend_entries`, `code TEXT NOT NULL
+REFERENCES lines_of_business (lob_code)`, PK `(entry_id, code)`; no `tenant_id`: it hangs off a
+GLOBAL-only entry). Written only by `confirm_lob_entry_codes(entry, codes[], reviewer)` (SECURITY
+DEFINER, service role, search_path `pg_catalog` first), once: it writes every code there and the first
+one in the entry's `code` with `confirmed_by`/`confirmed_at`. No ingest, agency or API role has a write
+grant; RLS is enabled and forced, the owner may INSERT only for an unconfirmed `lob` entry, and nobody
+may UPDATE or DELETE. An entry's confirmed codes are its `code` plus its `legend_entry_codes` rows, read
+only when `code` is set (ADR 0052: one appetite row per code; confirmations are per document).
 
 `reader_replies` — a page reader's validated reply, stored once (ADR 0051, migration 0042). The reply
 is an artifact like the document bytes. `raw_hash TEXT` (SHA-256 hex of the bytes, CHECK 64 hex),
@@ -410,7 +419,10 @@ input was; parser and normaliser versions, outcome, `halt_reason`, `proposed_dif
 UPDATEd by the service role alone: migration 0026; `mode` 'normal' | 'rebaseline' | 'release' and `release_of`, the halted
 run a release run lifts, at most one per halted run: migration 0027; a BEFORE INSERT trigger refuses a
 row born reviewed and a release run whose target is not an approved halted run: migration 0028; a failed
-release is retried by reviving the same release row, never a second insert),
+release is retried by reviving the same release row, never a second insert); `reader_version` (the page
+reader's version, compared like the parser and normaliser versions by a release and a re-baseline) and
+`reader_counts` JSONB (pages_unread, rows_verified, rows_written, rows_no_code), NULL together when the
+reader did not run: migration 0044, ADR 0052),
 `crawl_attempts` (source, status, etag, bytes, started, finished),
 `query_traces`, `llm_spend`, `virtual_keys`,
 `captured_interactions` (including `scope`), `feedback_events`, `audit_log`,

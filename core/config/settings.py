@@ -161,6 +161,11 @@ class Settings(BaseSettings):
     # The dpi below which a too-large page is not shrunk further (it is then rejected, never read as
     # text only). VERIFY: not measured.
     reader_min_dpi: int = 72
+    # P2 (ADR 0052): the page reader runs in ingest ONLY on a GLOBAL document whose pattern path gives no
+    # appetite draft at all. Off until the owner switches it on.
+    reader_ingest_enabled: bool = False
+    # The sections prompt the ingest reader uses (a change is a new reader_version, ADR 0051).
+    reader_sections_prompt: str = "sections-v4"
 
     # A drawn mark matches a swatch of its own colour only if their rendered ink shares differ by at most
     # this much (a half circle must not match a lone filled swatch). VERIFY: measured on QBE only; None

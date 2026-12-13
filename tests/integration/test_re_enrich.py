@@ -188,6 +188,21 @@ async def test_a_release_under_another_enrichment_version_is_drift(
     assert len(await ledger(engines, source, "state = 'retired'")) == 0
 
 
+async def test_a_re_enrich_release_under_another_reader_version_is_drift(
+    engines: Any, settings: Settings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """ADR 0052: re-enrich's own drift check compares the reader version too."""
+    d, source, _ = await ingested(engines, settings, read_pdf_from(monkeypatch))
+    changing(monkeypatch, 20)
+    run, _ = await re_enrich(engines, d, source)
+    release = await _approve(engines, run)
+    await x(engines, "UPDATE ingestion_runs SET reader_version = 'r-older',"
+            " reader_counts = '{}'::jsonb WHERE run_id = :r", r=run)  # fmt: skip
+    result = await run_ingest(d, release)
+    assert (result.outcome, result.halt_reason) == ("halted", "release_drift")
+    assert len(await ledger(engines, source, "state = 'retired'")) == 0
+
+
 async def test_start_re_enrich_refuses_a_disabled_source(
     engines: Any, settings: Settings, monkeypatch: pytest.MonkeyPatch
 ) -> None:
