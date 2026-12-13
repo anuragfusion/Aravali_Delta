@@ -67,7 +67,26 @@ split and page-text verification with locality, **B6** wiring and signals.
   tests/golden/samples.json) gives its three printed wordings, one colour, three distinct inks, nothing
   refused.
 
-## Left for B2
+## B2: `core/chunking/cell_match.py` (pure, not wired)
+
+`match_cell(image, mark, keys, band, near_edge) -> CellMatch(wording, reason, near_miss, measured,
+ink_distance)`; reasons are the module's `REASONS`.
+
+- `signature.match_swatch` takes optional `owners` (each swatch's wording): two swatches with one glyph
+  signature match only when the owners say it is one key printed twice; otherwise, and when owners are
+  not given, `same_signature_two_wordings`. Nothing in the pattern path calls match_swatch (only tests
+  and now cell_match), so no golden output can change.
+- `snap_colour` (limit: half the smallest distance between the page's distinct key colours, all key
+  kinds) runs before `render_checked` (the rendered colour is used only when nearer another key colour
+  than the mark's own); `verify_render` is unchanged.
+- Drawn marks: nearest same-colour key by ink within `swatch_ink_band` (0.17), a tie is unknown;
+  `swatch_ink_near_edge` (0.02) flags a near miss. Glyph cells: same glyph and colour; cross-kind by
+  colour only when every key colour is distinct (an uncoloured key makes them not distinct). A glyph
+  cell never matches a glyph key of another token even of the same colour.
+- QBE consumer-goods: 123 marks in the key colour all match (75/32/16), 0 near misses, largest ink
+  distance 0.074; one footer mark of another colour has no key.
+
+## Left for B2 (done above)
 
 - `signature.match_swatch`'s glyph branch takes the FIRST swatch with the same token and colour; two
   wordings with an identical glyph signature give the first wording. page_keys refuses that case, but

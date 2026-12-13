@@ -168,9 +168,14 @@ class Settings(BaseSettings):
     reader_sections_prompt: str = "sections-v4"
 
     # A drawn mark matches a swatch of its own colour only if their rendered ink shares differ by at most
-    # this much (a half circle must not match a lone filled swatch). VERIFY: measured on QBE only; None
-    # means fail closed: with one same-colour swatch no drawn mark is matched.
-    swatch_ink_band: float | None = None
+    # this much (a half circle must not match a lone filled swatch). None means fail closed: with one
+    # same-colour swatch no drawn mark is matched. Owner ruling 2026-12-13 (ADR 0055 ruling 4).
+    # VERIFY: measured on three documents only: largest same-key spread Travelers 0.161, Chubb 0.102;
+    # QBE half-vs-filled margin ~0.05 (docs/verify.md SWATCH INK BAND).
+    swatch_ink_band: float | None = 0.17
+    # A reader cell match whose ink distance is within this of the band's edge is a near miss, counted in
+    # a signal (ADR 0055, B6). VERIFY: a proposal, not measured (docs/verify.md SWATCH INK BAND).
+    swatch_ink_near_edge: float = 0.02
 
     # Delta engine (docs/04). These are the only place the thresholds live.
     # VERIFY: 20 measured on one document with Kimi K2.5 (ADR 0032, docs/verify.md)
