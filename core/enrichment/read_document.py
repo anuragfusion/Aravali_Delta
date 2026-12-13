@@ -7,7 +7,6 @@ pages go on. The model gives no level: levels come only through `rows_from_readi
 """
 
 import asyncio
-import dataclasses
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from types import MappingProxyType
@@ -30,6 +29,7 @@ from core.enrichment.sections_rows import (
     Context,
     PageGeometry,
     SectionDrafts,
+    page_context,
     rows_from_reading,
 )
 from core.models.blocks import Page, ParsedDocument
@@ -124,9 +124,10 @@ def _assemble(
     geo = PageGeometry(
         page, cfg.row_tol, cfg.wrap
     )  # row_tol None: no status in-row, headings still measured
-    ctx = dataclasses.replace(cfg.ctx, page_text=reading_order_text(page))  # page-local checks
+    ctx = page_context(cfg.ctx, page, chunks)  # page-local checks
     rows: list[tuple[IncomingChunk, SectionDrafts]] = []
     counts = dict.fromkeys(_ITEMS, 0) | {"classes_wrapped": 0, "headings_wrapped": 0}
+    counts["classes_verified_on_page"] = 0
     if sec.reading is not None:
         rows = [(c, rows_from_reading(sec.reading, c, dict(cfg.table), ctx, geo)) for c in chunks]
         counts["headings_null"] = sum(s.heading is None for s in sec.reading.sections)
@@ -137,6 +138,7 @@ def _assemble(
         for item in {w for _, d in rows for w in d.wrapped}:  # once per page, as the other counts
             counts[_WRAPPED[item.split(":", 1)[0]]] += 1
         counts.update(_lob_counts(sec.reading, [d for _, d in rows]))
+        counts["classes_verified_on_page"] = len({x for _, d in rows for x in d.page_located})
     heads = tuple(dict.fromkeys(h for _, d in rows for h in d.headings))
     lobs = tuple(dict.fromkeys(t for _, d in rows for t in d.lobs))
     cands = heading_candidates(SectionDrafts(headings=heads), page.number)

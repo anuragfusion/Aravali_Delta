@@ -11,7 +11,6 @@ The rows sit on their section's chunk (ADR 0053); the prose chunks come back exa
 """
 
 import asyncio
-import dataclasses
 from collections import Counter
 from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
@@ -20,7 +19,7 @@ from typing import Any
 from core.chunking.chunk import ChunkConfig, _chunk, _slug
 from core.chunking.parse import render_within
 from core.chunking.sections_schema import ReadSection, SectionsReading
-from core.chunking.vision import Extractor, norm, reading_order_text
+from core.chunking.vision import Extractor, norm
 from core.config.settings import Settings
 from core.enrichment.legend_candidates import LegendCandidate
 from core.enrichment.read_document import (
@@ -31,7 +30,13 @@ from core.enrichment.read_document import (
     derive,
     read_missing,
 )
-from core.enrichment.sections_rows import PageGeometry, SectionDrafts, SectionRow, rows_from_reading
+from core.enrichment.sections_rows import (
+    PageGeometry,
+    SectionDrafts,
+    SectionRow,
+    page_context,
+    rows_from_reading,
+)
 from core.hashing.normalise import normalise
 from core.models.appetite import AppetiteDraft
 from core.models.blocks import ParsedDocument
@@ -45,7 +50,8 @@ SECTION_PATH = "Reader section"
 # How section chunks are built from a reply (ADR 0053). The run's reader version is the replies' key
 # plus this: a change here is a new reader version for invariant 3 (a re-baseline may run on the same
 # bytes) WITHOUT a new reply key (the stored replies are still reused, no model call).
-SECTIONS_VERSION = "s1"
+# s2 (ADR 0055 B5): a class swallowed by a quarantined chunk may verify on the page, placed.
+SECTIONS_VERSION = "s2"
 Codes = Mapping[tuple[int, str], tuple[str, ...]]  # (page, printed line) -> confirmed codes
 Render = Callable[[list[int]], Awaitable[Mapping[int, bytes]]]
 
@@ -171,7 +177,7 @@ def section_chunks(
         if reading is None or not mine:
             continue
         geo = PageGeometry(p, cfg.row_tol, cfg.wrap)
-        ctx = dataclasses.replace(cfg.ctx, page_text=reading_order_text(p))
+        ctx = page_context(cfg.ctx, p, mine)
         for s in reading.cleaned().sections:
             one = SectionsReading(sections=[s])
             v = _verified(s, [rows_from_reading(one, c, dict(cfg.table), ctx, geo) for c in mine])
@@ -188,7 +194,9 @@ def _coded(row: SectionRow, version: str, codes: Codes) -> list[AppetiteDraft]:
         ("extractor", EXTRACTOR), ("reader_version", version),
         ("level_source", row.level_source), ("review_reason", row.review_reason),
         ("lob_text", row.lob_text),
-    ) + ((("level_evidence", row.level_evidence),) if row.level_evidence else ())  # fmt: skip
+    ) + ((("level_evidence", row.level_evidence),) if row.level_evidence else ()) + (
+        (("verified_on", row.verified_on),) if row.verified_on else ()
+    )  # fmt: skip
     found = codes.get((row.draft.page, row.lob_text), ())
     return [replace(row.draft, lob_code=code, reader=prov) for code in found]
 
