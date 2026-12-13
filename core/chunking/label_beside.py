@@ -6,10 +6,10 @@ its own module because page_key imports signature, and signature needs this: in 
 import cycle.
 """
 
+from core.config.settings import LabelBeside
 from core.models.blocks import BBox, Page, Word
 
-_NEAR = 14.0  # a label starts at most this far right of its swatch
-_JOIN = 12.0  # words closer than this on a line are one label
+_G = LabelBeside()  # the distances, in points (core/config; VERIFY there)
 
 
 def plain_words(page: Page) -> list[Word]:
@@ -19,12 +19,16 @@ def plain_words(page: Page) -> list[Word]:
 def _line_after(words: list[Word], first: Word) -> list[Word]:
     """`first` plus the words continuing on its line, left to right, until a gap."""
     same = sorted(
-        (w for w in words if abs(w.box.cy - first.box.cy) <= 3.0 and w.box.x0 >= first.box.x0),
+        (
+            w
+            for w in words
+            if abs(w.box.cy - first.box.cy) <= _G.same_line and w.box.x0 >= first.box.x0
+        ),
         key=lambda w: w.box.x0,
     )
     out = [same[0]]
     for w in same[1:]:
-        if w.box.x0 - out[-1].box.x1 > _JOIN:
+        if w.box.x0 - out[-1].box.x1 > _G.join:
             break
         out.append(w)
     return out
@@ -35,7 +39,8 @@ def label_after(words: list[Word], anchor: BBox) -> tuple[str, list[BBox]] | Non
     near = [
         w
         for w in words
-        if abs(w.box.cy - anchor.cy) <= max(anchor.h, 8.0) and -1.0 <= w.box.x0 - anchor.x1 <= _NEAR
+        if abs(w.box.cy - anchor.cy) <= max(anchor.h, _G.min_row)
+        and -_G.left_slack <= w.box.x0 - anchor.x1 <= _G.near
     ]
     if not near:
         return None
@@ -45,9 +50,9 @@ def label_after(words: list[Word], anchor: BBox) -> tuple[str, list[BBox]] | Non
     below = [
         w
         for w in words
-        if abs(w.box.x0 - first.box.x0) <= 3.0
-        and -4.0 <= w.box.y0 - line[0].box.y1 <= 6.0
-        and w.box.y0 > line[0].box.y0 + 2.0
+        if abs(w.box.x0 - first.box.x0) <= _G.cont_x
+        and -_G.cont_above <= w.box.y0 - line[0].box.y1 <= _G.cont_below
+        and w.box.y0 > line[0].box.y0 + _G.cont_down
         and w not in line
     ]
     if below:

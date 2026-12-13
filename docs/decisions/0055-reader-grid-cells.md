@@ -1,6 +1,6 @@
 # ADR 0055: grid-cell meaning for the page reader, by measured geometry (owner plan P4b)
 
-Status: **owner-approved design 2026-12-13; B1 built for owner review.** Follows ADR 0038, 0050, 0053
+Status: **owner-approved design 2026-12-13; B1-B5 built; B6 (wiring, signals) built for owner review.** Follows ADR 0038, 0050, 0053
 and 0054.
 
 ## Context
@@ -155,3 +155,99 @@ docstring so it cannot be missed.
   under it and it is queued as a `lob` candidate. No row is written without a confirmed code, but B4's
   ruling (the joined header must not be used for a grid class) is enforced only once grid_rows is wired.
   `classes_verified_on_page` is in the read's counts, not yet in the run's `reader_counts`.
+
+## B6: the grid step in the reader run, and its signals
+
+**Wiring** (`core/enrichment/reader_ingest.py` `llm_read_silent`, `grid_rows.apply_grid`). After the
+section step (`verified_sections`, which `section_chunks` now wraps), every page with a verified class
+is checked for a grid WITHOUT its image (placement and marks are the text and vector layers): some
+class placed in a table block that holds marks. Only those pages are read cell by cell, with the page
+image. A grid page is rendered even when both reply halves are stored (rendering is not a model call:
+zero model calls with stored replies); a page already rendered for the model is not rendered again.
+The key's wordings are every verified legend wording of the DOCUMENT (rule C: one legend); page_keys
+still keys a wording only where its mark is measured beside it on that page.
+
+- A section with a class in a grid is a **grid section**. Its grid classes' section rows (under the
+  section's line) are dropped (`section_rows_off_grid`, counted `grid_section_rows_dropped`); its cells
+  give the rows (`rows_from_cells`: column header, confirmed code, confirmed level). Its classes NOT in
+  the grid (label not placed, printed twice, no marks) keep their section rows.
+- **Queue.** The column headers are queued as `lob` candidates. A grid section's own printed line (the
+  joined header string) is NOT queued unless a non-grid section of the same page printed the same line;
+  each such line is counted `grid_section_line_ignored`. A code a person confirmed for the joined line
+  earlier gives a grid class no row (tested).
+- **Rows on the section chunk.** The cell rows sit on the section's chunk after its kept section rows.
+  The chunk's TEXT is unchanged (verified spans only; no "class | column: wording", ruling 6).
+- **Fail closed.** `ReadConfig.cells = None` switches the step off (the run sets it from Settings);
+  then nothing differs from s2 but the version.
+- **Version.** `SECTIONS_VERSION` s2 -> s3: the rows built for a section change.
+
+**A drawn fill is not a second mark** (`read_cells`). Measured on Penn National (below): a token printed
+on a coloured cell fill gave `two_marks`, because the fill is a drawn shape of mark size. A drawn shape
+that wholly holds a glyph or token mark is now that mark's fill. Containment only: no threshold, no
+carrier. Risk: a key whose drawn swatch carries a glyph that is NOT the meaning would lose the swatch;
+the key is read the same way, so cell and key still agree, and a glyph with no key of its own is unknown.
+
+**Counts.** In the run's `reader_counts` (ingestion_runs, migration 0044), every one present at zero:
+`classes_verified_on_page` (was only in the read's counts); `grid_cells`, `grid_cell_hits` (a cell
+whose mark matched a key wording), `grid_cells_empty`, `grid_near_miss` (ruling 4),
+`grid_status_and_cell_disagree`, `grid_rows_written`, `grid_rows_no_code`, `grid_unknown` and
+`grid_unknown_<reason>` for every reason a cell in a grid can be unknown (`two_marks`, `outside_band`,
+`no_header`, `no_key_on_page`, `unmeasurable_mark` (ruling 3), `no_key_of_this_signature`,
+`same_signature_two_wordings`, `cross_kind_colours_not_distinct`, `no_band`, `ink_outside_band`,
+`ink_tie`), `grid_section_rows_dropped`, `grid_section_line_ignored`. A cell hit is a verified row:
+it is added to `rows_verified`, `rows_written` and `rows_no_code`, so the confirm queue's `waiting`
+and the batch signal `reader_rows_no_code` include grid rows without a code. **Batch signals** (printed
+after every batch, each source's last `ok` run): `reader_grid_unknown`, `reader_grid_unmeasurable`,
+`reader_grid_near_miss`.
+
+**Real document: QBE consumer-goods grid** (tests/golden/test_reader_grid_real.py; the recorded sections
+reply, a TEST stand-in legend half with the three printed wordings, the real renderer; zero model calls,
+page 1 rendered once for the grid). Before B6 (s2): 24 page-located section rows under the joined line
+"Auto General Liability Property Umbrella Workers' Comp", which was queued as a `lob` candidate.
+After: 24 classes verified on the page; 120 cells, 120 hits, 0 unknown, 0 near misses; with no
+confirmation 0 rows and 120 `rows_no_code`; the 24 section rows dropped, the joined line not queued
+(`grid_section_line_ignored` 1); the five printed headers queued instead. With TEST confirmations (a
+code per header, a level per wording, and a code for the joined line): 120 rows, all `level_source=cell`,
+each under its header's code, 74 / 31 / 15 by level (as B4 measured); the joined line's code gives none.
+
+**Penn National white bullet (owner question).** Measured (document 01a259d8-3272-..., 76 pages, from the
+dev store; not a committed sample). Page 5's key is three coloured "•" text tokens: 949f75, eea852 and
+ffffff ("Not a desirable class", a white token printed on a red drawn swatch; the swatch gets no label,
+its text run starting 4.3 pt left of the swatch's right edge, so the white token is the key). Page 5's
+text layer holds 56 green-grey, 3 amber and **0 white** "•" in its cells, and its render shows no red
+cell: **"Not a desirable class" matching 0 cells on page 5 is correct**, not a bug. Where white cells
+exist they are read: each is a word "•" coloured ffffff, `_token_marks` takes it (glyph_marks does not:
+"•" is punctuation), `match_cell` matches it by glyph and colour (a glyph mark is never render-checked,
+so white-on-red never reaches the no-ink path): pages 21 and 23, 3 of 3 and 5 of 5. Over the 54 grid
+pages (crude text-layer labels standing in for the reader's): 112 white cell bullets, 34 matched; the
+rest are unknown, never wrong:
+1. **No key on the page.** The key is printed on odd pages only (27 of 54 grid pages print none): no
+   token key, so no token mark, so `no_columns` / `no_key_on_page`. Carrying one page's measured key to
+   a page that prints none (rule C) is NOT built; it is the largest remaining loss on this document
+   and needs an owner ruling (what counts as the same legend, and a conflict test across pages).
+2. **The fill counted as a second mark** (`two_marks`), on single red cells (pages 11, 29, 31, 33, 51):
+   fixed by the general fill rule above, 34 -> 39 matched, `two_marks` 19 -> 14, the other wordings
+   unchanged (1400 / 238); QBE unchanged (74 / 31 / 15).
+3. Placement limits of B3 (a wrapped label not placed, `no_header` on one page): unknown.
+
+**Left open.** Rule C across pages (item 1). A page whose drawn shapes of mark size beside verified
+labels form a "grid" without being one (for example drawn bullets) loses its section rows to unknown
+cells and queues its "headers": unknown and queue noise, not a wrong row.
+
+## Rule for new layout code (anti-loop, owner 2026-12-13)
+
+New layout code (code that reads a page's geometry, like grid.py) is allowed only when BOTH:
+
+- (a) real documents or the blind test show that the LLM reader plus code verification cannot do it;
+- (b) the measurement needs pixels or geometry (a mark's colour or ink, a cell's position), not words.
+
+Each such module gets its own ADR. It never names a carrier or a document. A new structure first tries
+the LLM reader plus verification; it never starts as a copy of an existing layout module (no grid2.py).
+
+## Blind test reporting (anti-loop)
+
+The coming blind test (10 to 15 never-seen PDFs, half held out, no code change during the run, each
+answer counted right / unknown / wrong) reports **grid-shaped documents separately from documents of a
+never-seen shape**. A grid result says how far B1-B6 carry; it must not stand in for the reader's
+result on new shapes. No blind-test entry or right/unknown/wrong script exists yet (PLAN.md, ops/):
+the split is recorded here for whoever builds it, and nothing was built for it in B6.

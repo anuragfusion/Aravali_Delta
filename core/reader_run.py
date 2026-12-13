@@ -22,6 +22,7 @@ from core.db.repositories.legend import fetch_confirmed_lob_codes, fetch_legend_
 from core.db.repositories.reader_replies import fetch_reader_replies, insert_reader_replies
 from core.db.session import queue_session
 from core.enrichment.confirmed_levels import level_table
+from core.enrichment.grid_rows import CellConfig
 from core.enrichment.level_words import Key, LevelRow
 from core.enrichment.read_document import ReadConfig, version_for
 from core.enrichment.reader_ingest import (
@@ -43,13 +44,15 @@ log = structlog.get_logger()
 
 
 def read_config(deps: IngestDeps, inputs: Inputs) -> ReadConfig:
-    """No line named by the run (owner ruling); the level table is added once it is read."""
+    """No line named by the run (owner ruling); the level table is added once it is read. The grid
+    step is on (ADR 0055 B6)."""
     s = deps.settings
     return ReadConfig(
         CallScope(inputs.run.tenant_id, str(inputs.run.trace_id)),
         s.task_models[Task.EXTRACT].alias, Context(inputs.carrier_name, ()),
         row_tol=s.status_row_tol_points, concurrency=s.reader_concurrency,
         sections_version=s.reader_sections_prompt, wrap=s.label_wrap,
+        cells=CellConfig(s.swatch_ink_band, s.swatch_ink_near_edge, s.label_wrap),
     )  # fmt: skip
 
 

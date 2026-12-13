@@ -22,6 +22,7 @@ from core.chunking.vision import reading_order_text
 from core.config.settings import DbRole, Settings
 from core.db import plain_session
 from core.db.repositories import legend
+from core.enrichment.grid_rows import run_counts
 from core.hashing.hashes import raw_hash
 from core.ingest import run_ingest
 from core.ingest_trigger import start_re_enrich
@@ -126,7 +127,9 @@ async def test_before_any_confirmation_verified_rows_are_counted_and_the_lines_a
     assert await w.rows() == []  # no confirmed code: no row
     version, counts = await w.last_ok()
     assert version is not None
-    assert counts == {"pages_unread": 0, "rows_verified": 12, "rows_written": 0, "rows_no_code": 12}
+    no_grid = run_counts([]) | {"grid_section_rows_dropped": 0, "grid_section_line_ignored": 0}
+    assert counts == {"pages_unread": 0, "rows_verified": 12, "rows_written": 0, "rows_no_code": 12,
+                      "classes_verified_on_page": 0} | no_grid  # B6: Arch has no grid  # fmt: skip
     queued = await lob_entries(w)
     assert len(queued) == 2 and all(e.code is None and e.confirmed_by is None for e in queued)
     assert len(w.gw.extract) == 6  # 3 pages x 2 readers, each once

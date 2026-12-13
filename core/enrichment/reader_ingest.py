@@ -18,9 +18,21 @@ from typing import Any
 
 from core.chunking.chunk import ChunkConfig, _chunk, _slug
 from core.chunking.parse import render_within
+from core.chunking.render import PageImage
 from core.chunking.sections_schema import ReadSection, SectionsReading
 from core.chunking.vision import Extractor, norm
 from core.config.settings import Settings
+from core.enrichment.grid_rows import (
+    EXTRACTOR as EXTRACTOR,
+)
+from core.enrichment.grid_rows import (
+    CellMeaning,
+    GridSection,
+    apply_grid,
+    in_grid,
+    queue,
+    read_cells,
+)
 from core.enrichment.legend_candidates import LegendCandidate
 from core.enrichment.read_document import (
     KINDS,
@@ -39,11 +51,10 @@ from core.enrichment.sections_rows import (
 )
 from core.hashing.normalise import normalise
 from core.models.appetite import AppetiteDraft
-from core.models.blocks import ParsedDocument
+from core.models.blocks import Page, ParsedDocument
 from core.models.context import GLOBAL
 from core.models.ingest import IncomingChunk
 
-EXTRACTOR = "reader"
 # ponytail: a prose heading printed literally "Reader section" would share the prefix; only
 # re-enrich's pre-check reads it, and a clash there refuses (content_differs), never mis-writes
 SECTION_PATH = "Reader section"
@@ -51,7 +62,8 @@ SECTION_PATH = "Reader section"
 # plus this: a change here is a new reader version for invariant 3 (a re-baseline may run on the same
 # bytes) WITHOUT a new reply key (the stored replies are still reused, no model call).
 # s2 (ADR 0055 B5): a class swallowed by a quarantined chunk may verify on the page, placed.
-SECTIONS_VERSION = "s2"
+# s3 (ADR 0055 B6): a grid class's rows come from its cells under its column headers.
+SECTIONS_VERSION = "s3"
 Codes = Mapping[tuple[int, str], tuple[str, ...]]  # (page, printed line) -> confirmed codes
 Render = Callable[[list[int]], Awaitable[Mapping[int, bytes]]]
 
@@ -161,15 +173,24 @@ def _section_chunk(v: _Verified, page: int, authority: str, seen: Counter[str]) 
     return replace(c, page_start=page)
 
 
-def section_chunks(
+@dataclass(frozen=True)
+class Found:
+    """A section with a verified class: its page, what was verified, and its chunk."""
+
+    page: int
+    verified: _Verified
+    chunk: IncomingChunk
+
+
+def verified_sections(
     doc: ParsedDocument,
     pairs: Mapping[int, PagePair],
     chunks: Sequence[IncomingChunk],
     cfg: ReadConfig,
-) -> list[tuple[IncomingChunk, tuple[SectionRow, ...]]]:
-    """Pure. One `list` chunk per section with a verified class, and that section's verified rows.
-    Each section is verified on its own against every chunk of its page, as `derive` does a page."""
-    out: list[tuple[IncomingChunk, tuple[SectionRow, ...]]] = []
+) -> list[Found]:
+    """Pure. One `list` chunk per section with a verified class, and what it verified. Each section
+    is verified on its own against every chunk of its page, as `derive` does a page."""
+    out: list[Found] = []
     seen: Counter[str] = Counter()
     for p in doc.pages:
         reading = pairs[p.number][0].reading
@@ -182,8 +203,20 @@ def section_chunks(
             one = SectionsReading(sections=[s])
             v = _verified(s, [rows_from_reading(one, c, dict(cfg.table), ctx, geo) for c in mine])
             if v.classes:
-                out.append((_section_chunk(v, p.number, mine[0].authority_type, seen), v.rows))
+                out.append(
+                    Found(p.number, v, _section_chunk(v, p.number, mine[0].authority_type, seen))
+                )
     return out
+
+
+def section_chunks(
+    doc: ParsedDocument,
+    pairs: Mapping[int, PagePair],
+    chunks: Sequence[IncomingChunk],
+    cfg: ReadConfig,
+) -> list[tuple[IncomingChunk, tuple[SectionRow, ...]]]:
+    """Pure. Each section chunk and its verified section rows (before the grid step)."""
+    return [(f.chunk, f.verified.rows) for f in verified_sections(doc, pairs, chunks, cfg)]
 
 
 def _coded(row: SectionRow, version: str, codes: Codes) -> list[AppetiteDraft]:
@@ -219,6 +252,60 @@ def attach_section_rows(
     return tuple(out), {"rows_verified": verified, "rows_written": written, "rows_no_code": no_code}
 
 
+@dataclass(frozen=True)
+class _Pngs:
+    got: Mapping[int, bytes]  # the pages rendered for the model
+    asked: frozenset[int]  # the pages already asked of the renderer
+    render: Render
+
+
+def _labels(secs: Sequence[GridSection]) -> dict[int, list[str]]:
+    out: dict[int, list[str]] = {}
+    for s in secs:
+        out.setdefault(s.page, []).extend(label for label, _ in s.classes)
+    return {n: list(dict.fromkeys(labels)) for n, labels in out.items()}
+
+
+def _image(png: bytes | None, page: Page) -> PageImage | None:
+    return None if png is None else PageImage.from_png(png, page.width)
+
+
+async def _grid_cells(
+    doc: ParsedDocument,
+    secs: Sequence[GridSection],
+    wordings: Sequence[str],
+    cfg: ReadConfig,
+    pngs: _Pngs,
+) -> dict[int, tuple[CellMeaning, ...]]:
+    """Every verified class's cells, on the pages where some are in a grid (found without the image:
+    placement and marks are the text and vector layers). A grid page is rendered even when its
+    replies are stored: rendering is not a model call."""
+    cc, labels = cfg.cells, _labels(secs)
+    if cc is None or not labels:
+        return {}
+    pages = {p.number: p for p in doc.pages if p.number in labels}
+    grid = [n for n, p in pages.items() if in_grid(read_cells(p, None, labels[n], wordings, cc))]
+    need = [n for n in grid if n not in pngs.asked]
+    got = {**pngs.got, **(await pngs.render(need) if need else {})}
+    return {
+        n: read_cells(pages[n], _image(got.get(n), pages[n]), labels[n], wordings, cc) for n in grid
+    }
+
+
+def _run_counts(
+    read: Mapping[str, int], rows: Mapping[str, int], grid: Mapping[str, int] | None
+) -> dict[str, int]:
+    """The run's reader_counts. A grid cell with a key wording is a verified row: it is folded into
+    rows_verified / rows_written / rows_no_code (the confirm queue's `waiting` reads rows_no_code)."""
+    out = {k: read[k] for k in ("pages_unread", "classes_verified_on_page")} | dict(rows)
+    if grid is None:
+        return out
+    out["rows_verified"] += grid["grid_cell_hits"]
+    out["rows_written"] += grid["grid_rows_written"]
+    out["rows_no_code"] += grid["grid_rows_no_code"]
+    return out | dict(grid)
+
+
 async def llm_read_silent(
     gateway: Extractor,
     doc: ParsedDocument,
@@ -232,7 +319,18 @@ async def llm_read_silent(
     pairs, new = await read_missing(gateway, doc, pngs, cfg, given.stored)
     read = derive(doc, pairs, chunks, cfg)
     version = f"{read.reader_version}+{SECTIONS_VERSION}"  # the replies' key + the section code
-    built = section_chunks(doc, pairs, chunks, cfg)
+    found = verified_sections(doc, pairs, chunks, cfg)
+    v = [f.verified for f in found]
+    secs = [GridSection(f.page, x.classes, x.line, x.rows) for f, x in zip(found, v, strict=True)]
+    wordings = tuple(dict.fromkeys(c.wording for c in read.legend if c.kind == "legend"))
+    images = _Pngs(pngs, frozenset(missing), given.render)
+    cells = await _grid_cells(doc, secs, wordings, cfg, images)
+    grid = apply_grid(secs, cells, dict(cfg.table), given.codes, version)
+    built = [(f.chunk, rows) for f, rows in zip(found, grid.rows, strict=True)]
     sections, counts = attach_section_rows(built, version, given.codes)
-    counts = {"pages_unread": read.counts["pages_unread"]} | counts
-    return ReaderResult(list(chunks), new, read.legend, counts, version, sections)
+    sections = tuple(
+        replace(c, appetite=c.appetite + d) for c, d in zip(sections, grid.drafts, strict=True)
+    )
+    counts = _run_counts(read.counts, counts, None if cfg.cells is None else grid.counts)
+    legend = queue(read.legend, grid)
+    return ReaderResult(list(chunks), new, legend, counts, version, sections)

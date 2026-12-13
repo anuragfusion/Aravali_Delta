@@ -207,6 +207,9 @@ WITH last_ok AS (  -- the run that wrote what each source serves now
 )
 SELECT count(*) FILTER (WHERE (reader_counts->>'pages_unread')::int > 0) AS pages_unread,
        coalesce(sum((reader_counts->>'rows_no_code')::int), 0) AS rows_no_code,
+       coalesce(sum((reader_counts->>'grid_unknown')::int), 0) AS grid_unknown,
+       coalesce(sum((reader_counts->>'grid_unknown_unmeasurable_mark')::int), 0) AS grid_unmeasurable,
+       coalesce(sum((reader_counts->>'grid_near_miss')::int), 0) AS grid_near_miss,
        (SELECT count(*) FROM appetite_rows a JOIN chunk_ledger c ON c.chunk_id = a.source_chunk_id
         WHERE a.state = 'live' AND c.state = 'live' AND a.provenance->>'extractor' = 'reader') AS rows
 FROM last_ok WHERE reader_counts IS NOT NULL
@@ -215,12 +218,17 @@ FROM last_ok WHERE reader_counts IS NOT NULL
 
 async def fetch_reader_signals(session: AsyncSession) -> dict[str, int]:
     """The page reader in ingest (ADR 0052), from each source's last `ok` run: runs whose reader left a
-    page unread, verified rows it could not write (no confirmed code), and the live rows it wrote."""
+    page unread, verified rows it could not write (no confirmed code), and the live rows it wrote. The
+    grid step's (ADR 0055 B6, rulings 3 and 4): cells in a grid left unknown, of them the unmeasurable
+    marks, and matches near the ink band's edge. A run from before B6 has no grid key: it adds 0."""
     r = (await session.execute(text(_READER))).one()
     return {
         "reader_pages_unread": int(r.pages_unread),
         "reader_rows": int(r.rows),
         "reader_rows_no_code": int(r.rows_no_code),
+        "reader_grid_unknown": int(r.grid_unknown),
+        "reader_grid_unmeasurable": int(r.grid_unmeasurable),
+        "reader_grid_near_miss": int(r.grid_near_miss),
     }
 
 

@@ -18,6 +18,7 @@ from core.chunking import legend_schema, sections_schema
 from core.chunking.read_page import PageRead, llm_read_legend, llm_read_page
 from core.chunking.vision import Extractor, reading_order_text
 from core.config.settings import WrapGeometry
+from core.enrichment.grid_rows import CellConfig
 from core.enrichment.legend_candidates import (
     LegendCandidate,
     candidates_from_reading,
@@ -54,6 +55,7 @@ class ReadConfig:
     concurrency: int | None = None  # None: one page at a time
     sections_version: str = sections_schema.PROMPT_VERSION  # which sections prompt (v2 default)
     wrap: WrapGeometry | None = None  # None: a wrapped label is never proved by geometry
+    cells: CellConfig | None = None  # None: no grid step in the reader run (ADR 0055 B6)
 
 
 @dataclass(frozen=True)

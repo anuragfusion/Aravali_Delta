@@ -149,7 +149,7 @@ async def test_a_document_read_before_section_chunks_gets_them_by_a_re_baseline_
     empty section step."""
     with monkeypatch.context() as m:
         m.setattr(reader_ingest, "SECTIONS_VERSION", "s0")
-        m.setattr(reader_ingest, "section_chunks", lambda *a: [])
+        m.setattr(reader_ingest, "verified_sections", lambda *a: [])  # B6: the run's section step
         w = await world(engines, settings)
         assert (await w.ingest()).outcome == "ok"
     assert await sections(w) == []
