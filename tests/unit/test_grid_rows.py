@@ -5,14 +5,19 @@ codes ("code-a"). Every level and code below is a TEST value standing for a huma
 the test; nothing here is a claim about any carrier's document.
 """
 
+from dataclasses import replace
 from datetime import UTC, datetime
 from uuid import UUID
 
+from PIL import Image, ImageDraw
+
 from core.chunking.grid import EMPTY, LABEL_NOT_PLACED, OK, TWO_MARKS
 from core.chunking.page_key import document_keys
+from core.chunking.render import PageImage
 from core.enrichment.confirmed_levels import CONFIRMED_ENTRY, level_table
 from core.enrichment.grid_rows import (
     GRID_SECTION_LINE_IGNORED,
+    KEY_INCOMPLETE,
     LEVEL_SOURCE,
     ROWS_NO_CODE,
     STATUS_AND_CELL_DISAGREE,
@@ -27,7 +32,7 @@ from core.enrichment.level_words import UNMAPPED
 from core.enrichment.reader_ingest import EXTRACTOR, attach_section_rows
 from core.enrichment.sections_rows import SectionRow
 from core.models.appetite import AppetiteDraft
-from core.models.blocks import Page, Word
+from core.models.blocks import Page, Shape, Word
 from core.models.ingest import IncomingChunk
 from core.models.legend import StoredLegendEntry
 from tests.unit.pdf_builders import square, word
@@ -258,3 +263,72 @@ def test_read_cells_uses_the_document_key_on_a_page_that_prints_none() -> None:
     }
     alone = read_cells(page, None, ["Row one", "Row two"], names, cfg)
     assert {c.wording for c in alone} == {None}  # the page's own key: none printed
+
+
+def _drawn_grid(cell_inks: tuple[float, float]) -> tuple[Page, PageImage]:
+    """A drawn key row (one colour, inks 1.0 / 0.45 / 0.2 for "Meaning one" / "two" / "three") and a
+    one-row grid whose two drawn cells have the given inks, each drawn filling `ink` of its width."""
+    blue = "0058a4"
+    key = [(square(25 + 120 * i, 305, blue, 20.0), ink) for i, ink in enumerate([1.0, 0.45, 0.2])]
+    cells = [(square(200 + 40 * i, 105, blue, 20.0), ink) for i, ink in enumerate(cell_inks)]
+    words: list[Word] = [
+        word("Meaning one", 40, 300, 70.0), word("Meaning two", 160, 300, 70.0),
+        word("Meaning three", 280, 300, 70.0),
+        word("Column A", 185, 70, 30.0), word("Column B", 225, 70, 30.0),
+        word("Row one", 40, 100, 50.0),
+    ]  # fmt: skip
+    im = Image.new("RGB", (400, 600), "white")
+    draw = ImageDraw.Draw(im)
+    shapes: list[Shape] = []
+    for s, ink in key + cells:
+        b = s.box
+        draw.rectangle((b.x0, b.y0, b.x0 + round(b.w * ink) - 1, b.y1 - 1), fill="#" + str(s.fill))
+        shapes.append(s)
+    return Page(PAGE, 400.0, 600.0, tuple(words), tuple(shapes)), PageImage(im, 400.0)
+
+
+def test_a_missed_drawn_wording_makes_the_drawn_cells_unknown() -> None:
+    """Guard (ADR 0055 B8). Without it, a cell inked for the missed "Meaning three" (0.3) matches its
+    same-colour neighbour "Meaning two" (0.45) inside the 0.17 band: a WRONG wording. The key row
+    holds a labelled swatch no keyed wording explains, so every drawn hit is unknown instead."""
+    page, img = _drawn_grid((1.0, 0.3))
+    cfg = CellConfig(0.17, 0.02, None)
+    names = ["Meaning one", "Meaning two", "Meaning three"]
+    full = read_cells(page, img, ["Row one"], document_keys([(page, img)], names), cfg)
+    assert [(c.wording, c.reason) for c in full] == [("Meaning one", OK), ("Meaning three", OK)]
+    keys = document_keys([(page, img)], names[:2])
+    assert keys.drawn_incomplete is True
+    unguarded = read_cells(page, img, ["Row one"], replace(keys, drawn_incomplete=False), cfg)
+    assert [c.wording for c in unguarded] == ["Meaning one", "Meaning two"]  # the risk: WRONG
+    got = read_cells(page, img, ["Row one"], keys, cfg)
+    assert [(c.wording, c.reason) for c in got] == [(None, KEY_INCOMPLETE)] * 2
+    n = rows_from_cells(got, TABLE, {(PAGE, "Column A"): ("code-a",)}, PAGE, ctx()).counts
+    assert n[f"unknown:{KEY_INCOMPLETE}"] == 2 and n["cells_with_wording"] == 0
+
+
+def _token_grid(cell_colours: tuple[str, str, str]) -> Page:
+    red, green = "d13239", "41ad49"
+    words: list[Word] = [
+        word("•", 20, 300, 5.0, colour=red), word("Meaning one", 30, 300, 70.0),
+        word("•", 120, 300, 5.0, colour=green), word("Meaning two", 130, 300, 70.0),
+        word("Column A", 185, 80, 30.0), word("Column B", 225, 80, 30.0),
+        word("Row one", 40, 100, 50.0), word("Row two", 40, 120, 50.0),
+        word("•", 198, 100, 5.0, colour=cell_colours[0]),
+        word("•", 238, 100, 5.0, colour=cell_colours[1]),
+        word("•", 198, 120, 5.0, colour=cell_colours[2]),
+    ]  # fmt: skip
+    return Page(PAGE, 400.0, 600.0, tuple(words), ())
+
+
+def test_more_token_signatures_in_the_cells_than_token_keys_makes_the_page_unknown() -> None:
+    """Guard (ADR 0055 B8), per page: the cells' token marks show three (glyph, colour) signatures,
+    their own colours before any snap, and the key has two. A shade near red ("c22026") would snap to
+    red and read "Meaning one": a missed wording could be read as its neighbour. Every token hit on
+    the page becomes unknown. Two signatures for two keys: unchanged."""
+    red, green = "d13239", "41ad49"
+    cfg = CellConfig(0.17, 0.02, None)
+    names = ["Meaning one", "Meaning two"]
+    ok = read_cells(_token_grid((red, green, green)), None, ["Row one", "Row two"], names, cfg)
+    assert [c.reason for c in ok] == [OK, OK, OK, EMPTY]
+    got = read_cells(_token_grid((red, green, "c22026")), None, ["Row one", "Row two"], names, cfg)
+    assert [(c.wording, c.reason) for c in got] == [(None, KEY_INCOMPLETE)] * 3 + [(None, EMPTY)]
