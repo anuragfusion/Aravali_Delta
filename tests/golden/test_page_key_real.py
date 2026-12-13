@@ -12,7 +12,8 @@ from pathlib import Path
 import pytest
 
 from core.chunking.cell_match import NO_SAME, match_cell
-from core.chunking.marks import group_marks
+from core.chunking.grid import OK, grid_cells, place_labels
+from core.chunking.marks import glyph_marks, group_marks
 from core.chunking.page_key import page_keys
 from core.chunking.parse import parse_pdf, render_pages
 from core.chunking.render import PageImage
@@ -21,6 +22,7 @@ from tests.conftest import build_settings
 pytestmark = pytest.mark.golden
 HERE = Path(__file__).parent
 QBE = "qbe-consumer-goods-appetite-grid.pdf"
+REPLY = "qbe-consumer-goods-appetite-grid.json"  # the reader's recorded reply for QBE
 PRINTED_KEY = ["Strong Appetite", "Judicious Appetite", "Restricted Appetite"]  # as printed, page 1
 
 
@@ -69,3 +71,29 @@ def test_qbe_consumer_goods_every_grid_mark_matches_one_of_the_three_keys() -> N
     assert [r.wording for r in grid].count(PRINTED_KEY[1]) == 32
     assert [r.wording for r in grid].count(PRINTED_KEY[2]) == 16
     assert [r.reason for m, r in got if m.colour != key_colour] == [NO_SAME]
+
+
+def test_qbe_consumer_goods_grid_cells_from_the_recorded_reply() -> None:
+    """P4b B3: the class labels the page reader gave for this page (a real recorded reply,
+    tests/fixtures/reader_replies) all place on the text layer, and every one has a mark under each of
+    the five printed column headers. Measured 2026-12-13: 24 of 24 placed, 24 ok cells per column, no
+    other reason; the three key swatches and the footer mark fall in no row."""
+    path = HERE.parent / "fixtures" / "samples" / QBE
+    if not path.exists():
+        pytest.skip(f"{QBE} not fetched: run `uv run python -m ops.fetch_samples`")
+    data = path.read_bytes()
+    manifest = json.loads((HERE / "samples.json").read_text())
+    assert hashlib.sha256(data).hexdigest() == manifest[QBE]["sha256"], "a new edition"
+    reply = json.loads((HERE.parent / "fixtures" / "reader_replies" / REPLY).read_text())
+    sections = reply["pages"]["1"]["sections"]["reading"]["sections"]
+    labels = [c["label"] for s in sections for c in s["classes"]]
+    page = parse_pdf(data).pages[0]
+    placed = place_labels(page, labels, build_settings().label_wrap)
+    assert len(labels) == len(placed.boxes) == 24 and placed.refused == {}
+    cells = grid_cells(page, placed, group_marks(page) + glyph_marks(page))
+    assert {c.reason for c in cells} == {OK}
+    per_header = {h: sum(c.header == h for c in cells) for h in {c.header for c in cells}}
+    assert per_header == dict.fromkeys(
+        ["Auto", "General Liability", "Property", "Umbrella", "Workers' Comp"], 24
+    )
+    assert {(c.label, c.header) for c in cells} == {(lb, h) for lb in labels for h in per_header}

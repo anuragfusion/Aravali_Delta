@@ -92,3 +92,27 @@ ink_distance)`; reasons are the module's `REASONS`.
   wordings with an identical glyph signature give the first wording. page_keys refuses that case, but
   match_swatch itself still has the latent bug.
 - `signature.entry_swatch` keeps its NFKC + casefold comparison; page_keys supersedes it for the reader.
+
+## B3: `core/chunking/grid.py` (pure, not wired)
+
+`place_labels(page, labels, wrap) -> Placement(boxes, refused)`; `grid_cells(page, placed, marks) ->
+tuple[GridCell(label, header, mark, reason), ...]`; reasons are the module's `REASONS`.
+
+- **Placement is the locality of ruling 1.** A label places only when the text layer prints it exactly
+  once as WHOLE runs (one run; with `wrap`, runs stacked by label_wrap's rule, and the runs' whole text
+  must equal the label). Inside a longer run: `label_not_placed`; twice: `label_found_twice`. B5 reuses it.
+- **Table blocks.** Placed labels cluster into label columns by left edge (within their median height);
+  a column splits into blocks at a text line between two labels, over the marks' x-range, with no mark
+  on it. Each block reads its own headers, never above the previous block's last label.
+- **Cells.** Row band = midpoints to the neighbouring placed labels; the one mark must also lie within
+  the label box +- half the block's mark-row pitch (`outside_band`). Two marks in a band are `two_marks`
+  even when one is outside the pitch guard (an unplaced row between two placed ones stays unknown).
+  No mark: `empty`. A block with no mark: `no_columns`.
+- **Headers** are text-layer words only: the rotation-0 words above the block whose span holds the
+  column centre and no other column's, walked upward while a line is within its own height of the one
+  below; a rotated run matched by `headers.match_rotated` wins when there is one. That reuses its
+  carrier-fitted constants unchanged (140 pt above the top, 0.6 x spacing, `_LINE_TOL` 4 pt).
+- Real documents (recorded reader labels): QBE consumer-goods 24/24 placed, 24 ok cells under each of the
+  five printed headers (tests/golden/test_page_key_real.py). Known limit: a mark-free text line between
+  two placed labels (for example an unplaced row whose cells are all text) would start a block and be
+  read as its header.
