@@ -1,5 +1,7 @@
 """A page's own key: each legend wording with the mark MEASURED beside it on the text layer (ADR 0055).
 
+document_keys (B7, rule C) gathers the same measurement over every page that prints the key.
+
 The legend reader gives wordings; code finds, on the same page, the drawn swatch, coloured glyph or
 text token printed immediately left of each wording, and measures its Signature. The reader's `mark`
 string ("●", "filled dark blue circle") is never an input here: page_keys takes wordings only.
@@ -32,6 +34,7 @@ NO_WORDS = "wording_has_no_words"
 UNMEASURED = "mark_not_measured"  # a drawn swatch with no rendered page to measure it on
 REPEAT_DISAGREES = "repeated_key_disagrees"
 SAME_SIGNATURE = "same_signature_two_wordings"
+REASONS = (NO_MARK, NO_WORDS, UNMEASURED, REPEAT_DISAGREES, SAME_SIGNATURE)
 _SEP = "-–—=:"  # printed between a token and its wording ("✓- Appetite", "• Target classes")
 
 
@@ -140,9 +143,13 @@ def _drop_shared(keys: list[Key], refused: dict[str, str]) -> list[Key]:
     return kept
 
 
-def page_keys(page: Page, image: PageImage | None, wordings: Sequence[str]) -> PageKeys:
-    """Each wording's key measured on this page, and the reason for every wording that has none."""
-    anchors = _anchors(page, image)
+def document_keys(
+    pages: Sequence[tuple[Page, PageImage | None]], wordings: Sequence[str]
+) -> PageKeys:
+    """Rule C, one legend per document (ADR 0055 B7): each wording's key measured wherever the key is
+    printed, each mark on its OWN page's render. Copies on different pages are one key only by the
+    rule for a key printed twice on a page; otherwise refused, as on one page."""
+    anchors = [a for page, image in pages for a in _anchors(page, image)]
     refused: dict[str, str] = {}
     found: dict[str, list[_Anchor]] = {}
     for wd in dict.fromkeys(wordings):
@@ -160,3 +167,8 @@ def page_keys(page: Page, image: PageImage | None, wordings: Sequence[str]) -> P
         else:
             refused[wd] = got
     return PageKeys(tuple(_drop_shared(keys, refused)), refused)
+
+
+def page_keys(page: Page, image: PageImage | None, wordings: Sequence[str]) -> PageKeys:
+    """Each wording's key measured on this page, and the reason for every wording that has none."""
+    return document_keys([(page, image)], wordings)

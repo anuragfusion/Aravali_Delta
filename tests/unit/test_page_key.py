@@ -4,6 +4,7 @@ Synthetic geometry and fictitious wordings ("Meaning one"); nothing here is a cl
 """
 
 import inspect
+from dataclasses import replace
 
 from PIL import Image, ImageDraw
 
@@ -11,7 +12,9 @@ from core.chunking.page_key import (
     NO_MARK,
     REPEAT_DISAGREES,
     SAME_SIGNATURE,
+    UNMEASURED,
     PageKeys,
+    document_keys,
     page_keys,
 )
 from core.chunking.render import PageImage
@@ -129,3 +132,51 @@ def test_text_token_key_carries_its_colour() -> None:
         "Meaning three": ("•", BLUE, None),
     }
     assert {k.how for k in got.keys} == {"token"}
+
+
+def _tokens(colours: tuple[str, str], number: int = 1) -> Page:
+    """A key of two coloured bullets for "Meaning one" and "Meaning two"."""
+    words = [
+        word("•", 20, 20, 5.0, colour=colours[0]), word("Meaning one", 30, 20, 70.0),
+        word("•", 20, 60, 5.0, colour=colours[1]), word("Meaning two", 30, 60, 70.0),
+    ]  # fmt: skip
+    return Page(number, 400.0, 200.0, tuple(words), ())
+
+
+def test_document_keys_one_legend_for_the_document() -> None:
+    """Rule C (ADR 0055 B7): the key measured where it is printed is the key of every page; a page
+    that prints none borrows nothing of its own and changes nothing."""
+    bare = Page(2, 400.0, 200.0, (word("Row one", 40, 100, 50.0),), ())
+    names = ["Meaning one", "Meaning two"]
+    got = document_keys([(_tokens((RED, GREEN)), None), (bare, None)], names)
+    assert got.refused == {}
+    assert _by_wording(got) == {"Meaning one": ("•", RED, None), "Meaning two": ("•", GREEN, None)}
+    assert got == page_keys(_tokens((RED, GREEN)), None, names)  # one page: the page's key
+
+
+def test_document_keys_two_different_legends_are_a_conflict() -> None:
+    """The same wording beside a different mark on another page: no key for it (repeated key
+    disagrees), and two wordings with one signature across pages: neither gets a key."""
+    names = ["Meaning one", "Meaning two"]
+    swapped = document_keys(
+        [(_tokens((RED, GREEN)), None), (_tokens((GREEN, RED), 2), None)], names
+    )
+    assert swapped.keys == () and swapped.refused == dict.fromkeys(names, REPEAT_DISAGREES)
+    one = Page(1, 400.0, 200.0, _tokens((RED, GREEN)).words[:2], ())
+    two = Page(2, 400.0, 200.0, _tokens((GREEN, RED)).words[2:], ())  # "Meaning two" in red
+    shared = document_keys([(one, None), (two, None)], names)
+    assert shared.keys == () and shared.refused == dict.fromkeys(names, SAME_SIGNATURE)
+
+
+def test_document_keys_drawn_swatch_measured_on_its_own_page() -> None:
+    """A drawn key's ink is measured on the render of the page that prints it; an unrendered key
+    page leaves the wording unmeasured (fail closed), never measured on another page's render."""
+    shapes, words = _strip(20, [1.0, 0.5])
+    keyed, img = _page(shapes, words)
+    bare, bare_img = _page([], [word("Row one", 40, 100, 50.0)])
+    names = ["Meaning one", "Meaning two"]
+    got = document_keys([(keyed, img), (replace(bare, number=2), bare_img)], names)
+    assert got == page_keys(keyed, img, names) and got.refused == {}
+    assert document_keys([(keyed, None), (bare, bare_img)], names).refused == dict.fromkeys(
+        names, UNMEASURED
+    )
