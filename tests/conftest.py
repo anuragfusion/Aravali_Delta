@@ -33,6 +33,9 @@ def _load_dev_env() -> None:
             key, _, value = line.partition("=")
             os.environ.setdefault(key, value)
     os.environ["PG_DB"] = TEST_DB  # forced: never the dev database
+    # forced off: a developer's `.env` turns the page reader on for the dev worker (ADR 0052), and
+    # Settings reads `.env`; a test that wants the reader turns it on itself. 51 tests failed without this.
+    os.environ["READER_INGEST_ENABLED"] = "false"
 
 
 _load_dev_env()

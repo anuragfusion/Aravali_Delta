@@ -22,6 +22,8 @@ x-app-env: &app-env
   EMBED_DIM: ${EMBED_DIM:-1024}
   EMBEDDING_MODEL: ${EMBEDDING_MODEL}
   OTEL_ENDPOINT: ${OTEL_ENDPOINT:-}
+  # The page reader in ingest, silent documents only (ADR 0052). Off unless the owner turns it on.
+  READER_INGEST_ENABLED: ${READER_INGEST_ENABLED:-false}
   # Dev object store: MinIO in this compose file (profile storage). Staging and production leave
   # S3_ENDPOINT_URL unset and use the official AWS S3 with the task or instance role (ADR 0021).
   S3_ENDPOINT_URL: ${S3_DOCKER_ENDPOINT:-http://minio:9000}
