@@ -42,6 +42,7 @@ class LevelChoice:
     confidence: float | None  # None: the document's own legend, or nothing established
     review_reason: str | None
     source: Literal["legend", "carrier", "general", "none"]
+    evidence: str | None = None  # the table row's evidence (a confirmed entry's id, ADR 0054)
 
 
 def _carrier(name: str | None) -> str | None:
@@ -97,4 +98,6 @@ def resolve_level(
     if row is None:
         return LevelChoice("unknown", None, UNMAPPED if word and norm(word) else NO_HEADING, "none")
     own = (_carrier(carrier), norm(word or "")) in table and carrier is not None
-    return LevelChoice(row.level, row.confidence, None, "carrier" if own else "general")
+    return LevelChoice(
+        row.level, row.confidence, None, "carrier" if own else "general", row.evidence
+    )
