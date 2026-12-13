@@ -1,4 +1,4 @@
-"""Grid cells to appetite row drafts and confirm-queue entries (ADR 0055, P4b B4). Pure; not wired.
+"""Grid cells to appetite row drafts and confirm-queue entries (ADR 0055, P4b B4; wired by B6). Pure.
 
 A class placed in a grid (grid.place_labels: printed once, as whole runs) takes, per mark column:
 - its LINE from the column header, the text-layer words above the column, never the section's
@@ -10,12 +10,17 @@ A class placed in a grid (grid.place_labels: printed once, as whole runs) takes,
   row that disagrees with the cell gives `unknown` (`status_and_cell_disagree`).
 - an empty cell (a printed "NA" with no mark is one) makes no row; every other unknown cell makes no
   row and is counted by its reason; near misses are counted (owner rulings 3 and 4).
+
+B6 (`apply_grid`): a section with a class in a grid is a GRID SECTION. Its grid classes' section rows
+are dropped, its cells give the rows, its column headers are queued, and its own printed line (the
+joined header string) is not queued unless a non-grid section of the page printed the same line.
 """
 
 from collections import Counter
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
+from core.chunking import cell_match, grid
 from core.chunking.cell_match import CellMatch, match_cell
 from core.chunking.grid import (
     EMPTY,
@@ -40,12 +45,21 @@ from core.models.appetite import AppetiteDraft
 from core.models.blocks import BBox, Page
 from core.models.tables import Mark
 
-EXTRACTOR = "reader"  # reader_ingest.EXTRACTOR; not imported, reader_ingest will import this (B6)
+EXTRACTOR = "reader"  # reader_ingest re-exports it
 LEVEL_SOURCE = "cell"
 STATUS_AND_CELL_DISAGREE = "status_and_cell_disagree"
 ROWS_NO_CODE = "rows_no_code"
 GRID_SECTION_LINE_IGNORED = "grid_section_line_ignored"
 _NOT_IN_GRID = frozenset({LABEL_NOT_PLACED, LABEL_FOUND_TWICE, NO_COLUMNS})
+# every reason a cell in a grid can be unknown for: in the run's counts even at zero (invariant 17)
+UNKNOWN_REASONS = tuple(
+    dict.fromkeys(
+        r for r in grid.REASONS + cell_match.REASONS if r not in _NOT_IN_GRID | {OK, EMPTY}
+    )
+)
+_RUN_KEYS = {"cells": "cells", "cells_empty": "cells_empty", "cells_with_wording": "cell_hits",
+             "near_miss": "near_miss", STATUS_AND_CELL_DISAGREE: STATUS_AND_CELL_DISAGREE,
+             "rows_written": "rows_written", ROWS_NO_CODE: ROWS_NO_CODE}  # fmt: skip
 Codes = Mapping[tuple[int, str], tuple[str, ...]]  # (page, printed header) -> confirmed codes
 Prov = tuple[tuple[str, str | None], ...]
 
@@ -92,6 +106,21 @@ def _token_marks(page: Page, keys: PageKeys, taken: set[BBox]) -> list[Mark]:
     ]
 
 
+def _holds(outer: BBox, inner: BBox) -> bool:
+    return (
+        outer.x0 <= inner.x0
+        and outer.y0 <= inner.y0
+        and inner.x1 <= outer.x1
+        and inner.y1 <= outer.y1
+    )
+
+
+def _without_fills(drawn: list[Mark], glyphs: list[Mark]) -> list[Mark]:
+    """A drawn shape that wholly holds a glyph or token mark is that mark's cell fill, not a second
+    mark (B6, measured: a white token on a coloured fill read as two_marks). Containment only."""
+    return [m for m in drawn if m.symbol or not any(_holds(m.box, g.box) for g in glyphs)]
+
+
 def _sig(s: Signature) -> str:
     return f"{s.glyph or ''}|{s.colour or ''}|{'' if s.ink is None else f'{s.ink:.3f}'}"
 
@@ -119,7 +148,8 @@ def read_cells(
     """Each verified class's cells on this page, with the key wording each one's mark matched."""
     keys = page_keys(page, image, wordings)
     drawn = group_marks(page) + glyph_marks(page)
-    marks = drawn + _token_marks(page, keys, {m.box for m in drawn})
+    tokens = _token_marks(page, keys, {m.box for m in drawn})
+    marks = _without_fills(drawn, [m for m in drawn if m.symbol] + tokens) + tokens
     cells = grid_cells(page, place_labels(page, classes, cfg.wrap), marks)
     return tuple(_meaning(c, image, keys, cfg) for c in cells)
 
@@ -208,3 +238,101 @@ def rows_from_cells(
     heads = dict.fromkeys(c.header for c in cells if c.header)
     lobs = tuple(LegendCandidate(page_no, "lob", None, False, h, h) for h in heads)
     return GridDrafts(tuple(rows), lobs, dict(n))
+
+
+def in_grid(cells: Sequence[CellMeaning]) -> bool:
+    """Some class of these was placed in a table block that holds marks."""
+    return any(c.reason not in _NOT_IN_GRID for c in cells)
+
+
+@dataclass(frozen=True)
+class GridSection:
+    """One verified reader section, as the grid step sees it."""
+
+    page: int
+    classes: tuple[tuple[str, str | None], ...]  # (verified label, status verified in its row)
+    line: str | None  # the section's verified printed line
+    rows: tuple[SectionRow, ...]
+
+
+@dataclass(frozen=True)
+class GridOut:
+    rows: tuple[tuple[SectionRow, ...], ...]  # per section: the section rows kept
+    drafts: tuple[tuple[AppetiteDraft, ...], ...]  # per section: its cells' rows
+    lobs: tuple[LegendCandidate, ...]  # the column headers, for the confirm queue
+    unqueued: frozenset[tuple[int, str]]  # (page, line): a grid section's line, not queued
+    counts: dict[str, int]
+
+
+def run_counts(drafts: Sequence[GridDrafts]) -> dict[str, int]:
+    """The run's grid counts, every one present at zero: `grid_` + rows_from_cells' names."""
+    out = dict.fromkeys((f"grid_{k}" for k in _RUN_KEYS.values()), 0) | {"grid_unknown": 0}
+    out |= dict.fromkeys((f"grid_unknown_{r}" for r in UNKNOWN_REASONS), 0)
+    for d in drafts:
+        for k, v in d.counts.items():
+            if k.startswith("unknown:"):
+                out["grid_unknown"] += v
+                name = f"grid_unknown_{k.removeprefix('unknown:')}"
+                out[name] = out.get(name, 0) + v
+            elif k in _RUN_KEYS:
+                out[f"grid_{_RUN_KEYS[k]}"] += v
+    return out
+
+
+@dataclass(frozen=True)
+class _Given:
+    table: dict[Key, LevelRow]
+    codes: Codes
+    version: str
+
+
+def _one(s: GridSection, cells: Sequence[CellMeaning], g: _Given) -> GridDrafts | None:
+    """The section's cells' rows; None when none of its classes is in a grid."""
+    labels = {label for label, _ in s.classes}
+    mine = [c for c in cells if c.label in labels and c.reason not in _NOT_IN_GRID]
+    if not mine:
+        return None
+    return rows_from_cells(mine, g.table, g.codes, s.page, GridContext(dict(s.classes), g.version))
+
+
+def apply_grid(
+    secs: Sequence[GridSection],
+    cells: Mapping[int, Sequence[CellMeaning]],
+    table: dict[Key, LevelRow],
+    codes: Codes,
+    version: str,
+) -> GridOut:
+    """Pure. Each section's kept section rows and cell rows, the header candidates, the lines no
+    longer queued, and the run's grid counts. `cells`: page -> every verified class's cells there."""
+    rows: list[tuple[SectionRow, ...]] = []
+    drafts: list[tuple[AppetiteDraft, ...]] = []
+    done: list[GridDrafts] = []
+    grid_lines: set[tuple[int, str | None]] = set()
+    other_lines: set[tuple[int, str | None]] = set()
+    dropped = 0
+    for s in secs:
+        got = _one(s, cells.get(s.page, ()), _Given(table, codes, version))
+        if got is None:
+            other_lines.add((s.page, s.line))
+            rows.append(s.rows)
+            drafts.append(())
+            continue
+        grid_lines.add((s.page, s.line))
+        kept, n = section_rows_off_grid(s.rows, cells[s.page])
+        rows.append(kept)
+        drafts.append(got.rows)
+        done.append(got)
+        dropped += n
+    unqueued = frozenset((p, line) for p, line in grid_lines - other_lines if line is not None)
+    counts = run_counts(done) | {
+        "grid_section_rows_dropped": dropped,
+        GRID_SECTION_LINE_IGNORED: sum(1 for x in grid_lines if x[1] is not None),
+    }
+    lobs = tuple(dict.fromkeys(c for d in done for c in d.lobs))
+    return GridOut(tuple(rows), tuple(drafts), lobs, unqueued, counts)
+
+
+def queue(legend: Sequence[LegendCandidate], out: GridOut) -> tuple[LegendCandidate, ...]:
+    """The confirm queue's candidates: a grid section's line out, its column headers in (once)."""
+    kept = tuple(c for c in legend if not (c.kind == "lob" and (c.page, c.wording) in out.unqueued))
+    return kept + tuple(c for c in out.lobs if c not in kept)

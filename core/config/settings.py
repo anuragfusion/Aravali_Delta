@@ -37,6 +37,27 @@ class WrapGeometry(BaseModel, frozen=True):
     fit_slack: float = 1.0  # points
 
 
+class LabelBeside(BaseModel, frozen=True):
+    """Where a key's printed label sits beside its swatch or glyph (core/chunking/label_beside.py), in
+    points. Moved here unchanged from label_beside.py's literals (ADR 0055 B6, anti-loop item 1).
+
+    Not a Settings field: the pattern path that calls label_after (legend.py, signature.py) has no
+    Settings in reach, so an override could not reach it; label_beside reads these defaults.
+    VERIFY (every field): fitted by eye to the pattern path's legends on a few documents (six
+    carriers' layouts, ADR 0038), never measured across a corpus (docs/verify.md LABEL BESIDE).
+    """
+
+    near: float = 14.0  # VERIFY: a label starts at most this far right of its swatch
+    left_slack: float = 1.0  # VERIFY: ... and at most this far left of the swatch's right edge
+    min_row: float = 8.0  # VERIFY: centres within max(swatch height, this) are one row
+    join: float = 12.0  # VERIFY: words closer than this on a line are one label
+    same_line: float = 3.0  # VERIFY: words whose centres differ by at most this are one line
+    cont_x: float = 3.0  # VERIFY: a continuation line starts this close to the label's left edge
+    cont_above: float = 4.0  # VERIFY: its top at most this far above the label line's bottom
+    cont_below: float = 6.0  # VERIFY: ... and at most this far below it
+    cont_down: float = 2.0  # VERIFY: ... and at least this far below the label line's top
+
+
 class DbRole(StrEnum):
     """Postgres login roles. Grants and RLS policies live in migrations 0011 and 0012."""
 

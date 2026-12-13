@@ -166,6 +166,27 @@ async def test_reader_pages_unread_and_rows_no_code_come_from_each_sources_last_
     assert after["reader_rows_no_code"] == before["reader_rows_no_code"] + 5
 
 
+async def test_reader_grid_unknown_and_near_misses_come_from_each_sources_last_ok_run(
+    engines: Any,
+) -> None:
+    """ADR 0055 B6, rulings 3 and 4: grid cells left unknown (of them unmeasurable marks) and near
+    misses, summed over each source's last ok run; a run from before B6 (no grid key) adds nothing."""
+    before = await counts(engines)
+    grid = ('{"pages_unread": 0, "rows_verified": 0, "rows_written": 0, "rows_no_code": 0, '
+            '"grid_unknown": 4, "grid_unknown_unmeasurable_mark": 3, "grid_near_miss": 2}')  # fmt: skip
+    old = '{"pages_unread": 0, "rows_verified": 1, "rows_written": 1, "rows_no_code": 0}'
+    async with plain_session(engines[DbRole.SERVICE]) as s:
+        src_a, _, _ = await make_chain(s, GLOBAL)
+        src_b, _, _ = await make_chain(s, GLOBAL)
+        await _run_with_reader(s, src_a, "ok", grid)
+        await _run_with_reader(s, src_a, "halted", grid)  # a halt wrote nothing
+        await _run_with_reader(s, src_b, "ok", old)
+    after = await counts(engines)
+    assert after["reader_grid_unknown"] == before["reader_grid_unknown"] + 4
+    assert after["reader_grid_unmeasurable"] == before["reader_grid_unmeasurable"] + 3
+    assert after["reader_grid_near_miss"] == before["reader_grid_near_miss"] + 2
+
+
 async def test_a_live_reader_row_is_counted_and_a_pattern_or_retired_one_is_not(
     engines: Any,
 ) -> None:
