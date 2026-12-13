@@ -121,6 +121,7 @@ async def test_without_a_confirmed_code_a_verified_row_is_counted_and_never_writ
     assert out.chunks[0].appetite == () and out.sections[0].appetite == ()
     assert out.counts == {
         "pages_unread": 0, "rows_verified": 1, "rows_written": 0, "rows_no_code": 1,
+        "classes_verified_on_page": 0,  # B6: the read's count is in the run's counts too
     }  # fmt: skip
     assert out.reader_version == RUN_VERSION  # the replies' key + the section code (ADR 0053)
     assert ("lob", LINE) in {(c.kind, c.wording) for c in out.legend}  # queued for a person

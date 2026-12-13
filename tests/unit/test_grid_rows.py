@@ -29,7 +29,7 @@ from core.models.appetite import AppetiteDraft
 from core.models.blocks import Page, Word
 from core.models.ingest import IncomingChunk
 from core.models.legend import StoredLegendEntry
-from tests.unit.pdf_builders import word
+from tests.unit.pdf_builders import square, word
 
 NOW = datetime(2026, 12, 13, tzinfo=UTC)
 PAGE = 1
@@ -202,3 +202,29 @@ def test_read_cells_reads_coloured_text_token_marks() -> None:
     }
     sig = dict(next(c for c in got if c.wording == "Meaning one").evidence)["cell_signature"]
     assert sig == f"•|{red}|"
+
+
+def test_a_drawn_fill_around_a_token_mark_is_its_cell_not_a_second_mark() -> None:
+    """ADR 0055 B6 (measured on a real grid: a white token printed on a coloured cell fill gave
+    two_marks). A drawn shape that wholly holds a glyph or token mark is that mark's fill; the mark is
+    the cell's. A drawn mark with no glyph inside stays a mark."""
+    red, green, fill = "d13239", "41ad49", "c22026"
+    words: list[Word] = [
+        word("•", 20, 300, 5.0, colour=red), word("Meaning one", 30, 300, 70.0),
+        word("•", 120, 300, 5.0, colour=green), word("Meaning two", 130, 300, 70.0),
+        word("Column A", 185, 80, 30.0), word("Column B", 225, 80, 30.0),
+        word("Row one", 40, 100, 50.0), word("Row two", 40, 120, 50.0),
+        word("•", 198, 100, 5.0, colour=red), word("•", 238, 100, 5.0, colour=green),
+        word("•", 198, 120, 5.0, colour=green),
+    ]  # fmt: skip
+    shapes = (square(200.5, 105.0, fill, 14.0),)  # the fill under Row one / Column A's token
+    page = Page(PAGE, 400.0, 600.0, tuple(words), shapes)
+    got = read_cells(page, None, ["Row one", "Row two"], ["Meaning one", "Meaning two"],
+                     CellConfig(0.17, 0.02, None))  # fmt: skip
+    by_cell = {(c.label, c.header): (c.wording, c.reason) for c in got}
+    assert by_cell[("Row one", "Column A")] == ("Meaning one", OK)
+    lone = Page(PAGE, 400.0, 600.0, tuple(words), (square(240.5, 125.0, fill, 14.0),))
+    got = read_cells(lone, None, ["Row one", "Row two"], ["Meaning one", "Meaning two"],
+                     CellConfig(0.17, 0.02, None))  # fmt: skip
+    by_cell = {(c.label, c.header): (c.wording, c.reason) for c in got}
+    assert by_cell[("Row two", "Column B")][0] is None  # a drawn mark alone: no key of its kind
