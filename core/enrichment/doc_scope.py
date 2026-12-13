@@ -68,6 +68,8 @@ def find_doc_scope(chunks: list[IncomingChunk], ref: Reference, ctx: Context) ->
     for c in chunks:
         if c.page_start != first or c.is_quarantined or len(c.text) > TITLE_MAX_CHARS:
             continue
+        if c.chunk_kind == "list":  # a reader section is built from a page's parts, never a title
+            continue
         if (found := _title(c, ref, ctx)) is not None:
             titles.append((c, found))
     if len(titles) != 1:  # none, or two that may disagree: assume nothing

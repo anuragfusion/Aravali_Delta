@@ -13,6 +13,7 @@ from core.db.repositories.appetite import appetite_params
 from core.enrichment.read_document import ReadConfig, version_for
 from core.enrichment.reader_ingest import (
     EXTRACTOR,
+    SECTIONS_VERSION,
     ReaderGiven,
     gate_open,
     llm_read_silent,
@@ -73,6 +74,9 @@ def cfg() -> ReadConfig:
     return ReadConfig(SCOPE, "alias-test", Context("carrier-A", ()), sections_version="sections-v4")
 
 
+RUN_VERSION = f"{version_for(cfg())}+{SECTIONS_VERSION}"
+
+
 class Renders:
     def __init__(self) -> None:
         self.asked: list[list[int]] = []
@@ -114,11 +118,11 @@ def test_the_gate_opens_only_on_a_silent_global_document_with_the_setting_on() -
 async def test_without_a_confirmed_code_a_verified_row_is_counted_and_never_written() -> None:
     gw = Fake()
     out = await llm_read_silent(gw, doc(), [chunk()], cfg(), given())  # type: ignore[arg-type]
-    assert out.chunks[0].appetite == ()
+    assert out.chunks[0].appetite == () and out.sections[0].appetite == ()
     assert out.counts == {
         "pages_unread": 0, "rows_verified": 1, "rows_written": 0, "rows_no_code": 1,
     }  # fmt: skip
-    assert out.reader_version == version_for(cfg())
+    assert out.reader_version == RUN_VERSION  # the replies' key + the section code (ADR 0053)
     assert ("lob", LINE) in {(c.kind, c.wording) for c in out.legend}  # queued for a person
     assert set(out.new_halves) == {(1, "sections"), (1, "legend")}
     assert sorted(gw.calls) == [(1, "legend"), (1, "sections")]
@@ -127,11 +131,12 @@ async def test_without_a_confirmed_code_a_verified_row_is_counted_and_never_writ
 async def test_each_confirmed_code_gives_one_row_with_reader_provenance() -> None:
     codes = {(1, LINE): ("code-A", "code-B")}
     out = await llm_read_silent(Fake(), doc(), [chunk()], cfg(), given(codes=codes))  # type: ignore[arg-type]
-    rows = out.chunks[0].appetite
+    assert out.chunks[0].appetite == ()  # the rows sit on the section chunk (ADR 0053)
+    rows = out.sections[0].appetite
     assert [r.lob_code for r in rows] == ["code-A", "code-B"]
     assert {r.appetite for r in rows} == {"unknown"}  # the table is empty: no level from anywhere
     prov = dict(rows[0].reader)
-    assert prov["extractor"] == EXTRACTOR and prov["reader_version"] == version_for(cfg())
+    assert prov["extractor"] == EXTRACTOR and prov["reader_version"] == RUN_VERSION
     assert prov["lob_text"] == LINE and "level_source" in prov and "review_reason" in prov
     assert out.counts is not None and out.counts["rows_written"] == 2
     assert out.counts["rows_no_code"] == 0
@@ -140,7 +145,7 @@ async def test_each_confirmed_code_gives_one_row_with_reader_provenance() -> Non
 async def test_a_code_confirmed_for_another_page_or_wording_gives_no_row() -> None:
     codes = {(2, LINE): ("code-A",), (1, "Other Line"): ("code-B",)}
     out = await llm_read_silent(Fake(), doc(), [chunk()], cfg(), given(codes=codes))  # type: ignore[arg-type]
-    assert out.chunks[0].appetite == ()
+    assert out.chunks[0].appetite == () and out.sections[0].appetite == ()
 
 
 async def test_all_replies_stored_means_zero_model_calls_and_identical_output() -> None:
@@ -151,8 +156,8 @@ async def test_all_replies_stored_means_zero_model_calls_and_identical_output() 
         gw, doc(), [chunk()], cfg(), given(first.new_halves, codes, renders)
     )  # type: ignore[arg-type]
     assert gw.calls == [] and renders.asked == [] and again.new_halves == {}
-    assert (again.chunks, again.legend, again.counts, again.reader_version) == (
-        first.chunks, first.legend, first.counts, first.reader_version,
+    assert (again.chunks, again.sections, again.legend, again.counts, again.reader_version) == (
+        first.chunks, first.sections, first.legend, first.counts, first.reader_version,
     )  # fmt: skip
 
 
@@ -172,7 +177,7 @@ async def test_a_failed_half_is_counted_unread_and_never_stored() -> None:
     out = await llm_read_silent(gw, doc(), [chunk()], cfg(), given())  # type: ignore[arg-type]
     assert out.counts is not None and out.counts["pages_unread"] == 1
     assert set(out.new_halves) == {(1, "legend")}
-    assert out.chunks[0].appetite == ()
+    assert out.chunks[0].appetite == () and out.sections == ()  # an unread page has no section
 
 
 # ---- what is written ---------------------------------------------------------------------------------

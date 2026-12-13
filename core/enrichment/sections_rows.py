@@ -109,6 +109,9 @@ class SectionDrafts:
     lobs: tuple[str, ...] = ()  # the verified PRINTED lines of the page (text), dedup in order
     lob_named: int = 0  # sections whose printed line verified on the page
     lob_null: int = 0  # sections where the model gave no line
+    # (label, verified printed status or None) for every class whose label stands on the chunk,
+    # with or without a line: what a reader section chunk may print (ADR 0053)
+    classes: tuple[tuple[str, str | None], ...] = ()
 
     def counts(self) -> dict[str, int]:
         kinds = [u.kind for u in self.unverified]
@@ -291,6 +294,15 @@ def _class_rows(
     )
 
 
+def _printed_class(c: ReadClass, g: _Gate) -> tuple[str, str | None] | None:
+    """(label, status) when the label is verified; the status only when verified in the label's row.
+    A throwaway list: the rows' own checks (and their counts) are `_class_rows`'s, unchanged."""
+    if _wrap_reason(c.label, g) is not None:
+        return None
+    ok = c.printed_status is not None and _status_ok(c.printed_status, c.label, g, [])
+    return c.label, (c.printed_status if ok else None)
+
+
 def _row_conditions(
     s: ReadSection, heading: str | None, g: _Gate
 ) -> tuple[list[SectionRowCondition], list[Unverified]]:
@@ -367,4 +379,5 @@ def rows_from_reading(
         lob_named=sum(t is not None for t, _ in lines),
         lob_null=sum(not said for _, said in lines),
         wrapped=tuple(wrapped),
+        classes=tuple(p for s in sections for c in s.classes if (p := _printed_class(c, g))),
     )

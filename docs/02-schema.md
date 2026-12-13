@@ -221,6 +221,9 @@ Citations render `last_seen_document_id`, so the fetch date is current.
   the only signal available, and a shift inside one heading is bounded.
 - **sop_rule** — the rule's own identifier where the document has one,
   otherwise the heading plus occurrence.
+- **list** — a page reader section (ADR 0053): `Reader section > p<page> >
+  key:<verified heading> > line:<verified printed line>` plus an occurrence
+  counter in the order the stored reply lists the sections.
 
 Unique index is on `(source_id, slot_key)` where `state = 'live'`, not on
 `(document_id, chunk_hash)` — the old key could not hold two live revisions
