@@ -283,3 +283,53 @@ def test_a_negation_in_the_next_sentence_refuses_nothing_here() -> None:
 def test_states_followed_by_availability_alone_are_still_an_inclusion() -> None:
     r = resolve("MO and NY available now.", REF, US)
     assert r.mode == "explicit_inclusion" and r.jurisdictions == ("US-MO", "US-NY")
+
+
+# ADR 0057: a licence is not appetite (owner ruling 2026-12-14), and a bare "nationwide" is a
+# statement of coverage only when its clause says so.
+@pytest.mark.parametrize(
+    "text",
+    [
+        "a Chicago, Illinois property and casualty insurer licensed in all 50 states and the District"
+        " of Columbia.",
+        "Admitted in all 50 states.",
+        "We are licensed in TX and CA.",
+        "Admitted in NY and NJ.",
+    ],
+)
+def test_a_licence_is_never_read_as_where_the_carrier_writes(text: str) -> None:
+    assert resolve(text, REF, US).jurisdictions == ()
+
+
+def test_a_licence_beside_a_statement_of_coverage_still_reads_the_coverage() -> None:
+    assert codes("Licensed and available in TX and CA.") == ("US-CA", "US-TX")
+    assert len(codes("Admitted carrier; we write in all states.")) == 51
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Recent Success: Nationwide equipment hauler with multiple Out of Appetite: APD | Cargo",
+        "Nationwide Mutual Insurance Company",
+        "A nationwide trucking fleet of 40 units",
+    ],
+)
+def test_a_bare_nationwide_that_states_no_coverage_sets_no_states(text: str) -> None:
+    assert resolve(text, REF, US).jurisdictions == ()
+
+
+def test_nationwide_with_availability_or_an_exception_is_still_coverage() -> None:
+    assert len(codes("Available nationwide.")) == 51
+    assert len(codes("We write nationwide.")) == 51
+    r = resolve("Nationwide except NY.", REF, US)
+    assert (
+        r.mode == "explicit_exclusion" and len(r.jurisdictions) == 50 and r.exclusions == ("US-NY",)
+    )
+
+
+def test_out_of_appetite_is_not_availability() -> None:
+    assert resolve("Out of appetite: NY, NJ.", REF, US).jurisdictions == ()
+
+
+def test_a_bare_all_states_line_is_unchanged() -> None:  # the spec's own example (docs/05)
+    assert len(codes("All states except OR.")) == 50

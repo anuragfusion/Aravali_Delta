@@ -13,4 +13,7 @@ Read it as `version.ENRICHMENT_VERSION` at call time, never copied at import.
 # e4: a negation right after a list of states refuses the list, as one before it does (docs/verify.md)
 # e5: a guide whose own line says "Available in all 50 states" gives that territory to its silent chunks
 #     when no title names states (ADR 0052 decision 5)
-ENRICHMENT_VERSION = "e5"
+# e6: a licence is not appetite ("licensed"/"admitted" are not availability; an "all states" phrase in a
+#     licence-only clause sets nothing), a bare "nationwide" needs availability or an exception in its
+#     clause, and "out of appetite" is not availability (ADR 0057)
+ENRICHMENT_VERSION = "e6"
