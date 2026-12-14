@@ -41,7 +41,9 @@ from core.retrieval.search import retrieve
 from ops.fact_check import status
 
 QUESTIONS = Path(__file__).with_name("eval_questions.jsonl")
-MODES = ("carrier", "state", "state+unstated")
+MODES = ("carrier", "state", "state+unstated")  # the default run
+# `open`: no carrier and no state, what a person gets with empty filter boxes (opt-in with --modes)
+ALL_MODES = (*MODES, "open")
 TENANT = "agy_eval"
 
 
@@ -133,10 +135,18 @@ async def carrier_ids(engine: AsyncEngine) -> dict[str, UUID]:
         return {name: i for i in ids if (name := await fetch_carrier_name(s, i))}
 
 
+def mode_filters(
+    mode: str, state: str, carrier: UUID
+) -> tuple[tuple[str, ...], tuple[UUID, ...], bool]:
+    """(states, carriers, with_unstated) a mode sends."""
+    states = (state,) if mode.startswith("state") else ()
+    carriers = () if mode == "open" else (carrier,)
+    return states, carriers, mode == "state+unstated"  # ADR 0052: matches, then guides naming none
+
+
 async def ask(deps: RetrievalDeps, q: EvalQuestion, mode: str, carrier: UUID, args: Any) -> Outcome:
-    states = (args.state,) if mode.startswith("state") else ()
-    apart = mode == "state+unstated"  # ADR 0052: the matches, then the guides naming no states
-    req = SearchRequest(q.question, build_filters(states, (carrier,)), args.k, with_unstated=apart)
+    states, carriers, apart = mode_filters(mode, args.state, carrier)
+    req = SearchRequest(q.question, build_filters(states, carriers), args.k, with_unstated=apart)
     res = await retrieve(deps, TenantContext(TENANT), req, str(uuid4()))
     texts = [f"{h.display_path} {h.text}" for h in (*res.hits, *res.unstated)]
     intact, garbled = first_ranks(q.quote, texts)
@@ -180,7 +190,7 @@ async def run(args: argparse.Namespace) -> int:
     async with httpx.AsyncClient(timeout=120) as http:
         deps = RetrievalDeps(engine, LlmGateway(settings, http, sink), settings)
         for q in questions:
-            for mode in MODES:
+            for mode in args.modes:
                 outcomes.append(await ask(deps, q, mode, ids[q.carrier], args))
     await engine.dispose()
     summary = {"database": settings.pg_db, "state": args.state, "k": args.k,
@@ -198,7 +208,14 @@ def parse(argv: list[str]) -> argparse.Namespace:
     p.add_argument("--questions", type=Path, default=QUESTIONS)
     p.add_argument("--state", default="US-TX", help="the state sent in `state` mode")
     p.add_argument("--k", type=int, default=10, help="hits asked for per question")
-    return p.parse_args(argv)
+    p.add_argument(
+        "--modes", default=",".join(MODES), help=f"comma-separated, from {', '.join(ALL_MODES)}"
+    )
+    a = p.parse_args(argv)
+    a.modes = [m.strip() for m in a.modes.split(",") if m.strip()]
+    if unknown := set(a.modes) - set(ALL_MODES):
+        p.error(f"unknown modes: {sorted(unknown)}")
+    return a
 
 
 if __name__ == "__main__":

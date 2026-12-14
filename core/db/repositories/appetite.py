@@ -15,6 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.enrichment.appetite_rows import draft_scopes
 from core.models.appetite import AppetiteDraft, Condition, Scope
+from core.models.context import GLOBAL
 from core.models.ids import uuid7
 from core.models.ingest import AUTHORITY_RANK, IncomingChunk, NewChunk
 
@@ -156,6 +157,29 @@ async def fetch_structured(
             "lob": lob_code,
             "as_of": as_of or date.today(),
         },
+    )
+    return [dict(r._mapping) for r in rows]
+
+
+async def fetch_rows_for_verdicts(
+    session: AsyncSession, as_of: date | None = None
+) -> list[dict[str, Any]]:
+    """Every live GLOBAL row, one per (source, page, class, line, printed wording), the states it was
+    written for collapsed into `states`: what the verdict test (ops/verdict_eval.py) scores. Read-only."""
+    rows = await session.execute(
+        text(
+            "SELECT c.source_id, a.page_start, a.class_label, a.lob_code, a.appetite, "
+            "a.provenance->>'raw_label' AS raw_label, a.provenance->>'label_raw' AS printed_label, "
+            "a.provenance->>'evidence' AS evidence, "
+            "array_remove(array_agg(DISTINCT a.jurisdiction_code), NULL) AS states "
+            "FROM appetite_rows a JOIN chunk_ledger c ON c.chunk_id = a.source_chunk_id "
+            "WHERE a.tenant_id = :t AND a.state = 'live' AND c.state = 'live' "
+            + AS_OF
+            + "GROUP BY c.source_id, a.page_start, a.class_label, a.lob_code, a.appetite, "
+            "raw_label, printed_label, evidence "
+            "ORDER BY c.source_id, a.page_start, a.class_label, a.lob_code"
+        ),
+        {"t": GLOBAL, "as_of": as_of or date.today()},
     )
     return [dict(r._mapping) for r in rows]
 

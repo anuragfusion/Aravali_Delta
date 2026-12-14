@@ -101,3 +101,20 @@ def test_summary_keeps_modes_and_splits_apart() -> None:
     s = summarise(outs, k=5)
     assert s["dev/carrier"]["recall@5"] == 1.0 and s["dev/state"]["recall@5"] == 0.0
     assert s["holdout/carrier"]["n"] == 1
+
+
+def test_each_mode_sends_its_own_filters_and_open_sends_neither_carrier_nor_state() -> None:
+    from uuid import UUID
+
+    from ops.retrieval_eval import ALL_MODES, MODES, mode_filters
+
+    car = UUID(int=1)
+    assert mode_filters("carrier", "US-TX", car) == ((), (car,), False)
+    assert mode_filters("state", "US-TX", car) == (("US-TX",), (car,), False)
+    assert mode_filters("state+unstated", "US-TX", car) == (("US-TX",), (car,), True)
+    assert mode_filters("open", "US-TX", car) == (
+        (),
+        (),
+        False,
+    )  # what a person gets with empty boxes
+    assert "open" not in MODES and set(MODES) < set(ALL_MODES)  # opt-in: old runs stay comparable
