@@ -148,7 +148,7 @@ def _print(summary: dict[str, dict[str, float]], k: int, db: str) -> None:
 
 def _write(out: Path, outcomes: Sequence[Outcome], summary: dict[str, Any]) -> None:
     out.mkdir(parents=True, exist_ok=True)
-    for split in ("dev", "holdout"):
+    for split in sorted({"dev", "holdout"} | {o.split for o in outcomes}):  # validation, sealed too
         rows = [asdict(o) for o in outcomes if o.split == split]
         (out / f"{split}_outcomes.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows))
     (out / "summary.json").write_text(json.dumps(summary, indent=2))

@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "decided": "2026-12-14 (owner: improve accuracy without overfitting; split by carrier, not by question)",
+  "rules": [
+    "development: may be looked at and tuned on; today's 369 questions all belong here",
+    "validation: checked occasionally to accept or reject a change; never tuned on",
+    "sealed: not looked at until a final check; no rule, prompt or threshold is chosen on it",
+    "a change is accepted only with no sealed or per-carrier regression (see the guardrails in the owner's plan)"
+  ],
+  "splits": {
+    "development": [
+      "AMERISAFE", "AXIS", "AmTrust", "Arch Insurance", "Berkshire Hathaway Specialty",
+      "IAT Insurance Group", "ICW Group", "Intact Insurance", "The Hartford", "Utica National"
+    ],
+    "validation": ["Chubb", "EMC Insurance", "Penn National Insurance", "QBE North America"],
+    "sealed": [
+      "Westfield", "Ascot", "Philadelphia Insurance Companies",
+      "CopperPoint", "MEM Mutual", "Nationwide", "Texas Mutual"
+    ]
+  },
+  "targets": {
+    "decided": "2026-12-14, owner: \"recommended\"; set before validation or sealed questions were measured",
+    "recall_at_5_validation_and_sealed": 0.80,
+    "recall_at_1_validation_and_sealed": 0.55,
+    "generalisation_gap_max": 0.10,
+    "wrong_state_searches_max": 0.01,
+    "carrier_floor_recall_at_5": 0.60,
+    "carrier_floor_min_questions": 10,
+    "accept_a_change": "validation recall up by more than 0.03 (or a paired test on the questions that flip), no carrier falls beyond noise, sealed checked only at milestones",
+    "read_as": "recall is the search test's carrier + state with the \"no states\" list, on questions a person kept; the gap is development minus sealed"
+  },
+  "excluded": {
+    "Markel": "robots.txt disallows both registered guides: not fetched, not in any split"
+  },
+  "notes": {
+    "validation": "QBE and Penn National were measured closely on the anurag-dev branch (grid reading), and QBE's and EMC's pages were the page reader's plan examples: they cannot be sealed",
+    "sealed": "Westfield, Ascot and Philadelphia were never used for tuning; their first page was read once, for the state ground truth (ops/eval_doc_states.jsonl). CopperPoint, MEM Mutual, Nationwide and Texas Mutual entered the corpus on 2026-12-14 as web pages and were never read by anyone"
+  }
+}
