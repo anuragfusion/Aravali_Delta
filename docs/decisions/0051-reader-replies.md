@@ -72,3 +72,22 @@ The owner chose a signal and a person, not an automatic retry:
 Nothing re-ingests: the next crawl or re-enrich of the source uses the new reply like any stored one.
 A new reply on unchanged bytes can change rows. That is a re-enrich of the same bytes under the same
 reader version, and invariant 3's rules for such a run apply unchanged.
+
+## Addendum 2026-12-14: the model is part of the reader version
+
+`version_for` hashed both prompts and the alias `extract`, so changing the model behind that alias left
+`reader_version` unchanged and would have put two models' rows under one version. The alias stays (tenant
+keys and the BYO catalog hang on its name). Instead `ReadConfig.model_tag`, set from
+`Settings.reader_model_tag`, is hashed with it (`alias|tag`); an empty tag hashes the alias alone, so
+replies stored before the tag keep their key. Three tests hold the line
+(`tests/unit/test_reader_model_tag.py`): the version changes with the tag; `ops/litellm/config.yaml`'s
+`extract` model must contain the tag; every `ReadConfig(` call in `core/` and `ops/` names `model_tag`
+(the `--alias` overrides of the two CLIs use the alias name as the tag).
+
+The live tag is `haiku-5-5` (owner 2026-12-14, after the 7-model regression on the 12 labelled pages).
+Every reply stored under `haiku-4-5` is therefore under another version: nothing is deleted, and a read
+under the new tag stores a new reply beside it. Nothing re-reads on its own; the dev re-baseline is a
+separate, predicted and approved step. Page reads never use `extract-fallback` (fallbacks are disabled
+for them), so it stays Haiku 4.5 for any other `extract` caller. Not done: reading the served model id
+back from the gateway response; the tag is kept in step with the config by the test, not proven by the
+proxy.

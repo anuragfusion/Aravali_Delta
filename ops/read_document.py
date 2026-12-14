@@ -138,7 +138,7 @@ async def run(
         cfg = ReadConfig(
             CallScope(GLOBAL, str(uuid7())), alias, Context(loaded.carrier, _lines(args.lobs)),
             row_tol=settings.status_row_tol_points, concurrency=settings.reader_concurrency,
-            wrap=settings.label_wrap,
+            wrap=settings.label_wrap, model_tag=args.alias or settings.reader_model_tag,
             sections_version=args.prompt,
         )  # fmt: skip
         out = await read_document(gateway, loaded.doc, loaded.pngs, loaded.chunks, cfg)

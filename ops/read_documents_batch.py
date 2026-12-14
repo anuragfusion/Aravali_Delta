@@ -86,7 +86,7 @@ def _config(a: argparse.Namespace, loaded: Loaded, settings: Settings) -> ReadCo
     return ReadConfig(
         CallScope(GLOBAL, str(uuid7())), alias, Context(loaded.carrier, ()),
         row_tol=settings.status_row_tol_points, concurrency=settings.reader_concurrency,
-        wrap=settings.label_wrap,
+        wrap=settings.label_wrap, model_tag=a.alias or settings.reader_model_tag,
         sections_version=a.prompt,
     )  # fmt: skip
 

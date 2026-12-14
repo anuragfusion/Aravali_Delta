@@ -17,12 +17,14 @@ model_list:
     model_info:
       mode: embedding
 
-  # haiku: the model every reader measurement was made with (G2a, 81 silent docs); owner choice
-  # 2026-12-13 for the first live reader run. VERIFY: reader_version hashes the ALIAS ("extract"), not
-  # this model, so changing the model here does NOT re-read stored pages (docs/verify.md; fix pending).
+  # haiku 5.5: owner choice 2026-12-14 after the 7-model regression on the 12 labelled pages (recall
+  # 327-328 of 351 vs Haiku 4.5's 329-331, no empty answers, about 3x faster). reader_version hashes the
+  # alias AND Settings.reader_model_tag, and tests/unit/test_reader_model_tag.py fails the build if this
+  # model and that tag disagree: change both together. NEVER set temperature 0 on a page read: Haiku 5.5
+  # answered empty on 12 of 12 reads with it (docs/verify.md).
   - model_name: extract
     litellm_params:
-      model: bedrock/us.anthropic.claude-haiku-4-5-20251001-v1:0
+      model: bedrock/us.anthropic.claude-haiku-5-5
       aws_region_name: os.environ/AWS_REGION
   # Not nemotron: it is text-only and refused every image call in the 2026-12-04 bake-off (HTTP 400,
   # "doesn't support the image content block"), and extract reads page images (ADR 0018).
@@ -70,6 +72,11 @@ model_list:
   - model_name: bakeoff-claude-haiku-4-5
     litellm_params:
       model: bedrock/us.anthropic.claude-haiku-4-5-20251001-v1:0
+      aws_region_name: os.environ/AWS_REGION
+  # owner 2026-12-14: Haiku 5.5 in the regression. VERIFY: the Bedrock id and that our account may call it.
+  - model_name: bakeoff-claude-haiku-5-5
+    litellm_params:
+      model: bedrock/us.anthropic.claude-haiku-5-5
       aws_region_name: os.environ/AWS_REGION
   - model_name: bakeoff-pixtral-large
     litellm_params:

@@ -187,6 +187,10 @@ class Settings(BaseSettings):
     reader_ingest_enabled: bool = False
     # The sections prompt the ingest reader uses (a change is a new reader_version, ADR 0051).
     reader_sections_prompt: str = "sections-v4"
+    # The model behind the `extract` alias, as a tag the reader version hashes (ADR 0051 addendum): the alias
+    # name is stable, so without this a model swap would put two models' rows under one reader_version.
+    # tests/unit/test_reader_model_tag.py fails the build if ops/litellm/config.yaml serves another model.
+    reader_model_tag: str = "haiku-5-5"
 
     # A drawn mark matches a swatch of its own colour only if their rendered ink shares differ by at most
     # this much (a half circle must not match a lone filled swatch). None means fail closed: with one
