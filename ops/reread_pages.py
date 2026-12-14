@@ -70,7 +70,7 @@ def config(settings: Settings, carrier: str | None) -> ReadConfig:
         CallScope(GLOBAL, str(uuid7())), settings.task_models[Task.EXTRACT].alias,
         Context(carrier, ()), row_tol=settings.status_row_tol_points,
         concurrency=settings.reader_concurrency, sections_version=settings.reader_sections_prompt,
-        wrap=settings.label_wrap,
+        wrap=settings.label_wrap, model_tag=settings.reader_model_tag,
     )  # fmt: skip
 
 

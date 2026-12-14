@@ -56,6 +56,8 @@ class ReadConfig:
     sections_version: str = sections_schema.PROMPT_VERSION  # which sections prompt (v2 default)
     wrap: WrapGeometry | None = None  # None: a wrapped label is never proved by geometry
     cells: CellConfig | None = None  # None: no grid step in the reader run (ADR 0055 B6)
+    # the model behind the alias, for reader_version only; "" keeps an old version
+    model_tag: str = ""
 
 
 @dataclass(frozen=True)
@@ -220,9 +222,9 @@ def load_pair(d: Mapping[str, Any]) -> PagePair:
 
 
 def version_for(cfg: ReadConfig) -> str:
-    """Pure: both prompts and the alias. The key a stored reply is kept under (ADR 0051)."""
+    """Pure: both prompts, the alias and the model tag. The key a stored reply is kept under (ADR 0051)."""
     system = sections_schema.PROMPTS[cfg.sections_version] + "\0" + legend_schema.SYSTEM
-    return reader_version(system, cfg.alias)
+    return reader_version(system, f"{cfg.alias}|{cfg.model_tag}" if cfg.model_tag else cfg.alias)
 
 
 def derive(
