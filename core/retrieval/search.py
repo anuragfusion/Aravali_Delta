@@ -2,6 +2,7 @@
 path (docs/06; PLAN Phase E). The embedder is a retrieval component, and so is the reranker later."""
 
 import asyncio
+from collections.abc import Sequence
 from dataclasses import replace
 
 from core.db.repositories.search import Probe
@@ -9,6 +10,7 @@ from core.db.repositories.vectors import vector_literal
 from core.models.context import CallScope, TenantContext
 from core.models.search import Filters, Hit, SearchRequest, SearchResult
 from core.retrieval.scope import RetrievalDeps, search_scopes
+from core.retrieval.scope_label import jurisdiction_match
 from core.retrieval.timing import Timer
 
 
@@ -34,9 +36,21 @@ async def retrieve(
         search_scopes(deps, ctx, probe, req.k, req.include_global), unknown_state(req.unconfirmed)
     )
     timings = {**timer.ms, **result.timings_ms}
+    hits = _labelled(result.hits, req.filters.jurisdictions)
     if not (req.with_unstated and req.filters.jurisdictions):
-        return SearchResult(result.hits, timings, unconfirmed=unconfirmed)
+        return SearchResult(hits, timings, unconfirmed=unconfirmed)
     # ADR 0052: the same question over the chunks no jurisdiction filter can match, kept apart
     apart = await search_scopes(deps, ctx, replace(probe, unstated=True), req.k, req.include_global)
     timings |= {f"unstated_{k}": v for k, v in apart.timings_ms.items()}
-    return SearchResult(result.hits, timings, unconfirmed=unconfirmed, unstated=apart.hits)
+    unstated = _labelled(apart.hits, req.filters.jurisdictions)
+    return SearchResult(hits, timings, unconfirmed=unconfirmed, unstated=unstated)
+
+
+def _labelled(hits: Sequence[Hit], asked: Sequence[str]) -> tuple[Hit, ...]:
+    """ADR 0055: each hit says how it meets the asked states (core/retrieval/scope_label.py)."""
+    return tuple(
+        replace(h, jurisdiction_match=jurisdiction_match(
+            h.jurisdiction_mode, h.jurisdictions, h.jurisdiction_exclusions, asked
+        ))
+        for h in hits
+    )  # fmt: skip
