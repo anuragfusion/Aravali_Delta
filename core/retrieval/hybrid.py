@@ -14,6 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from core.config.settings import Settings
 from core.db.repositories import search
 from core.db.repositories.search import Probe
+from core.retrieval.lexical import StatsCache, WordStats, informative
 from core.retrieval.timing import Timer
 
 
@@ -43,6 +44,29 @@ def _fuse(dense: list[UUID], lexical: list[UUID], k: int) -> list[Fused]:
     return [Fused(c, scores[c], d.get(c), lx.get(c)) for c in ordered]
 
 
+_STATS: dict[
+    float, StatsCache
+] = {}  # one cache per configured lifetime: in effect, one per process
+
+
+async def _informative_words(
+    session: AsyncSession, q: Probe, scope: str, cfg: Settings
+) -> list[str]:
+    """ADR 0058: the question's words that tell the searched chunks apart, counted over the one carrier
+    asked for (its own boilerplate is what drowns its class names), else over the whole scope."""
+    cache = _STATS.setdefault(cfg.lexical_stats_seconds, StatsCache(cfg.lexical_stats_seconds))
+    carrier = q.filters.carrier_ids[0] if len(q.filters.carrier_ids) == 1 else None
+    key = (scope, q.version, carrier)
+    stats = cache.get(key)
+    if stats is None:
+        ndoc, chunks = await search.fetch_word_stats(session, scope, q.version, carrier)
+        stats = WordStats(ndoc, chunks)
+        cache.put(key, stats)
+    return informative(
+        await search.fetch_query_words(session, q.text), stats, cfg.lexical_common_share
+    )
+
+
 # VERIFY: exact scan below 10,000 chunks per scope, RRF k=60, 50 candidates per arm (docs/verify.md)
 async def hybrid_search(
     session: AsyncSession, q: Probe, scope: str, cfg: Settings, timer: Timer
@@ -53,6 +77,7 @@ async def hybrid_search(
     with timer.stage(f"dense.{scope}"):
         dense = await search.fetch_dense(session, q, scope, n, exact)
     with timer.stage(f"lexical.{scope}"):
-        lexical = await search.fetch_lexical(session, q, scope, n)
+        words = await _informative_words(session, q, scope, cfg)
+        lexical = await search.fetch_lexical(session, q, scope, n, words)
     with timer.stage(f"fuse.{scope}"):
         return _fuse(dense, lexical, cfg.rrf_k)
