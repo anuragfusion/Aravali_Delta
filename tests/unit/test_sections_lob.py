@@ -204,7 +204,26 @@ def test_v5_is_v4_plus_the_list_heading_rule_and_changes_nothing_else() -> None:
     assert '"heading":"PROHIBITED CLASSES","line_of_business":"PRODUCT X"' in SYSTEM_V5
 
 
-def test_the_ingest_reader_reads_with_v5() -> None:
+V6_SHA256 = "28b7d7bade79601e0373c0c499802aad44f78b7b12ec3fd4474656191111c755"
+
+
+def test_v6_keeps_the_list_heading_rule_but_never_splits_a_table_by_column() -> None:
+    """v5's "two such lists on one page are two sections" split grids into one section per column
+    (measured 2026-12-14: two QBE grids, 138 rows to unknown); v6 says a table is one section."""
+    from core.chunking.sections_schema import PROMPT_VERSION_V6, SYSTEM_V4, SYSTEM_V6
+
+    v6_file = V3_FILE.with_name("sections-v6.txt")
+    assert hashlib.sha256(v6_file.read_bytes()).hexdigest() == V6_SHA256
+    assert PROMPT_VERSION_V6 == "sections-v6" and PROMPTS["sections-v6"] == SYSTEM_V6
+    v6_lines = SYSTEM_V6.splitlines()
+    assert all(line in v6_lines for line in SYSTEM_V4.splitlines())  # every v4 line is still in v6
+    added = [line for line in v6_lines if line not in SYSTEM_V4.splitlines()]
+    assert len(added) == 4 and "that list heading IS the section's `heading`" in added[0]
+    assert "a table whose columns are lines of business is ONE section" in added[0]
+    assert "Two such lists on one page are two sections" not in SYSTEM_V6
+
+
+def test_the_ingest_reader_reads_with_v6() -> None:
     from core.config.settings import Settings
 
-    assert Settings.model_fields["reader_sections_prompt"].default == "sections-v5"
+    assert Settings.model_fields["reader_sections_prompt"].default == "sections-v6"

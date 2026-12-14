@@ -33,11 +33,16 @@ SYSTEM_V4 = (Path(__file__).parent / "prompts" / "sections-v4.txt").read_text(en
 # (owner ruling 2026-12-14, ADR 0053 addendum A2).
 PROMPT_VERSION_V5 = "sections-v5"
 SYSTEM_V5 = (Path(__file__).parent / "prompts" / "sections-v5.txt").read_text(encoding="utf-8")
+# v6 = v5 without "two such lists are two sections", which split grids by column; a table whose columns
+# are lines of business is one section (owner ruling 2026-12-14, ADR 0053 addendum A2).
+PROMPT_VERSION_V6 = "sections-v6"
+SYSTEM_V6 = (Path(__file__).parent / "prompts" / "sections-v6.txt").read_text(encoding="utf-8")
 PROMPTS: dict[str, str] = {
     PROMPT_VERSION: SYSTEM,
     PROMPT_VERSION_V3: SYSTEM_V3,
     PROMPT_VERSION_V4: SYSTEM_V4,
     PROMPT_VERSION_V5: SYSTEM_V5,
+    PROMPT_VERSION_V6: SYSTEM_V6,
 }
 
 
