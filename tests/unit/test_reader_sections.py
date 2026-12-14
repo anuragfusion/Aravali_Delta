@@ -150,3 +150,23 @@ async def test_a_confirmation_adds_rows_but_never_changes_the_chunk() -> None:
 
 def test_a_closed_gate_gives_no_section_chunk() -> None:
     assert closed([chunk()]).sections == ()
+
+
+async def test_a_section_prints_only_its_own_verified_heading_and_line_never_a_neighbours() -> None:
+    """Two sections on one page: A's heading and line are printed, B's are not. B's chunk must not
+    carry B's unverified heading or line because A's verified on the same page."""
+    head = (Word("Heading-A", BBox(10, 0, 80, 8)),)
+    page = ParsedDocument((Page(1, 600.0, 800.0, head + _words(), ()),), "p", "1")
+    a = {"heading": "Heading-A", "line_of_business": LINE, "classes": [{"label": "Class A"}]}
+    b = {
+        "heading": "Heading-B",
+        "line_of_business": "Gizmo Line",
+        "classes": [{"label": "Class A"}],
+    }
+    given = ReaderGiven({}, {}, _no_render)
+    one = chunk(f"Heading-A\n{TEXT}")
+    out = await llm_read_silent(Fake([a, b]), page, [one], cfg(), given)  # type: ignore[arg-type]
+    sec_a, sec_b = out.sections
+    assert "Heading-A" in sec_a.text and LINE in sec_a.text
+    assert "Heading-B" not in sec_b.text and "Gizmo Line" not in sec_b.text
+    assert sec_b.text == "Class A"
