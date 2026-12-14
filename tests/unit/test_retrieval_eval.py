@@ -56,6 +56,21 @@ def test_a_quoted_list_is_intact_when_every_item_is_whole_in_any_order() -> None
     assert evidence(listed, "Gamma three and one Alpha, Beta two") == "garbled"
 
 
+def test_a_quoted_table_row_is_intact_when_every_cell_is_whole_in_any_order() -> None:
+    """A row quoted cell by cell ("A | B | C") was never one string either: a table is stored in its own
+    reading order (by column, or with labels between cells). Same rule as a quoted list."""
+    row = "Alpha one | Beta | $4,500,000"
+    assert evidence(row, "Beta: $4,500,000 for Alpha one") == "intact"
+    assert evidence(row, "Alpha one and Beta, $4,500") is None  # a cell missing: no evidence
+    assert evidence(row, "Alpha Beta one $4,500,000") == "garbled"  # a cell broken apart
+
+
+def test_quoted_rows_joined_by_a_semicolon_are_intact_only_when_every_cell_is_whole() -> None:
+    rows = "Alpha one | Target; Beta two | Acceptable"
+    assert evidence(rows, "Target: Alpha one. Acceptable: Beta two") == "intact"
+    assert evidence(rows, "Target: Alpha one") is None
+
+
 def test_a_hit_missing_a_word_holds_no_evidence() -> None:
     assert evidence(QUOTE, "alpha beta gamma") is None
 

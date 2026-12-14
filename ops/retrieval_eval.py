@@ -17,6 +17,7 @@ questions (docs/14: never tuned against) is reported as totals; its rows go to t
 import argparse
 import asyncio
 import json
+import re
 import sys
 from collections import defaultdict
 from collections.abc import Sequence
@@ -74,14 +75,18 @@ def load_questions(path: Path = QUESTIONS) -> list[EvalQuestion]:
     return [EvalQuestion(**r) for r in rows]
 
 
+_ITEMS = re.compile(r" / | \| |; ")
+
+
 def evidence(quote: str, text: str) -> str | None:
     """'intact', 'garbled' or None for one hit, by ops/fact_check.py's rule. A quote that lists items
-    from different columns ("A / B / C") was never one string on the page: it is intact when every
-    item is whole in the hit, in any order."""
+    from different columns ("A / B / C"), a table row quoted cell by cell ("A | B | C"), or rows joined
+    by "; " was never one string on the page (a table is stored in its own reading order): it is intact
+    when every item is whole in the hit, in any order."""
     found = status(quote, [text])
-    if found == "garbled" and " / " in quote:
-        parts = [p for p in quote.split(" / ") if p.strip()]
-        if all(status(p, [text]) == "intact" for p in parts):
+    if found == "garbled":
+        parts = [p for p in _ITEMS.split(quote) if p.strip()]
+        if len(parts) > 1 and all(status(p, [text]) == "intact" for p in parts):
             return "intact"
     return found if found in ("intact", "garbled") else None
 
