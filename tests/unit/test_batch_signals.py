@@ -15,7 +15,7 @@ def test_the_signals_are_the_ones_the_owner_named() -> None:
         "no_rows", "rows_dropped", "shapes_none", "shapes_unrecorded", "quarantined", "retry_orphans",
         "prose_declared", "parked_chunks", "row_note_unmatched_acronym", "reader_pages_unread",
         "reader_rows", "reader_rows_no_code", "reader_grid_unknown", "reader_grid_unmeasurable",
-        "reader_grid_near_miss", "reader_grid_key_incomplete",
+        "reader_grid_near_miss", "reader_grid_key_incomplete", "reader_empty_with_pattern_rows",
     )  # fmt: skip
 
 

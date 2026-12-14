@@ -7,7 +7,8 @@ from sqlalchemy import text
 
 from core.config.settings import DbRole
 from core.db import plain_session
-from core.db.repositories.ops import fetch_batch_signals
+from core.db.repositories.ops import fetch_batch_signals, fetch_reader_empty_pages
+from core.hashing.hashes import raw_hash
 from core.models.ids import uuid7
 from tests.factories import GLOBAL, make_carrier, make_chain
 
@@ -204,3 +205,46 @@ async def test_a_live_reader_row_is_counted_and_a_pattern_or_retired_one_is_not(
         await s.execute(text("UPDATE chunk_ledger SET state = 'retired', retired_at = now() "
                              "WHERE chunk_id = :c AND tenant_id = 'GLOBAL'"), {"c": gone})  # fmt: skip
     assert (await counts(engines))["reader_rows"] == before["reader_rows"] + 1
+
+
+EMPTY = '{"reading": {"sections": [], "uncertain": []}, "failure": null, "prompt_version": "v"}'
+READ = '{"reading": {"sections": [{"heading": null, "classes": []}]}, "failure": null, "prompt_version": "v"}'
+
+
+async def _page(s: Any, carrier: Any, reply: str | None, row_page: int | None) -> Any:
+    """A GLOBAL document whose page 2 sections reply is `reply` (None: none stored), and one live
+    pattern row on page `row_page` (None: no row). Returns the source."""
+    source, document, chunk = await make_chain(s, GLOBAL)
+    raw = raw_hash(uuid7().bytes)
+    await s.execute(text("UPDATE documents SET raw_hash = :h WHERE document_id = :d"),
+                    {"h": raw, "d": document})  # fmt: skip
+    if reply is not None:
+        await s.execute(
+            text("INSERT INTO reader_replies (raw_hash, page, reader, reader_version, reply) "
+                 "VALUES (:h, 2, 'sections', 'r-test', CAST(:j AS jsonb))"), {"h": raw, "j": reply},
+        )  # fmt: skip
+    if row_page is not None:
+        await s.execute(text("UPDATE chunk_ledger SET page_start = :p WHERE chunk_id = :c"),
+                        {"p": row_page, "c": chunk})  # fmt: skip
+        await _acronym_row(s, carrier, chunk, "{}")
+    return source
+
+
+async def test_reader_empty_with_pattern_rows_counts_only_an_empty_reply_on_a_page_with_rows(
+    engines: Any,
+) -> None:
+    """A page the reader called empty while the pattern path wrote rows there is for a person to look
+    at. A reply with sections, an empty reply on a page without rows, and rows with no stored reply
+    are not counted."""
+    before = await counts(engines)
+    async with plain_session(engines[DbRole.SERVICE]) as s:
+        carrier = await make_carrier(s)
+        missed = await _page(s, carrier, EMPTY, 2)
+        await _page(s, carrier, READ, 2)  # the reader read sections there
+        await _page(s, carrier, EMPTY, 3)  # rows, but on another page: a cover page is empty
+        await _page(s, carrier, EMPTY, None)  # no rows at all
+        await _page(s, carrier, None, 2)  # never read
+        listed = await fetch_reader_empty_pages(s)
+    after = await counts(engines)
+    assert after["reader_empty_with_pattern_rows"] == before["reader_empty_with_pattern_rows"] + 1
+    assert [(r.page, r.rows) for r in listed if r.source_id == missed] == [(2, 1)]

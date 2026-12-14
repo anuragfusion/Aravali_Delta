@@ -29,6 +29,7 @@ Engines = dict[DbRole, AsyncEngine]
 # tenants); it is service-only by grant, asserted below. reader_replies holds replies for GLOBAL
 # documents only and no agency role has a grant on it (ADR 0051). legend_entry_codes hangs off a
 # GLOBAL-only legend entry (CHECK there) and no agency role has a grant on it (migration 0043).
+# reader_reply_discards holds replies moved out of reader_replies, so the same holds (migration 0045).
 NO_TENANT_COLUMN = {
     "alembic_version",
     "carrier_groups",
@@ -42,6 +43,7 @@ NO_TENANT_COLUMN = {
     "legend_entry_codes",
     "lines_of_business",
     "reader_replies",
+    "reader_reply_discards",
     "tenant_groups",
 }
 

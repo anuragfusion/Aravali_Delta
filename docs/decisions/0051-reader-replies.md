@@ -41,3 +41,34 @@ has `fetch_reader_replies` and `insert_reader_replies`. Wiring into ingest is th
 
 - No deletion of replies under a retired `reader_version` (they are small; decide when it matters).
 - A stored reply that no longer validates against its schema raises loudly; it is never skipped.
+
+## Addendum 2026-12-14: a logged discard (owner decision; migration 0045)
+
+"Never overwritten, never deleted" made a wrong reply permanent. Measured on the dev corpus: 177 stored
+`sections` replies are empty; 171 are covers and contact pages, but 6 pages in 5 documents carry live
+pattern rows, so the reader most likely missed them. With no way out, every later crawl reuses the miss
+for free, and nobody sees it.
+
+The owner chose a signal and a person, not an automatic retry:
+
+- **Signal.** `reader_empty_with_pattern_rows` (printed after every batch, `ops.batch_signals`) counts
+  pages of current GLOBAL documents whose stored `sections` reply, under the newest reader version
+  stored for those bytes, is empty while live non-reader appetite rows sit on that page.
+  `--list-empty` lists them (source, page, rows). It is for a person to review; the reader never
+  reads it.
+- **A logged removal only.** The one way out of the cache is the SECURITY DEFINER
+  `discard_reader_reply(raw_hash, page, reader, reader_version, by, reason)`, EXECUTE for the service
+  role only. In one statement it moves the row into `reader_reply_discards` with the reply whole, who
+  and why (CHECKs: neither blank), and returns whether a row moved. No role has DELETE on
+  `reader_replies`; nobody may change or delete a discard record. The old reply is kept because it is
+  evidence: what the model once said about these bytes, and the baseline the re-read is compared to.
+- **Re-read by hand.** `ops.reread_pages --source S --page N --by NAME --reason TEXT [--dry-run]`
+  reads both halves of the named pages of the source's current document with the live `extract`
+  alias (`read_missing`, nothing stored given). Then, in one transaction, each half read successfully
+  replaces its stored reply through the function. A half whose new read failed keeps its old reply,
+  so a failed re-read never leaves a page worse off than before. Old and new counts (sections,
+  classes, legend entries) are printed side by side.
+
+Nothing re-ingests: the next crawl or re-enrich of the source uses the new reply like any stored one.
+A new reply on unchanged bytes can change rows. That is a re-enrich of the same bytes under the same
+reader version, and invariant 3's rules for such a run apply unchanged.
