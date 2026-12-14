@@ -61,6 +61,12 @@ LOBS: dict[str, tuple[str, ...]] = {
     "bop/ pkg": ("BOP", "PKG"),
     "bop/pkg": ("BOP", "PKG"),
     "chubb bop & gl": ("BOP", "GL"),
+    # Chubb's Dec 2023 Small Business guide (owner rulings 2026-12-14, ADR 0061). Its product columns
+    # CyberERM, DigiTech, ProERM and "Business Owner Accident (BOA)" are deliberately NOT mapped.
+    "chubb bop": ("BOP",),
+    "fiduciary": ("FIDUCIARY",),
+    "epl": ("EPLI",),
+    "d&o": ("DO",),
     "general liability": ("GL",),
     "wc": ("WC",),
     "workers' comp": ("WC",),

@@ -53,6 +53,28 @@ def test_the_four_words_of_chubbs_one_line_legend_map_as_the_owner_ruled() -> No
         assert (d.appetite, d.raw_label) == (level, word)
 
 
+def test_chubbs_bop_column_is_the_bop_line() -> None:
+    """Owner ruling 2026-12-14 (ADR 0061): "Chubb BOP" is the business owner's policy."""
+    (d,), skipped = map_cells(chunk([cell("Ineligible", "Chubb BOP")]), "Chubb")
+    assert (d.lob_code, d.appetite) == ("BOP", "declined") and skipped == ()
+
+
+def test_chubbs_management_liability_columns_are_their_lines() -> None:
+    """Owner ruling 2026-12-14 (ADR 0061): Fiduciary, EPL and D&O are those lines."""
+    for column, lob in (("Fiduciary", "FIDUCIARY"), ("EPL", "EPLI"), ("D&O", "DO")):
+        (d,), _ = map_cells(chunk([cell("Preferred", column)]), "Chubb")
+        assert (d.lob_code, d.appetite) == (lob, "target")
+
+
+def test_chubbs_product_columns_name_no_line_and_make_no_row() -> None:
+    """Owner ruling 2026-12-14 (ADR 0061): a bundled product's "Ineligible" is about the product's fit
+    (DigiTech for technology firms, ProERM for professional services), CyberERM's would read as a cyber
+    decline for technology classes DigiTech writes, and BOA is not a commercial line: none is mapped."""
+    for column in ("CyberERM", "DigiTech", "ProERM", "Business Owner Accident (BOA)"):
+        drafts, skipped = map_cells(chunk([cell("Ineligible", column)]), "Chubb")
+        assert drafts == () and skipped, column
+
+
 def test_a_word_the_table_does_not_know_is_unknown_never_a_guess() -> None:
     (d,), _ = map_cells(chunk([cell("Sometimes, maybe")]), "AmTrust")
     assert d.appetite == "unknown" and d.raw_label == "Sometimes, maybe"

@@ -16,4 +16,6 @@ Read it as `version.ENRICHMENT_VERSION` at call time, never copied at import.
 # e6: a licence is not appetite ("licensed"/"admitted" are not availability; an "all states" phrase in a
 #     licence-only clause sets nothing), a bare "nationwide" needs availability or an exception in its
 #     clause, and "out of appetite" is not availability (ADR 0057)
-ENRICHMENT_VERSION = "e6"
+# e7: Chubb's "Chubb BOP", "Fiduciary", "EPL" and "D&O" columns are the BOP, FIDUCIARY, EPLI and DO
+#     lines (owner rulings 2026-12-14, ADR 0061)
+ENRICHMENT_VERSION = "e7"
