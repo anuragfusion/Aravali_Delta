@@ -1,0 +1,18 @@
+{"truth": "You know we write these classes:", "row": "Offer our total account solution to all of these business classes.", "judged": "same", "by": "owner 2026-12-14 (proposed by Claude, confirmed)"}
+{"truth": "You know we write these classes", "row": "Offer our total account solution to all of these business classes.", "judged": "same", "by": "owner 2026-12-14 (proposed by Claude, confirmed)"}
+{"truth": "You may not know about these:", "row": "Offer our total account solution to all of these business classes.", "judged": "same", "by": "owner 2026-12-14 (proposed by Claude, confirmed)"}
+{"truth": "Limited or No App", "row": "Strong Appetite", "judged": "different", "by": "owner 2026-12-14 (proposed by Claude, confirmed)"}
+{"truth": "Qualified - Each Risk Considered On its Merits", "row": "Strong Appetite", "judged": "different", "by": "owner 2026-12-14 (proposed by Claude, confirmed)"}
+{"truth": "PROHIBITED CLASSES", "row": "WHOLESALE PROPERTY", "judged": "not_appetite", "by": "owner 2026-12-14 (proposed by Claude, confirmed)"}
+{"truth": "PROHIBITED CLASSES", "row": "CASUALTY POLLUTION", "judged": "not_appetite", "by": "owner 2026-12-14 (proposed by Claude, confirmed)"}
+{"truth": "Strong Appetite", "row": "Contact your underwriter Financiallinessubmissions@chubb.com", "judged": "not_appetite", "by": "owner 2026-12-14 (proposed by Claude, confirmed)"}
+{"truth": "Limited or No App", "row": "Contact your underwriter Financiallinessubmissions@chubb.com", "judged": "not_appetite", "by": "owner 2026-12-14 (proposed by Claude, confirmed)"}
+{"truth": "TARGETED CLASSES", "row": "POLLUTION LIABILITY UMBRELLA ENDORSEMENT", "judged": "not_appetite", "by": "owner 2026-12-14 (proposed by Claude, confirmed)"}
+{"truth": "TARGETED CLASSES", "row": "CASUALTY POLLUTION", "judged": "not_appetite", "by": "owner 2026-12-14 (proposed by Claude, confirmed)"}
+{"truth": "TARGET", "row": "CASUALTY", "judged": "not_appetite", "by": "owner 2026-12-14 (proposed by Claude, confirmed)"}
+{"truth": "AVOIDED CLASSES", "row": "CASUALTY", "judged": "not_appetite", "by": "owner 2026-12-14 (proposed by Claude, confirmed)"}
+{"truth": "Target", "row": "General Liability Appetite –", "judged": "not_appetite", "by": "owner 2026-12-14 (proposed by Claude, confirmed)"}
+{"truth": "EAR (Erection All Risk)", "row": "BUILDER'S RISK", "judged": "not_appetite", "by": "owner 2026-12-14 (proposed by Claude, confirmed)", "note": "the truth wording is a product name too"}
+{"truth": "CAR (Contractors All Risk)", "row": "BUILDER'S RISK", "judged": "not_appetite", "by": "owner 2026-12-14 (proposed by Claude, confirmed)", "note": "the truth wording is a product name too"}
+{"truth": "Excess: Limits up to $25M", "row": "Casualty", "judged": "not_appetite", "by": "owner 2026-12-14 (proposed by Claude, confirmed)", "note": "the truth wording is a limit, not an appetite"}
+{"truth": "Selective consideration", "row": "BUILDER'S RISK", "judged": "not_appetite", "by": "owner 2026-12-14 (proposed by Claude, confirmed)"}
