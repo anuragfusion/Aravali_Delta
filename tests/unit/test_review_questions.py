@@ -44,3 +44,16 @@ def test_a_question_is_kept_only_when_every_reviewer_keeps_it() -> None:
     got = combine({"kimi": a, "qwen": b})
     assert got["c1"][0] == "keep" and got["c2"][0] == "reject" and got["c3"][0] == "reject"
     assert "qwen: quote does not answer" in got["c2"][1]
+
+
+def test_only_failed_reviews_are_open_again_and_a_person_s_decision_never_is() -> None:
+    from ops.review_questions import settled
+
+    rows = [
+        {"id": "c1", "decision": "reject", "at": "1", "reason": "kimi: review failed; qwen: ok"},
+        {"id": "c2", "decision": "reject", "at": "1", "reason": "kimi: vague; qwen: vague"},
+        {"id": "c3", "decision": "reject", "at": "1", "reason": "kimi: review failed"},
+        {"id": "c3", "decision": "keep", "at": "2"},  # a person, later: settled
+    ]
+    assert settled(rows, retry_failed=True) == {"c2", "c3"}
+    assert settled(rows, retry_failed=False) == {"c1", "c2", "c3"}

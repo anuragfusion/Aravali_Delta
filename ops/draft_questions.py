@@ -108,6 +108,19 @@ def pick_pages(pages: Sequence[int], n: int, seed: str) -> list[int]:
     return sorted([ordered[0], *rest])
 
 
+def drafted_pages(rows: Sequence[Mapping[str, Any]]) -> dict[str, set[int]]:
+    """file -> the pages already drafted from it: a later round drafts other pages only."""
+    out: dict[str, set[int]] = {}
+    for r in rows:
+        out.setdefault(r["file"], set()).add(int(r["page"]))
+    return out
+
+
+def file_key_of(name: str) -> str:
+    """The questions spell "%20" as "_20"; the registry keeps the URL's own spelling."""
+    return name.replace("%", "_").lower()
+
+
 def candidates_for(
     where: PageRef, drafts: Sequence[DraftQuestion], page_text: str
 ) -> list[Candidate]:
@@ -153,14 +166,17 @@ def _small(png: bytes, fmt: str) -> bytes:
     return buf.getvalue()
 
 
-def _pages(data: bytes, name: str, per_doc: int) -> list[tuple[int, str, bytes | None]]:
+def _pages(
+    data: bytes, name: str, per_doc: int, done: set[int]
+) -> list[tuple[int, str, bytes | None]]:
     """(page, text, image) for the drafted pages; a web page is one page of text and no image."""
     doc, _ = read_pdf(data)
     indexes = {p.number: index_page(p) for p in doc.pages}
     texts = {n: "\n".join(r.text for r in ix.runs) for n, ix in indexes.items()}
     if is_html(data):
-        return [(1, "\n".join(texts[n] for n in sorted(texts)), None)]
-    wanted = pick_pages([n for n, ix in indexes.items() if len(ix.runs) >= MIN_RUNS], per_doc, name)
+        return [] if 1 in done else [(1, "\n".join(texts[n] for n in sorted(texts)), None)]
+    left = [n for n, ix in indexes.items() if len(ix.runs) >= MIN_RUNS and n not in done]
+    wanted = pick_pages(left, per_doc, name)
     pngs = render_pages(data, wanted, dpi=DPI) if wanted else {}
     return [(n, texts[n], _small(pngs[n], "PNG")) for n in wanted]
 
@@ -183,7 +199,7 @@ async def _one(
     data = await store.get(t.source.tenant_id, t.object_key)
     name = t.url.split("?")[0].rsplit("/", 1)[-1] or t.url
     out: list[Candidate] = []
-    for page, text, image in _pages(data, name, args.per_doc):
+    for page, text, image in _pages(data, name, args.per_doc, args.done.get(name, set())):
         if args.ledger.over():
             break
         where = PageRef(t.carrier, name, page, args.split_of[t.carrier])
@@ -198,7 +214,13 @@ async def _one(
 
 async def draft(args: argparse.Namespace) -> int:
     splits = json.loads(args.splits.read_text())["splits"]
-    args.split_of = {c: s for s in ("validation", "sealed") for c in splits[s]}
+    args.split_of = {c: s for s in args.split for c in splits[s]}
+    skip = {
+        file_key_of(json.loads(x)["file"])
+        for f in args.skip_files
+        for x in f.read_text().splitlines()
+        if x.strip()
+    }
     args.out.mkdir(parents=True, exist_ok=True)
     args.ledger = Ledger(args.out / "costs.jsonl", Decimal(str(args.budget)))
     base = get_settings()
@@ -206,16 +228,19 @@ async def draft(args: argparse.Namespace) -> int:
     found, _ = await targets(eng, sorted(args.split_of), "")
     await eng.dispose()
     done = args.out / "candidates.jsonl"
-    seen = (
-        {json.loads(x)["file"] for x in done.read_text().splitlines()} if done.exists() else set()
+    rows = (
+        [json.loads(x) for x in done.read_text().splitlines() if x.strip()] if done.exists() else []
     )
+    args.done = drafted_pages(rows)
     async with httpx.AsyncClient(timeout=300) as http:
         gw = LlmGateway(_settings(args.alias), http, args.ledger.sink)
         for t in found:
             name = t.url.split("?")[0].rsplit("/", 1)[-1] or t.url
-            if name in seen or args.ledger.over():
+            if file_key_of(name) in skip or args.ledger.over():
                 continue
             got = await _one(gw, S3Store(base), t, args)
+            if not got:
+                continue
             with done.open("a") as f:
                 f.writelines(json.dumps(asdict(c)) + "\n" for c in got)
             print(
@@ -248,6 +273,19 @@ def parse(argv: list[str]) -> argparse.Namespace:
         "--alias", default="bakeoff-claude-haiku-4-5", help="a gateway alias, not the reader"
     )
     d.add_argument("--splits", type=Path, default=SPLITS)
+    d.add_argument(
+        "--split",
+        action="append",
+        default=None,
+        help="splits to draft for; default validation, sealed",
+    )
+    d.add_argument(
+        "--skip-files",
+        type=Path,
+        action="append",
+        default=[],
+        help="question files whose guides are skipped",
+    )
     a = sub.add_parser("approve")
     a.add_argument("--candidates", type=Path, required=True)
     a.add_argument("--decisions", type=Path, required=True)
@@ -257,4 +295,6 @@ def parse(argv: list[str]) -> argparse.Namespace:
 
 if __name__ == "__main__":
     ns = parse(sys.argv[1:])
+    if ns.cmd == "draft":
+        ns.split = ns.split or ["validation", "sealed"]
     sys.exit(asyncio.run(draft(ns)) if ns.cmd == "draft" else approve(ns))
