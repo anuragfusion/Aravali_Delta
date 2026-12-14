@@ -16,3 +16,10 @@
 {"truth": "CAR (Contractors All Risk)", "row": "BUILDER'S RISK", "judged": "not_appetite", "by": "owner 2026-12-14 (proposed by Claude, confirmed)", "note": "the truth wording is a product name too"}
 {"truth": "Excess: Limits up to $25M", "row": "Casualty", "judged": "not_appetite", "by": "owner 2026-12-14 (proposed by Claude, confirmed)", "note": "the truth wording is a limit, not an appetite"}
 {"truth": "Selective consideration", "row": "BUILDER'S RISK", "judged": "not_appetite", "by": "owner 2026-12-14 (proposed by Claude, confirmed)"}
+{"truth": "NA", "row": "Not Available for line of business indicated", "judged": "same", "by": "owner 2026-12-14 (proposed by Claude, confirmed)", "note": "the cell prints NA; the key prints N/A: Not Available for line of business indicated"}
+{"truth": "Selective consideration", "row": "TARGETED CLASSES", "judged": "different", "by": "owner 2026-12-14 (proposed by Claude, confirmed)", "note": "Master Builder's Risk is printed with 'Selective consideration' inside the TARGETED CLASSES block; the row loses the qualification"}
+{"truth": "very limited appetite, but homebuilders very desirable", "row": "Builders Risk:", "judged": "not_appetite", "by": "owner 2026-12-14 (proposed by Claude, confirmed)"}
+{"truth": "limited appetite", "row": "Other", "judged": "not_appetite", "by": "owner 2026-12-14 (proposed by Claude, confirmed)"}
+{"truth": "Little to no appetite", "row": "Builders Risk:", "judged": "not_appetite", "by": "owner 2026-12-14 (proposed by Claude, confirmed)"}
+{"truth": "generally very desirable", "row": "Other", "judged": "not_appetite", "by": "owner 2026-12-14 (proposed by Claude, confirmed)"}
+{"truth": "TARGETED CLASSES", "row": "BUILDER'S RISK", "judged": "not_appetite", "by": "owner 2026-12-14 (proposed by Claude, confirmed)", "note": "the row took the page title, not the list heading"}
