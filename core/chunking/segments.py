@@ -143,12 +143,17 @@ def _column_words(
 
 
 def _starts(rows: list[Row], words: list[Word]) -> list[tuple[int, str, list[Word]]]:
-    """(first row, name, words) for each name beside a row, in row order."""
+    """(first row, name, words) for each name beside a row, in row order. A name printed again on the
+    following rows (a guide that repeats the group on every row, ADR 0061) is the same group."""
     pitch = (rows[-1].cy - rows[0].cy) / max(1, len(rows) - 1) or float("inf")
     starts: list[tuple[int, str, list[Word]]] = []
     for top, name, ws in _names(words):
         r = min(range(len(rows)), key=lambda i: abs(rows[i].cy - top))
-        if abs(rows[r].cy - top) <= pitch / 2 and (not starts or r > starts[-1][0]):
+        if abs(rows[r].cy - top) > pitch / 2 or (starts and r <= starts[-1][0]):
+            continue
+        if starts and starts[-1][1] == name:
+            starts[-1] = (starts[-1][0], name, starts[-1][2] + ws)
+        else:
             starts.append((r, name, ws))
     return starts
 

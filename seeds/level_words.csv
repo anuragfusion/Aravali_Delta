@@ -6,6 +6,10 @@ chubb,strong appetite,target,0.9,ADR 0027
 chubb,qualified - each risk considered on its merits,restricted,0.7,ADR 0027
 chubb,limited or no app,restricted,0.5,ADR 0027
 chubb,contact your underwriter,unknown,0.9,ADR 0027
+chubb,preferred,target,0.9,ADR 0027
+chubb,eligible,acceptable,0.7,ADR 0027
+chubb,limited eligibility,restricted,0.7,ADR 0027
+chubb,ineligible,declined,0.9,ADR 0027
 cna,actively written - within appetite,target,0.7,ADR 0027
 cna,potential p&c program capability - subject to underwriting criteria,restricted,0.7,ADR 0027
 cna,selectively or not written,restricted,0.5,ADR 0027

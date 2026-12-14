@@ -1,5 +1,7 @@
 """Symbol-coded matrices: geometry in, statements and findings out. Abstract tables only."""
 
+from dataclasses import replace
+
 import pytest
 
 from core.chunking.chunk import ChunkConfig, chunk_document
@@ -96,6 +98,30 @@ def test_a_table_spanning_three_pages_carries_its_header_forward() -> None:
     assert [m.columns for m in a.matrices] == [tuple(COLS)] * 3
     assert a.report.statements == 36 and not codes(a)
     assert sum(f.code == "header_carried" for f in a.report.findings) == 2
+
+
+def untitled(number: int, spec: Spec):  # type: ignore[no-untyped-def]
+    """The page with nothing above the table but its column headers."""
+    p = page(number, spec)
+    return replace(p, words=tuple(w for w in p.words if w.text != spec.caption))
+
+
+def test_a_column_header_is_never_the_tables_caption() -> None:
+    a = analyse(doc(untitled(1, base())))
+    assert a.matrices[0].caption == "" and a.matrices[0].columns == tuple(COLS)
+
+
+def test_a_continuation_page_with_no_title_of_its_own_keeps_the_tables_title() -> None:
+    """ADR 0061: a guide that repeats only its header row on each page."""
+    a = analyse(doc(page(1, base()), untitled(2, base()), untitled(3, base())))
+    assert [m.caption for m in a.matrices] == ["Sample Table"] * 3
+    assert sum(f.code == "caption_carried" for f in a.report.findings) == 2
+
+
+def test_a_title_is_not_carried_to_a_page_whose_columns_do_not_line_up() -> None:
+    narrow = base(cols=COLS[:2], marks={(r, c): GREEN for r in range(4) for c in range(2)})
+    a = analyse(doc(page(1, base()), untitled(2, narrow)))
+    assert [m.caption for m in a.matrices] == ["Sample Table", ""]
 
 
 def test_a_page_without_a_header_that_does_not_line_up_is_not_given_one() -> None:

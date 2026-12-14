@@ -14,6 +14,7 @@ PINNED = {
     "c13": "bcef8f90566e",
     "c14": "912b941704f7",
     "c15": "e3fbb652b738",
+    "c16": "a33dd4a8583d",
 }
 
 
@@ -29,3 +30,5 @@ def test_any_changed_value_changes_the_hash() -> None:
     assert params_hash(LayoutParams(slant_max_degrees=40.0)) != params_hash()
     assert params_hash(LayoutParams(slant_box_share=0.6)) != params_hash()
     assert params_hash(LayoutParams(column_pair_heights=2.0)) != params_hash()
+    assert params_hash(LayoutParams(ring_centre_max=0.3)) != params_hash()
+    assert params_hash(LayoutParams(dot_centre_min=0.5)) != params_hash()

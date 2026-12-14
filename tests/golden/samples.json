@@ -158,5 +158,10 @@
   "url": "https://hig-res.cloudinary.com/image/upload/mid_large_size_appetite_guide.pdf",
   "sha256": "faa0abf8f6e8777dae342c66d2ea860f5c45bfa5137d777cb47f236e71f6c62f",
   "fetched": "2026-12-04"
+ },
+ "chubb-sci-small-business-appetite-guide-2023.pdf": {
+  "url": "https://www.chubb.com/content/dam/chubb-portals/sci-portal/en-US/Documents/appetiteguide.pdf",
+  "sha256": "da65e1bce797e44ec6775642fbd22e80b450e83867df16df24d2084dac643e46",
+  "fetched": "2026-12-14"
  }
 }

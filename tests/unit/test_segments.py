@@ -269,6 +269,14 @@ def test_a_page_after_a_column_of_per_row_names_inherits_nothing() -> None:
     assert got[2] == [""] * END
 
 
+def test_a_group_whose_name_is_printed_again_on_each_of_its_rows_is_one_group() -> None:
+    """The name on every row, repeated (ADR 0061): consecutive rows with the same name are one group."""
+    names = ["Group A"] * 3 + ["Group B"] * 2 + ["Group C"] + ["Group D"] * 2
+    _, rows = rows_of(headed_page(groups=[(r, [n]) for r, n in enumerate(names)]))
+    assert [r.section for r in rows] == names
+    assert [r.label for r in rows] == LABELS
+
+
 def test_a_headed_column_with_names_on_most_rows_is_not_a_segment_column() -> None:
     # a description column whose wrapped lines leave a few rows without a line of their own
     most = [(r, [f"Name {r}"]) for r in (0, 1, 2, 4, 5, 6)]

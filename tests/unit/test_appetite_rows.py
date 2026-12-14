@@ -3,7 +3,7 @@ and nothing is guessed. Cells here are in-memory and obviously fictitious ("Carr
 
 import pytest
 
-from core.enrichment.appetite_rows import attach_appetite, map_cells
+from core.enrichment.appetite_rows import attach_appetite, level_for, map_cells
 from core.enrichment.note_scope import StarLine
 from core.models.appetite import Cell
 from core.models.ingest import IncomingChunk
@@ -36,6 +36,21 @@ def test_a_known_word_maps_to_its_level_and_keeps_the_carriers_own_label() -> No
         "Preferred",
     )
     assert d.evidence == "Class-1 - BOP: Preferred." and d.page == 1 and skipped == ()
+
+
+def test_the_four_words_of_chubbs_one_line_legend_map_as_the_owner_ruled() -> None:
+    """Chubb Small Business Appetite Guide, December 2023 (owner ruling 2026-12-14, ADR 0061; the
+    readings mirror AmTrust's in ADR 0027)."""
+    want = {
+        "Preferred": ("target", 0.9),
+        "Eligible": ("acceptable", 0.7),
+        "Limited Eligibility": ("restricted", 0.7),
+        "Ineligible": ("declined", 0.9),
+    }
+    for word, (level, confidence) in want.items():
+        assert level_for(word, "Chubb") == (level, confidence)
+        (d,), _ = map_cells(chunk([cell(word, "Crime")]), "Chubb")
+        assert (d.appetite, d.raw_label) == (level, word)
 
 
 def test_a_word_the_table_does_not_know_is_unknown_never_a_guess() -> None:

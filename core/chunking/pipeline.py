@@ -16,7 +16,10 @@ def read_pdf(data: bytes) -> tuple[ParsedDocument, Analysis]:
         return doc, analyse(doc)
     doc = parse_pdf(data)
     first = analyse(doc)
-    wanted = sorted({m.page for m in first.matrices})
+    # a legend's own page too: a fill read there may decide a colour two swatches share (ADR 0061)
+    wanted = sorted(
+        {m.page for m in first.matrices} | {m.legend_page or m.page for m in first.matrices}
+    )
     widths = {p.number: p.width for p in doc.pages}
     images = {
         n: PageImage.from_png(png, widths[n]) for n, png in render_pages(data, wanted).items()

@@ -34,7 +34,7 @@ def _row_label(r: Row) -> str:
 
 def _text(m: Matrix, row: int, col: int, meaning: str, mods: tuple[str, ...]) -> str:
     r = m.rows[row]
-    head = " - ".join(x for x in (m.caption, r.section, r.label, m.columns[col]) if x)
+    head = " - ".join(x for x in (m.caption, r.section, r.label, r.code, m.columns[col]) if x)
     parts = [f"{head}: {meaning}."]
     parts += [f"{mod}." for mod in mods]
     if r.detail:

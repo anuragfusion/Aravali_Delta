@@ -21,6 +21,11 @@ LEVELS: dict[str, dict[str, tuple[str, float]]] = {
         "qualified - each risk considered on its merits": ("restricted", 0.7),
         "limited or no app": ("restricted", 0.5),
         "contact your underwriter": ("unknown", 0.9),
+        # Small Business Appetite Guide, Dec 2023 (owner ruling 2026-12-14, ADR 0061): read as AmTrust's
+        "preferred": ("target", 0.9),
+        "eligible": ("acceptable", 0.7),
+        "limited eligibility": ("restricted", 0.7),
+        "ineligible": ("declined", 0.9),
     },
     "cna": {
         "actively written - within appetite": ("target", 0.7),

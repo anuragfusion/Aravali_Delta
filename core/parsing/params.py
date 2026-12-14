@@ -28,6 +28,11 @@ class LayoutParams:
     # same name, wrapped; and the names must group rows, covering at least this many rows each on average.
     segment_wrap_heights: float = 1.6
     segment_rows_per_name: float = 2.0
+    # A mark of a colour two legend swatches share (a ring and a dot, ADR 0061): the middle third of its
+    # coloured extent is at most this share coloured for a ring, at least this share for a dot; between
+    # the two, its fill is not read.
+    ring_centre_max: float = 0.2
+    dot_centre_min: float = 0.6
 
 
 PARAMS = LayoutParams()

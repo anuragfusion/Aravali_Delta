@@ -29,7 +29,12 @@ from core.models.ingest import Versions
 #      one layout parameter added (ADR 0051)
 # c15: a headed segment column is read (names at the top of their group, no rules, one may cover the
 #      page) and a group runs onto the next page when that page's headed column is empty (ADR 0059)
-CHUNKER_VERSION = "c15"
+# c16: a column of codes beside a headed column of names gives the names as the class and keeps the code
+#      in the text; a group name repeated on each row is one group; a one-line legend's label ends at the
+#      next swatch, and two swatches of one colour are told apart by the mark's fill on the rendered page;
+#      a header cell is never a caption, and a continuation page without a title keeps the table's
+#      (ADR 0061); two layout parameters added (ADR 0051)
+CHUNKER_VERSION = "c16"
 
 
 def versions_for(doc: ParsedDocument) -> Versions:

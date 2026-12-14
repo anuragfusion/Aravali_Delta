@@ -9,7 +9,7 @@ from core.chunking.class_list import read_class_list
 from core.chunking.legend import find_marks_and_legend, legend_for
 from core.chunking.marks import glyph_marks, group_marks, symbol_marks
 from core.chunking.matrix import build_matrix
-from core.chunking.render import PageImage, verify_render
+from core.chunking.render import PageImage, read_fills, verify_render
 from core.chunking.statements import linearise
 from core.models.blocks import Page, ParsedDocument
 from core.models.tables import ClassList, Finding, Legend, Mark, Matrix, ParseReport, Statement
@@ -74,14 +74,24 @@ def carry_headers(matrices: list[Matrix]) -> list[Matrix]:
     out: list[Matrix] = []
     for m in matrices:
         prev = out[-1] if out else None
-        blank = not any(m.columns)
-        if prev is not None and blank and _continues(prev, m):
-            m = replace(m, columns=prev.columns, caption=m.caption or prev.caption)
-            m.findings.append(
-                Finding("info", "header_carried", f"header carried from page {prev.page}", m.page)
-            )
-        out.append(m)
+        out.append(_carry(prev, m) if prev is not None and _continues(prev, m) else m)
     return out
+
+
+def _carry(prev: Matrix, m: Matrix) -> Matrix:
+    """A continuation page takes the header it does not print; and the title it does not print, when it
+    prints only the header row again (ADR 0061)."""
+    if not any(m.columns):
+        m = replace(m, columns=prev.columns, caption=m.caption or prev.caption)
+        m.findings.append(
+            Finding("info", "header_carried", f"header carried from page {prev.page}", m.page)
+        )
+    elif not m.caption and prev.caption:
+        m = replace(m, caption=prev.caption)
+        m.findings.append(
+            Finding("info", "caption_carried", f"caption carried from page {prev.page}", m.page)
+        )
+    return m
 
 
 def carry_segments(matrices: list[Matrix]) -> list[Matrix]:
@@ -190,12 +200,20 @@ def _build_all(doc: ParsedDocument) -> tuple[list[_Built], list[Finding]]:
     return built, extra
 
 
+def _rendered(m: Matrix, images: Mapping[int, PageImage]) -> Matrix:
+    """The render check (ADR 0016), then the fills of marks whose colour two swatches share (ADR 0061)."""
+    if m.page not in images:
+        return m
+    m = verify_render(m, images[m.page])
+    return read_fills(m, images[m.page], images.get(m.legend_page or 0))
+
+
 def analyse(doc: ParsedDocument, images: Mapping[int, PageImage] | None = None) -> Analysis:
     """`images` are the rendered pages. Without them the vector data is trusted and the report says so."""
     built, extra = _build_all(doc)
     matrices = carry_segments(carry_headers([b.matrix for b in built]))
     if images is not None:
-        matrices = [verify_render(m, images[m.page]) if m.page in images else m for m in matrices]
+        matrices = [_rendered(m, images) for m in matrices]
     else:
         extra.append(
             Finding(

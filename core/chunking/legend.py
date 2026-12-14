@@ -22,21 +22,38 @@ def _plain(page: Page) -> list[Word]:
     return [w for w in page.words if w.rotation == 0.0]
 
 
-def _line_after(words: list[Word], first: Word) -> list[Word]:
-    """`first` plus the words continuing on its line, left to right, until a gap."""
+def _is_symbol_word(w: Word) -> bool:
+    t = w.text.strip()
+    return t in GLYPHS or is_symbol_char(t)
+
+
+def _between(a: Word, b: Word, swatches: tuple[BBox, ...]) -> bool:
+    """A swatch sits on the line between the end of `a` and the start of `b`."""
+    return any(a.box.x1 <= s.cx <= b.box.x0 and abs(s.cy - b.box.cy) <= 8.0 for s in swatches)
+
+
+def _line_after(words: list[Word], first: Word, swatches: tuple[BBox, ...] = ()) -> list[Word]:
+    """`first` plus the words continuing on its line, left to right, until a gap, a symbol or a swatch:
+    in a legend printed on one line the next swatch starts the next label (ADR 0061)."""
     same = sorted(
         (w for w in words if abs(w.box.cy - first.box.cy) <= 3.0 and w.box.x0 >= first.box.x0),
         key=lambda w: w.box.x0,
     )
     out = [same[0]]
     for w in same[1:]:
-        if w.box.x0 - out[-1].box.x1 > _JOIN:
+        if (
+            w.box.x0 - out[-1].box.x1 > _JOIN
+            or _is_symbol_word(w)
+            or _between(out[-1], w, swatches)
+        ):
             break
         out.append(w)
     return out
 
 
-def _label(words: list[Word], anchor: BBox) -> tuple[str, list[BBox]] | None:
+def _label(
+    words: list[Word], anchor: BBox, swatches: tuple[BBox, ...] = ()
+) -> tuple[str, list[BBox]] | None:
     """The label to the right of a swatch or glyph, with one continuation line below it."""
     near = [
         w
@@ -46,7 +63,7 @@ def _label(words: list[Word], anchor: BBox) -> tuple[str, list[BBox]] | None:
     if not near:
         return None
     first = min(near, key=lambda w: w.box.x0)
-    line = _line_after(words, first)
+    line = _line_after(words, first, swatches)
     parts, boxes = [w.text for w in line], [w.box for w in line]
     below = [
         w
@@ -57,7 +74,7 @@ def _label(words: list[Word], anchor: BBox) -> tuple[str, list[BBox]] | None:
         and w not in line
     ]
     if below:
-        cont = _line_after(words, min(below, key=lambda w: w.box.y0))
+        cont = _line_after(words, min(below, key=lambda w: w.box.y0), swatches)
         parts += [w.text for w in cont]
         boxes += [w.box for w in cont]
     return " ".join(parts), boxes
@@ -76,7 +93,8 @@ def _glyph_entries(words: list[Word], strip_cy: float) -> list[tuple[str, str, l
 def discover_legend(page: Page, marks: list[Mark]) -> tuple[Legend | None, list[Mark]]:
     """Returns the legend (or None) and the marks that are NOT legend swatches."""
     words = _plain(page)
-    labelled = [(m, lab) for m in marks if (lab := _label(words, m.box))]
+    boxes_of = tuple(m.box for m in marks)
+    labelled = [(m, lab) for m in marks if (lab := _label(words, m.box, boxes_of))]
     if len({m.colour for m, _ in labelled}) < 2:
         return None, marks
     groups = cluster_1d([m.box.cy for m, _ in labelled], _STRIP)
@@ -87,7 +105,9 @@ def discover_legend(page: Page, marks: list[Mark]) -> tuple[Legend | None, list[
     entries: list[LegendEntry] = []
     boxes: list[BBox] = []
     for m, (text, bxs) in chosen:
-        if not any(same_colour(m.colour, e.colour) for e in entries):
+        # the same colour under another label is a second swatch (a ring beside a dot): both are kept
+        # and the mark's fill decides (`entry_for`); the same colour and label twice is one entry
+        if not any(same_colour(m.colour, e.colour) and e.label == text for e in entries):
             entries.append(LegendEntry(m.colour, text, m.box))
         boxes += bxs
     strip_cy = sum(m.box.cy for m, _ in chosen) / len(chosen)
@@ -154,14 +174,27 @@ def discover_text_key(page: Page) -> tuple[list[LegendEntry], list[BBox]]:
     return entries, boxes
 
 
+def shares_colour(legend: Legend, colour: str) -> bool:
+    """Two or more swatches of the legend have this colour."""
+    return sum(1 for e in legend.entries if e.colour and same_colour(colour, e.colour)) > 1
+
+
+def _by_colour(legend: Legend, mark: Mark) -> LegendEntry | None:
+    """The swatch of the mark's colour. Where two share it (a ring and a dot, ADR 0061) the fill read
+    from the rendered page decides; an unread or unmatched fill decides nothing: never the first one."""
+    same = [e for e in legend.entries if e.colour and same_colour(mark.colour, e.colour)]
+    if len(same) < 2:
+        return same[0] if same else None
+    fit = [e for e in same if e.hollow is not None and e.hollow == mark.hollow]
+    return fit[0] if len(fit) == 1 else None
+
+
 def entry_for(legend: Legend | None, mark: Mark) -> LegendEntry | None:
     """What the guide says this mark means: by colour for a coloured mark, by symbol otherwise."""
     if legend is None:
         return None
     if mark.colour:
-        return next(
-            (e for e in legend.entries if e.colour and same_colour(mark.colour, e.colour)), None
-        )
+        return _by_colour(legend, mark)
     direct = next((e for e in legend.entries if e.symbol and e.symbol == mark.symbol), None)
     if direct is not None or "/" not in mark.symbol:
         return direct

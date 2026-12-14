@@ -1,10 +1,18 @@
 """Rows of a symbol matrix: which text belongs to which row, from separators when the document
 draws them and from midpoints when it does not."""
 
+import re
 import statistics
+from dataclasses import dataclass, replace
 
 from core.chunking.marks import cluster_1d
 from core.models.blocks import Line, Word
+from core.models.tables import Row
+
+# VERIFY: that a column whose every cell is a number ("3721"), a number with a suffix ("8810-01") or
+# numbers in brackets ("(5075; 1711)") is an industry code BESIDE the class, not the class. Seen on one
+# guide (Chubb Small Business Appetite Guide, Dec 2023, "SIC Code"); docs/verify.md, ADR 0061.
+_CODE = re.compile(r"\(?\d{2,6}(?:[.-]\d{1,4})?(?:\s*[;,/]\s*\d{2,6}(?:[.-]\d{1,4})?)*\)?")
 
 
 def separators(
@@ -52,9 +60,8 @@ def bands(row_cy: list[float], seps: list[float]) -> tuple[list[tuple[float, flo
     return out, bool(seps) and len(set(own)) == len(row_cy)
 
 
-def label_x0(words: list[Word], bounds: list[tuple[float, float]], left_of: float) -> float | None:
-    """The left edge of the column of row labels: the nearest-to-grid text column present in at
-    least 40% of the rows. Sidebars and segment titles fall outside it."""
+def _columns(words: list[Word], bounds: list[tuple[float, float]], left_of: float) -> list[float]:
+    """Left edges of the text columns left of the grid present in at least 40% of the rows, in order."""
     cands: dict[int, set[int]] = {}
     for w in words:
         if w.rotation != 0.0 or w.box.x1 > left_of - 2.0:
@@ -62,8 +69,118 @@ def label_x0(words: list[Word], bounds: list[tuple[float, float]], left_of: floa
         for r, (top, bot) in enumerate(bounds):
             if top <= w.box.cy < bot:
                 cands.setdefault(round(w.box.x0 / 3), set()).add(r)
-    ok = [b for b, rows in cands.items() if len(rows) >= max(2, 0.4 * len(bounds))]
-    return max(ok) * 3.0 if ok else None
+    return sorted(b * 3.0 for b, rows in cands.items() if len(rows) >= max(2, 0.4 * len(bounds)))
+
+
+def label_x0(words: list[Word], bounds: list[tuple[float, float]], left_of: float) -> float | None:
+    """The left edge of the column of row labels: the nearest-to-grid text column present in at
+    least 40% of the rows. Sidebars and segment titles fall outside it."""
+    ok = _columns(words, bounds, left_of)
+    return ok[-1] if ok else None
+
+
+@dataclass(frozen=True)
+class CodeColumn:
+    """A row-label column of codes beside a headed column of names (ADR 0061)."""
+
+    name_x0: float  # where the names start: the class, now the label column
+    code_x0: float  # where the codes start: the names end before it
+    codes: tuple[str, ...]  # per row, "<the code column's header> <code>"; "" for a row without one
+    words: tuple[Word, ...]  # the code cells and the two header cells, accounted for
+
+
+def _header_line(words: list[Word], header: list[Word]) -> list[Word]:
+    """The other words on the column headers' own line (`header` holds the marks' header cells)."""
+    if not header:
+        return []
+    hy = sorted(w.box.cy for w in header)[len(header) // 2]
+    tol = max(w.box.h for w in header) / 2
+    own = set(header)
+    return [w for w in words if w.rotation == 0.0 and abs(w.box.cy - hy) <= tol and w not in own]
+
+
+def _row_codes(
+    words: list[Word],
+    bounds: list[tuple[float, float]],
+    name_x0: float,
+    code_col: float,
+    left_of: float,
+) -> list[Word | None] | None:
+    """Per row, the right-most word before the marks when it reaches into the code column and is a code.
+    None for the whole table as soon as one such word is not a code: then it is no code column."""
+    out: list[Word | None] = []
+    for top, bot in bounds:
+        ws = [
+            w for w in words
+            if w.rotation == 0.0 and top <= w.box.cy < bot and w.box.x0 >= name_x0 - 3.0 and w.box.x1 <= left_of
+        ]  # fmt: skip
+        last = max(ws, key=lambda w: w.box.x1, default=None)
+        if last is None or last.box.x1 <= code_col:
+            out.append(None)  # nothing in this row's code cell
+        elif _CODE.fullmatch(last.text.strip()):
+            out.append(last)
+        else:
+            return None
+    return out
+
+
+def code_column(
+    words: list[Word],
+    bounds: list[tuple[float, float]],
+    label_x0: float,
+    left_of: float,
+    header: list[Word],
+) -> CodeColumn | None:
+    """The label column holds only codes and a column of names, under its own header cell, sits left of
+    it: the names are the class and the codes are kept apart (ADR 0061). None, and the table is read as
+    before, unless both hold."""
+    cols = [x for x in _columns(words, bounds, left_of) if x < label_x0 - 3.0]
+    per_row = _row_codes(words, bounds, cols[-1], label_x0, left_of) if cols else None
+    found = [w for w in per_row or [] if w is not None]
+    if per_row is None or len(found) < max(2, 0.4 * len(bounds)):
+        return None
+    code_x0 = min(w.box.x0 for w in found)
+    line = _header_line(words, header)
+    titles = [w for w in line if w.box.x0 >= cols[-1] - 3.0 and w.box.x1 <= code_x0]
+    if not titles:
+        return None
+    heads = sorted((w for w in line if code_x0 < w.box.x1 <= left_of), key=lambda w: w.box.x0)
+    name = " ".join(w.text for w in heads)
+    codes = tuple(f"{name} {w.text.strip()}".strip() if w else "" for w in per_row)
+    return CodeColumn(cols[-1], code_x0, codes, tuple(found + heads + titles))
+
+
+def label_column(
+    words: list[Word],
+    bounds: list[tuple[float, float]],
+    first_x0: float,
+    head_words: list[Word],
+    used: list[Word],
+) -> tuple[float, float, CodeColumn | None]:
+    """(left edge, right edge, codes) of the row labels: the nearest-to-grid text column, unless it holds
+    only codes beside a headed column of names, which are then the labels (ADR 0061)."""
+    lx0 = label_x0(words, bounds, first_x0) or first_x0 - 100.0
+    coded = code_column(words, bounds, lx0, first_x0, head_words)
+    if coded is None:
+        return lx0, first_x0, None
+    used.extend(coded.words)
+    return coded.name_x0, coded.code_x0 - 0.5, coded
+
+
+def with_codes(rows: list[Row], coded: CodeColumn | None) -> list[Row]:
+    """Each row's code. The name cell under its own header holds only the name, so a name wrapped onto
+    a second line is one name, not a name and a note."""
+    if coded is None:
+        return rows
+    return [
+        replace(
+            r,
+            code=coded.codes[r.index],
+            label=" ".join(x for x in (r.label, r.detail) if x),
+            detail="",
+        )
+        for r in rows
+    ]
 
 
 def row_text(

@@ -14,9 +14,11 @@ from dataclasses import replace
 
 from PIL import Image
 
+from core.chunking.legend import shares_colour
 from core.chunking.marks import same_colour
 from core.models.blocks import BBox
 from core.models.tables import Cell, Finding, Matrix
+from core.parsing.params import PARAMS
 
 TOLERANCE = 45  # per channel: anti-aliasing and scaling blend edge pixels
 CHROMA = 60  # a pixel counts as coloured when its channels spread at least this much
@@ -25,6 +27,7 @@ DARK = 90  # a pixel counts as dark when every channel is below this
 # Chubb's "+": 585 cells at 0%, 9 at 10-14%). Other carriers' symbols are unmeasured (docs/verify.md).
 GLYPH_SHARE = 0.04  # share of a mark's pixels that are dark for a symbol to be drawn on it
 _SAMPLE = 4
+_MIN_PIXELS = 4  # fewer pixels of a colour than this is not a mark to read a fill from
 
 
 class PageImage:
@@ -57,6 +60,36 @@ class PageImage:
     def dark_fraction(self, box: BBox) -> float:
         px = self._pixels(box)
         return sum(1 for p in px if max(p) < DARK) / len(px) if px else 0.0
+
+    def hollow_at(self, box: BBox, colour: str) -> bool | None:
+        """A ring (True) or a filled mark (False) of `colour` inside `box`. The middle third of the
+        colour's own extent shows the background in a ring and the colour in a dot. None when the colour
+        is not there or the middle is neither (ADR 0061)."""
+        s = self._scale
+        crop = self._im.crop(
+            (int(box.x0 * s), int(box.y0 * s), math.ceil(box.x1 * s), math.ceil(box.y1 * s))
+        )
+        want = (int(colour[0:2], 16), int(colour[2:4], 16), int(colour[4:6], 16))
+        raw = crop.tobytes()
+        on = [
+            all(abs(a - b) <= TOLERANCE for a, b in zip(p, want, strict=True))
+            for p in zip(raw[0::3], raw[1::3], raw[2::3], strict=True)
+        ]
+        pts = [(i % crop.width, i // crop.width) for i, hit in enumerate(on) if hit]
+        if len(pts) < _MIN_PIXELS:
+            return None
+        (x0, x1), (y0, y1) = [(min(v), max(v)) for v in zip(*pts, strict=True)]
+        dx, dy = (x1 - x0 + 1) / 3, (y1 - y0 + 1) / 3
+        xs = range(math.floor(x0 + dx), math.ceil(x1 + 1 - dx))
+        inner = [
+            on[y * crop.width + x]
+            for y in range(math.floor(y0 + dy), math.ceil(y1 + 1 - dy))
+            for x in xs
+        ]
+        share = sum(inner) / len(inner) if inner else 0.0
+        if share <= PARAMS.ring_centre_max:
+            return True
+        return False if share >= PARAMS.dot_centre_min else None
 
 
 def _label(m: Matrix, cell: Cell) -> str:
@@ -132,3 +165,36 @@ def _report(m: Matrix, agreed: int, over: list[str], bad: list[str]) -> None:
             pg,
         )
     )
+
+
+def read_fills(m: Matrix, img: PageImage, legend_img: PageImage | None) -> Matrix:
+    """Where two legend swatches share a colour (a ring and a dot, ADR 0061), each of those swatches'
+    fill is read from the legend's page and each mark of that colour from its own page; the legend's
+    `entry_for` then matches them. Without the legend's page nothing is read, and those marks stay
+    without a meaning (the table is quarantined), never given the first swatch's."""
+    lg = m.legend
+    if lg is None or legend_img is None:
+        return m
+    shared = [e for e in lg.entries if e.colour and shares_colour(lg, e.colour)]
+    if not shared:
+        return m
+    entries = tuple(
+        replace(e, hollow=legend_img.hollow_at(e.box, e.colour)) if e in shared else e
+        for e in lg.entries
+    )
+    cells = tuple(
+        replace(c, mark=replace(c.mark, hollow=img.hollow_at(c.mark.box, c.mark.colour)))
+        if c.mark.colour and shares_colour(lg, c.mark.colour)
+        else c
+        for c in m.cells
+    )
+    read = [c.mark.hollow for c, old in zip(cells, m.cells, strict=True) if c is not old]
+    m.findings.append(
+        Finding(
+            "info",
+            "fill_read",
+            f"{len(read)} marks share their colour with two legend swatches: {read.count(False)} filled, {read.count(True)} rings, {read.count(None)} not plain",
+            m.page,
+        )
+    )
+    return replace(m, legend=replace(lg, entries=entries), cells=cells)

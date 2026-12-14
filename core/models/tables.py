@@ -14,6 +14,9 @@ class Mark:
     colour: str  # 'rrggbb', or "" when only the symbol means something
     page: int
     symbol: str = ""
+    # a ring (True) or filled (False), as the rendered page shows it; read only where two legend swatches
+    # share this mark's colour (ADR 0061), None otherwise
+    hollow: bool | None = None
 
 
 @dataclass(frozen=True)
@@ -22,6 +25,7 @@ class LegendEntry:
     label: str
     box: BBox
     symbol: str = ""  # "" for a swatch entry
+    hollow: bool | None = None  # the swatch's fill, read only when another swatch has its colour
 
 
 @dataclass(frozen=True)
@@ -48,6 +52,9 @@ class Row:
     note: str
     cy: float
     section: str = ""  # the group heading above this row, if the table has them
+    code: str = (
+        ""  # an industry code beside the class, under its own header ("SIC Code 3721", ADR 0061)
+    )
 
 
 @dataclass(frozen=True)

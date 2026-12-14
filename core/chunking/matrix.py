@@ -73,12 +73,16 @@ def _modifiers(
     return {k: tuple(v) for k, v in out.items()}, used
 
 
-def _caption(page: Page, top: float, x_lo: float, x_hi: float) -> tuple[str, list[Word]]:
+def _caption(
+    page: Page, top: float, x_lo: float, x_hi: float, claimed: frozenset[Word]
+) -> tuple[str, list[Word]]:
     """The tallest text line above the table that overlaps its width. The whole line is taken
     (a title can start left of the table), stopping at a wide gap so 'Print this section' is not
-    glued on."""
+    glued on. A word that already has a role (a column's header cell) is never the caption (ADR 0061)."""
     above = [
-        w for w in page.words if w.rotation == 0.0 and w.box.y1 <= top and w.box.y0 >= top - 260.0
+        w
+        for w in page.words
+        if w.rotation == 0.0 and w.box.y1 <= top and w.box.y0 >= top - 260.0 and w not in claimed
     ]
     cands = [w for w in above if w.box.x1 >= x_lo and w.box.x0 <= x_hi]
     if not cands:
@@ -158,11 +162,11 @@ def build_matrix(
     )
     bounds, ruled = rw.bands(grid.rows, seps)
     first_x0 = min(m.box.x0 for m in mw)
-    lx0 = rw.label_x0(list(page.words), bounds, first_x0) or first_x0 - 100.0
+    lx0, label_hi, coded = rw.label_column(list(page.words), bounds, first_x0, head_words, used)
     n_lo, n_hi, n_title = _notes_zone(page, grid, top, spacing, sep_x)
     used += n_title
-    ext = (lx0, first_x0, n_lo, n_hi, ruled, header_bottom)
-    rows = _rows(page, grid, bounds, ext, used)
+    ext = (lx0, label_hi, n_lo, n_hi, ruled, header_bottom)
+    rows = rw.with_codes(_rows(page, grid, bounds, ext, used), coded)
     rows = _sections(page, rows, (lx0, first_x0), used)
     rows, headed = _segments(page, rows, lx0, used, head_words)
     mods, glyph_words = _modifiers(page, grid, legend)
@@ -173,7 +177,11 @@ def build_matrix(
     ]  # the symbols ARE the marks
     x_hi = sep_x if sep_x else grid.cols[-1] + spacing / 2
     context = _context(
-        page, (top, bottom, header_bottom), (lx0, x_hi, sep_x, grid.cols[-1] + spacing / 2), legend
+        page,
+        (top, bottom, header_bottom),
+        (lx0, x_hi, sep_x, grid.cols[-1] + spacing / 2),
+        legend,
+        frozenset(used),
     )
     used += context.words
     m = _finish(
@@ -263,12 +271,13 @@ def _context(
     vertical: tuple[float, float, float],
     horizontal: tuple[float, float, float, float],
     legend: Legend | None,
+    claimed: frozenset[Word],
 ) -> _Context:
     """The text that frames a table: its caption above, the caveats beside the notes header and
     the footnotes below."""
     top, bottom, header_bottom = vertical
     lx0, x_hi, sep_x, grid_right = horizontal
-    caption, cap_words = _caption(page, top - 1.0, lx0, x_hi)
+    caption, cap_words = _caption(page, top - 1.0, lx0, x_hi, claimed)
     foot, foot_words = _footnotes(page, bottom, lx0, x_hi, legend.text_boxes if legend else ())
     hnotes, hwords = (
         _header_notes(page, top, grid_right + 2.0, sep_x, header_bottom) if sep_x else ([], [])
