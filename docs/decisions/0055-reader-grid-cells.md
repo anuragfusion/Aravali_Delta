@@ -344,6 +344,36 @@ so the guard cannot run on them without a model call. The dev store holds legend
 colour/glyph wordings for documents that are not samples; their bytes need object-store credentials
 this run did not have.
 
+## Step 3: a page heading's locality uses its VERIFIED classes only (owner plan, 2026-12-14)
+
+- **Bug.** `sections_rows._section` passed every class the model proposed to `heading_above`, which
+  is False as soon as one label is not printed. One unverified class cost the heading, and every
+  verified class under it lost its level.
+- **Rule.** One heading decision per section per PAGE (the heading is proven on the page's geometry).
+  The labels checked are the section's classes that ANY chunk of the page verifies (`_verdict`: on a
+  chunk, wrapped, or page_located; `_page_verified`, over `Context.page_chunks`, this chunk alone when
+  they are not given). `heading_above` is unchanged: the heading must sit above every one of them. No
+  verified class: not proven (fail closed). No constant, threshold or column band. Every chunk of the
+  page uses that one verdict, so a class verified in two chunks gets identical rows, which
+  `reader_ingest._verified` merges. `SECTIONS_VERSION` s5 -> s6.
+- **Why not per chunk.** A first cut decided per chunk with that chunk's verified labels. A chunk
+  verifying a subset (one class) could prove the heading while a chunk verifying the whole section
+  could not, giving one class two rows that differ in heading and level (measured: 10 on AmTrust, 6/5/4
+  on three Chubb documents, 3 of them reaching section chunks). `heading_above` only gets harder with
+  more labels, so the page verdict never proves a heading some chunk could not, and the page set is a
+  subset of every proposed label, so no heading verified before s6 is lost.
+- **Measured** (per-document delta harness, stored replies, refusing gateway, label_wrap None, noise
+  band 0; baseline at 81267f5). GATE: PASS. Guarded net: headings_verified +3, classes_verified +0,
+  legend_kept +0, grid_hits +0; 3 documents improve, none drops; duplicate (line, class) section rows:
+  0 on all 20 documents. This is what Step 0 predicted.
+
+| document | change |
+|---|---|
+| IAT Insurance Group (…f2e25274ca02) | headings_verified +1, classes with a verified heading +11 |
+| Intact Insurance (…61171634dadf) | headings_verified +1, classes with a verified heading +16 |
+| The Hartford (…0621b6126a8a) | headings_verified +1, classes with a verified heading +2 |
+| the other 17 | no change |
+
 ## Rule for new layout code (anti-loop, owner 2026-12-13)
 
 New layout code (code that reads a page's geometry, like grid.py) is allowed only when BOTH:

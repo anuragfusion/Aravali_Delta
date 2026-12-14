@@ -327,3 +327,37 @@ def test_a_wrapped_class_with_no_printed_line_is_still_counted_as_wrapped() -> N
     )
     assert out.rows == () and [u.reason for u in out.unverified] == [NO_LINE]
     assert out.wrapped == (f"class:{WRAPPED}",)
+
+
+# Step 3 (ADR 0055): the heading's locality uses only the section's VERIFIED classes.
+VBODY = "class-1\nclass-2"
+VPAGE = "Heading-A\n" + VBODY
+
+
+def _verified_only(heading_y: float, classes: tuple[str, ...]):
+    words = (_w("Heading-A", heading_y), _w("class-1", 90), _w("class-2", 130))
+    ctx = Context("carrier-a", ("GL",), VPAGE)
+    sec_ = sec("Heading-A", list(classes))
+    return rows_from_reading(reading(sec_), chunk(VBODY), TABLE, ctx, _geo(*words))
+
+
+def test_an_unprinted_class_does_not_cost_the_verified_classes_their_heading() -> None:
+    out = _verified_only(50, ("class-1", "class-2", "class-3"))
+    assert [(r.draft.class_label, r.heading) for r in out.rows] == [
+        ("class-1", "Heading-A"),
+        ("class-2", "Heading-A"),
+    ]
+    assert out.headings == ("Heading-A",)
+    assert [(u.kind, u.text) for u in out.unverified] == [("class", "class-3")]
+
+
+def test_a_heading_below_every_verified_class_is_still_not_above_them() -> None:
+    out = _verified_only(170, ("class-1", "class-2", "class-3"))
+    assert {r.heading for r in out.rows} == {None} and out.headings == ()
+    assert ("heading", HEADING_NOT_ABOVE_CLASSES) in [(u.kind, u.reason) for u in out.unverified]
+
+
+def test_a_heading_with_no_verified_class_is_not_proven() -> None:
+    out = _verified_only(50, ("class-3",))
+    assert out.rows == () and out.headings == ()
+    assert ("heading", HEADING_NOT_ABOVE_CLASSES) in [(u.kind, u.reason) for u in out.unverified]
