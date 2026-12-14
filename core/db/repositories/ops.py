@@ -7,7 +7,9 @@ source is disabled whatever its last run did. This view is
 not an alert; nothing here tells anyone.
 """
 
+from dataclasses import dataclass
 from typing import Any
+from uuid import UUID
 
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -236,6 +238,42 @@ async def fetch_reader_signals(session: AsyncSession) -> dict[str, int]:
     }
 
 
+_EMPTY_PAGES = """
+WITH ver AS (  -- the newest reader version stored for these bytes: an older reader's reply is history
+  SELECT DISTINCT ON (raw_hash) raw_hash, reader_version FROM reader_replies
+  ORDER BY raw_hash, created_at DESC, reader_version
+), empty AS (
+  SELECT d.source_id, d.document_id, r.page FROM documents d
+  JOIN ver v ON v.raw_hash = d.raw_hash
+  JOIN reader_replies r ON r.raw_hash = v.raw_hash AND r.reader_version = v.reader_version
+  WHERE d.tenant_id = 'GLOBAL' AND d.superseded_by IS NULL AND r.reader = 'sections'
+    AND jsonb_typeof(r.reply->'reading'->'sections') = 'array'
+    AND jsonb_array_length(r.reply->'reading'->'sections') = 0
+)
+SELECT e.source_id, e.page, count(*) AS rows FROM empty e
+JOIN chunk_ledger c ON c.last_seen_document_id = e.document_id AND c.page_start = e.page
+  AND c.tenant_id = 'GLOBAL' AND c.state = 'live'
+JOIN appetite_rows a ON a.source_chunk_id = c.chunk_id AND a.tenant_id = c.tenant_id
+  AND a.state = 'live' AND a.provenance->>'extractor' IS DISTINCT FROM 'reader'
+GROUP BY e.source_id, e.page ORDER BY e.source_id, e.page
+"""
+
+
+@dataclass(frozen=True)
+class EmptyPage:
+    source_id: UUID
+    page: int
+    rows: int  # live pattern rows on that page
+
+
+async def fetch_reader_empty_pages(session: AsyncSession) -> list[EmptyPage]:
+    """Pages of current GLOBAL documents whose stored sections reply is empty while live pattern rows
+    sit on that page (owner 2026-12-14: 6 of 177 empty replies looked like misses). For a person to
+    review and maybe re-read (ops.reread_pages); never an input to the reader."""
+    rows = await session.execute(text(_EMPTY_PAGES))
+    return [EmptyPage(r.source_id, int(r.page), int(r.rows)) for r in rows]
+
+
 async def fetch_batch_signals(session: AsyncSession, rows_fell_ratio: float) -> dict[str, int]:
     """What is printed after every ingest batch (owner ruling 2026-12-09). `no_rows` and `rows_dropped`
     count each source once, under the health that outranks them (a halted source is `halted`).
@@ -255,4 +293,5 @@ async def fetch_batch_signals(session: AsyncSession, rows_fell_ratio: float) -> 
         "prose_declared": await fetch_prose_declared_count(session),
         "parked_chunks": await fetch_parked_chunks(session),
         "row_note_unmatched_acronym": await fetch_unmatched_acronym_rows(session),
+        "reader_empty_with_pattern_rows": len(await fetch_reader_empty_pages(session)),
     } | await fetch_reader_signals(session)
