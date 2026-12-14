@@ -58,6 +58,16 @@ def numbered_boilerplate(doc: ParsedDocument) -> frozenset[str]:
 CARRY_TOL = 3.0  # points: a continuation page's columns sit where the previous page's did
 
 
+def _continues(prev: Matrix | None, m: Matrix) -> bool:
+    """`m` is on the page after `prev`, with its columns where `prev`'s were."""
+    return (
+        prev is not None
+        and prev.page == m.page - 1
+        and len(prev.col_x) == len(m.col_x)
+        and all(abs(a - b) <= CARRY_TOL for a, b in zip(prev.col_x, m.col_x, strict=True))
+    )
+
+
 def carry_headers(matrices: list[Matrix]) -> list[Matrix]:
     """A table that runs over several pages repeats its header on none, some or all of them. A page
     with no header at all, whose columns line up with the previous page's, inherits it."""
@@ -65,17 +75,31 @@ def carry_headers(matrices: list[Matrix]) -> list[Matrix]:
     for m in matrices:
         prev = out[-1] if out else None
         blank = not any(m.columns)
-        aligned = (
-            prev is not None
-            and prev.page == m.page - 1
-            and len(prev.col_x) == len(m.col_x)
-            and all(abs(a - b) <= CARRY_TOL for a, b in zip(prev.col_x, m.col_x, strict=True))
-        )
-        if prev is not None and blank and aligned:
+        if prev is not None and blank and _continues(prev, m):
             m = replace(m, columns=prev.columns, caption=m.caption or prev.caption)
             m.findings.append(
                 Finding("info", "header_carried", f"header carried from page {prev.page}", m.page)
             )
+        out.append(m)
+    return out
+
+
+def carry_segments(matrices: list[Matrix]) -> list[Matrix]:
+    """A headed segment column prints a group's name once (ADR 0059). On the next page, columns aligned,
+    a headed column with no name in it continues the previous page's last group."""
+    out: list[Matrix] = []
+    for m in matrices:
+        prev = out[-1] if out else None
+        empty = m.segment_header and not any(r.section for r in m.rows)
+        if prev is not None and empty and prev.segment_header and prev.rows and _continues(prev, m):
+            name = prev.rows[-1].section
+            if name:
+                m = replace(m, rows=tuple(replace(r, section=name) for r in m.rows))
+                m.findings.append(
+                    Finding(
+                        "info", "segment_carried", f"segment carried from page {prev.page}", m.page
+                    )
+                )
         out.append(m)
     return out
 
@@ -169,7 +193,7 @@ def _build_all(doc: ParsedDocument) -> tuple[list[_Built], list[Finding]]:
 def analyse(doc: ParsedDocument, images: Mapping[int, PageImage] | None = None) -> Analysis:
     """`images` are the rendered pages. Without them the vector data is trusted and the report says so."""
     built, extra = _build_all(doc)
-    matrices = carry_headers([b.matrix for b in built])
+    matrices = carry_segments(carry_headers([b.matrix for b in built]))
     if images is not None:
         matrices = [verify_render(m, images[m.page]) if m.page in images else m for m in matrices]
     else:

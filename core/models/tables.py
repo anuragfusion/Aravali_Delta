@@ -72,6 +72,8 @@ class Matrix:
     accounted: tuple[Word, ...]  # words that were given a role (header, label, note, caption, ...)
     stray_marks: tuple[Mark, ...] = ()
     col_x: tuple[float, ...] = ()  # column centres, to recognise a continuation on the next page
+    # a headed segment column (ADR 0059): its last group may run onto the next page
+    segment_header: bool = False
     findings: list[Finding] = field(default_factory=list)
 
     @property

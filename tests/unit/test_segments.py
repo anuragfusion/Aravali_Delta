@@ -143,3 +143,134 @@ def test_the_segment_never_enters_a_chunks_identity() -> None:
     assert len(chunks) == END
     assert not any("Group" in c.stable_path or "Group" in c.slot_key for c in chunks)
     assert any(c.cells and c.cells[0].row_label == "Group C except Item 6" for c in chunks)
+
+
+# A headed segment column (ADR 0059): the column has its own header cell beside the column headers, each
+# name sits at the TOP of its group (not centred), there are no rules in the column, the names need not be
+# bold, and one name may cover every row of the page.
+HEAD_Y = ROW_Y0 - 40.0  # the column headers' line in pdf_builders
+
+
+def headed_page(
+    groups: list[tuple[int, list[str]]] = GROUPS, header: bool = True, bold: bool = False
+) -> Page:
+    spec = Spec(rows=LABELS, cols=COLS, marks={(r, c): GREEN for r in range(END) for c in range(3)})
+    p = page(1, spec)
+    words = [word("Heading", SEG_X, HEAD_Y, 40.0, 10.0)] if header else []
+    for first, text in groups:
+        # the name's first line beside its first row, wrapped lines below it
+        for k, t in enumerate(text):
+            words.append(word(t, SEG_X, y_of(first) - 6 + 12.0 * k, 40.0, 10.0, bold=bold))
+    return replace(p, words=p.words + tuple(words))
+
+
+def test_a_headed_column_gives_each_name_to_its_rows_down_to_the_next_name() -> None:
+    _, rows = rows_of(headed_page())
+    assert [r.section for r in rows] == (
+        ["Group A"] * 3 + ["Group B"] * 2 + ["Group C"] + ["Group D Part Two"] * 2
+    )
+
+
+def test_one_name_in_a_headed_column_covers_every_row() -> None:
+    _, rows = rows_of(headed_page(groups=[(0, ["Group A", "Part Two"])]))
+    assert [r.section for r in rows] == ["Group A Part Two"] * END
+
+
+def test_bold_names_read_the_same_in_a_headed_column() -> None:
+    _, plain = rows_of(headed_page())
+    _, bold = rows_of(headed_page(bold=True))
+    assert [r.section for r in plain] == [r.section for r in bold]
+
+
+def test_names_beside_the_rows_without_a_header_cell_are_not_a_segment_column() -> None:
+    _, rows = rows_of(headed_page(header=False))
+    assert [r.section for r in rows] == [""] * END
+
+
+def test_a_headed_column_whose_first_name_is_not_at_the_first_row_is_not_read() -> None:
+    _, rows = rows_of(headed_page(groups=[(2, ["Group A"]), (5, ["Group B"])]))
+    # the rows above the first name would be left without a group
+    assert [r.section for r in rows] == [""] * END
+
+
+def test_rules_and_centred_names_still_win_when_the_column_also_has_a_header() -> None:
+    p = seg_page()
+    header = word("Heading", SEG_X, HEAD_Y, 40.0, 10.0)
+    _, rows = rows_of(replace(p, words=p.words + (header,)))
+    assert [r.section for r in rows] == (
+        ["Group A"] * 3 + ["Group B"] * 2 + ["Group C"] + ["Group D Part Two"] * 2
+    )
+
+
+def test_a_headed_column_leaves_the_row_labels_alone() -> None:
+    _, rows = rows_of(headed_page())
+    assert [r.label for r in rows] == LABELS
+
+
+def test_a_headed_segment_reaches_the_text_and_never_the_identity() -> None:
+    d = doc(headed_page())
+    a = analyse(d)
+    texts = [s.text for _, ss in a.statements for s in ss]
+    assert texts and all(" - Group" in t for t in texts)
+    chunks = [
+        c
+        for c in chunk_document(d, a, ChunkConfig("carrier_published"))
+        if c.chunk_kind == "table_row"
+    ]
+    assert len(chunks) == END
+    assert not any("Group" in c.stable_path or "Group" in c.slot_key for c in chunks)
+
+
+def continued(number: int, header: bool = True) -> Page:
+    """A continuation page: same columns, the headed column's cell present, no name in it."""
+    spec = Spec(rows=LABELS, cols=COLS, marks={(r, c): GREEN for r in range(END) for c in range(3)})
+    p = page(number, spec)
+    extra = (word("Heading", SEG_X, HEAD_Y, 40.0, 10.0),) if header else ()
+    return replace(p, words=p.words + extra)
+
+
+def sections_by_page(*pages: Page) -> dict[int, list[str]]:
+    a = analyse(doc(*pages))
+    assert a.report.codes("error") == [], a.report.codes("error")
+    return {m.page: [r.section for r in m.rows] for m in a.matrices}
+
+
+def test_a_group_running_onto_the_next_page_keeps_its_name_there() -> None:
+    got = sections_by_page(headed_page(), continued(2))
+    assert got[2] == ["Group D Part Two"] * END  # the last group of page 1 continues
+
+
+def test_a_next_page_without_the_header_cell_does_not_inherit_a_group() -> None:
+    got = sections_by_page(headed_page(), continued(2, header=False))
+    assert got[2] == [""] * END
+
+
+def test_a_group_is_not_carried_over_a_gap_of_pages() -> None:
+    got = sections_by_page(headed_page(), continued(3))
+    assert got[3] == [""] * END
+
+
+def test_a_ruled_segment_column_is_not_carried_to_the_next_page() -> None:
+    got = sections_by_page(seg_page(), continued(2))
+    assert got[2] == [""] * END  # only the headed layout prints a group once and runs it on
+
+
+def test_a_headed_column_with_a_name_on_every_row_is_not_a_segment_column() -> None:
+    # a second label column (a description beside a code), not groups: segments group rows
+    every = [(r, [f"Name {r}"]) for r in range(END)]
+    _, rows = rows_of(headed_page(groups=every))
+    assert [r.section for r in rows] == [""] * END
+    assert [r.label for r in rows] == LABELS
+
+
+def test_a_page_after_a_column_of_per_row_names_inherits_nothing() -> None:
+    every = [(r, [f"Name {r}"]) for r in range(END)]
+    got = sections_by_page(headed_page(groups=every), continued(2))
+    assert got[2] == [""] * END
+
+
+def test_a_headed_column_with_names_on_most_rows_is_not_a_segment_column() -> None:
+    # a description column whose wrapped lines leave a few rows without a line of their own
+    most = [(r, [f"Name {r}"]) for r in (0, 1, 2, 4, 5, 6)]
+    _, rows = rows_of(headed_page(groups=most))
+    assert [r.section for r in rows] == [""] * END

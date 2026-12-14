@@ -27,7 +27,9 @@ from core.models.ingest import Versions
 #      parameters added (ADR 0051)
 # c14: two columns whose baselines do not line up are read left column first too (ADR 0050, F4b);
 #      one layout parameter added (ADR 0051)
-CHUNKER_VERSION = "c14"
+# c15: a headed segment column is read (names at the top of their group, no rules, one may cover the
+#      page) and a group runs onto the next page when that page's headed column is empty (ADR 0059)
+CHUNKER_VERSION = "c15"
 
 
 def versions_for(doc: ParsedDocument) -> Versions:

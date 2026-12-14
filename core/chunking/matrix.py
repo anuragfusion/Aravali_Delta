@@ -152,6 +152,7 @@ def build_matrix(
     header_bottom = max(
         (w.box.y1 for w in used), default=top
     )  # only the column headers are in `used` yet
+    head_words = list(used)
     seps, sep_x = rw.separators(
         page.lines, top - 40.0, bottom + 40.0, grid.cols[0] - 40.0, grid.cols[-1]
     )
@@ -163,8 +164,7 @@ def build_matrix(
     ext = (lx0, first_x0, n_lo, n_hi, ruled, header_bottom)
     rows = _rows(page, grid, bounds, ext, used)
     rows = _sections(page, rows, (lx0, first_x0), used)
-    if not any(r.section for r in rows):  # a table with headings of its own is left alone
-        rows = seg.apply_segments(rows, seg.segment_bands(page, lx0, rows, used))
+    rows, headed = _segments(page, rows, lx0, used, head_words)
     mods, glyph_words = _modifiers(page, grid, legend)
     used += glyph_words
     mark_words = {(m.box, m.symbol) for ms in grid.cells.values() for m in ms if m.symbol}
@@ -176,13 +176,28 @@ def build_matrix(
         page, (top, bottom, header_bottom), (lx0, x_hi, sep_x, grid.cols[-1] + spacing / 2), legend
     )
     used += context.words
-    return _finish(
+    m = _finish(
         page,
         grid,
         (rows, heads, mods, used),
         (context, legend, legend_page),
         (lx0, x_hi, bounds[-1][1], top),
     )
+    return replace(m, segment_header=headed) if m is not None and headed else m
+
+
+def _segments(
+    page: Page, rows: list[Row], lx0: float, used: list[Word], head_words: list[Word]
+) -> tuple[list[Row], bool]:
+    """A second row-axis column (segments.py): the ruled layout first (ADR 0036), then a headed column
+    (ADR 0059). The flag says a headed column is there: its last group may run onto the next page."""
+    if any(r.section for r in rows):  # a table with headings of its own is left alone
+        return rows, False
+    bands = seg.segment_bands(page, lx0, rows, used)
+    if bands:
+        return seg.apply_segments(rows, bands), False
+    bands, continues = seg.headed_column(page, lx0, rows, used, head_words)
+    return seg.apply_segments(rows, bands), bool(bands) or continues
 
 
 def _finish(

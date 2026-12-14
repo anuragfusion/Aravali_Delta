@@ -24,6 +24,10 @@ class LayoutParams:
     # A run truly turned by an angle under 45 degrees has a box taller than its width times
     # tan(angle). One at most this share of that height is italic type on a level line (F6).
     slant_box_share: float = 0.5
+    # A headed segment column (ADR 0059): a name's next line closer than this many word heights is the
+    # same name, wrapped; and the names must group rows, covering at least this many rows each on average.
+    segment_wrap_heights: float = 1.6
+    segment_rows_per_name: float = 2.0
 
 
 PARAMS = LayoutParams()
