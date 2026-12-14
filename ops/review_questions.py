@@ -77,6 +77,19 @@ def open_by_page(cands: Sequence[Mapping[str, Any]], decided: set[str]) -> dict[
     return dict(pages)
 
 
+def settled(rows: Sequence[Mapping[str, Any]], retry_failed: bool) -> set[str]:
+    """Candidates with a decision to keep. With `retry_failed`, one whose latest decision is a failed
+    model call is open again; a person's decision (no failure in it) is never reopened."""
+    latest: dict[str, Mapping[str, Any]] = {}
+    for r in sorted(rows, key=lambda x: str(x.get("at", ""))):
+        latest[r["id"]] = r
+    return {
+        i
+        for i, r in latest.items()
+        if not (retry_failed and "review failed" in str(r.get("reason", "")))
+    }
+
+
 def verdicts(group: Sequence[Mapping[str, Any]], items: Sequence[ReviewItem]) -> Verdicts:
     said = {i.n: i for i in items}
     out: Verdicts = {}
@@ -161,7 +174,7 @@ async def _all_pages(
 
 async def run(args: argparse.Namespace) -> int:
     cands = _jsonl(args.review_dir / "candidates.jsonl")
-    decided = {d["id"] for d in _jsonl(args.review_dir / "decisions.jsonl")}
+    decided = settled(_jsonl(args.review_dir / "decisions.jsonl"), args.retry_failed)
     pages = open_by_page(cands, decided)
     args.ledger = Ledger(args.review_dir / "review_costs.jsonl", Decimal(str(args.budget)))
     eng = create_engine(get_settings(), DbRole.SERVICE)
@@ -199,6 +212,9 @@ def parse(argv: list[str]) -> argparse.Namespace:
         "--reviewer", action="append", default=None, help="a gateway alias; repeat for several"
     )
     p.add_argument("--budget", type=float, default=2.0, help="dollars, a hard stop")
+    p.add_argument(
+        "--retry-failed", action="store_true", help="review again where a model call failed"
+    )
     a = p.parse_args(argv)
     a.reviewer = a.reviewer or list(REVIEWERS)
     return a

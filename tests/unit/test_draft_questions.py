@@ -78,3 +78,20 @@ def test_only_kept_or_edited_candidates_become_questions_and_the_latest_decision
 
 def test_a_candidate_nobody_decided_on_is_not_a_question() -> None:
     assert approved([cand("c1")], []) == []
+
+
+def test_pages_already_drafted_are_known_per_file_and_never_drafted_again() -> None:
+    from ops.draft_questions import drafted_pages, file_key_of
+
+    rows = [
+        {"file": "a.pdf", "page": 1},
+        {"file": "a.pdf", "page": 4},
+        {"file": "b.pdf", "page": 2},
+    ]
+    done = drafted_pages(rows)
+    assert done == {"a.pdf": {1, 4}, "b.pdf": {2}}
+    remaining = [p for p in range(1, 7) if p not in done["a.pdf"]]
+    assert (
+        pick_pages(remaining, 2, "a.pdf")[0] == 2
+    )  # page 1 was drafted: the next first page leads
+    assert file_key_of("Day%202.pdf") == file_key_of("Day_202.PDF")
