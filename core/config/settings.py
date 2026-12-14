@@ -186,7 +186,7 @@ class Settings(BaseSettings):
     # appetite draft at all. Off until the owner switches it on.
     reader_ingest_enabled: bool = False
     # The sections prompt the ingest reader uses (a change is a new reader_version, ADR 0051).
-    reader_sections_prompt: str = "sections-v4"
+    reader_sections_prompt: str = "sections-v5"  # v5: ADR 0053 addendum A2 (list headings)
 
     # A drawn mark matches a swatch of its own colour only if their rendered ink shares differ by at most
     # this much (a half circle must not match a lone filled swatch). None means fail closed: with one

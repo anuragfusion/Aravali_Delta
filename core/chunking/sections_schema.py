@@ -29,10 +29,15 @@ SYSTEM_V3 = (Path(__file__).parent / "prompts" / "sections-v3.txt").read_text(en
 # v4 = v3 + a stronger, example-backed rule for a qualifier printed inside a class label (row_conditions).
 PROMPT_VERSION_V4 = "sections-v4"
 SYSTEM_V4 = (Path(__file__).parent / "prompts" / "sections-v4.txt").read_text(encoding="utf-8")
+# v5 = v4 + a list heading ("Prohibited Classes") is the heading, never the page title or product above it
+# (owner ruling 2026-12-14, ADR 0053 addendum A2).
+PROMPT_VERSION_V5 = "sections-v5"
+SYSTEM_V5 = (Path(__file__).parent / "prompts" / "sections-v5.txt").read_text(encoding="utf-8")
 PROMPTS: dict[str, str] = {
     PROMPT_VERSION: SYSTEM,
     PROMPT_VERSION_V3: SYSTEM_V3,
     PROMPT_VERSION_V4: SYSTEM_V4,
+    PROMPT_VERSION_V5: SYSTEM_V5,
 }
 
 

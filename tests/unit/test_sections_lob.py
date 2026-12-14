@@ -183,3 +183,28 @@ def test_the_default_prompt_is_still_v2_after_v4() -> None:
     from core.chunking.sections_schema import PROMPT_VERSION
 
     assert PROMPT_VERSION == "sections-v2"
+
+
+V5_SHA256 = "cbf984ad46d53d9be1007aeeb3ae8676b873fdcf952d87efd1bb268579eb1510"
+
+
+def test_v5_is_v4_plus_the_list_heading_rule_and_changes_nothing_else() -> None:
+    """Owner ruling 2026-12-14 (ADR 0053 addendum A2): a class list under its own printed heading
+    ("Prohibited Classes") takes that heading, not the page title or product name printed above it;
+    the product name goes to `line_of_business`."""
+    from core.chunking.sections_schema import PROMPT_VERSION_V5, SYSTEM_V4, SYSTEM_V5
+
+    v5_file = V3_FILE.with_name("sections-v5.txt")
+    assert hashlib.sha256(v5_file.read_bytes()).hexdigest() == V5_SHA256
+    assert PROMPT_VERSION_V5 == "sections-v5" and PROMPTS["sections-v5"] == SYSTEM_V5
+    v5_lines = SYSTEM_V5.splitlines()
+    assert all(line in v5_lines for line in SYSTEM_V4.splitlines())  # every v4 line is still in v5
+    added = [line for line in v5_lines if line not in SYSTEM_V4.splitlines()]
+    assert len(added) == 4 and "that list heading IS the section's `heading`" in added[0]
+    assert '"heading":"PROHIBITED CLASSES","line_of_business":"PRODUCT X"' in SYSTEM_V5
+
+
+def test_the_ingest_reader_reads_with_v5() -> None:
+    from core.config.settings import Settings
+
+    assert Settings.model_fields["reader_sections_prompt"].default == "sections-v5"
