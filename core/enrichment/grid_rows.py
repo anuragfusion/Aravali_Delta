@@ -38,7 +38,7 @@ from core.chunking.grid import (
     place_labels,
 )
 from core.chunking.marks import glyph_marks, group_marks
-from core.chunking.page_key import PageKeys, page_keys
+from core.chunking.page_key import PageKeys, abbreviation, page_keys
 from core.chunking.render import PageImage
 from core.chunking.signature import Signature, glyph_signature
 from core.config.settings import WrapGeometry
@@ -102,15 +102,24 @@ class GridDrafts:
     counts: Mapping[str, int]
 
 
+def _token_form(text: str) -> tuple[str, str | None]:
+    """(the mark's symbol, its glyph): an abbreviation by its letters ("N/A" -> "NA", A1), else as
+    printed."""
+    letters = abbreviation(text)
+    return (letters, letters) if letters else (text.strip(), glyph_signature(text, None).glyph)
+
+
 def _token_marks(page: Page, keys: PageKeys, taken: set[BBox]) -> list[Mark]:
-    """Words that ARE a text token of the page's key ("•" is punctuation: glyph_marks misses it)."""
+    """Words that ARE a text token of the page's key ("•" is punctuation: glyph_marks misses it), or
+    an abbreviation the key prints before a wording ("NA" for "N/A: Not available", A1)."""
     tokens = {k.sig.glyph for k in keys.keys if k.how.startswith("token") and k.sig.glyph}
     return [
-        Mark(w.box, w.colour or "", page.number, w.text.strip())
+        Mark(w.box, w.colour or "", page.number, symbol)
         for w in page.words
         if w.rotation == 0.0
         and w.box not in taken
-        and glyph_signature(w.text, None).glyph in tokens
+        and (form := _token_form(w.text))[1] in tokens
+        and (symbol := form[0])
     ]
 
 

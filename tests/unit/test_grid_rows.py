@@ -90,7 +90,8 @@ def test_status_and_cell_disagree_is_unknown() -> None:
 
 
 def test_empty_or_na_cell_makes_no_row() -> None:
-    """An "NA" printed with no mark is an empty cell to the grid: no mark, no row, no unknown."""
+    """An empty cell makes no row and no unknown. (An "NA" cell is empty only when the key prints no
+    "N/A: <wording>" line for it: ADR 0055 addendum A1, test_an_na_cell_is_the_wording_the_key_prints_for_it.)"""
     cells = [cell("Row one", "Column A", None, EMPTY), cell("Row two", "Column A", None, EMPTY)]
     got = rows_from_cells(cells, TABLE, {(PAGE, "Column A"): ("code-a",)}, PAGE, ctx())
     assert got.rows == ()
@@ -332,3 +333,40 @@ def test_more_token_signatures_in_the_cells_than_token_keys_makes_the_page_unkno
     assert [c.reason for c in ok] == [OK, OK, OK, EMPTY]
     got = read_cells(_token_grid((red, green, "c22026")), None, ["Row one", "Row two"], names, cfg)
     assert [(c.wording, c.reason) for c in got] == [(None, KEY_INCOMPLETE)] * 3 + [(None, EMPTY)]
+
+
+def _na_grid(key_prints_na: bool) -> list[Word]:
+    """A key of a red bullet ("Meaning one") and, when printed, "N/A: Meaning two"; a grid whose
+    Column B holds the text "NA" in Row one and "XY" in Row two."""
+    red = "d13239"
+    key = [word("N/A: Meaning two", 120, 300, 110.0, colour="000000")] if key_prints_na else []
+    return [
+        word("•", 20, 300, 5.0, colour=red), word("Meaning one", 30, 300, 70.0), *key,
+        word("Column A", 185, 80, 30.0), word("Column B", 225, 80, 30.0),
+        word("Row one", 40, 100, 50.0), word("Row two", 40, 120, 50.0),
+        word("•", 198, 100, 5.0, colour=red), word("NA", 236, 100, 10.0, colour="000000"),
+        word("•", 198, 120, 5.0, colour=red), word("XY", 236, 120, 10.0, colour="000000"),
+    ]  # fmt: skip
+
+
+def test_an_na_cell_is_the_wording_the_key_prints_for_it() -> None:
+    """Owner ruling 2026-12-14 (ADR 0055 addendum A1): a cell holding only "NA" (or "N/A") is a mark
+    of the key's "N/A: <wording>" line, so it makes a row like any marked cell. Other text is not."""
+    page = Page(PAGE, 400.0, 600.0, tuple(_na_grid(True)), ())
+    got = read_cells(page, None, ["Row one", "Row two"], ["Meaning one", "Meaning two"],
+                     CellConfig(0.17, 0.02, None))  # fmt: skip
+    by_cell = {(c.label, c.header): (c.wording, c.reason) for c in got}
+    assert by_cell == {
+        ("Row one", "Column A"): ("Meaning one", OK),
+        ("Row one", "Column B"): ("Meaning two", OK),
+        ("Row two", "Column A"): ("Meaning one", OK),
+        ("Row two", "Column B"): (None, EMPTY),
+    }
+
+
+def test_an_na_cell_is_empty_when_the_key_prints_no_abbreviation_for_it() -> None:
+    page = Page(PAGE, 400.0, 600.0, tuple(_na_grid(False)), ())
+    got = read_cells(page, None, ["Row one", "Row two"], ["Meaning one", "Meaning two"],
+                     CellConfig(0.17, 0.02, None))  # fmt: skip
+    assert {c.header for c in got} == {"Column A"}  # "NA" text is no mark: Column B never forms
+    assert all(c.wording == "Meaning one" for c in got)

@@ -67,7 +67,8 @@ SECTION_PATH = "Reader section"
 # s3 (ADR 0055 B6): a grid class's rows come from its cells under its column headers.
 # s4 (ADR 0055 B7): a grid page's cells are read against the document's key (rule C).
 # s5 (ADR 0055 B8): a cell hit is unknown when the key looks to miss a wording.
-SECTIONS_VERSION = "s5"
+# s6 (ADR 0055 addendum A1): a cell printing the key's abbreviation ("NA" for "N/A: ...") is a mark.
+SECTIONS_VERSION = "s6"
 Codes = Mapping[tuple[int, str], tuple[str, ...]]  # (page, printed line) -> confirmed codes
 Render = Callable[[list[int]], Awaitable[Mapping[int, bytes]]]
 Wordings = Sequence[LegendCandidate]  # the legend reader's verified candidates

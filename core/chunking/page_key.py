@@ -22,6 +22,7 @@ Wordings are compared with the reader's normalisation (sections_rows.text_forms:
 case, punctuation, hyphens), the same one legend and section candidates are verified with.
 """
 
+import re
 import unicodedata
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
@@ -41,6 +42,11 @@ REPEAT_DISAGREES = "repeated_key_disagrees"
 SAME_SIGNATURE = "same_signature_two_wordings"
 REASONS = (NO_MARK, NO_WORDS, UNMEASURED, REPEAT_DISAGREES, SAME_SIGNATURE)
 _SEP = "-–—=:"  # printed between a token and its wording ("✓- Appetite", "• Target classes")
+# A1 (owner ruling 2026-12-14): a printed abbreviation of two to four capitals, "/" or "." allowed
+# between them ("N/A", "N.R."), keys the wording after its ":" or "=". One letter stays the pattern
+# path's ("Y=Yes"), as `_is_token` says.
+_ABBR = r"[A-Z](?:[./]?[A-Z]){1,3}\.?"
+_LETTERED = re.compile(rf"^({_ABBR})\s*[:=]\s*(.*)$")
 
 
 @dataclass(frozen=True)
@@ -92,6 +98,27 @@ def _token(words: list[Word], w: Word, marked: set[BBox], page: int) -> _Anchor 
     return _Anchor(_forms(lab[0]), sig, "token", page, w.box) if lab else None
 
 
+def abbreviation(text: str) -> str | None:
+    """The letters of a bare printed abbreviation ("N/A", "NA", "N.A." -> "NA"), else None (A1)."""
+    t = text.strip()
+    return re.sub(r"[./]", "", t) if re.fullmatch(_ABBR, t) else None
+
+
+def _lettered(words: list[Word], w: Word, marked: set[BBox], page: int) -> _Anchor | None:
+    """A1: an abbreviation and its separator, labelled by the rest of its run or the words right of
+    it ("N/A: Not available"). Its glyph is the abbreviation's letters, so a cell printing "NA" or
+    "N/A" is the same mark; it carries the run's colour."""
+    m = _LETTERED.match(w.text.strip())
+    if m is None or w.box in marked:
+        return None
+    sig = glyph_signature(abbreviation(m.group(1)) or m.group(1), w.colour)
+    rest = m.group(2).strip()
+    if rest:
+        return _Anchor(_forms(rest), sig, "token", page, w.box)
+    lab = label_after(words, w.box)
+    return _Anchor(_forms(lab[0]), sig, "token", page, w.box) if lab else None
+
+
 def _anchors(page: Page, image: PageImage | None) -> list[_Anchor]:
     words = plain_words(page)
     marks = group_marks(page) + glyph_marks(page)
@@ -101,7 +128,10 @@ def _anchors(page: Page, image: PageImage | None) -> list[_Anchor]:
         if (lab := label_after(words, m.box))
     ]
     marked = {m.box for m in marks}
-    return out + [a for w in words if (a := _token(words, w, marked, page.number))]
+    n = page.number
+    return out + [
+        a for w in words if (a := _token(words, w, marked, n) or _lettered(words, w, marked, n))
+    ]
 
 
 def _ink_gap(found: Mapping[str, list[_Anchor]]) -> float | None:

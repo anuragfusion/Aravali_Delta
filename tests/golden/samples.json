@@ -163,5 +163,10 @@
   "url": "https://www.qbe.com/media/qbe/north-america/usa/files/corporate-insurance/pc-consumer-goods-appetite-grid.pdf",
   "sha256": "0757539cb23131f999e0dd89dbba8594544d64713db01f613c974742d1611458",
   "fetched": "2026-12-13"
+ },
+ "penn-national-appetite-guide.pdf": {
+  "url": "https://files.constantcontact.com/75e0ca8f001/69690cae-52ed-4d44-8dd1-6090f658d2f3.pdf",
+  "sha256": "890aedf27c5f2264ff6cf8bc960370cdc1abdbec8ccc19aa8987a14981390d7c",
+  "fetched": "2026-12-14"
  }
 }

@@ -233,3 +233,23 @@ def test_a_refused_drawn_wording_leaves_the_key_incomplete() -> None:
     page, img = _page(s1 + s2, w1 + w2)
     got = page_keys(page, img, names)
     assert got.refused == {"Meaning one": REPEAT_DISAGREES} and got.drawn_incomplete is True
+
+
+def test_a_printed_abbreviation_keys_the_wording_after_it_but_a_single_letter_never_does() -> None:
+    """Owner ruling 2026-12-14 (ADR 0055 addendum A1): two to four capitals, with "/" or "." between
+    them allowed, then ":" or "=", key the wording printed after them, fused in one run ("N/A: Meaning
+    two") or as the next words ("N.R.:" then "Meaning three"). The glyph is the letters alone ("NA").
+    One letter, or a digit, stays the pattern path's ("Y= Meaning one")."""
+    words = [
+        word("N/A: Meaning two", 20, 20, 120.0, colour="000000"),
+        word("Y= Meaning one", 20, 60, 120.0),
+        word("N.R.:", 20, 100, 20.0, colour="000000"), word("Meaning three", 44, 100, 70.0),
+    ]  # fmt: skip
+    page, img = _page([], words)
+    got = page_keys(page, img, ["Meaning one", "Meaning two", "Meaning three"])
+    assert got.refused == {"Meaning one": NO_MARK}
+    assert _by_wording(got) == {
+        "Meaning two": ("NA", "000000", None),
+        "Meaning three": ("NR", "000000", None),
+    }
+    assert {k.how for k in got.keys} == {"token"}
