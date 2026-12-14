@@ -59,6 +59,7 @@ from core.models.reference import Reference
 from core.models.runs import Queue, RunInput, RunScope, ScopeError, check_run_scope
 from core.models.shape import PageShape
 from core.observability.trace import bind_trace
+from core.parsing.html import is_html
 from core.reading import StructureReader, structure_reader
 from core.storage.ports import ObjectStore
 
@@ -164,7 +165,8 @@ async def derive_chunks(
     if len(doc.pages) > settings.max_pdf_pages:
         raise IngestRefused("too_many_pages")
     chunks = chunk_document(doc, analysis, ChunkConfig(authority), boilerplate(doc))
-    if reader is not None:
+    # ADR 0056 decision 1 reads the pages of a PDF: a web page has no page to render, so no model is asked
+    if reader is not None and not is_html(data):
         readings = await reader(doc, data)
         chunks = [*chunks, *reading_chunks(readings, authority)]
         doc = replace(doc, reader=f"{readings.version}.{READING_FORMAT}")
