@@ -1,0 +1,23 @@
+code,name,dump_lob_id
+PROP,Commercial Property,commercial_property
+BR,Builders Risk,builders_risk
+EB,Equipment Breakdown,equipment_breakdown
+BI,Business Interruption,business_interruption
+FLOOD,Flood,flood
+EQ,Earthquake,earthquake
+POLL,Pollution Liability,pollution_liability
+LIQUOR,Liquor Liability,liquor_liability
+PRODLIAB,Product Liability,product_liability
+EL,Employers Liability,employers_liability
+EBL,Employee Benefits Liability,employee_benefits_liability
+MEDMAL,Medical Malpractice,medical_malpractice
+KR,Kidnap and Ransom,kidnap_ransom
+SURETY,Surety,surety
+MARINE,Ocean Marine,ocean_marine
+AVIATION,Aviation,aviation
+EVENT,Event Cancellation,event_cancellation
+TRADECREDIT,Trade Credit,trade_credit
+XSWC,Excess Workers Compensation,excess_workers_compensation
+GARAGE,Garage,garage
+TRUCK,Truckers,truckers
+FARM,Commercial Farm and Ranch,commercial_farm_ranch
