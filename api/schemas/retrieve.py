@@ -51,6 +51,9 @@ class ChunkOut(BaseModel):
     citation: CitationOut
     scope: str
     placement: PlacementNoteOut  # required: why this chunk's carrier was, or was not, placed
+    # ADR 0055: how it meets the asked states: stated | excluded | not_in_exclusion_list | unstated, or
+    # null when no state was asked. "excluded" names the state as an exception and NEVER means it applies.
+    jurisdiction_match: str | None
 
     @classmethod
     def of(cls, h: Hit, res: Resolution) -> "ChunkOut":
@@ -58,7 +61,7 @@ class ChunkOut(BaseModel):
             placement=PlacementNoteOut.of(placement_note(str(h.carrier_id) if h.carrier_id else None, res)),
             chunk_id=h.chunk_id, text=h.text, score=h.score, scope=h.scope,
             authority=AuthorityOut(level=level_of(h.authority_type), kind=h.authority_type, rank=h.authority_rank),
-            citation=CitationOut.of(h),
+            citation=CitationOut.of(h), jurisdiction_match=h.jurisdiction_match,
         )  # fmt: skip
 
 

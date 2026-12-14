@@ -1,13 +1,15 @@
 """The entry point: embed the query, then search both scopes. No generative model anywhere in this
 path (docs/06; PLAN Phase E). The embedder is a retrieval component, and so is the reranker later."""
 
+from collections.abc import Sequence
 from dataclasses import replace
 
 from core.db.repositories.search import Probe
 from core.db.repositories.vectors import vector_literal
 from core.models.context import CallScope, TenantContext
-from core.models.search import SearchRequest, SearchResult
+from core.models.search import Hit, SearchRequest, SearchResult
 from core.retrieval.scope import RetrievalDeps, search_scopes
+from core.retrieval.scope_label import jurisdiction_match
 from core.retrieval.timing import Timer
 
 
@@ -21,9 +23,20 @@ async def retrieve(
     probe = Probe(req.query, vector_literal(vec), req.filters, s.embedding_version, s.embed_dim)
     result = await search_scopes(deps, ctx, probe, req.k, req.include_global)
     timings = {**timer.ms, **result.timings_ms}
+    hits = _labelled(result.hits, req.filters.jurisdictions)
     if not (req.with_unstated and req.filters.jurisdictions):
-        return SearchResult(result.hits, timings)
+        return SearchResult(hits, timings)
     # ADR 0052: the same question over the chunks no jurisdiction filter can match, kept apart
     apart = await search_scopes(deps, ctx, replace(probe, unstated=True), req.k, req.include_global)
     timings |= {f"unstated_{k}": v for k, v in apart.timings_ms.items()}
-    return SearchResult(result.hits, timings, apart.hits)
+    return SearchResult(hits, timings, _labelled(apart.hits, req.filters.jurisdictions))
+
+
+def _labelled(hits: Sequence[Hit], asked: Sequence[str]) -> tuple[Hit, ...]:
+    """ADR 0055: each hit says how it meets the asked states (core/retrieval/scope_label.py)."""
+    return tuple(
+        replace(h, jurisdiction_match=jurisdiction_match(
+            h.jurisdiction_mode, h.jurisdictions, h.jurisdiction_exclusions, asked
+        ))
+        for h in hits
+    )  # fmt: skip

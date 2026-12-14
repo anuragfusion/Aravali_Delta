@@ -33,12 +33,21 @@ def _where(f: Filters, unstated: bool = False) -> tuple[str, dict[str, Any]]:
     sql: str = ""
     p: dict[str, Any] = {}
     if f.jurisdictions and unstated:
-        # ADR 0052: the chunks this filter can never match, asked for apart; never mixed with a match
-        sql += " AND jurisdiction_mode = ANY(:blind)"
+        # ADR 0052: the chunks this filter can never match, asked for apart; never mixed with a match.
+        # ADR 0055: one whose own text excepts an asked state is returned with the matches instead.
+        sql += (
+            " AND jurisdiction_mode = ANY(:blind)"
+            " AND NOT (jurisdiction_exclusions && CAST(:juris AS text[]))"
+        )
         p["blind"] = list(JURISDICTION_BLIND_MODES)
+        p["juris"] = list(f.jurisdictions)
     elif f.jurisdictions:
-        # a blind mode never satisfies this, even if its (empty) array were somehow non-empty
-        sql += " AND jurisdiction_mode <> ALL(:blind) AND jurisdictions && CAST(:juris AS text[])"
+        # a blind mode never satisfies the inclusion, even if its (empty) array were somehow non-empty;
+        # ADR 0055: a chunk excepting an asked state is about that state, labelled so (never included)
+        sql += (
+            " AND ((jurisdiction_mode <> ALL(:blind) AND jurisdictions && CAST(:juris AS text[]))"
+            " OR jurisdiction_exclusions && CAST(:juris AS text[]))"
+        )
         p["blind"] = list(JURISDICTION_BLIND_MODES)
         p["juris"] = list(f.jurisdictions)
     if f.carrier_ids:
@@ -139,7 +148,7 @@ async def fetch_chunks(session: AsyncSession, ids: list[UUID]) -> dict[UUID, Hit
             "SELECT chunk_id, text, display_path, source_id, last_seen_document_id, page_start,"
             " authority_type, authority_rank, jurisdiction_mode, jurisdictions,"
             " effective_date, effective_date_is_inferred, (SELECT carrier_id FROM vector_store"
-            " WHERE chunk_id = chunk_ledger.chunk_id LIMIT 1) FROM chunk_ledger"
+            " WHERE chunk_id = chunk_ledger.chunk_id LIMIT 1), jurisdiction_exclusions FROM chunk_ledger"
             " WHERE chunk_id = ANY(CAST(:ids AS uuid[])) AND state = 'live'"
         ),
         {"ids": ids},
@@ -165,6 +174,7 @@ async def fetch_chunks(session: AsyncSession, ids: list[UUID]) -> dict[UUID, Hit
             r[10],
             bool(r[11]),
             r[12],
+            tuple(r[13] or ()),
         )
         for r in rows
     }
