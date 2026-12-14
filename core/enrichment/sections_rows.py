@@ -110,8 +110,9 @@ def _section(
 
     On the chunk text it stands. The chunker removes a detected heading from the chunk, so a heading
     may instead stand on two parts: it is printed on the PAGE (existence), and it sits above every
-    class of the section by y (relation). Existence does not prove the relation; no geometry or no
-    classes cannot prove it.
+    class of the section that some chunk of the page VERIFIES, by y (relation; ADR 0055 Step 3: one
+    decision per section per page, so every chunk's rows agree). Existence does not prove the
+    relation; no geometry or no verified class cannot prove it.
     """
     h = s.heading
     if h is None or on_text(h, g.page):
@@ -120,10 +121,19 @@ def _section(
     if not printed or g.geo is None:
         out.append(Unverified("heading", h, NOT_IN_CHUNK))
         return None, HEADING_NOT_IN_CHUNK, False
-    if heading_above(g.geo.page, h, [c.label for c in s.classes], g.geo.wrap):
+    if heading_above(g.geo.page, h, _page_verified(s, g), g.geo.wrap):
         return h, None, by_wrap
     out.append(Unverified("heading", h, HEADING_NOT_ABOVE_CLASSES))
     return None, HEADING_NOT_ABOVE_CLASSES, False
+
+
+def _page_verified(s: ReadSection, g: "_Gate") -> list[str]:
+    """The section's labels that ANY chunk of the page verifies (this chunk alone when the page's
+    chunks are not given): the heading is proven on the page, once per section per page."""
+    others = [_gate(c, g.table, g.ctx, g.geo) for c in g.ctx.page_chunks if c != g.chunk]
+    return [
+        c.label for c in s.classes if any(_verdict(c.label, x)[0] is None for x in [g, *others])
+    ]
 
 
 def _line(printed: str | None, page: set[str], out: list[Unverified]) -> tuple[str | None, bool]:
