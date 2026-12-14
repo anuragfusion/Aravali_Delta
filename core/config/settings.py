@@ -117,6 +117,11 @@ class Settings(BaseSettings):
     retrieval_candidates: int = 50
     rrf_k: int = 60
     exact_scan_below: int = 10_000
+    # ADR 0058: the lexical arm searches the question's informative words. A word held by more than this
+    # share of the searched chunks is not searched. VERIFY: 0.05 was fixed before it was measured, never
+    # tuned (docs/verify.md). Word statistics are read again after `lexical_stats_seconds`.
+    lexical_common_share: float = Field(default=0.05, gt=0, le=1)
+    lexical_stats_seconds: float = Field(default=600.0, gt=0)
     # VERIFY: 0.5 is a guess, not measured (docs/verify.md). Share of the k slots reserved for the agency's own level-2 chunks (ADR 0029). A tuning number.
     # The reserve is max(1, int(k * fraction)) and NOT plain rounding: at k=1 the only slot must go to a
     # level-2 chunk, or resolution never sees the higher authority and the answer is wrong, not partial.

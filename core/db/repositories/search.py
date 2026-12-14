@@ -1,6 +1,8 @@
 """The retrieval SQL. Filters are applied INSIDE the query, never after it (docs/06): a post-filter
 over the top-k would return fewer than k and hide that a filter was selective."""
 
+import re
+from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any
 from uuid import UUID
@@ -9,6 +11,8 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.models.search import JURISDICTION_BLIND_MODES, NOT_EVALUATED, Filters, Hit
+
+_PLAIN = re.compile(r"[a-z0-9]+")  # a lexeme written into a tsquery as it is (ADR 0058)
 
 
 @dataclass(frozen=True)
@@ -75,18 +79,56 @@ async def fetch_dense(
     return [r[0] for r in rows]
 
 
-async def fetch_lexical(session: AsyncSession, q: Probe, scope: str, limit: int) -> list[UUID]:
-    """The recall arm. ts_rank_cd is not BM25 (docs/06); it only has to find the candidates."""
+async def fetch_lexical(
+    session: AsyncSession, q: Probe, scope: str, limit: int, words: Sequence[str]
+) -> list[UUID]:
+    """The recall arm (docs/06): chunks holding ANY of `words` (ADR 0058: the question's informative
+    words), most matches first. ts_rank_cd is not BM25; it only has to find the candidates. The words
+    are lexemes of plain letters and digits; anything else is never written into the query."""
+    plain = [w for w in words if _PLAIN.fullmatch(w)]
+    if not plain:
+        return []
     where, params = _where(q.filters, q.unstated)
     rows = await session.execute(
         text(
-            "SELECT chunk_id FROM vector_store, websearch_to_tsquery('english', :t) AS tq "
+            "SELECT chunk_id FROM vector_store, to_tsquery('simple', :tq) AS tq "
             "WHERE tenant_id = :s AND embedding_version = :v AND tsv @@ tq"
             f"{where} ORDER BY ts_rank_cd(tsv, tq) DESC, chunk_id LIMIT :n"
         ),
-        {"s": scope, "v": q.version, "t": q.text, "n": limit, **params},
+        {"s": scope, "v": q.version, "tq": " | ".join(plain), "n": limit, **params},
     )
     return [r[0] for r in rows]
+
+
+async def fetch_query_words(session: AsyncSession, query: str) -> list[str]:
+    """The question's lexemes as the chunks' own text was indexed ('english': stemmed, no stop words)."""
+    rows = await session.execute(
+        text("SELECT unnest(tsvector_to_array(to_tsvector('english', :t)))"), {"t": query}
+    )
+    return [r[0] for r in rows]
+
+
+async def fetch_word_stats(
+    session: AsyncSession, scope: str, version: str, carrier: UUID | None
+) -> tuple[dict[str, int], int]:
+    """(lexeme -> chunks holding it, chunks counted) over one scope and version, and one carrier when
+    given. The inner query of ts_stat is a string: its values are quoted by the server (format %L)."""
+    params = {"s": scope, "v": version, "c": str(carrier) if carrier else None}
+    inner = (
+        "format('SELECT tsv FROM vector_store WHERE tenant_id = %L AND embedding_version = %L%s', "
+        "CAST(:s AS text), CAST(:v AS text), "
+        "CASE WHEN CAST(:c AS uuid) IS NULL THEN '' "
+        "ELSE format(' AND carrier_id = %L', CAST(:c AS uuid)) END)"
+    )
+    rows = await session.execute(text(f"SELECT word, ndoc FROM ts_stat({inner})"), params)
+    n = await session.scalar(
+        text(
+            "SELECT count(*) FROM vector_store WHERE tenant_id = :s AND embedding_version = :v "
+            "AND (CAST(:c AS uuid) IS NULL OR carrier_id = CAST(:c AS uuid))"
+        ),
+        params,
+    )
+    return {r[0]: int(r[1]) for r in rows}, int(n or 0)
 
 
 async def fetch_chunks(session: AsyncSession, ids: list[UUID]) -> dict[UUID, Hit]:
