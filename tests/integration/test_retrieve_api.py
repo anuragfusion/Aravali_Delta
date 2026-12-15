@@ -304,3 +304,19 @@ async def test_a_guide_naming_no_states_comes_back_under_unstated_chunks_only(en
     assert apart["text"] == "a guide row naming no states" and {"citation", "authority"} <= set(
         apart
     )
+
+
+async def test_topic_order_puts_the_guides_naming_no_states_in_chunks_labelled(env: Any) -> None:
+    """ADR 0063: opt-in; each chunk says how it meets the state, and `unstated_chunks` is empty."""
+    w = env["w"]
+    await w.add("g", "a guide row naming no states", axis(0), mode="unknown", jurisdictions=())
+    await put(env["engines"], GLOBAL, w.carrier, label=env["label"])
+    await licence(env["engines"], w.t["a"], "US-TX")
+    j = (await post(env, {**body(env), "order": "topic"})).json()
+    (one,) = j["chunks"]
+    assert one["text"] == "a guide row naming no states" and one["jurisdiction_match"] == "unstated"
+    assert j["unstated_chunks"] == []
+
+
+async def test_an_unknown_order_is_422(env: Any) -> None:
+    assert (await post(env, {**body(env), "order": "relevance"})).status_code == 422

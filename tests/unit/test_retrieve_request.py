@@ -31,3 +31,11 @@ def test_k_below_one_is_refused():
 def test_a_malformed_state_is_refused_never_a_quiet_gap():
     with pytest.raises(ValueError, match="unresolved filter values"):
         RetrieveRequest(query="q", jurisdictions=("Texas",))
+
+
+def test_the_order_is_todays_by_default_and_an_unknown_order_is_refused():
+    """ADR 0063: "topic" is opt-in; a consumer that sends nothing gets today's two lists."""
+    assert RetrieveRequest(query="q").order == "state"
+    assert RetrieveRequest(query="q", order="topic").order == "topic"
+    with pytest.raises(ValueError, match="order"):
+        RetrieveRequest(query="q", order="relevance")

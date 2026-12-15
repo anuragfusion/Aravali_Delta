@@ -34,7 +34,7 @@ from core.db.repositories.documents import fetch_global_source_carriers
 from core.db.repositories.reference import fetch_carrier_name
 from core.llm.client import LlmGateway
 from core.models.context import TenantContext
-from core.models.search import SearchRequest
+from core.models.search import ORDERS, SearchRequest
 from core.retrieval.filters import build_filters
 from core.retrieval.scope import RetrievalDeps
 from core.retrieval.search import retrieve
@@ -146,7 +146,9 @@ def mode_filters(
 
 async def ask(deps: RetrievalDeps, q: EvalQuestion, mode: str, carrier: UUID, args: Any) -> Outcome:
     states, carriers, apart = mode_filters(mode, args.state, carrier)
-    req = SearchRequest(q.question, build_filters(states, carriers), args.k, with_unstated=apart)
+    req = SearchRequest(
+        q.question, build_filters(states, carriers), args.k, with_unstated=apart, order=args.order
+    )  # ADR 0063: with "topic", `state+unstated` is one list ranked by relevance
     res = await retrieve(deps, TenantContext(TENANT), req, str(uuid4()))
     texts = [f"{h.display_path} {h.text}" for h in (*res.hits, *res.unstated)]
     intact, garbled = first_ranks(q.quote, texts)
@@ -193,7 +195,7 @@ async def run(args: argparse.Namespace) -> int:
             for mode in args.modes:
                 outcomes.append(await ask(deps, q, mode, ids[q.carrier], args))
     await engine.dispose()
-    summary = {"database": settings.pg_db, "state": args.state, "k": args.k,
+    summary = {"database": settings.pg_db, "state": args.state, "k": args.k, "order": args.order,
                "questions": len(questions), "metrics": summarise(outcomes, args.k)}  # fmt: skip
     _write(args.out, outcomes, summary)
     _print(summary["metrics"], args.k, settings.pg_db)
@@ -208,6 +210,7 @@ def parse(argv: list[str]) -> argparse.Namespace:
     p.add_argument("--questions", type=Path, default=QUESTIONS)
     p.add_argument("--state", default="US-TX", help="the state sent in `state` mode")
     p.add_argument("--k", type=int, default=10, help="hits asked for per question")
+    p.add_argument("--order", choices=ORDERS, default="state", help="ADR 0063, for state+unstated")
     p.add_argument(
         "--modes", default=",".join(MODES), help=f"comma-separated, from {', '.join(ALL_MODES)}"
     )

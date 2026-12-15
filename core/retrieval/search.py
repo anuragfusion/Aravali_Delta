@@ -21,13 +21,20 @@ async def retrieve(
     with timer.stage("embed"):
         (vec,) = await deps.gateway.llm_embed([req.query], CallScope(ctx.tenant_id, trace_id))
     probe = Probe(req.query, vector_literal(vec), req.filters, s.embedding_version, s.embed_dim)
+    both = req.with_unstated and bool(req.filters.jurisdictions)
+    if both and req.order == "topic":
+        # ADR 0063: the state's matches and the guides naming none, ranked together by relevance. The
+        # label on each chunk says which is which; none is read as a match it is not (invariant 2).
+        probe = replace(probe, reach="union")
     result = await search_scopes(deps, ctx, probe, req.k, req.include_global)
     timings = {**timer.ms, **result.timings_ms}
     hits = _labelled(result.hits, req.filters.jurisdictions)
-    if not (req.with_unstated and req.filters.jurisdictions):
+    if not both or req.order == "topic":
         return SearchResult(hits, timings)
     # ADR 0052: the same question over the chunks no jurisdiction filter can match, kept apart
-    apart = await search_scopes(deps, ctx, replace(probe, unstated=True), req.k, req.include_global)
+    apart = await search_scopes(
+        deps, ctx, replace(probe, reach="unstated"), req.k, req.include_global
+    )
     timings |= {f"unstated_{k}": v for k, v in apart.timings_ms.items()}
     return SearchResult(hits, timings, _labelled(apart.hits, req.filters.jurisdictions))
 

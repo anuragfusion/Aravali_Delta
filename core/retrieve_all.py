@@ -16,7 +16,7 @@ from core.db.repositories.search import fetch_chunks
 from core.models.context import TenantContext
 from core.models.resolution import SopContext
 from core.models.resolve import Resolution, Truncated
-from core.models.search import Filters, Hit, SearchRequest, SearchResult
+from core.models.search import Filters, Hit, Order, SearchRequest, SearchResult
 from core.resolve import resolve_all
 from core.retrieval.scope import RetrievalDeps
 from core.retrieval.search import retrieve
@@ -39,11 +39,13 @@ class RetrieveRequest:
     k: int = 8
     include_global: bool = True
     as_of: date | None = None
+    order: Order = "state"  # ADR 0063: "topic" ranks the guides naming no states with the matches
 
     def __post_init__(self) -> None:
         if self.class_codes:
             raise ClassCodesNotSupportedError("class_codes is reserved; send class_label")
-        SearchRequest(self.query, Filters(self.jurisdictions), self.k)  # refuses a bad state or k
+        # refuses a bad state, k or order
+        SearchRequest(self.query, Filters(self.jurisdictions), self.k, order=self.order)
 
 
 @dataclass(frozen=True)
@@ -164,7 +166,8 @@ async def retrieve_resolved(
     if r.jurisdictions:
         within = set(r.jurisdictions) <= r.reach  # ADR 0052: never for a territory
         sr = SearchRequest(
-            req.query, Filters(r.jurisdictions, req.carrier_ids), req.k, req.include_global, within
-        )
+            req.query, Filters(r.jurisdictions, req.carrier_ids), req.k, req.include_global, within,
+            req.order,
+        )  # fmt: skip
         hits = await retrieve(deps, ctx, sr, trace_id)
     return Retrieved(hits, replace(r, timings_ms={**hits.timings_ms, **r.timings_ms}))

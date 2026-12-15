@@ -30,6 +30,7 @@ class CacheKeyInputs:
     class_codes: tuple[str, ...]  # resolved, "system:code"
     include_global: bool
     k: int
+    order: str  # ADR 0063: "state" | "topic": the same chunks in another order are another answer
     submission_id: str | None
     submission_profile_version: str | None
     tenant_group_scope: tuple[str, ...]  # group ids whose sharing is enabled

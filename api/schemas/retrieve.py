@@ -2,6 +2,7 @@
 (invariant 18); unknown fields are refused, not dropped."""
 
 from datetime import date
+from typing import Literal
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -34,12 +35,15 @@ class RetrieveIn(BaseModel):
     k: int = Field(default=8, ge=1)
     include_global: bool = True
     as_of: date | None = None
+    # ADR 0063: "topic" returns the chunks of guides naming no states in `chunks`, ranked with the
+    # matches, each labelled by `jurisdiction_match`; `unstated_chunks` is then empty. Default: today's.
+    order: Literal["state", "topic"] = "state"
 
     def to_request(self) -> RetrieveRequest:
         f = self.filters
         return RetrieveRequest(
             self.query, tuple(f.jurisdictions), tuple(f.carrier_ids), tuple(f.lob_codes),
-            f.class_label, tuple(f.class_codes), self.k, self.include_global, self.as_of,
+            f.class_label, tuple(f.class_codes), self.k, self.include_global, self.as_of, self.order,
         )  # fmt: skip
 
 
