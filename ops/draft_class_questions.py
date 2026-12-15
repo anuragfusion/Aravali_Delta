@@ -33,7 +33,7 @@ from core.db.repositories.documents import fetch_global_source_carriers
 from core.llm.client import LlmGateway
 from core.llm.errors import GatewayError, OffSchemaError, OutputTruncatedError
 from core.models.context import CallScope, TenantContext
-from core.models.search import Hit, SearchRequest
+from core.models.search import Hit, Order, SearchRequest
 from core.retrieval.filters import build_filters
 from core.retrieval.scope import RetrievalDeps
 from core.retrieval.search import retrieve
@@ -71,11 +71,12 @@ class Search:
         self.gate = asyncio.Semaphore(4)
 
     async def lists(
-        self, query: str, states: Sequence[str], carrier: str | None, k: int
+        self, query: str, states: Sequence[str], carrier: str | None, k: int, order: Order = "state"
     ) -> tuple[list[Hit], list[Hit]]:
-        """(the states' matches, the chunks of guides naming no states): the two lists people see."""
+        """(the states' matches, the chunks of guides naming no states): the two lists people see. With
+        order "topic" (ADR 0063), one list of both, ranked by relevance, and an empty second."""
         cars = (self.ids[carrier],) if carrier else ()
-        req = SearchRequest(query, build_filters(states, cars), k, with_unstated=True)
+        req = SearchRequest(query, build_filters(states, cars), k, with_unstated=True, order=order)
         async with self.gate:
             res = await retrieve(self.deps, TenantContext(TENANT), req, str(uuid4()))
         return list(res.hits), list(res.unstated)

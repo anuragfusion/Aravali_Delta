@@ -46,7 +46,7 @@ async def test_a_chunk_excepting_the_state_is_a_match_and_not_unstated(
     probe = w.probe("roofing", axis(0), build_filters(["US-TX"]))
     ctx = TenantContext(w.t["a"])
     matched = set(ids(await search_scopes(deps, ctx, probe, k=10)))
-    apart = set(ids(await search_scopes(deps, ctx, replace(probe, unstated=True), k=10)))
+    apart = set(ids(await search_scopes(deps, ctx, replace(probe, reach="unstated"), k=10)))
     assert matched == {texas, tx_rule}  # it names Texas: among the Texas results
     assert apart == {ca_rule, silent}  # not twice; a rule about California is still unstated for TX
 

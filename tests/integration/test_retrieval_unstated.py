@@ -30,7 +30,7 @@ async def test_a_state_request_returns_the_unstated_chunks_apart_and_never_as_a_
     probe = w.probe("texas roofing appetite", axis(0), build_filters(["US-TX"]))
     ctx = TenantContext(w.t["a"])
     matched = await search_scopes(deps, ctx, probe, k=10)
-    apart = await search_scopes(deps, ctx, replace(probe, unstated=True), k=10)
+    apart = await search_scopes(deps, ctx, replace(probe, reach="unstated"), k=10)
     assert ids(matched) == [texas]  # the state filter is unchanged (invariant 2)
     assert set(ids(apart)) == {
         unknown,
@@ -45,7 +45,9 @@ async def test_another_tenants_unstated_chunk_never_comes_back(
     w, deps = await world(engines, settings)
     mine = await w.add("a", "roofing appetite of my agency", axis(0), mode="unknown", jurisdictions=())  # fmt: skip
     theirs = await w.add("b", "roofing appetite of another agency", axis(0), mode="unknown", jurisdictions=())  # fmt: skip
-    probe = replace(w.probe("roofing appetite", axis(0), build_filters(["US-TX"])), unstated=True)
+    probe = replace(
+        w.probe("roofing appetite", axis(0), build_filters(["US-TX"])), reach="unstated"
+    )
     got = set(ids(await search_scopes(deps, TenantContext(w.t["a"]), probe, k=10)))
     assert mine in got and theirs not in got
 

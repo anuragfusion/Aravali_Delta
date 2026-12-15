@@ -306,3 +306,20 @@ async def test_a_state_request_naming_no_carrier_still_gets_the_unstated_chunks(
     out = await go(deps, w.t["a"], ask(None, jurisdictions=("US-TX",)))
     assert silent in [h.chunk_id for h in out.result.unstated]
     assert silent not in [h.chunk_id for h in out.result.hits]
+
+
+async def test_topic_order_returns_one_labelled_list_and_resolution_never_reads_it(
+    engines: Any, settings: Settings
+) -> None:
+    """ADR 0063: the guides naming no states join the one list, labelled; resolution is unchanged and a
+    territory still gets no chunk of a guide naming no states (ADR 0052 decision 3)."""
+    w, deps, label = await setup(engines, settings)
+    texas = await w.add("g", "texas guide row", axis(0), jurisdictions=("US-TX",))
+    silent = await w.add("g", "a guide row naming no states", axis(0), mode="unknown", jurisdictions=())  # fmt: skip
+    r = ask(label, jurisdictions=("US-TX",), carrier_ids=(w.carrier,), order="topic")
+    out = await go(deps, w.t["a"], r)
+    labels = {h.chunk_id: h.jurisdiction_match for h in out.result.hits}
+    assert labels == {texas: "stated", silent: "unstated"} and out.result.unstated == ()
+    assert str(silent) not in {e.chunk_id for e in out.resolved.evidence.values()}
+    far = await go(deps, w.t["a"], ask(label, jurisdictions=("US-GU",), carrier_ids=(w.carrier,), order="topic"))  # fmt: skip
+    assert silent not in [h.chunk_id for h in far.result.hits] and far.result.unstated == ()
