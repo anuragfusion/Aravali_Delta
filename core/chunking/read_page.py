@@ -27,6 +27,7 @@ class PageRead[R: BaseModel]:
     # "off_schema" | "truncated" | "gateway" (may work later) | "rejected" (a 4xx that will not)
     failure: str | None
     prompt_version: str
+    attempts: int = 1  # model calls it took (more than 1 only through read_document's retry)
 
 
 async def _read[R: BaseModel](

@@ -91,3 +91,17 @@ separate, predicted and approved step. Page reads never use `extract-fallback` (
 for them), so it stays Haiku 4.5 for any other `extract` caller. Not done: reading the served model id
 back from the gateway response; the tag is kept in step with the config by the test, not proven by the
 proxy.
+
+## Addendum 2026-12-15: a failed read is asked again, only when it may work next time (owner)
+
+Evidence: on one 80-page guide all 17 failed reads were sections reads that came back off-schema; their pages
+were no longer than the pages that read fine (1,009-1,636 characters against a median of 1,392 for the good
+non-empty ones), so size is not the cause and no page split is built (ADR 0055).
+
+- `Settings.reader_read_attempts` (default 2, 1-3) is passed by the ingest run as `ReadConfig.attempts`
+  (default 1: every ops script keeps one call). A half that failed `off_schema` or `gateway` is asked again
+  with the SAME prompt and image, up to `attempts` calls; `truncated` and `rejected` are never asked again.
+- No new prompt and no model change, so `reader_version` is unchanged and stored replies stay valid. A
+  recovered read is stored like any other; a half that still fails is not stored (as before).
+- `PageRead.attempts` and the page count `reads_retried` say how often it was needed.
+- Cost: one extra call per failed half (about $0.01 each).
