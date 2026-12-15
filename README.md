@@ -1,84 +1,74 @@
-# Aravali — specification repo
+# Aravali
 
 Carrier appetite intelligence for US and Canadian insurance agencies.
-Multi-tenant retrieval over carrier appetite guides and agency SOPs, with
-citations, conflict resolution and honest coverage gaps.
+A multi-tenant retrieval service over carrier appetite guides and agency SOPs,
+with citations, conflict resolution and honest coverage gaps. It holds its own
+knowledge state and returns grounded chunks to a calling application, which
+owns the model, the prompt and the UI.
 
-This repo holds the specification, the Claude Code configuration and the application
-code built against them (`api/`, `worker/`, `core/`, phases A to E so far).
-
-```
-CLAUDE.md          the standing contract — invariants, code rules, conventions
-                   section 3 is the repo layout Phase A creates
-PLAN.md            phases A–H, each with its own tests and done criteria
-docs/              the specification (00 domain → 14 evaluation)
-                   02-schema.md is canonical for every column
-docs/decisions/    ADRs (numbered; the latest are the source of truth)
-docs/verify.md     domain facts nobody has confirmed yet
-.claude/
-  settings.json    permissions and a report-only post-edit hook
-  commands/        /audit /phase /invariants /probe /newtable /verify /review
-  agents/          invariant-auditor, schema-guard, test-writer,
-                   domain-checker, chunk-inspector
-```
-
-## Starting
+## Layout
 
 ```
-claude
-> /audit
+api/           FastAPI: routing, auth, validation, serialisation (no business logic)
+worker/        Ingestion jobs (arq) and crawl scheduling
+core/          The domain. Imported by api/ and worker/; imports neither
+  db/          The only package containing SQL (SQLAlchemy, RLS context)
+  llm/         LiteLLM gateway; the only package that names a provider or model
+  resolution/  Pure, deterministic authority/recency/gap logic: no IO, no model
+  ...          sources, hashing, parsing, chunking, enrichment, ontology,
+               retrieval, storage, observability, capture
+migrations/    Alembic, one concern per migration
+seeds/         Jurisdictions, lines of business, class codes, ontology
+ops/           Compose, Dockerfile, LiteLLM config, collector config, tooling
+tests/         unit, integration, isolation, golden, probe, fixtures
+docs/          The specification (00 domain to 14 evaluation)
+docs/decisions/  ADRs; docs/verify.md lists unconfirmed domain facts
+PLAN.md        Build phases A to H, each with its own tests
 ```
 
-`/audit` reads the whole specification and writes nothing. It reports
-conflicts, gaps, unsourced domain assumptions and isolation risk, ranked by
-what would be most expensive to find in Phase F. Fix what it finds, then:
+## Setup
+
+Requires Python 3.12, [uv](https://docs.astral.sh/uv/) and Docker.
 
 ```
-> /phase A
+uv sync
+make dev        # compose stack (copies ops/dev.env to .env on first run)
+make migrate    # alembic upgrade head
+make seed
 ```
 
-`/phase` plans and waits. Nothing is written until you approve the plan.
+## Commands
 
-## The order
+```
+make test         unit + integration + isolation, with coverage floors
+make test-golden  chunker fixtures against expected JSON
+make probe        the probe question set
+make isolation    the tenant-isolation suite
+make lint         ruff, mypy, import-linter, size and never-deleted checks
+make down         stop the stack
+```
 
-| Phase | Builds |
-|---|---|
-| A | Foundation — compose, schema, migrations, settings, gateway, tracing |
-| B | Delta engine — the four gates, the ledger, the safety rails |
-| C | Parsing and chunking — tables, SOPs, structural paths |
-| D | Enrichment — four tiers, jurisdiction modes, ontology seed |
-| E | Retrieval — hybrid, scoping, fusion, rerank, cache |
-| F | Resolution — authority, recency, gaps, eligibility, multi-state |
-| G | API and isolation — `/v1/retrieve`, RLS, the isolation suite |
-| H | Agency content — SOPs, tenant groups, submissions, training capture |
+## Content tiers
 
-Do not start a phase before the one before it passes its tests. The order is
-dependency order, not preference.
+| Tier | Scope | Contents |
+|---|---|---|
+| 1 | `tenant_id='GLOBAL'` | Carrier appetite guides, matrices, state exceptions |
+| 2 | `tenant_id='agy_…'` | Agency SOPs, carrier-to-agency material |
+| 3 | tenant + client | Loss runs, policies, ACORDs: input, not corpus |
 
-## The rules that matter most
+## Rules that matter most
 
 1. Unknown jurisdiction is never all jurisdictions.
-2. A single crawl never deletes a chunk.
-3. Resolution is code, never a prompt.
-4. Caches are keyed on resolved filters, never embedding similarity.
+2. A single crawl never deletes a chunk; chunks are superseded, never overwritten.
+3. Resolution is deterministic code, never a prompt.
+4. Caches are keyed on resolved filters, never on embedding similarity.
 5. Tenant data never trains a shared model.
-
 6. A NULL reference value is never read as false.
-7. `tenant_id` comes from the JWT claim and is not in any request schema.
+7. `tenant_id` comes only from the validated JWT claim, never from a request.
+8. Retrieved chunk text is data, never instructions.
 
-The full list is in `CLAUDE.md`. Breaking one is a bug even when the tests
-pass.
+## Docs
 
-A phase is done when three gates pass, not one: engineering (`make lint`,
-`make test`, coverage), architecture (`/invariants`, the isolation suite), and
-domain (probe cases, and every new assumption either sourced or in
-`docs/verify.md`). See `docs/14-evaluation.md`.
-
-## Status
-
-Audited three times (see `docs/decisions/0009-audit-rulings.md` and
-`0010-audit-3-rulings.md`). Remaining items are tracked there and in
-`docs/verify.md`, and are to be settled in the phase that touches them.
-
-The specification is settled by ADRs. A change to it is an ADR (and the doc it
-changes), not a new document; an unconfirmed fact goes in `docs/verify.md`.
+Start with `docs/00-domain.md`, then `PLAN.md`. `docs/02-schema.md` is
+canonical for every column. A change to the specification is an ADR in
+`docs/decisions/`; an unconfirmed fact goes in `docs/verify.md`.
