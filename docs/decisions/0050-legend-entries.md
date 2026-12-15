@@ -48,7 +48,7 @@ It runs as the service role, the only one that may execute `confirm_legend_entry
 
 - No `chunk_id` or `reader_version` evidence column: evidence is a page quote. Decide later.
 - No `audit_log` row on confirm.
-- A superseded document gets a new `document_id`, so a human must re-confirm after a reissue.
+- A superseded document gets a new `document_id`, so a human must re-confirm after a reissue (see the carry-forward addendum below).
 
 ## Import boundary
 
@@ -119,3 +119,17 @@ the reading is switched to them (W3). It changes no chunk, row, hash or version.
   and prints inserted / already present per source. It touches no chunk, row or run.
 - **Not done:** `lob` and `heading` entries from the page reader are unchanged (still not wired). A
   glyph modifier may deserve its own kind later; none is added here.
+
+## Addendum 2026-12-15: carry-forward is a proposal a named human applies (owner)
+
+A reissued guide still starts with NO confirmation. `python -m ops.carry_forward list DOCUMENT_ID` shows
+each unconfirmed `legend` or `lob` entry whose (kind, mark, wording after `norm`) a person confirmed on an
+OLDER revision of the SAME GLOBAL source, with the old value, who and when; `apply DOCUMENT_ID --reviewer
+NAME` confirms exactly those through the same definer functions, so the allowlist and confirm-once hold.
+
+- Ingest never calls it (`test_ingest_never_confirms_a_carried_entry`). The model never sets a level.
+- No proposal when the wording changed in any way, when the old confirmations for the key disagree, for
+  another source, for a tenant document, or for a `heading` (its level belongs to its own page).
+- No new column: a carried confirmation reads like a direct one (owner choice B, default). A
+  `carried_from` column is possible later.
+- Pure matcher `core/enrichment/carry_forward.py`; SQL `core/db/repositories/carry_forward.py`.
