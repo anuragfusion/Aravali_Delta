@@ -15,3 +15,7 @@ tests/fixtures/samples/
 .test-results/
 
 .dev/
+
+# Claude
+.claude/
+CLAUDE.md
