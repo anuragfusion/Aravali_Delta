@@ -15,3 +15,9 @@ tests/fixtures/samples/
 .test-results/
 
 .dev/
+
+# Kept on disk only, never in the repo (owner, 2026-12-16)
+.claude/
+CLAUDE.md
+PLAN.md
+docs/
