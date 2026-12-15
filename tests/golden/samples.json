@@ -163,5 +163,10 @@
   "url": "https://www.chubb.com/content/dam/chubb-portals/sci-portal/en-US/Documents/appetiteguide.pdf",
   "sha256": "da65e1bce797e44ec6775642fbd22e80b450e83867df16df24d2084dac643e46",
   "fetched": "2026-12-14"
+ },
+ "penn-national-eligible-class-guide.pdf": {
+  "url": "https://files.constantcontact.com/75e0ca8f001/69690cae-52ed-4d44-8dd1-6090f658d2f3.pdf",
+  "sha256": "890aedf27c5f2264ff6cf8bc960370cdc1abdbec8ccc19aa8987a14981390d7c",
+  "fetched": "2026-12-09"
  }
 }

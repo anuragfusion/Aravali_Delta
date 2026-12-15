@@ -4,10 +4,11 @@ from collections import Counter
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, replace
 
+from core.chunking.cell_text import unread_cells
 from core.chunking.checks import check_matrix, page_findings, summarise
 from core.chunking.class_list import read_class_list
 from core.chunking.legend import find_marks_and_legend, legend_for
-from core.chunking.marks import glyph_marks, group_marks, symbol_marks
+from core.chunking.marks import bullet_marks, glyph_marks, group_marks, symbol_marks
 from core.chunking.matrix import build_matrix
 from core.chunking.render import PageImage, read_fills, verify_render
 from core.chunking.statements import linearise
@@ -134,12 +135,18 @@ def _prepare(doc: ParsedDocument) -> list[_PageMarks]:
     out = []
     for page, own_legend, rest in first:
         legend = legend_for(own, page.number)
-        symbols = {e.symbol for e in legend.entries if e.symbol} if legend else set()
+        # a text key's symbols; a bullet key's bullet means its colour, so it is a mark of its own
+        symbols = (
+            {e.symbol for e in legend.entries if e.symbol and not e.colour} if legend else set()
+        )
         skip = own_legend.text_boxes if own_legend else ()
         syms = symbol_marks(page, symbols, skip) if symbols else []
+        syms += bullet_marks(page, legend, skip)  # ADR 0065
         swatches = len(group_marks(page)) + len(glyph_marks(page)) - len(rest)
         coloured = [m for m in rest if m.colour]
-        keep_colour = legend is None or any(e.colour for e in legend.entries)
+        # shapes count only beside a swatch legend: a key of symbols or of coloured bullets makes a
+        # coloured shape a cell fill, a logo or a swatch's box (ADR 0017, ADR 0065)
+        keep_colour = legend is None or any(e.colour and not e.symbol for e in legend.entries)
         kept = (rest if keep_colour else [m for m in rest if not m.colour]) + syms
         out.append(
             _PageMarks(
@@ -226,6 +233,12 @@ def analyse(doc: ParsedDocument, images: Mapping[int, PageImage] | None = None) 
     boiler = boilerplate(doc)
     coverages = [
         check_matrix(m, b.page, b.all_marks, b.swatches, boiler)
+        for m, b in zip(matrices, built, strict=True)
+    ]
+    # ADR 0065: only a table that passed its checks has cells to leave unread; a quarantined one keeps
+    # every word where it was
+    matrices = [
+        m if m.is_quarantined else unread_cells(m, b.page)
         for m, b in zip(matrices, built, strict=True)
     ]
     stmts = tuple((m, tuple(linearise(m))) for m in matrices)

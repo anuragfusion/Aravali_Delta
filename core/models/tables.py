@@ -81,6 +81,8 @@ class Matrix:
     col_x: tuple[float, ...] = ()  # column centres, to recognise a continuation on the next page
     # a headed segment column (ADR 0059): its last group may run onto the next page
     segment_header: bool = False
+    # cells that print a word beside their mark: placed, never read (ADR 0065, core/chunking/cell_text.py)
+    unread: tuple[tuple[int, int], ...] = ()
     findings: list[Finding] = field(default_factory=list)
 
     @property

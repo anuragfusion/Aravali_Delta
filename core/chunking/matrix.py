@@ -157,9 +157,7 @@ def build_matrix(
         (w.box.y1 for w in used), default=top
     )  # only the column headers are in `used` yet
     head_words = list(used)
-    seps, sep_x = rw.separators(
-        page.lines, top - 40.0, bottom + 40.0, grid.cols[0] - 40.0, grid.cols[-1]
-    )
+    seps, sep_x = _ruled(page, grid, top, bottom)
     bounds, ruled = rw.bands(grid.rows, seps)
     first_x0 = min(m.box.x0 for m in mw)
     lx0, label_hi, coded = rw.label_column(list(page.words), bounds, first_x0, head_words, used)
@@ -192,6 +190,15 @@ def build_matrix(
         (lx0, x_hi, bounds[-1][1], top),
     )
     return replace(m, segment_header=headed) if m is not None and headed else m
+
+
+def _ruled(page: Page, grid: Grid, top: float, bottom: float) -> tuple[list[float], float]:
+    """The table's horizontal rules; rows that share a ruled band and no column become one (ADR 0065)."""
+    seps, sep_x = rw.separators(
+        page.lines, top - 40.0, bottom + 40.0, grid.cols[0] - 40.0, grid.cols[-1]
+    )
+    grid.rows, grid.cells = rw.merge_ruled(grid.rows, grid.cells, seps)
+    return seps, sep_x
 
 
 def _segments(

@@ -49,7 +49,10 @@ def linearise(m: Matrix) -> list[Statement]:
     if m.is_quarantined:
         return []
     out = []
+    unread = set(m.unread)
     for c in m.cells:
+        if (c.row, c.col) in unread:  # a word beside the mark: never read (ADR 0065)
+            continue
         meaning = _meaning(m, c.mark)
         out.append(
             Statement(

@@ -15,9 +15,9 @@ from dataclasses import replace
 from PIL import Image
 
 from core.chunking.legend import shares_colour
-from core.chunking.marks import same_colour
+from core.chunking.marks import BULLETS, same_colour
 from core.models.blocks import BBox
-from core.models.tables import Cell, Finding, Matrix
+from core.models.tables import Cell, Finding, Mark, Matrix
 from core.parsing.params import PARAMS
 
 TOLERANCE = 45  # per channel: anti-aliasing and scaling blend edge pixels
@@ -56,6 +56,18 @@ class PageImage:
             return None
         mid = [sorted(p[i] for p in px)[len(px) // 2] for i in range(3)]
         return "".join(f"{v:02x}" for v in mid)
+
+    def has_colour(self, box: BBox, colour: str) -> bool:
+        """`colour` itself shows inside `box`: at least _MIN_PIXELS pixels within TOLERANCE of it.
+        For a mark whose colour a key defines however grey or white it is (ADR 0065), where the
+        chroma test of `colour_at` would see nothing."""
+        want = (int(colour[0:2], 16), int(colour[2:4], 16), int(colour[4:6], 16))
+        near = sum(
+            1
+            for p in self._pixels(box)
+            if all(abs(a - b) <= TOLERANCE for a, b in zip(p, want, strict=True))
+        )
+        return near >= _MIN_PIXELS
 
     def dark_fraction(self, box: BBox) -> float:
         px = self._pixels(box)
@@ -104,6 +116,15 @@ def _legend_colour(m: Matrix, seen: str) -> str | None:
     )
 
 
+def _keyed_bullet(m: Matrix, mark: Mark) -> bool:
+    """A bullet whose colour the legend's bullet key defines (ADR 0065)."""
+    return bool(
+        m.legend
+        and mark.symbol in BULLETS
+        and any(e.symbol == mark.symbol and e.colour for e in m.legend.entries)
+    )
+
+
 def _glyph_label(m: Matrix) -> str | None:
     """The one glyph the legend defines. With two or more it would be a guess, so None."""
     return m.legend.glyphs[0][1] if m.legend and len(m.legend.glyphs) == 1 else None
@@ -117,6 +138,11 @@ def verify_render(m: Matrix, img: PageImage) -> Matrix:
     for c in m.cells:
         mark = c.mark
         if not mark.colour:  # a symbol read from a key has no colour to verify
+            cells.append(c)
+            continue
+        if _keyed_bullet(m, mark):  # ADR 0065: its own colour must show, however grey or white
+            if not img.has_colour(mark.box, mark.colour):
+                bad.append(_label(m, c))
             cells.append(c)
             continue
         seen = img.colour_at(mark.box)

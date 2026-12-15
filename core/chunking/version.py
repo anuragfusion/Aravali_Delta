@@ -34,7 +34,10 @@ from core.models.ingest import Versions
 #      next swatch, and two swatches of one colour are told apart by the mark's fill on the rendered page;
 #      a header cell is never a caption, and a continuation page without a title keeps the table's
 #      (ADR 0061); two layout parameters added (ADR 0051)
-CHUNKER_VERSION = "c16"
+# c17: a legend printed as coloured bullets is a key, and a bullet in one of its colours is a mark however
+#      grey or white; a one-line text key counts beside a legend; a cell's "NA" is the key's "N/A"; a cell
+#      printing a word beside its mark is not read (ADR 0065)
+CHUNKER_VERSION = "c17"
 
 
 def versions_for(doc: ParsedDocument) -> Versions:

@@ -50,6 +50,16 @@ LEVELS: dict[str, dict[str, tuple[str, float]]] = {
     "the hartford": {
         "offer our total account solution to all of these business classes.": ("acceptable", 0.9),
     },
+    # The eligible class guide's legend and its "N/A" key (owner rulings 2026-12-16, ADR 0065)
+    "penn national insurance": {
+        "target classes with minimal or no underwriting referral needed": ("target", 0.9),
+        "additional underwriting information required to determine eligibility": (
+            "restricted",
+            0.9,
+        ),
+        "not a desirable class": ("declined", 0.9),
+        "not available for line of business indicated": ("declined", 0.9),
+    },
 }
 UNKNOWN_CONFIDENCE = 0.9  # an `unknown` level is a statement that nothing is established
 BOTH_MARKS = "both marks are shown"  # a cell marked twice: the guide resolves neither
@@ -68,6 +78,7 @@ LOBS: dict[str, tuple[str, ...]] = {
     "epl": ("EPLI",),
     "d&o": ("DO",),
     "general liability": ("GL",),
+    "gl": ("GL",),  # Penn National's grid column (owner ruling 2026-12-16, ADR 0065)
     "wc": ("WC",),
     "workers' comp": ("WC",),
     "umb": ("UMB",),

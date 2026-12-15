@@ -8,7 +8,7 @@ import unicodedata
 from collections.abc import Collection
 
 from core.models.blocks import BBox, Page, Shape
-from core.models.tables import Mark
+from core.models.tables import Legend, Mark
 
 # VERIFY: that an appetite mark is a coloured shape of 5-30 points; seen only on Chubb (9 pt squares)
 # and Travelers (11 pt icons). A carrier with other sizes is reported (`marks_without_table`), never
@@ -118,12 +118,52 @@ def symbol_marks(page: Page, symbols: Collection[str], skip: Collection[BBox] = 
     out = []
     for w in page.words:
         t = w.text.strip()
+        if w.rotation != 0.0 or any(w.box.overlaps(b) for b in skip):
+            continue
+        if (sym := key_symbol(t, symbols)) is not None:
+            out.append(Mark(w.box, "", page.number, sym))
+        elif _is_marking(t, symbols):
+            out.append(Mark(w.box, "", page.number, t))
+    return out
+
+
+def key_symbol(text: str, symbols: Collection[str]) -> str | None:
+    """The key's own symbol for this cell text: the text itself, or the one key symbol written with
+    slashes that the cell writes without them ("NA" in a cell, "N/A" in the key: owner ruling, ADR
+    0065). Never a guess between two symbols."""
+    if text in symbols:
+        return text
+    if not text or "/" in text:
+        return None
+    hits = [s for s in symbols if "/" in s and s.replace("/", "") == text]
+    return hits[0] if len(hits) == 1 else None
+
+
+# VERIFY: that a bullet whose colour a legend line defines is a table mark (ADR 0065). Seen on one guide
+# (Penn National); other bullets and dingbats are not assumed (docs/verify.md).
+BULLETS = frozenset({"\u2022"})
+
+
+def bullet_marks(page: Page, legend: Legend | None, skip: Collection[BBox] = ()) -> list[Mark]:
+    """A bullet in one of the colours the guide's bullet key defines is a mark in that colour, whatever
+    its chroma: the key gives the colour its meaning (ADR 0065). A bullet in any other colour, or on a
+    page whose legend has no bullet key, is not a mark. Key lines themselves are skipped."""
+    if legend is None:
+        return []
+    keyed = [e for e in legend.entries if e.symbol in BULLETS and e.colour]
+    if not keyed:
+        return []
+    out = []
+    for w in page.words:
+        t, colour = w.text.strip(), (w.colour or "").lower()
         if (
             w.rotation == 0.0
-            and _is_marking(t, symbols)
+            and t in BULLETS
+            and colour
+            and any(e.symbol == t and same_colour(e.colour, colour) for e in keyed)
             and not any(w.box.overlaps(b) for b in skip)
         ):
-            out.append(Mark(w.box, "", page.number, t))
+            out.append(Mark(w.box, colour, page.number, t))
     return out
 
 

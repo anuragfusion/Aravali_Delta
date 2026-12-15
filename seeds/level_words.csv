@@ -22,3 +22,7 @@ travelers,definitely maybe,restricted,0.7,ADR 0027
 travelers,it's not you; it's us,declined,0.9,ADR 0027
 travelers,wholesalers and distributors northfield excess & surplus,unknown,0.5,ADR 0027
 the hartford,offer our total account solution to all of these business classes.,acceptable,0.9,ADR 0027
+penn national insurance,target classes with minimal or no underwriting referral needed,target,0.9,ADR 0027
+penn national insurance,additional underwriting information required to determine eligibility,restricted,0.9,ADR 0027
+penn national insurance,not a desirable class,declined,0.9,ADR 0027
+penn national insurance,not available for line of business indicated,declined,0.9,ADR 0027

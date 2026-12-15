@@ -7,7 +7,7 @@ from dataclasses import dataclass, replace
 
 from core.chunking.marks import cluster_1d
 from core.models.blocks import Line, Word
-from core.models.tables import Row
+from core.models.tables import Mark, Row
 
 # VERIFY: that a column whose every cell is a number ("3721"), a number with a suffix ("8810-01") or
 # numbers in brackets ("(5075; 1711)") is an industry code BESIDE the class, not the class. Seen on one
@@ -31,6 +31,41 @@ def separators(
             ys.append(sum(s.y0 for s in span) / len(span))
             xmax = max(xmax, hi)
     return sorted(ys), xmax
+
+
+def merge_ruled(
+    row_cy: list[float], cells: dict[tuple[int, int], list[Mark]], seps: list[float]
+) -> tuple[list[float], dict[tuple[int, int], list[Mark]]]:
+    """Rows that share one ruled band and no column are one row (ADR 0065). A cell printing two lines
+    ("NA" over "BOP") puts its mark off the row's centre, where it clusters as a row of its own and the
+    rules are then not used at all. The merged row keeps the fuller row's centre. An unruled table, and
+    rows whose columns overlap, are left as they are; so are rows above the first rule or below the last,
+    where a band has no edge (a caption or a footer would join the table)."""
+    if not seps or len(row_cy) < 2:
+        return row_cy, cells
+    edges = [-1e9, *seps, 1e9]
+    band = [
+        next(k for k in range(len(edges) - 1) if edges[k] <= cy < edges[k + 1]) for cy in row_cy
+    ]
+    cols = [{c for (r, c) in cells if r == i} for i in range(len(row_cy))]
+    groups: list[list[int]] = []
+    for i in range(len(row_cy)):  # top to bottom
+        taken = set().union(*(cols[j] for j in groups[-1])) if groups else set()
+        bounded = (
+            0 < band[i] < len(edges) - 2
+        )  # between two rules, never above the first or below the last
+        if groups and bounded and band[groups[-1][0]] == band[i] and not taken & cols[i]:
+            groups[-1].append(i)
+        else:
+            groups.append([i])
+    if all(len(g) == 1 for g in groups):
+        return row_cy, cells
+    remap = {i: n for n, g in enumerate(groups) for i in g}
+    centres = [row_cy[max(g, key=lambda i: len(cols[i]))] for g in groups]
+    merged: dict[tuple[int, int], list[Mark]] = {}
+    for (r, c), ms in cells.items():
+        merged.setdefault((remap[r], c), []).extend(ms)
+    return centres, merged
 
 
 def bands(row_cy: list[float], seps: list[float]) -> tuple[list[tuple[float, float]], bool]:

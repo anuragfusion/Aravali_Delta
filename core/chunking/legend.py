@@ -6,7 +6,14 @@ quarantined; "green means write" is never assumed (the evidence-first rule).
 
 import re
 
-from core.chunking.marks import cluster_1d, glyph_marks, group_marks, is_symbol_char, same_colour
+from core.chunking.marks import (
+    BULLETS,
+    cluster_1d,
+    glyph_marks,
+    group_marks,
+    is_symbol_char,
+    same_colour,
+)
 from core.models.blocks import BBox, Page, Word
 from core.models.tables import Legend, LegendEntry, Mark
 
@@ -133,6 +140,8 @@ def legend_for(legends: dict[int, Legend], page: int) -> Legend | None:
 # --- text keys: "Y=Yes N=No", or a line that starts with its symbol -------------------------------
 _PAIR = re.compile(r"(?:^|(?<=\s))([A-Za-z/]{1,4})=(.+?)(?=\s+[A-Za-z/]{1,4}=|$)")
 _LEAD = re.compile(r"^(\S)\s+(\S.{5,})$")
+# "N/A: Not Available for line of business indicated" (ADR 0065): one to three capitals, slashes allowed
+_COLON = re.compile(r"^([A-Z](?:/?[A-Z]){0,2}):\s+(\S.{5,})$")
 _KEY_SPAN = 100.0  # points: the lines of one key sit together
 # VERIFY: that a key line starting with a lone capital "X" defines a symbol (CNA: "X Selectively or not
 # written"). Seen once; a line like "X Ray Laboratories" would match but needs a second key line nearby to
@@ -144,6 +153,9 @@ def _key_from_word(words: list[Word], w: Word) -> tuple[list[LegendEntry], list[
     pairs = _PAIR.findall(w.text)
     if len(pairs) >= 2:
         return [LegendEntry("", label.strip(), w.box, sym) for sym, label in pairs], [w.box]
+    colon = _COLON.match(w.text.strip())
+    if colon:
+        return [LegendEntry("", colon.group(2).strip(), w.box, colon.group(1))], [w.box]
     lead = _LEAD.match(w.text)
     if lead and (is_symbol_char(lead.group(1)) or lead.group(1) in _LONE_LETTERS):
         return [LegendEntry("", lead.group(2).strip(), w.box, lead.group(1))], [w.box]
@@ -155,10 +167,13 @@ def _key_from_word(words: list[Word], w: Word) -> tuple[list[LegendEntry], list[
     return [], []
 
 
-def discover_text_key(page: Page) -> tuple[list[LegendEntry], list[BBox]]:
+def discover_text_key(
+    page: Page, beside: tuple[BBox, ...] = ()
+) -> tuple[list[LegendEntry], list[BBox]]:
     """A key that defines symbols or letters in words: 'Key: Y=Yes N=No', or lines such as
     '(check) Actively written' / 'X Selectively or not written'. Needs two or more entries close
-    together, so one stray 'X marks the spot' is not a key."""
+    together, so one stray 'X marks the spot' is not a key; one line counts only in the block of a
+    legend found beside it (`beside`: the legend's boxes; Penn's "N/A: ..." under its bullets, ADR 0065)."""
     words = _plain(page)
     entries: list[LegendEntry] = []
     boxes: list[BBox] = []
@@ -166,12 +181,48 @@ def discover_text_key(page: Page) -> tuple[list[LegendEntry], list[BBox]]:
         e, b = _key_from_word(words, w)
         entries += e
         boxes += b
+    if len(entries) == 1 and beside and _in_block(entries[0].box, beside):
+        return entries, boxes
     if len(entries) < 2:
         return [], []
     ys = [e.box.cy for e in entries]
     if max(ys) - min(ys) > _KEY_SPAN:
         return [], []
     return entries, boxes
+
+
+def _in_block(box: BBox, block: tuple[BBox, ...]) -> bool:
+    """`box` starts within a line's height of the block's left edge and sits within _BLOCK of it."""
+    x0 = min(b.x0 for b in block)
+    y0, y1 = min(b.y0 for b in block), max(b.y1 for b in block)
+    return abs(box.x0 - x0) <= _NEAR and y0 - _BLOCK <= box.cy <= y1 + _BLOCK
+
+
+# --- a bullet key: legend lines that each start with a coloured bullet (ADR 0065) ------------------
+_BULLET_LINE = re.compile(r"^(\S)\s+(\S.{2,})$")
+_BLOCK = 20.0  # points: a key line belongs to a legend block it sits within this far of
+_BULLET_GAP = 14.0  # points: consecutive lines of one bullet key are at most this far apart
+
+
+def discover_bullet_key(page: Page) -> tuple[list[LegendEntry], list[BBox]]:
+    """Lines that each start with a bullet and carry its label, the bullet's colour being the line's
+    (Penn National: "<green bullet> Target classes with minimal or no underwriting referral needed").
+    Two or more such lines together, every one in its own colour: a bulleted list is one colour, so
+    it is never a key. The entry is (colour, label, symbol): marks match it by colour."""
+    found = []
+    for w in _plain(page):
+        m = _BULLET_LINE.match(w.text.strip())
+        if m and m.group(1) in BULLETS and w.colour:
+            found.append(LegendEntry(w.colour.lower(), m.group(2).strip(), w.box, m.group(1)))
+    for group in cluster_1d([e.box.cy for e in found], _BULLET_GAP):
+        entries = [found[i] for i in group]
+        colours = [e.colour for e in entries]
+        distinct = all(
+            not same_colour(a, b) for i, a in enumerate(colours) for b in colours[i + 1 :]
+        )
+        if len(entries) >= 2 and distinct:
+            return entries, [e.box for e in entries]
+    return [], []
 
 
 def shares_colour(legend: Legend, colour: str) -> bool:
@@ -209,14 +260,16 @@ def entry_for(legend: Legend | None, mark: Mark) -> LegendEntry | None:
 
 
 def find_marks_and_legend(page: Page) -> tuple[Legend | None, list[Mark]]:
-    """Coloured shapes and glyphs as marks; the swatch legend and the text key merged into one
-    legend. Symbol-key marks are added later, once the legend that applies to the page is known."""
+    """Coloured shapes and glyphs as marks; the swatch legend, the bullet key and the text key merged
+    into one legend. Symbol-key and bullet marks are added later, once the legend that applies to the
+    page is known."""
     legend, rest = discover_legend(page, group_marks(page) + glyph_marks(page))
-    key, boxes = discover_text_key(page)
-    if not key:
+    bullets, bullet_boxes = discover_bullet_key(page)
+    beside = tuple(bullet_boxes) + ((legend.text_boxes) if legend else ())
+    key, boxes = discover_text_key(page, beside)
+    if not key and not bullets:
         return legend, rest
-    if legend is None:
-        return Legend(page.number, tuple(key), (), tuple(boxes)), rest
-    return Legend(
-        page.number, (*legend.entries, *key), legend.glyphs, (*legend.text_boxes, *boxes)
-    ), rest
+    entries = (*(legend.entries if legend else ()), *bullets, *key)
+    glyphs = legend.glyphs if legend else ()
+    text_boxes = (*(legend.text_boxes if legend else ()), *bullet_boxes, *boxes)
+    return Legend(page.number, entries, glyphs, text_boxes), rest
