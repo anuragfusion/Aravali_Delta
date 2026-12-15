@@ -8,7 +8,7 @@ pages go on. The model gives no level: levels come only through `rows_from_readi
 
 import asyncio
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from types import MappingProxyType
 from typing import Any
 
@@ -58,6 +58,7 @@ class ReadConfig:
     cells: CellConfig | None = None  # None: no grid step in the reader run (ADR 0055 B6)
     # the model behind the alias, for reader_version only; "" keeps an old version
     model_tag: str = ""
+    attempts: int = 1  # model calls per half; a failed off_schema or gateway half is asked again
 
 
 @dataclass(frozen=True)
@@ -88,12 +89,22 @@ _SCHEMAS: Mapping[str, type[BaseModel]] = MappingProxyType(
 Stored = Mapping[tuple[int, str], Mapping[str, Any]]  # (page, reader) -> a saved half (ADR 0051)
 
 
+RETRYABLE = ("off_schema", "gateway")  # truncated and rejected would fail the same way again
+
+
 async def _read_half(
     gateway: Extractor, page: Page, png: bytes | None, cfg: ReadConfig, kind: str
 ) -> PageRead[Any]:
-    if kind == "sections":
-        return await llm_read_page(gateway, page, png, cfg.scope, cfg.sections_version)
-    return await llm_read_legend(gateway, page, png, cfg.scope)
+    """One call, and while it failed in a way that may work next time, up to `cfg.attempts` calls."""
+    for attempt in range(1, max(1, cfg.attempts) + 1):
+        got: PageRead[Any]
+        if kind == "sections":
+            got = await llm_read_page(gateway, page, png, cfg.scope, cfg.sections_version)
+        else:
+            got = await llm_read_legend(gateway, page, png, cfg.scope)
+        if got.failure not in RETRYABLE or attempt >= cfg.attempts:
+            return replace(got, attempts=attempt)
+    raise AssertionError("unreachable")  # pragma: no cover
 
 
 def _unverified_for_page(drafts: Sequence[SectionDrafts]) -> set[tuple[str, str]]:
@@ -132,6 +143,7 @@ def _assemble(
     rows: list[tuple[IncomingChunk, SectionDrafts]] = []
     counts = dict.fromkeys(_ITEMS, 0) | {"classes_wrapped": 0, "headings_wrapped": 0}
     counts["classes_verified_on_page"] = 0
+    counts["reads_retried"] = int(sec.attempts > 1) + int(leg.attempts > 1)
     if sec.reading is not None:
         rows = [(c, rows_from_reading(sec.reading, c, dict(cfg.table), ctx, geo)) for c in chunks]
         counts["headings_null"] = sum(s.heading is None for s in sec.reading.sections)

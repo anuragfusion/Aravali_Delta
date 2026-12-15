@@ -53,7 +53,7 @@ def read_config(deps: IngestDeps, inputs: Inputs) -> ReadConfig:
         row_tol=s.status_row_tol_points, concurrency=s.reader_concurrency,
         sections_version=s.reader_sections_prompt, wrap=s.label_wrap,
         cells=CellConfig(s.swatch_ink_band, s.swatch_ink_near_edge, s.label_wrap),
-        model_tag=s.reader_model_tag,
+        model_tag=s.reader_model_tag, attempts=s.reader_read_attempts,
     )  # fmt: skip
 
 
