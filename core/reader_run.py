@@ -54,7 +54,7 @@ def read_config_for(
         s.task_models[Task.EXTRACT].alias, Context(carrier_name, ()),
         row_tol=s.status_row_tol_points, concurrency=s.reader_concurrency,
         sections_version=s.reader_sections_prompt, wrap=s.label_wrap,
-        cells=CellConfig(s.swatch_ink_band, s.swatch_ink_near_edge, s.label_wrap),
+        cells=CellConfig(s.swatch_ink_band, s.swatch_ink_near_edge, s.label_wrap, s.mark_ink_step),
         model_tag=s.reader_model_tag, attempts=s.reader_read_attempts,
         tables=s.reader_tables_enabled,  # ADR 0058: not in version_for; its own key
     )  # fmt: skip

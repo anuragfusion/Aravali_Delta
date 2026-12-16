@@ -207,6 +207,12 @@ class Settings(BaseSettings):
     # A reader cell match whose ink distance is within this of the band's edge is a near miss, counted in
     # a signal (ADR 0055, B6). VERIFY: a proposal, not measured (docs/verify.md SWATCH INK BAND).
     swatch_ink_near_edge: float = 0.02
+    # Table reader mark groups (ADR 0058 option 1): drawn cell marks of one colour are grouped by rendered
+    # ink in steps of this width; a person confirms each group. None = fail closed (no drawn mark grouped).
+    # VERIFY: a proposal. Same-style spread up to 0.16 measured (Travelers) splits a style into 2 groups
+    # (safe: more to confirm); two styles nearer than a step can share a group (a person sees the group's
+    # lowest- and highest-ink examples). docs/verify.md MARK INK STEP.
+    mark_ink_step: float | None = 0.1
 
     # Delta engine (docs/04). These are the only place the thresholds live.
     # VERIFY: 20 measured on one document with Kimi K2.5 (ADR 0032, docs/verify.md)

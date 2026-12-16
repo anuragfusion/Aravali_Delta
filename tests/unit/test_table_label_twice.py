@@ -52,5 +52,6 @@ def test_a_label_printed_twice_is_settled_by_a_mark_cell_too() -> None:
     page = _page(_at("■", 0, 0, BLUE), _at("■", 1, 1, BLUE), COPY)
     reading = _reading(("Row one", "Column A", None, "blue"), ("Row two", "Column B", None, "blue"))
     got = _check(page, reading, keys=keys)
-    assert got == {("Row one", "Column A"): ("Meaning one", grid.OK),
-                   ("Row two", "Column B"): ("Meaning one", grid.OK)}  # fmt: skip
+    blue = f"mark glyph u25a0 {BLUE}"
+    assert got == {("Row one", "Column A"): (blue, grid.OK),
+                   ("Row two", "Column B"): (blue, grid.OK)}  # fmt: skip

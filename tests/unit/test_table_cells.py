@@ -9,11 +9,10 @@ import pytest
 from PIL import Image, ImageDraw
 
 from core.chunking import cell_match, grid
-from core.chunking.page_key import Key, PageKeys, document_keys
+from core.chunking.page_key import PageKeys, document_keys
 from core.chunking.render import PageImage
-from core.chunking.signature import Signature
 from core.chunking.tables_schema import ReadCell, ReadRow, ReadTable, TablesReading
-from core.enrichment.grid_rows import KEY_INCOMPLETE, CellConfig, CellMeaning
+from core.enrichment.grid_rows import CellConfig, CellMeaning
 from core.enrichment.legend_candidates import LegendCandidate
 from core.enrichment.table_cells import (
     HEADER_FOUND_TWICE,
@@ -33,7 +32,7 @@ from tests.unit.pdf_builders import square, word
 pytestmark = pytest.mark.unit
 
 RED, GREEN, BLUE = "d13239", "41ad49", "0058a4"
-CFG = CellConfig(0.17, 0.02, None)
+CFG = CellConfig(0.17, 0.02, None, 0.1)
 LABELS = ["Row one", "Row two"]
 HEAD: list[Word] = [word("Column A", 185, 70, 30.0), word("Column B", 225, 70, 30.0)]
 ROWS: list[Word] = [word("Row one", 40, 100, 50.0), word("Row two", 40, 120, 50.0)]
@@ -132,76 +131,74 @@ def _token_page(*extra: Word, shapes: tuple[Shape, ...] = ()) -> Page:
 
 MARKS = _reading(("Row one", "Column A", None, "red dot"), ("Row one", "Column B", None, "green dot"),
                  ("Row two", "Column A", None, "green dot"))  # fmt: skip
+# option 1 (ADR 0058, owner 2026-12-17): a mark cell's value is its MEASURED mark group, which a person
+# confirms; no legend geometry. A dot printed as text is the one symbol in the cell.
+RED_DOT, GREEN_DOT = f"mark glyph u2022 {RED}", f"mark glyph u2022 {GREEN}"
 MARKED = {
-    ("Row one", "Column A"): ("Meaning one", grid.OK),
-    ("Row one", "Column B"): ("Meaning two", grid.OK),
-    ("Row two", "Column A"): ("Meaning two", grid.OK),
+    ("Row one", "Column A"): (RED_DOT, grid.OK),
+    ("Row one", "Column B"): (GREEN_DOT, grid.OK),
+    ("Row two", "Column A"): (GREEN_DOT, grid.OK),
 }
 
 
-def test_mark_cell_matched_to_the_measured_key() -> None:
+def test_mark_cells_get_one_group_per_measured_signature() -> None:
+    assert _check(_token_page(), MARKS) == MARKED
+
+
+def test_the_legend_keys_no_longer_decide_a_mark_cell() -> None:
     page = _token_page()
     assert _check(page, MARKS, keys=document_keys([(page, None)], NAMES)) == MARKED
 
 
-def test_glyph_cell_matched_to_a_drawn_key_by_colour() -> None:
-    """A coloured "■" printed in the cell against a key of drawn swatches (ADR 0058 cause 2): the
-    colours are distinct, so colour alone names the key (cell_match, owner ruling 2)."""
-    keys = PageKeys((Key("Meaning one", Signature(None, BLUE, 1.0), "swatch"),
-                     Key("Meaning two", Signature(None, RED, 1.0), "swatch")))  # fmt: skip
-    page = _page(_at("■", 0, 0, BLUE), _at("■", 0, 1, RED))
-    got = _check(page, _reading(("Row one", "Column A", None, "blue"), ("Row one", "Column B", None, "red")), keys=keys)  # fmt: skip
-    assert got == {("Row one", "Column A"): ("Meaning one", grid.OK),
-                   ("Row one", "Column B"): ("Meaning two", grid.OK)}  # fmt: skip
+def test_glyph_cells_group_by_glyph_and_colour() -> None:
+    page = _page(_at("■", 0, 0, BLUE), _at("■", 0, 1, RED), _at("■", 1, 1, BLUE))
+    reading = _reading(("Row one", "Column A", None, "blue"), ("Row one", "Column B", None, "red"),
+                       ("Row two", "Column B", None, "blue"))  # fmt: skip
+    blue, red = f"mark glyph u25a0 {BLUE}", f"mark glyph u25a0 {RED}"
+    assert _check(page, reading) == {("Row one", "Column A"): (blue, grid.OK),
+                                     ("Row one", "Column B"): (red, grid.OK),
+                                     ("Row two", "Column B"): (blue, grid.OK)}  # fmt: skip
 
 
-def _drawn() -> tuple[Page, PageImage]:
-    """A drawn key (one colour, inks 1.0 and 0.45) and one drawn cell inked 0.45 at Row one / Column A."""
-    key = [(square(25 + 120 * i, 305, BLUE, 20.0), ink) for i, ink in enumerate([1.0, 0.45])]
-    cell = (square(200, 105, BLUE, 16.0), 0.45)
+def _drawn(*inks: float) -> tuple[Page, PageImage]:
+    """Drawn cells of one colour in Row one, Column A then B, filled to the given inks."""
+    cells = [(square(200 + 40 * i, 105, BLUE, 16.0), ink) for i, ink in enumerate(inks)]
     im = Image.new("RGB", (400, 600), "white")
     draw = ImageDraw.Draw(im)
-    for s, ink in [*key, cell]:
+    for s, ink in cells:
         b = s.box
         draw.rectangle((b.x0, b.y0, b.x0 + round(b.w * ink) - 1, b.y1 - 1), fill="#" + BLUE)
-    words = [word("Meaning one", 40, 300, 70.0), word("Meaning two", 160, 300, 70.0)]
-    shapes = tuple(s for s, _ in [*key, cell])
-    return _page(*words, shapes=shapes), PageImage(im, 400.0)
+    return _page(shapes=tuple(s for s, _ in cells)), PageImage(im, 400.0)
 
 
-def test_drawn_mark_cell_matched_by_ink() -> None:
-    page, img = _drawn()
-    keys = document_keys([(page, img)], NAMES)
-    got = _cells(
-        check_page(
-            page,
-            img,
-            _reading(("Row one", "Column A", None, "blue square")),
-            LABELS,
-            keys,
-            NO_TEXT,
-            CFG,
-        )
+def _drawn_check(page: Page, img: PageImage, cols: int, cfg: CellConfig = CFG) -> dict:  # type: ignore[type-arg]
+    cells = [("Row one", c, None, "blue square") for c in ("Column A", "Column B")[:cols]]
+    return _cells(check_page(page, img, _reading(*cells), LABELS, NO_KEYS, NO_TEXT, cfg))
+
+
+def test_drawn_cells_of_one_colour_are_told_apart_by_ink() -> None:
+    page, img = _drawn(1.0, 0.45)
+    got = _drawn_check(page, img, 2)
+    full, part = got[("Row one", "Column A")][0], got[("Row one", "Column B")][0]
+    assert (
+        full == f"mark drawn {BLUE} ink 10"
+        and part is not None
+        and part.startswith(f"mark drawn {BLUE} ink ")
     )
-    assert got == {("Row one", "Column A"): ("Meaning two", grid.OK)}
+    assert full != part
 
 
-def test_drawn_key_looks_incomplete_makes_a_drawn_hit_unknown() -> None:
-    page, img = _drawn()
-    keys = document_keys([(page, img)], NAMES)
-    keys = PageKeys(keys.keys, keys.refused, drawn_incomplete=True)
-    got = _cells(
-        check_page(
-            page,
-            img,
-            _reading(("Row one", "Column A", None, "blue square")),
-            LABELS,
-            keys,
-            NO_TEXT,
-            CFG,
-        )
-    )
-    assert got == {("Row one", "Column A"): (None, KEY_INCOMPLETE)}
+def test_a_drawn_cell_without_an_ink_step_is_unmeasurable() -> None:
+    page, img = _drawn(1.0)
+    got = _drawn_check(page, img, 1, CellConfig(0.17, 0.02, None, None))
+    assert got == {("Row one", "Column A"): (None, cell_match.UNMEASURABLE)}
+
+
+def test_a_drawn_cell_with_no_image_is_unmeasurable() -> None:
+    page, _ = _drawn(1.0)
+    got = _cells(check_page(page, None, _reading(("Row one", "Column A", None, "blue")), LABELS,
+                            NO_KEYS, NO_TEXT, CFG))  # fmt: skip
+    assert got == {("Row one", "Column A"): (None, cell_match.UNMEASURABLE)}
 
 
 def test_logo_below_and_side_column_change_no_cell() -> None:
@@ -211,8 +208,7 @@ def test_logo_below_and_side_column_change_no_cell() -> None:
     side = [word("Side note", 320, 112, 60.0), word("more side text", 320, 132, 60.0)]
     page = _token_page(*side, shapes=logo)
     clean = _token_page()
-    keys = document_keys([(page, None)], NAMES)
-    assert _check(page, MARKS, keys=keys) == _check(clean, MARKS, keys=keys) == MARKED
+    assert _check(page, MARKS) == _check(clean, MARKS) == MARKED
 
 
 def test_two_marks_in_one_box_are_refused() -> None:
@@ -220,6 +216,17 @@ def test_two_marks_in_one_box_are_refused() -> None:
     keys = document_keys([(page, None)], NAMES)
     got = _check(page, MARKS, keys=keys)
     assert got[("Row one", "Column A")] == (None, grid.TWO_MARKS)
+
+
+def test_two_symbols_printed_in_one_box_are_refused_without_any_key() -> None:
+    page = _token_page(word("•", 205, 101, 5.0, 8.0, colour=RED))
+    assert _check(page, MARKS)[("Row one", "Column A")] == (None, grid.TWO_MARKS)
+
+
+def test_a_letter_in_a_cell_the_model_called_a_mark_is_not_a_mark() -> None:
+    page = _page(_at("Y", 0, 0), _at("■", 1, 1, BLUE))
+    reading = _reading(("Row one", "Column A", None, "dot"), ("Row two", "Column B", None, "blue"))
+    assert _check(page, reading)[("Row one", "Column A")] == (None, NO_MARK_AT_CELL)
 
 
 def test_no_mark_in_the_box_is_refused() -> None:
@@ -237,7 +244,7 @@ def test_the_model_mark_description_is_never_used() -> None:
         ("Row one", "Column A", None, "Meaning two"), ("Row two", "Column A", None, "blue")
     )
     assert _check(page, a, keys=keys) == _check(page, b, keys=keys)
-    assert _check(page, a, keys=keys)[("Row two", "Column A")] == ("Meaning two", grid.OK)
+    assert _check(page, a, keys=keys)[("Row two", "Column A")] == (GREEN_DOT, grid.OK)
 
 
 def test_cell_evidence_names_the_boxes_and_the_signature() -> None:

@@ -26,11 +26,11 @@ How (every number read off the page, ADR 0055 locality):
 """
 
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from itertools import pairwise
 from statistics import median
 
-from core.chunking.cell_match import match_cell
+from core.chunking.cell_match import UNMEASURABLE, measure
 from core.chunking.grid import (
     LABEL_FOUND_TWICE,
     LABEL_NOT_PLACED,
@@ -48,13 +48,12 @@ from core.chunking.tables_schema import ReadCell, ReadTable, TablesReading
 from core.chunking.vision import norm
 from core.config.settings import WrapGeometry
 from core.enrichment.grid_rows import (
-    KEY_INCOMPLETE,
     CellConfig,
     CellMeaning,
-    _evidence,
     _token_marks,
     _without_fills,
 )
+from core.enrichment.mark_groups import mark_key
 from core.enrichment.text_keys import (  # re-exported: the T2 contract names them here
     KEY_REASONS as KEY_REASONS,
 )
@@ -267,15 +266,27 @@ def _text_cell(ctx: _Ctx, box: BBox, printed: str) -> Got:
     return wording, OK if wording else TEXT_NOT_A_KEY, False, (("cell_text", seen),)
 
 
+def _symbols(ctx: _Ctx, box: BBox) -> list[Mark]:
+    """Words in the box that are only symbols ("•", "✓"): a mark printed as text, found with no key."""
+    return [
+        Mark(w.box, w.colour or "", ctx.page.number, w.text.strip())
+        for w in plain_words(ctx.page)
+        if _inside(box, w.box) and w.text.strip() and not any(ch.isalnum() for ch in w.text)
+    ]
+
+
 def _mark_cell(ctx: _Ctx, box: BBox) -> Got:
-    inside = [m for m in ctx.marks if _inside(box, m.box)]
+    """Exactly one mark in the box; its measured group is the cell's value (ADR 0058 option 1: a person
+    confirms what each group means; no legend geometry)."""
+    inside = [m for m in ctx.marks if _inside(box, m.box)] or _symbols(ctx, box)
     if len(inside) != 1:
         return None, TWO_MARKS if inside else NO_MARK_AT_CELL, False, ()
-    got = match_cell(ctx.image, inside[0], ctx.keys, ctx.cfg.band, ctx.cfg.near_edge)
-    drawn = {k.wording for k in ctx.keys.keys if k.sig.glyph is None}
-    if ctx.keys.drawn_incomplete and got.wording in drawn:  # B8: the drawn key misses a wording
-        got = replace(got, wording=None, reason=KEY_INCOMPLETE)
-    return got.wording, got.reason, got.near_miss, _evidence(got)
+    sig = measure(ctx.image, inside[0], [])
+    key = None if sig is None else mark_key(sig, ctx.cfg.ink_step)
+    if sig is None or key is None:
+        return None, UNMEASURABLE, False, ()
+    ink = "" if sig.ink is None else f"{sig.ink:.3f}"
+    return key, OK, False, (("cell_signature", f"{sig.glyph or ''}|{sig.colour or ''}|{ink}"),)
 
 
 def _one(ctx: _Ctx, tab: _Table, label: str, why: str | None, cell: ReadCell) -> CellMeaning:

@@ -13,7 +13,7 @@ The rows sit on their section's chunk (ADR 0053); the prose chunks come back exa
 import asyncio
 from collections import Counter
 from collections.abc import Awaitable, Callable, Mapping, Sequence
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from typing import Any
 
 from core.chunking.chunk import ChunkConfig, _chunk, _slug
@@ -35,6 +35,7 @@ from core.enrichment.grid_rows import (
     read_cells,
 )
 from core.enrichment.legend_candidates import LegendCandidate
+from core.enrichment.mark_groups import mark_entries
 from core.enrichment.read_document import (
     PagePair,
     ReadConfig,
@@ -92,6 +93,9 @@ class ReaderResult:
     counts: Mapping[str, int] | None = None  # None: the gate did not open
     reader_version: str | None = None  # None: the gate did not open
     sections: tuple[IncomingChunk, ...] = ()  # one per reader section with a verified class (0053)
+    cells: Mapping[int, tuple[CellMeaning, ...]] = field(
+        default_factory=dict
+    )  # for review tools only
 
 
 def run_version(cfg: ReadConfig) -> str:
@@ -358,5 +362,5 @@ async def llm_read_silent(
     )
     grid_counts = grid.counts | page_counts(cells, keys)
     counts = _run_counts(read.counts, counts, None if cfg.cells is None else grid_counts) | extra
-    legend = queue(read.legend, grid)
-    return ReaderResult(list(chunks), new, legend, counts, version, sections)
+    legend = queue(read.legend, grid) + (mark_entries(cells) if cfg.tables else ())
+    return ReaderResult(list(chunks), new, legend, counts, version, sections, dict(cells))

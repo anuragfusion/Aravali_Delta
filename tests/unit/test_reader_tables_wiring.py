@@ -14,7 +14,7 @@ from core.chunking.tables_schema import SYSTEM as TABLES_SYSTEM
 from core.chunking.tables_schema import TablesReading
 from core.config.settings import Settings
 from core.enrichment import reader_ingest, table_reader
-from core.enrichment.grid_rows import CellConfig
+from core.enrichment.grid_rows import CellConfig, CellMeaning
 from core.enrichment.read_document import (
     KINDS,
     TABLES,
@@ -262,3 +262,19 @@ async def test_the_entries_backfill_skips_a_source_missing_a_tables_half_when_ta
     assert await entries_from_stored(doc(), [chunk()], cfg(), off.new_halves, Renders(), True) == (
         off.legend
     )
+
+
+async def test_with_tables_on_each_measured_mark_group_is_queued_once_for_a_person(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """ADR 0058 option 1: a mark cell's group goes to the confirm queue as a `mark` entry; a text-key
+    wording does not. With tables off the table step never runs, so nothing is queued."""
+    key = "mark glyph u2022 aa0000"
+    hit = CellMeaning("Class A", "Column A", key, "ok", False, ())
+    text = CellMeaning("Class A", "Column B", "Yes", "ok", False, ())
+    monkeypatch.setattr(table_reader, "table_cells", lambda *a: TableCells({1: (hit, hit, text)}))
+    monkeypatch.setattr(table_reader, "pages_to_render", lambda *a: [])
+    out = await llm_read_silent(Gw(), doc(), [chunk()], on(), given())  # type: ignore[arg-type]
+    marks = [e for e in out.legend if e.kind == "mark"]
+    assert [(e.page, e.wording) for e in marks] == [(1, key)]
+    assert out.cells == {1: (hit, hit, text)}  # the review tools see the cells the rows came from

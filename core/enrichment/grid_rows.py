@@ -80,6 +80,9 @@ class CellConfig:
     band: float | None  # Settings.swatch_ink_band
     near_edge: float  # Settings.swatch_ink_near_edge
     wrap: WrapGeometry | None  # Settings.label_wrap
+    ink_step: float | None = (
+        None  # Settings.mark_ink_step (table reader mark groups; None: fail closed)
+    )
 
 
 @dataclass(frozen=True)
