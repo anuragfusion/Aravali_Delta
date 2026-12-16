@@ -65,7 +65,10 @@ A crawl between the switch and the confirmations would write `unknown` levels. D
 its guard. Nine mutations (the switched branch, each of the three callers, the CHECK, the GLOBAL filter,
 the read-back, the reviewer list, undo clearing the time) each make a named test fail.
 
-## Not done
+## Addendum 2026-12-16: the preview
 
-The read-only preview (`ops/switch_preview.py`, pattern rows against reader rows per source) is the next
-step and is not built here.
+The read-only preview (`ops/switch_preview.py`, pattern rows against reader rows per source) is built
+(commit e08fe31). On the pilot (AmTrust x2, biBERK, switched by anurag) every document fails the gate:
+the reader's grid step places 24, 132 and 0 rows against 504, 1,806 and 1,603. The causes and the
+approved design that replaces the grid's mark search are in ADR 0058. The three sources stay switched;
+no re-baseline runs until their preview passes.
