@@ -9,11 +9,10 @@ from typing import Any
 
 import pytest
 
-import core.ingest as ingest_mod
-import core.re_enrich as re_enrich_mod
 from core.config.settings import DbRole, Settings
 from core.db import plain_session
 from core.db.repositories.ops import fetch_ops_rows
+from core.enrichment import appetite_rows
 from core.models.appetite import AppetiteDraft
 from core.models.ingest import IncomingChunk
 from tests.g2c_release_helpers import one, read_pdf_from
@@ -38,8 +37,7 @@ def rows_on(monkeypatch: pytest.MonkeyPatch, keep: int) -> None:
             out.append(replace(c, appetite=(draft,) if has else ()))
         return out, ()
 
-    monkeypatch.setattr(ingest_mod, "attach_appetite", attach)
-    monkeypatch.setattr(re_enrich_mod, "attach_appetite", attach)
+    monkeypatch.setattr(appetite_rows, "attach_appetite", attach)  # both paths call pattern_drafts
 
 
 async def live_rows(engines: Any, source: Any) -> int:

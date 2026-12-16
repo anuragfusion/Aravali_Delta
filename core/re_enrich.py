@@ -20,7 +20,7 @@ from core.db.repositories import ledger
 from core.db.repositories import re_enrich as repo
 from core.db.session import queue_session
 from core.enrichment import version as enrichment_version
-from core.enrichment.appetite_rows import attach_appetite
+from core.enrichment.appetite_rows import pattern_drafts
 from core.enrichment.embed import embed_new, embedding_identity
 from core.enrichment.legend_collect import collect_legend_candidates
 from core.enrichment.reader_ingest import is_section_slot
@@ -130,7 +130,9 @@ async def run_re_enrich(deps: IngestDeps, run: RunScope, mode: str, now: datetim
     env = Env(deps.gateway, inputs.ref, Context(country=inputs.country),
               CallScope(run.tenant_id, str(run.trace_id)), s.classify_batch_size, s.classify_enabled)  # fmt: skip
     step = _Pass(deps, run, env, mode == "enrich_retry")
-    enriched, _ = attach_appetite(await step.enrich(chunks, todo), inputs.carrier_name)
+    enriched = pattern_drafts(
+        await step.enrich(chunks, todo), inputs.carrier_name, switched=inputs.source.reader_switched
+    )
     # a silent document's reader rows: stored replies (no model call) and this document's confirmed
     # codes; the reader's row decides `changed` like any other enrichment (ADR 0052)
     reader = await run_reader(deps, inputs, data, doc, enriched)

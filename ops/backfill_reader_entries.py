@@ -28,7 +28,7 @@ from core.db.repositories import legend, runs
 from core.db.repositories.reader_replies import fetch_reader_replies
 from core.db.repositories.reference import fetch_carrier_name
 from core.db.repositories.sources import fetch_reader_source_ids_not_at, fetch_source
-from core.enrichment.appetite_rows import attach_appetite
+from core.enrichment.appetite_rows import pattern_drafts
 from core.enrichment.legend_candidates import LegendCandidate
 from core.enrichment.read_document import KINDS, ReadConfig, version_for
 from core.enrichment.reader_ingest import (
@@ -143,9 +143,9 @@ async def backfill_source(
         doc, _, chunks = await derive_chunks(settings, data, "carrier_published")
     except IngestRefused as refused:
         return f"refused: {refused.code}"
-    chunks, _ = attach_appetite(
-        chunks, name
-    )  # the pattern path first: a document with rows is closed
+    chunks = pattern_drafts(  # the pattern path first: a document with rows is closed
+        chunks, name, switched=source.reader_switched
+    )
     cfg = read_config_for(settings, GLOBAL, uuid7(), name)
     async with plain_session(engine) as s:
         stored = await fetch_reader_replies(s, latest.raw_hash, version_for(cfg))

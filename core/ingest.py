@@ -38,7 +38,7 @@ from core.db.repositories.reference import (
 from core.db.repositories.sources import fetch_source
 from core.db.session import queue_session
 from core.enrichment import version as enrichment_version
-from core.enrichment.appetite_rows import attach_appetite
+from core.enrichment.appetite_rows import pattern_drafts
 from core.enrichment.decline import can_express_decline, legend_entries
 from core.enrichment.embed import embed_new, embedding_identity
 from core.enrichment.legend_candidates import LegendCandidate
@@ -186,9 +186,9 @@ async def _prepare(deps: IngestDeps, data: bytes, inputs: Inputs) -> Prepared:
     t = time.monotonic()
     enriched = await enrich_all(chunks, inputs.known, env)
     log.info("ingest.stage", stage="enrich", state="done", s=_since(t))
-    enriched, _ = attach_appetite(
-        enriched, inputs.carrier_name
-    )  # skipped cells: nothing is written
+    enriched = pattern_drafts(  # skipped cells: nothing is written
+        enriched, inputs.carrier_name, switched=inputs.source.reader_switched
+    )
     from core.reader_run import run_reader  # late: it imports this module
 
     reader = await run_reader(deps, inputs, data, doc, enriched)  # silent documents only

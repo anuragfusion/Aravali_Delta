@@ -20,13 +20,29 @@ async def fetch_source(session: AsyncSession, source_id: UUID) -> SourceRow | No
     row = (
         await session.execute(
             text(
-                "SELECT source_id, tenant_id, source_type, carrier_id, status "
-                "FROM sources_registry WHERE source_id = :s"
+                "SELECT source_id, tenant_id, source_type, carrier_id, status, "
+                "reader_switched_at IS NOT NULL FROM sources_registry WHERE source_id = :s"
             ),
             {"s": source_id},
         )
     ).first()
     return None if row is None else SourceRow(*row)
+
+
+async def touch_source_reader_switch(
+    session: AsyncSession, source_id: UUID, reviewer: str | None
+) -> bool:
+    """Switch a GLOBAL source to the page reader, naming who did it; `reviewer` None undoes it
+    (ADR 0057). False when no GLOBAL source has that id. The CHECK refuses a blank name."""
+    result = await session.execute(
+        text(
+            "UPDATE sources_registry SET reader_switched_by = CAST(:by AS TEXT), "
+            "reader_switched_at = CASE WHEN CAST(:by AS TEXT) IS NULL THEN NULL ELSE now() END "
+            "WHERE source_id = :s AND tenant_id = 'GLOBAL'"
+        ),
+        {"s": source_id, "by": reviewer},
+    )
+    return bool(result.rowcount)  # type: ignore[attr-defined]
 
 
 async def touch_source_crawled(session: AsyncSession, source_id: UUID, now: datetime) -> None:

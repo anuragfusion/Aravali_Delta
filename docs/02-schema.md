@@ -122,6 +122,9 @@ From `ops/global_sources_v2.csv` (migration 0034, ADR 0045): `market TEXT[]` (`a
 included), `program`, `division`, `expected_format` (`pdf`, `html`), and three notes for a person
 that no scope, retrieval or resolution code reads: `lob_hint`, `jurisdictions_hint TEXT[]`,
 `source_note`. Empty is NULL, never an empty array.
+`reader_switched_at TIMESTAMPTZ` and `reader_switched_by TEXT` (migration 0047, ADR 0057): a person
+switched the source from the pattern path to the page reader. Both NULL (not switched) or both set with
+a non-blank name (CHECK `sources_reader_switch`); undo clears both. GLOBAL sources only.
 
 `documents` — one row per fetched artefact version.
 `source_id`, `raw_hash` (SHA-256 of bytes), `content_hash` (SHA-256 of
