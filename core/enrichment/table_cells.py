@@ -116,7 +116,11 @@ def _printed(page: Page | None, c: LegendCandidate) -> set[str]:
     hits = (
         _tok(t) == mark and bool(_forms(lab) & want) for w in words for t, lab in _pairs(words, w)
     )
-    return {mark} if any(hits) else set()
+    inside = re.compile(
+        rf"(?:^|\s){re.escape(mark)}\s*[=:–—]\s*{re.escape(_tok(c.wording))}(?:$|\s)"
+    )
+    in_run = (inside.search(_tok(w.text)) for w in words)  # "Key: Y=Yes N=No" printed as one run
+    return {mark} if any(hits) or any(in_run) else set()
 
 
 def _shared(single: Mapping[str, str], refused: dict[str, str]) -> dict[str, str]:
@@ -139,10 +143,14 @@ def text_keys(pages: Sequence[Page], legend: Sequence[LegendCandidate]) -> TextK
     for c in legend:
         if c.kind != "legend":
             continue
-        if c.mark is None or c.mark_is_hint or not _tok(c.mark):
+        if c.mark is None or not _tok(c.mark):
             hinted.add(c.wording)
             continue
-        found.setdefault(c.wording, set()).update(_printed(by_no.get(c.page), c))
+        printed = _printed(by_no.get(c.page), c)
+        if c.mark_is_hint and not printed:  # a hint counts only when this page prints it as a key
+            hinted.add(c.wording)
+            continue
+        found.setdefault(c.wording, set()).update(printed)
     refused = {wd: MARK_NOT_TEXT for wd in hinted - found.keys()}
     for wd, toks in found.items():
         if len(toks) != 1:
@@ -215,7 +223,7 @@ def _below(words: list[Word], seq: list[Word], rest: str) -> list[list[Word]]:
     return [s for w in starts for s, acc in _runs(words, w, rest) if acc == rest]
 
 
-def _header(page: Page, column: str, top: float) -> _Head | str:
+def _header(page: Page, column: str, top: float) -> list[_Head]:
     target = norm(column)
     words = [w for w in plain_words(page) if w.box.y1 <= top]
     seqs: dict[tuple[BBox, ...], list[Word]] = {}
@@ -231,9 +239,20 @@ def _header(page: Page, column: str, top: float) -> _Head | str:
         for r in rotated_runs(list(page.words))
         if target and norm(r.text) == target and r.start_y <= top
     ]
-    if len(hits) != 1:
-        return HEADER_FOUND_TWICE if hits else HEADER_NOT_FOUND
-    return hits[0]
+    return hits
+
+
+def _heads(page: Page, columns: Sequence[str], top: float) -> dict[str, _Head | str]:
+    """Each column's header. One found twice (a title naming it) is the copy on the line of the
+    headers found once; with none to settle it, or two on that line, it is refused."""
+    hits = {c.strip(): _header(page, c, top) for c in columns}
+    once = [h[0].box for h in hits.values() if len(h) == 1]
+    lo, hi = min((b.y0 for b in once), default=0.0), max((b.y1 for b in once), default=0.0)
+    out: dict[str, _Head | str] = {}
+    for col, h in hits.items():
+        on = [x for x in h if x.box.y0 < hi and lo < x.box.y1] if len(h) > 1 else h
+        out[col] = on[0] if len(on) == 1 else HEADER_FOUND_TWICE if h else HEADER_NOT_FOUND
+    return out
 
 
 def _col_bands(heads: Mapping[str, _Head]) -> dict[str, Band]:
@@ -320,7 +339,7 @@ def _table(ctx: _Ctx, t: ReadTable, labels: Sequence[str]) -> list[CellMeaning]:
     verified = {r.label: _verified(r.label, labels) for r in t.rows}
     placed = place_labels(ctx.page, [v for v in verified.values() if v], ctx.cfg.wrap)
     top = min((b.y0 for b in placed.boxes.values()), default=-float("inf"))
-    heads = {c.strip(): _header(ctx.page, c, top) for c in t.columns}
+    heads = _heads(ctx.page, t.columns, top)
     found = {c: h for c, h in heads.items() if isinstance(h, _Head)}
     tab = _Table(placed.boxes, _row_bands(placed.boxes), heads, _col_bands(found))
     out: list[CellMeaning] = []

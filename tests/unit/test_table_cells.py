@@ -112,6 +112,29 @@ def test_a_hint_mark_is_not_a_text_key() -> None:
     assert not got.keys and dict(got.refused) == {"Yes": MARK_NOT_TEXT}
 
 
+def test_a_mark_flagged_as_a_hint_is_a_text_key_when_the_page_prints_it_before_the_wording() -> (
+    None
+):
+    # the legend check splits on spaces, so "Y=Yes" printed as one run flags the mark "Y" as a hint;
+    # this module's own printed check is the proof (T5, 2026-12-16)
+    got = text_keys([_page(*TEXT_KEY_WORDS)], [_legend("Y", "Yes", hint=True)])
+    assert dict(got.keys) == {"y": "Yes"} and not got.refused
+
+
+def test_several_keys_printed_in_one_run_are_each_a_text_key() -> None:
+    page = _page(word("Key: Y=Yes N=No N/A=Not here", 40, 300, 160.0))
+    legend = [_legend("Y", "Yes"), _legend("N", "No"), _legend("N/A", "Not here")]
+    got = text_keys([page], legend)
+    assert dict(got.keys) == {"y": "Yes", "n": "No", "n/a": "Not here"} and not got.refused
+
+
+def test_a_key_inside_a_run_needs_a_separator() -> None:
+    """Inside a longer run only "token=wording" counts: "No Y Yes" is prose, not a key."""
+    page = _page(word("Key: Y Yes", 40, 300, 80.0))
+    got = text_keys([page], [_legend("Y", "Yes")])
+    assert not got.keys and dict(got.refused) == {"Yes": NO_TOKEN}
+
+
 def test_one_token_for_two_wordings_is_refused() -> None:
     page = _page(word("Y=Yes", 40, 300, 40.0), word("Y = Always", 40, 340, 50.0))
     got = text_keys([page], [_legend("Y", "Yes"), _legend("Y", "Always")])
@@ -303,8 +326,28 @@ def test_header_not_found_is_refused() -> None:
 
 
 def test_header_found_twice_is_refused() -> None:
-    page = _page(*TEXT_KEY_WORDS, _at("Y", 0, 0), word("Column A", 300, 40, 30.0))
+    # both copies on the header row's line: nothing measured says which is the column (T5, 2026-12-16:
+    # a copy on another line, e.g. a title, is settled by the header row; see the next test)
+    page = _page(*TEXT_KEY_WORDS, _at("Y", 0, 0), word("Column A", 300, 70, 30.0))
     got = _check(page, _reading(("Row one", "Column A", "Y", None)), text=text_keys([page], YN))
+    assert got == {("Row one", None): (None, HEADER_FOUND_TWICE)}
+
+
+TITLE = [word("Guide", 150, 20, 30.0), word("(Column A)", 185, 20, 50.0)]  # its own run, as parsed
+
+
+def test_a_header_also_printed_in_a_title_is_the_copy_on_the_header_row() -> None:
+    """A page title naming the column ("Guide (Column A)") is not the header: the copy on the line of
+    the table's other headers is."""
+    page = _page(*TEXT_KEY_WORDS, _at("Y", 0, 0), *TITLE)
+    got = _check(page, _reading(("Row one", "Column A", "Y", None)), text=text_keys([page], YN))
+    assert got == {("Row one", "Column A"): ("Yes", grid.OK)}
+
+
+def test_a_header_found_twice_with_no_other_header_to_settle_it_is_refused() -> None:
+    page = _page(*TEXT_KEY_WORDS, _at("Y", 0, 0), *TITLE)
+    reading = _reading(("Row one", "Column A", "Y", None), cols=["Column A"])
+    got = _check(page, reading, text=text_keys([page], YN))
     assert got == {("Row one", None): (None, HEADER_FOUND_TWICE)}
 
 
