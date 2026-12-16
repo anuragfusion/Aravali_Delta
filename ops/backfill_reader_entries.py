@@ -18,6 +18,7 @@ import asyncio
 import sys
 from collections import Counter
 from collections.abc import Collection, Iterable, Mapping, Sequence
+from dataclasses import dataclass
 from typing import Any
 from uuid import UUID
 
@@ -122,9 +123,25 @@ async def apply_entries(
     return len(fresh), len(found) - len(fresh)
 
 
-async def backfill_source(
-    engine: AsyncEngine, store: ObjectStore, settings: Settings, source_id: UUID, *, write: bool
-) -> Outcome:
+@dataclass(frozen=True)
+class Loaded:
+    """What a run would read a source's latest document with, before any page is read."""
+
+    document_id: UUID
+    carrier: str | None
+    doc: ParsedDocument
+    chunks: list[
+        IncomingChunk
+    ]  # after the pattern step: a document with rows keeps the gate closed
+    cfg: ReadConfig
+    stored: Mapping[tuple[int, str], Any]
+    render: Render
+
+
+async def load_reading(
+    engine: AsyncEngine, store: ObjectStore, settings: Settings, source_id: UUID
+) -> Loaded | str:
+    """The latest document as a run would see it, or why the source is skipped. Reads no page."""
     async with plain_session(engine) as s:
         source = await fetch_source(s, source_id)
         last = await runs.fetch_last_write(s, source_id)
@@ -149,14 +166,22 @@ async def backfill_source(
     cfg = read_config_for(settings, GLOBAL, uuid7(), name)
     async with plain_session(engine) as s:
         stored = await fetch_reader_replies(s, latest.raw_hash, version_for(cfg))
-    render = renderer(data, settings)
+    return Loaded(latest.document_id, name, doc, chunks, cfg, stored, renderer(data, settings))
+
+
+async def backfill_source(
+    engine: AsyncEngine, store: ObjectStore, settings: Settings, source_id: UUID, *, write: bool
+) -> Outcome:
+    got = await load_reading(engine, store, settings, source_id)
+    if isinstance(got, str):
+        return got
     found = await entries_from_stored(
-        doc, chunks, cfg, stored, render, settings.reader_ingest_enabled
+        got.doc, got.chunks, got.cfg, got.stored, got.render, settings.reader_ingest_enabled
     )
     if isinstance(found, str):
         return found
     async with plain_session(engine) as s:  # one transaction: all of the document's entries or none
-        fresh, present = await apply_entries(s, latest.document_id, found, write=write)
+        fresh, present = await apply_entries(s, got.document_id, found, write=write)
     return fresh, present, dict(Counter(c.kind for c in found))
 
 
