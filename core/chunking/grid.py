@@ -74,7 +74,8 @@ def _plain(page: Page) -> list[Word]:
     return [w for w in page.words if w.rotation == 0.0]
 
 
-def _occurrences(page: Page, label: str, wrap: WrapGeometry | None) -> list[BBox]:
+def occurrences(page: Page, label: str, wrap: WrapGeometry | None) -> list[BBox]:
+    """Every place `label` is printed as whole runs (place_labels keeps it only when once)."""
     want = norm(label)
     if not want:
         return []
@@ -92,7 +93,7 @@ def place_labels(page: Page, labels: Sequence[str], wrap: WrapGeometry | None) -
     boxes: dict[str, BBox] = {}
     refused: dict[str, str] = {}
     for label in dict.fromkeys(labels):
-        found = _occurrences(page, label, wrap)
+        found = occurrences(page, label, wrap)
         if len(found) == 1:
             boxes[label] = found[0]
         else:

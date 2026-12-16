@@ -47,3 +47,33 @@ def test_a_level_difference_on_the_same_class_and_line_is_listed() -> None:
 def test_no_reader_row_on_a_document_with_pattern_rows_is_a_halt() -> None:
     p = compare([r("class-1")], [])
     assert p.halts and not p.passes
+
+
+def test_a_pattern_name_cut_short_is_the_reader_class_that_continues_it() -> None:
+    """The pattern path cut long names at a line end; the reader has the whole name. Same line of
+    business, one reader name continuing it: the same class, listed apart, not a loss."""
+    p = compare([r("class one with a long"), r("class-2")],
+                [r("class one with a long name (and more)"), r("class-2")])  # fmt: skip
+    assert p.passes and not p.pattern_only and not p.reader_only
+    assert p.cut_short == [("class one with a long", "class one with a long name (and more)", "GL")]
+
+
+def test_a_cut_short_name_still_has_its_level_compared() -> None:
+    p = compare([r("class one with a long")], [r("class one with a long name", level="declined")])
+    assert p.level_differs == [("class one with a long name", "GL", ("target",), ("declined",))]
+    assert not p.passes
+
+
+def test_a_cut_short_name_continued_by_two_reader_names_is_not_matched() -> None:
+    p = compare([r("class one")], [r("class one shop"), r("class one store")])
+    assert p.pattern_only == [("class one", "GL")] and not p.cut_short and not p.passes
+
+
+def test_a_cut_short_name_is_matched_only_on_the_same_line_and_at_a_word_boundary() -> None:
+    p = compare([r("class one", "WC"), r("class tw")], [r("class one store"), r("class two")])
+    assert len(p.pattern_only) == 2 and not p.cut_short
+
+
+def test_two_pattern_names_continued_by_the_same_reader_name_are_not_matched() -> None:
+    p = compare([r("class one"), r("class one with")], [r("class one with more")])
+    assert len(p.pattern_only) == 2 and not p.cut_short

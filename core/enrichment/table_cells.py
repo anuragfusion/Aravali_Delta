@@ -31,7 +31,14 @@ from itertools import pairwise
 from statistics import median
 
 from core.chunking.cell_match import match_cell
-from core.chunking.grid import LABEL_FOUND_TWICE, LABEL_NOT_PLACED, OK, TWO_MARKS, place_labels
+from core.chunking.grid import (
+    LABEL_FOUND_TWICE,
+    LABEL_NOT_PLACED,
+    OK,
+    TWO_MARKS,
+    occurrences,
+    place_labels,
+)
 from core.chunking.headers import box_of, rotated_runs
 from core.chunking.label_beside import plain_words
 from core.chunking.marks import glyph_marks, group_marks
@@ -290,13 +297,54 @@ def _verified(label: str, labels: Sequence[str]) -> str | None:
     return hits[0] if len(hits) == 1 else None
 
 
+def _holds(ctx: _Ctx, line: BBox, cells: Sequence[ReadCell], cols: Mapping[str, Band]) -> bool:
+    """Every cell the model gave whose column was found is printed on this line: its text in the
+    column, or a mark there. A line with no cell to check holds nothing."""
+    checked = [c for c in cells if c.column.strip() in cols]
+    for c in checked:
+        x0, x1 = cols[c.column.strip()]
+        box = BBox(x0, line.y0, x1, line.y1)
+        if c.text is None:
+            ok = any(_inside(box, m.box) for m in ctx.marks)
+        else:
+            seen = sorted(
+                (w for w in plain_words(ctx.page) if _inside(box, w.box)), key=lambda w: w.box.x0
+            )
+            ok = _tok(" ".join(w.text for w in seen)) == _tok(c.text)
+        if not ok:
+            return False
+    return bool(checked)
+
+
+def _settle(
+    ctx: _Ctx,
+    cells: Mapping[str, list[ReadCell]],
+    boxes: dict[str, BBox],
+    refused: dict[str, str],
+    cols: Mapping[str, Band],
+) -> None:
+    """A label printed twice (a heading over its group, say) is the one copy whose line holds the
+    model's cells for it (`cells`: verified label -> its cells); none or both: still refused."""
+    for label in [k for k, why in refused.items() if why == LABEL_FOUND_TWICE]:
+        found = occurrences(ctx.page, label, ctx.cfg.wrap) or _joined(ctx.page, label)
+        on = [b for b in found if _holds(ctx, b, cells.get(label, []), cols)]
+        if len(on) == 1:
+            boxes[label] = on[0]
+            del refused[label]
+
+
 def _table(ctx: _Ctx, t: ReadTable, labels: Sequence[str]) -> list[CellMeaning]:
     verified = {r.label: _verified(r.label, labels) for r in t.rows}
     boxes, refused = _place(ctx.page, [v for v in verified.values() if v], ctx.cfg.wrap)
     top = min((b.y0 for b in boxes.values()), default=-float("inf"))
     heads = _heads(ctx.page, t.columns, top)
     found = {c: h for c, h in heads.items() if isinstance(h, _Head)}
-    tab = _Table(boxes, _row_bands(boxes), heads, _col_bands(found))
+    cols = _col_bands(found)
+    by_label: dict[str, list[ReadCell]] = {}
+    for r in t.rows:
+        by_label.setdefault(verified[r.label] or "", []).extend(r.cells)
+    _settle(ctx, by_label, boxes, refused, cols)
+    tab = _Table(boxes, _row_bands(boxes), heads, cols)
     out: list[CellMeaning] = []
     for r in t.rows:
         label = verified[r.label]

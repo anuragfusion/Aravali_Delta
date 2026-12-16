@@ -15,7 +15,7 @@ import argparse
 import asyncio
 import sys
 from collections import Counter, defaultdict
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field, replace
 from uuid import UUID
 
@@ -45,6 +45,7 @@ class Preview:
     reader_only: list[Key]
     level_differs: list[tuple[str, str, tuple[str, ...], tuple[str, ...]]]
     reasons: list[str] = field(default_factory=list)
+    cut_short: list[tuple[str, str, str]] = field(default_factory=list)  # (pattern, reader, lob)
 
     @property
     def halts(self) -> bool:
@@ -66,12 +67,28 @@ def _levels(rows: Sequence[Row]) -> dict[tuple[str, str], set[str]]:
     return out
 
 
+def _cut_short(p: Iterable[Key], rd: Iterable[Key]) -> dict[Key, Key]:
+    """Pattern key -> the ONE reader key on the same line whose name continues it at a word
+    boundary (the pattern path cut long names at a line end). Two candidates: no match."""
+    p_only, r_only = set(p) - set(rd), set(rd) - set(p)
+    out: dict[Key, Key] = {}
+    for pk in p_only:
+        hits = [rk for rk in r_only if rk[1] == pk[1] and rk[0].startswith(pk[0] + " ")]
+        if len(hits) == 1:
+            out[pk] = hits[0]
+    taken = Counter(out.values())
+    return {pk: rk for pk, rk in out.items() if taken[rk] == 1}
+
+
 def compare(pattern: Sequence[Row], reader: Sequence[Row]) -> Preview:
     """Pure. One document's pattern rows against its reader rows."""
     printed = {
         (norm(c), lob): (c, lob) for c, lob, _ in [*reader, *pattern]
     }  # pattern wording wins
     p, rd = _levels(pattern), _levels(reader)
+    cut = _cut_short(p, rd)
+    for pk, rk in cut.items():
+        p[rk] = p.pop(pk)
     lobs = Counter(lob for _, lob, _ in pattern), Counter(lob for _, lob, _ in reader)
     differs = [
         (*printed[k], tuple(sorted(p[k])), tuple(sorted(rd[k])))
@@ -84,6 +101,7 @@ def compare(pattern: Sequence[Row], reader: Sequence[Row]) -> Preview:
         [printed[k] for k in sorted(p.keys() - rd.keys())],
         [printed[k] for k in sorted(rd.keys() - p.keys())],
         differs,
+        cut_short=[(printed[pk][0], printed[rk][0], pk[1]) for pk, rk in sorted(cut.items())],
     )  # fmt: skip
     return replace(pv, reasons=_reasons(pv))
 
@@ -145,9 +163,10 @@ def report(source_id: UUID, pv: Preview | str, show: int) -> list[str]:
            "  by line (pattern/reader): "
            + ", ".join(f"{lob} {a}/{b}" for lob, (a, b) in pv.by_lob.items()),
            f"  class/line pairs: pattern only {len(pv.pattern_only)}, "
-           f"reader only {len(pv.reader_only)}, level differs {len(pv.level_differs)}"]  # fmt: skip
+           f"reader only {len(pv.reader_only)}, level differs {len(pv.level_differs)}, "
+           f"pattern name cut short {len(pv.cut_short)}"]  # fmt: skip
     for name, items in (("pattern only", pv.pattern_only), ("reader only", pv.reader_only),
-                        ("level differs", pv.level_differs)):  # fmt: skip
+                        ("level differs", pv.level_differs), ("cut short", pv.cut_short)):  # fmt: skip
         out += [f"    {name}: {item}" for item in items[:show]]
     return out
 
