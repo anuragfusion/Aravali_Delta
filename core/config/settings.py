@@ -184,7 +184,7 @@ class Settings(BaseSettings):
     reader_min_dpi: int = 72
     # P2 (ADR 0052): the page reader runs in ingest ONLY on a GLOBAL document whose pattern path gives no
     # appetite draft at all. Off until the owner switches it on.
-    reader_ingest_enabled: bool = False
+    reader_ingest_enabled: bool = True
     # The sections prompt the ingest reader uses (a change is a new reader_version, ADR 0051).
     reader_sections_prompt: str = "sections-v4"
     # Model calls per page read: a read that failed off-schema or at the gateway is asked again up to this
