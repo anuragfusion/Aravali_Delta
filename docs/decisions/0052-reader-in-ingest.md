@@ -100,3 +100,37 @@ tables ("Y Y Y N/A") and letter-mark keys, which have no reader rule; (3) CO and
 Travelers classes only the reader found were not checked. The pattern path stays for these 31 documents
 (this addendum changes no code path); the reader still runs on silent documents only.
 The measuring scripts were scratch work and are not in the repo; a repeatable `ops` report is a follow-up.
+
+## Addendum 2026-12-16: first dev re-baseline with confirmed levels (6 documents), owner approved
+
+**What ran.** After the owner confirmed the Penn, QBE and Hartford Healthcare Pro legend and line-of-business
+groups (reviewer anurag), 180 scratch Haiku 5.5 halves were stored in `reader_replies` under reader version
+`r26370ade07be` (owner approved the write; Penn 158, five QBE grids 22; a stored half is never overwritten),
+`worker-global` was restarted on the current code, and `ops.rebaseline` ran Penn and the five QBE grids with
+`label_wrap` OFF. All six runs ended `ok`; no halt; the pending-ops list is empty afterwards.
+
+**Predicted vs measured (rows written).** QBE consumer goods 120 / 120, hospitality 60 / 60, manufacturing
+550 / 550, real estate 65 / 65, wholesale 92 / 92. Penn 2971 predicted, **3045** written: the prediction took
+Penn pages 9 and 14 as unread, and one of the two read on this run (one page is still unread). Appetite rows
+before on all six: 0, so no existing appetite row changed. Levels come from the cell colour matched to a
+confirmed legend entry, never from the model; 0 rows needed review.
+
+**Halt.** Penn would have halted without the exemption (53 of 140 live chunks, 38%, limit 30%). It ran because
+the reader version changed (invariant 3). Nothing else was exempted.
+
+**Penn leaves 36 old section chunks live (checked, not assumed).** Retired: 17 (the replaced ones). The 36
+chunks the new read no longer produces were NOT retired: each has `pending_retire_count` 1 and
+`first_absent_at` 2026-12-16, which is the two-independent-crawls rule working (invariant 3), not a fault.
+Live now: 175 chunks (86 non-section, 53 new section, 36 old section), no slot key twice. The 36 are content
+duplicates: 490 of their 524 lines (94%) are also in a new section chunk on the same page; the lines not found
+are mostly the glued header "GL, BOP, Prop, Auto, WC", which is deliberately unconfirmed. They hold no
+appetite rows (the document had none). Effect until a confirming crawl: a search can return the same class
+text twice, once from a chunk with rows and once without. Nothing forces them out; a crawl at least one
+interval after the first, under the same parser and normaliser versions, retires them.
+
+**Not yet established.** (1) The owner's check of the sample rows against the printed colours (32 QBE rows have
+a cell colour only roughly equal to the legend colour, all listed in the sample). (2) One of the 36 chunks has
+none of its lines in a new chunk; not looked at. (3) QBE hospitality, manufacturing, real estate and wholesale:
+inserted and retired counts were not read per run (rows written were). (4) Hartford Healthcare Pro writes 0
+rows until a line of business is confirmed. (5) The other 73 reader-only documents have no confirmations and
+would write no rows.
