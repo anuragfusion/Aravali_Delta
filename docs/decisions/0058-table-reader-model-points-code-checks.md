@@ -147,3 +147,21 @@ the parser split into runs on one line.
 **Owner ruling (anurag, 2026-12-16): text keys ignore letter case.** A cell printed "y" under the key
 "Y=Yes" reads as that key (biBERK page 9, Home Furnishings Store, WC; the pattern path skipped it). The
 alternative, a gap, was declined: no key seen so far gives case a meaning. Revisit if one does.
+
+## T6 blind test: pre-registered before any read (owner approved 2026-12-16)
+
+Code frozen at `2878e5a`. No rule changes during T6; a failure is reported with its cause, and any later fix
+is re-tested on a NEW random pick, never on these documents.
+
+| Tier | Meaning | Source | Document |
+|---|---|---|---|
+| A | never used by any tuning (sections or tables) | `01a250da-ba45-7558-a709-2fd70a0b0a78` | Travelers Industries Appetites |
+| A | never used by any tuning | `01a25685-9bc8-72aa-bcd1-717b3d3c3c9d` | Chubb portal appetite guide |
+| B | table reader never saw it; a same-carrier layout was in older reader tuning | `01a25685-9bc7-7252-903a-de63c831e699` | Chubb California small business |
+| B | random: Python `random.Random(58).sample`, 2 of the 20 Hartford state guides in the P6 list, NV excluded (tuned on) | `01a23d35-224a-71b4-afe3-ba8aedb74ac1` | Hartford NC/SC |
+| B | (same draw) | `01a23d35-21d5-759c-bd9b-d9cc39b96f09` | Hartford MD/VA/WV |
+
+**Bar (D5), per document:** 0 wrong values (every level difference checked against the printed page);
+at least 90% of the pattern rows accounted for (exact, or a cut-short pattern name); no document worse.
+Also: the 23 reader sources lose no row with the table step on.
+Run with `--blind` (the switch gate skipped; the sources stay unswitched and live ingest is untouched).
