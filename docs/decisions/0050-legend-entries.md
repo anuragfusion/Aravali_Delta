@@ -133,3 +133,25 @@ NAME` confirms exactly those through the same definer functions, so the allowlis
 - No new column: a carried confirmation reads like a direct one (owner choice B, default). A
   `carried_from` column is possible later.
 - Pure matcher `core/enrichment/carry_forward.py`; SQL `core/db/repositories/carry_forward.py`.
+
+## Addendum 2026-12-16: entries before the first read at the live version (`ops/backfill_reader_entries.py`)
+
+- **The problem.** A confirmed entry reaches a row only when the document is read again, and a re-baseline
+  of unchanged bytes under the same parser, normaliser and reader version is refused (invariant 3,
+  `core/hashing/rebaseline.py`, `rebaseline_same_versions`). Confirming does not change a version. So a
+  document already read at the live version cannot take a later confirmation; its rows keep level
+  `unknown` (a gap, never a wrong answer). Seen on Philadelphia (17 rows, 4 headings confirmed after the
+  first read, replay `refused: rebaseline_same_versions`).
+- **The call (owner, 2026-12-16, option 1).** Entries are inserted BEFORE the first read at the live
+  version, from the replies already stored, so a person confirms and ONE re-baseline writes codes and
+  levels together. For a document that is not yet at the live version the re-baseline is allowed (the
+  reader version changes).
+- **What the script does.** `ops.backfill_reader_entries`: for each pending source (last ok run not at
+  the live run version, a stored reply under the live replies version), it calls the production
+  `llm_read_silent` with a model that refuses every call and takes the queue it returns (the legend
+  reader's entries, verified section headings, and the grid-column lines). It inserts only the entries
+  not already queued, level NULL, in one transaction. Dry run unless `--write`. It writes no chunk,
+  row, run, stored reply or confirmation; a source with a missing half is skipped and its pages named.
+- **Not decided here.** A document ALREADY at the live version still cannot take new confirmations.
+  The owner deferred the options (a digest of the confirmed entries in the reader version, which would
+  reword invariant 3; or a version bump with no logic change, which would misdescribe the code).

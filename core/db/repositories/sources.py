@@ -111,3 +111,27 @@ async def fetch_active_global_source_ids(session: AsyncSession) -> list[UUID]:
         )
     )
     return [r[0] for r in rows]
+
+
+async def fetch_reader_source_ids_not_at(
+    session: AsyncSession, run_version: str, replies_version: str
+) -> list[UUID]:
+    """Active GLOBAL sources whose last ok run is NOT at `run_version` and whose latest document has
+    at least one stored reader reply under `replies_version`: what an entries backfill can serve
+    (ADR 0050 addendum). A source never read has no replies and is not listed."""
+    rows = await session.execute(
+        text(
+            "SELECT s.source_id FROM sources_registry s "
+            "JOIN LATERAL (SELECT r.reader_version FROM ingestion_runs r "
+            "  WHERE r.source_id = s.source_id AND r.outcome = 'ok' "
+            "  ORDER BY r.finished_at DESC, r.run_id DESC LIMIT 1) last ON true "
+            "WHERE s.tenant_id = 'GLOBAL' AND s.status = 'active' "
+            "AND last.reader_version IS DISTINCT FROM :run "
+            "AND EXISTS (SELECT 1 FROM documents d JOIN reader_replies p ON p.raw_hash = d.raw_hash "
+            "  WHERE d.source_id = s.source_id AND d.superseded_by IS NULL "
+            "  AND p.reader_version = :rep) "
+            "ORDER BY s.source_id"
+        ),
+        {"run": run_version, "rep": replies_version},
+    )
+    return [r[0] for r in rows]

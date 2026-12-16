@@ -16,6 +16,7 @@ from typing import Any
 
 import structlog
 
+from core.config.settings import Settings
 from core.config.tasks import Task
 from core.db.repositories import documents as docs
 from core.db.repositories.legend import fetch_confirmed_lob_codes, fetch_legend_entries
@@ -43,18 +44,24 @@ from core.models.ingest import IncomingChunk
 log = structlog.get_logger()
 
 
-def read_config(deps: IngestDeps, inputs: Inputs) -> ReadConfig:
+def read_config_for(
+    s: Settings, tenant_id: str, trace_id: object, carrier_name: str | None
+) -> ReadConfig:
     """No line named by the run (owner ruling); the level table is added once it is read. The grid
-    step is on (ADR 0055 B6)."""
-    s = deps.settings
+    step is on (ADR 0055 B6). One place, so a backfill reads under the version a run does."""
     return ReadConfig(
-        CallScope(inputs.run.tenant_id, str(inputs.run.trace_id)),
-        s.task_models[Task.EXTRACT].alias, Context(inputs.carrier_name, ()),
+        CallScope(tenant_id, str(trace_id)),
+        s.task_models[Task.EXTRACT].alias, Context(carrier_name, ()),
         row_tol=s.status_row_tol_points, concurrency=s.reader_concurrency,
         sections_version=s.reader_sections_prompt, wrap=s.label_wrap,
         cells=CellConfig(s.swatch_ink_band, s.swatch_ink_near_edge, s.label_wrap),
         model_tag=s.reader_model_tag, attempts=s.reader_read_attempts,
     )  # fmt: skip
+
+
+def read_config(deps: IngestDeps, inputs: Inputs) -> ReadConfig:
+    run = inputs.run
+    return read_config_for(deps.settings, run.tenant_id, run.trace_id, inputs.carrier_name)
 
 
 Table = dict[Key, LevelRow]
