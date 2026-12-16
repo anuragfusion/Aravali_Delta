@@ -67,14 +67,12 @@ def _read_config_calls() -> list[tuple[str, int, bool]]:
 
 
 def test_the_guard_reads_every_live_call_site() -> None:
-    """A guard that finds nothing passes everything: the four known call sites must be found."""
+    """A guard that finds nothing passes everything: the three known call sites must be found.
+    `ops/reread_pages.py` builds its config through `core.reader_run.read_config_for` (one of them)."""
     files = {f for f, _, _ in _read_config_calls()}
-    assert {
-        "core/reader_run.py",
-        "ops/read_document.py",
-        "ops/read_documents_batch.py",
-        "ops/reread_pages.py",
-    } <= files
+    assert {"core/reader_run.py", "ops/read_document.py", "ops/read_documents_batch.py"} <= files
+    reread = (ROOT / "ops" / "reread_pages.py").read_text(encoding="utf-8")
+    assert "read_config_for(" in reread and "ops/reread_pages.py" not in files
 
 
 def test_no_live_call_site_leaves_the_model_tag_out() -> None:
