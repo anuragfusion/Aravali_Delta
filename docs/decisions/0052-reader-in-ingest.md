@@ -68,3 +68,35 @@ unread), `reader_rows_no_code` (verified rows with no confirmed code, summed ove
 - Pattern documents: the reader does not run on them (P5 parity first).
 - A level for a reader row (P4: confirmed legend entries).
 - Carrying a confirmation to a new document revision: never pre-filled (ADR 0050).
+
+## Addendum 2026-12-16: P5 parity report (class level), owner decision pending
+
+The question: on documents the pattern code reads today, does the page reader find what the old rows hold?
+Measured read-only, no database write. Stored replies are Haiku 5.5 (`extract`), pages that failed once were
+asked again. Levels are NOT compared: 0 reader entries are confirmed except part of Penn (6 of 11 groups).
+
+**Classes, 31 pattern documents (20 Hartford state guides, 6 Chubb, 2 AmTrust, biBERK, CNA, Travelers).**
+"Found" is the share of the old rows' distinct class names the reader also verified on the page text.
+
+| Result | Documents |
+|---|---|
+| At least 95% found (wrap rule on) | 23 of 31; 22 with it off |
+| Below 95% | Hartford CO 91%, GA 93%, AR/LA/OK/TX 94%, CA 95% (rounds up), NJ 73% and IA/KS/MO/NE 88% (a second read gave 100% and 95%: random), Chubb copy 6 at 90%; the Chubb portal guide cannot be compared by name (old rows hold its numeric code as the class) |
+
+The same documents read by Haiku 4.5 gave 21 of 31, two Hartford guides read EMPTY (0%) and three Chubb
+small-business guides at 45-49%; 5.5 recovers all of them. CO and GA lose 7-9% on a garbled text layer: the
+model flags the names `uncertain` and verification rightly refuses them (not a prompt problem).
+
+**Wrap rule (`label_wrap`, off in live), 79 documents the reader runs on.** Rule off against on, stored replies
+replayed: 0 documents lose content, 33 gain, 46 unchanged; 240 section-chunk lines gained, grid cell hits +242,
+rows verified +284, rows written 0 (nothing confirmed). The AmTrust BOP guide goes 84% to 99% (50 wrapped
+labels proved). Before `wrapped_reason` was fixed (ADR 0055 addendum) 7 documents lost content.
+
+**Failed reads.** Retry once (`reader_read_attempts`, 2): Penn 15 of 17 failed pages recovered, 7 of 7 on four
+comparison documents.
+
+**Not covered, so no document is switched on this report:** (1) levels, which need confirmations; (2) text-status
+tables ("Y Y Y N/A") and letter-mark keys, which have no reader rule; (3) CO and GA text layers; (4) the 80
+Travelers classes only the reader found were not checked. The pattern path stays for these 31 documents
+(this addendum changes no code path); the reader still runs on silent documents only.
+The measuring scripts were scratch work and are not in the repo; a repeatable `ops` report is a follow-up.
