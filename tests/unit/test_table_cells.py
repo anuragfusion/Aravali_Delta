@@ -18,15 +18,11 @@ from core.enrichment.legend_candidates import LegendCandidate
 from core.enrichment.table_cells import (
     HEADER_FOUND_TWICE,
     HEADER_NOT_FOUND,
-    MARK_NOT_TEXT,
     NO_MARK_AT_CELL,
-    NO_TOKEN,
     REASONS,
     ROW_NOT_A_CLASS,
-    SAME_TOKEN,
     TEXT_NOT_A_KEY,
     TEXT_NOT_AT_CELL,
-    TOKENS_DISAGREE,
     TextKeys,
     check_page,
     text_keys,
@@ -85,67 +81,6 @@ def _check(page: Page, reading: TablesReading, keys: PageKeys = NO_KEYS, text: T
 
 def _cells(got: tuple[CellMeaning, ...]) -> dict[tuple[str, str | None], tuple[str | None, str]]:
     return {(c.label, c.header): (c.wording, c.reason) for c in got}
-
-
-# --- text keys -----------------------------------------------------------------------------------
-
-
-def test_text_key_printed_with_equals_or_colon_is_a_key() -> None:
-    got = text_keys([_page(*TEXT_KEY_WORDS)], YN)
-    assert dict(got.keys) == {"y": "Yes", "n": "No"} and not got.refused
-    split = [word("Y", 40, 300, 6.0), word("=", 48, 300, 6.0), word("Yes", 56, 300, 20.0)]
-    assert dict(text_keys([_page(*split)], YN[:1]).keys) == {"y": "Yes"}
-
-
-def test_text_key_whose_token_is_not_printed_before_the_wording_is_refused() -> None:
-    """The model's mark alone never makes a key: "D" is not printed before "Decline" (a word "Target"
-    is), and a wording printed alone has no token."""
-    page = _page(word("Target", 40, 300, 30.0), word("Decline", 74, 300, 30.0),
-                 word("Maybe", 40, 340, 30.0))  # fmt: skip
-    got = text_keys([page], [_legend("D", "Decline"), _legend("M", "Maybe")])
-    assert not got.keys
-    assert dict(got.refused) == {"Decline": NO_TOKEN, "Maybe": NO_TOKEN}
-
-
-def test_a_hint_mark_is_not_a_text_key() -> None:
-    got = text_keys([_page(*TEXT_KEY_WORDS)], [_legend("green square", "Yes", hint=True)])
-    assert not got.keys and dict(got.refused) == {"Yes": MARK_NOT_TEXT}
-
-
-def test_a_mark_flagged_as_a_hint_is_a_text_key_when_the_page_prints_it_before_the_wording() -> (
-    None
-):
-    # the legend check splits on spaces, so "Y=Yes" printed as one run flags the mark "Y" as a hint;
-    # this module's own printed check is the proof (T5, 2026-12-16)
-    got = text_keys([_page(*TEXT_KEY_WORDS)], [_legend("Y", "Yes", hint=True)])
-    assert dict(got.keys) == {"y": "Yes"} and not got.refused
-
-
-def test_several_keys_printed_in_one_run_are_each_a_text_key() -> None:
-    page = _page(word("Key: Y=Yes N=No N/A=Not here", 40, 300, 160.0))
-    legend = [_legend("Y", "Yes"), _legend("N", "No"), _legend("N/A", "Not here")]
-    got = text_keys([page], legend)
-    assert dict(got.keys) == {"y": "Yes", "n": "No", "n/a": "Not here"} and not got.refused
-
-
-def test_a_key_inside_a_run_needs_a_separator() -> None:
-    """Inside a longer run only "token=wording" counts: "No Y Yes" is prose, not a key."""
-    page = _page(word("Key: Y Yes", 40, 300, 80.0))
-    got = text_keys([page], [_legend("Y", "Yes")])
-    assert not got.keys and dict(got.refused) == {"Yes": NO_TOKEN}
-
-
-def test_one_token_for_two_wordings_is_refused() -> None:
-    page = _page(word("Y=Yes", 40, 300, 40.0), word("Y = Always", 40, 340, 50.0))
-    got = text_keys([page], [_legend("Y", "Yes"), _legend("Y", "Always")])
-    assert not got.keys
-    assert dict(got.refused) == {"Yes": SAME_TOKEN, "Always": SAME_TOKEN}
-
-
-def test_one_wording_with_two_tokens_is_refused() -> None:
-    page = _page(word("Y=Yes", 40, 300, 40.0), word("X=Yes", 40, 340, 40.0))
-    got = text_keys([page], [_legend("Y", "Yes"), _legend("X", "Yes")])
-    assert not got.keys and dict(got.refused) == {"Yes": TOKENS_DISAGREE}
 
 
 # --- text cells ----------------------------------------------------------------------------------
@@ -382,6 +317,41 @@ def test_row_label_not_printed_is_refused() -> None:
     got = _check(page, _reading(("Row three", "Column A", "Y", None)), text=text_keys([page], YN),
                  labels=[*LABELS, "Row three"])  # fmt: skip
     assert got == {("Row three", None): (None, grid.LABEL_NOT_PLACED)}
+
+
+ROW3 = [*LABELS, "Row three"]
+
+
+def _row3(*words: Word) -> dict[tuple[str, str | None], tuple[str | None, str]]:
+    page = _page(*TEXT_KEY_WORDS, _at("Y", 2, 0), *words)
+    return _check(page, _reading(("Row three", "Column A", "Y", None)), text=text_keys([page], YN),
+                  labels=ROW3)  # fmt: skip
+
+
+def test_a_row_label_printed_as_several_runs_on_one_line_is_placed() -> None:
+    """The parser may split a label into runs ("Row", "three"); joined, they equal it exactly."""
+    got = _row3(word("Row", 40, 140, 20.0), word("three", 63, 140, 25.0))
+    assert got == {("Row three", "Column A"): ("Yes", grid.OK)}
+
+
+def test_a_label_joined_from_runs_must_end_its_line() -> None:
+    got = _row3(
+        word("Row", 40, 140, 20.0), word("three", 63, 140, 25.0), word("more", 91, 140, 22.0)
+    )
+    assert got == {("Row three", None): (None, grid.LABEL_NOT_PLACED)}
+
+
+def test_a_label_joined_from_runs_must_start_its_line() -> None:
+    got = _row3(
+        word("Old", 20, 140, 17.0), word("Row", 40, 140, 20.0), word("three", 63, 140, 25.0)
+    )
+    assert got == {("Row three", None): (None, grid.LABEL_NOT_PLACED)}
+
+
+def test_a_label_joined_from_runs_printed_twice_is_refused() -> None:
+    got = _row3(word("Row", 40, 140, 20.0), word("three", 63, 140, 25.0),
+                word("Row", 40, 400, 20.0), word("three", 63, 400, 25.0))  # fmt: skip
+    assert got == {("Row three", None): (None, grid.LABEL_FOUND_TWICE)}
 
 
 def test_empty_reading_gives_no_cells() -> None:

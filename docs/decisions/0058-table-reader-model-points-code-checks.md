@@ -130,3 +130,20 @@ under $7 in all at about $0.007 a page (one call per page for the new half).
 - Whether the sections reader's own rows (prose) change: they do not.
 - Any carrier-specific rule: none is allowed at any step.
 - The logo patch to `grid._split` (cause 1 alone): not built; this ADR replaces it if approved.
+
+## T5 results and owner rulings (2026-12-16)
+
+Paid read of the tables half: 26 sources (the 3 pilot + 23 reader sources), 202 of 202 pages stored, $0.28.
+Fixes found by replaying the pilot (all generic, each with named tests): a column name also printed in
+the page title is the copy on the header row; keys printed in one run ("Key: Y=Yes N=No"); a row label
+the parser split into runs on one line.
+
+| Document | Pattern rows | Reader rows | Wrong values |
+|---|---|---|---|
+| AmTrust Small Business | 504 | 504 (PASS) | 0 |
+| AmTrust BOP | 1,806 | 1,506 | 0 |
+| biBERK | 1,603 | 1,558 | 0 |
+
+**Owner ruling (anurag, 2026-12-16): text keys ignore letter case.** A cell printed "y" under the key
+"Y=Yes" reads as that key (biBERK page 9, Home Furnishings Store, WC; the pattern path skipped it). The
+alternative, a gap, was declined: no key seen so far gives case a meaning. Revisit if one does.

@@ -25,22 +25,21 @@ How (every number read off the page, ADR 0055 locality):
   A MARK cell: exactly one mark in the box, matched by cell_match; the model's description is unread.
 """
 
-import re
-import unicodedata
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, replace
 from itertools import pairwise
 from statistics import median
 
 from core.chunking.cell_match import match_cell
-from core.chunking.grid import OK, TWO_MARKS, place_labels
+from core.chunking.grid import LABEL_FOUND_TWICE, LABEL_NOT_PLACED, OK, TWO_MARKS, place_labels
 from core.chunking.headers import box_of, rotated_runs
-from core.chunking.label_beside import label_after, plain_words
+from core.chunking.label_beside import plain_words
 from core.chunking.marks import glyph_marks, group_marks
 from core.chunking.page_key import PageKeys
 from core.chunking.render import PageImage
 from core.chunking.tables_schema import ReadCell, ReadTable, TablesReading
 from core.chunking.vision import norm
+from core.config.settings import WrapGeometry
 from core.enrichment.grid_rows import (
     KEY_INCOMPLETE,
     CellConfig,
@@ -49,8 +48,16 @@ from core.enrichment.grid_rows import (
     _token_marks,
     _without_fills,
 )
-from core.enrichment.legend_candidates import LegendCandidate
-from core.enrichment.sections_rows import text_forms
+from core.enrichment.text_keys import (  # re-exported: the T2 contract names them here
+    KEY_REASONS as KEY_REASONS,
+)
+from core.enrichment.text_keys import MARK_NOT_TEXT as MARK_NOT_TEXT
+from core.enrichment.text_keys import NO_TOKEN as NO_TOKEN
+from core.enrichment.text_keys import SAME_TOKEN as SAME_TOKEN
+from core.enrichment.text_keys import TOKENS_DISAGREE as TOKENS_DISAGREE
+from core.enrichment.text_keys import TextKeys as TextKeys
+from core.enrichment.text_keys import _forms, _tok
+from core.enrichment.text_keys import text_keys as text_keys
 from core.models.blocks import BBox, Page, Word
 from core.models.tables import Mark
 
@@ -68,96 +75,7 @@ REASONS = (
     TEXT_NOT_A_KEY,
     NO_MARK_AT_CELL,
 )
-# why a legend wording has no text key (TextKeys.refused)
-MARK_NOT_TEXT = "mark_not_text"  # no mark, or a hint the page does not print
-NO_TOKEN = "no_token_before_wording"
-TOKENS_DISAGREE = "tokens_disagree"
-SAME_TOKEN = "same_token_two_wordings"
-KEY_REASONS = (MARK_NOT_TEXT, NO_TOKEN, TOKENS_DISAGREE, SAME_TOKEN)
-
-_SEP = "=:-–—"
-_INLINE = re.compile(r"^(\S+?)(?:\s*[=:–—]\s*|\s+-\s*|\s+)(\S.*)$")  # "Y=Yes", "Y - Yes", "Y Yes"
 Band = tuple[float, float]
-
-
-@dataclass(frozen=True)
-class TextKeys:
-    keys: Mapping[str, str] = field(
-        default_factory=dict
-    )  # normalised printed text -> legend wording
-    refused: Mapping[str, str] = field(default_factory=dict)  # wording -> why it has no text key
-
-
-def _tok(text: str) -> str:
-    """A printed token as compared: NFKC, case-folded, spaces collapsed; symbols kept ("✓", "n/a")."""
-    return " ".join(unicodedata.normalize("NFKC", text).split()).casefold()
-
-
-def _forms(text: str) -> frozenset[str]:
-    return frozenset(f for f in text_forms(text) if f.strip())
-
-
-def _pairs(words: list[Word], w: Word) -> list[tuple[str, str]]:
-    """(token, label) readings of a run: split at its separator, or the run as the token and the
-    label printed beside it (a lone separator word in between is dropped)."""
-    text = w.text.strip()
-    out = [(m[1], m[2])] if (m := _INLINE.match(text)) else []
-    tok = text.rstrip(_SEP).strip()
-    if tok and (lab := label_after(words, w.box)):
-        out.append((tok, lab[0].lstrip(_SEP + " ")))
-    return out
-
-
-def _printed(page: Page | None, c: LegendCandidate) -> set[str]:
-    """The candidate's mark, when its page prints it right before the wording."""
-    if page is None:
-        return set()
-    mark, want, words = _tok(c.mark or ""), _forms(c.wording), plain_words(page)
-    hits = (
-        _tok(t) == mark and bool(_forms(lab) & want) for w in words for t, lab in _pairs(words, w)
-    )
-    inside = re.compile(
-        rf"(?:^|\s){re.escape(mark)}\s*[=:–—]\s*{re.escape(_tok(c.wording))}(?:$|\s)"
-    )
-    in_run = (inside.search(_tok(w.text)) for w in words)  # "Key: Y=Yes N=No" printed as one run
-    return {mark} if any(hits) or any(in_run) else set()
-
-
-def _shared(single: Mapping[str, str], refused: dict[str, str]) -> dict[str, str]:
-    owners: dict[str, set[frozenset[str]]] = {}
-    for wd, tok in single.items():
-        owners.setdefault(tok, set()).add(_forms(wd))
-    keys: dict[str, str] = {}
-    for wd, tok in single.items():
-        if len(owners[tok]) > 1:
-            refused[wd] = SAME_TOKEN
-        else:
-            keys[tok] = wd
-    return keys
-
-
-def text_keys(pages: Sequence[Page], legend: Sequence[LegendCandidate]) -> TextKeys:
-    by_no = {p.number: p for p in pages}
-    found: dict[str, set[str]] = {}
-    hinted: set[str] = set()
-    for c in legend:
-        if c.kind != "legend":
-            continue
-        if c.mark is None or not _tok(c.mark):
-            hinted.add(c.wording)
-            continue
-        printed = _printed(by_no.get(c.page), c)
-        if c.mark_is_hint and not printed:  # a hint counts only when this page prints it as a key
-            hinted.add(c.wording)
-            continue
-        found.setdefault(c.wording, set()).update(printed)
-    refused = {wd: MARK_NOT_TEXT for wd in hinted - found.keys()}
-    for wd, toks in found.items():
-        if len(toks) != 1:
-            refused[wd] = TOKENS_DISAGREE if toks else NO_TOKEN
-    single = {wd: next(iter(t)) for wd, t in found.items() if len(t) == 1}
-    keys = _shared(single, refused)
-    return TextKeys(keys, refused)
 
 
 @dataclass(frozen=True)
@@ -195,6 +113,43 @@ def _next_right(words: list[Word], w: Word) -> Word | None:
         and v.box.x0 - w.box.x1 <= w.box.h
     ]
     return min(right, key=lambda v: v.box.x0, default=None)
+
+
+def _starts_line(words: list[Word], w: Word) -> bool:
+    """No run ends within a word's height left of `w` on its line."""
+    return not any(
+        v.box.cx < w.box.x0 and v.box.y0 <= w.box.cy <= v.box.y1 and w.box.x0 - v.box.x1 <= w.box.h
+        for v in words
+    )
+
+
+def _joined(page: Page, label: str) -> list[BBox]:
+    """A label the parser split into runs on one line: runs joined equal it, starting and ending the
+    line (a prefix of a longer line is not the label)."""
+    words, target = plain_words(page), norm(label)
+    return [
+        box_of(seq)
+        for w in words
+        if _starts_line(words, w)
+        for seq, acc in _runs(words, w, target)
+        if acc == target and len(seq) > 1 and _next_right(words, seq[-1]) is None
+    ]
+
+
+def _place(
+    page: Page, labels: list[str], wrap: WrapGeometry | None
+) -> tuple[dict[str, BBox], dict[str, str]]:
+    placed = place_labels(page, labels, wrap)
+    boxes, refused = dict(placed.boxes), dict(placed.refused)
+    for label in [k for k, why in refused.items() if why == LABEL_NOT_PLACED]:
+        found = _joined(page, label)
+        if found:
+            del refused[label]
+            if len(found) == 1:
+                boxes[label] = found[0]
+            else:
+                refused[label] = LABEL_FOUND_TWICE
+    return boxes, refused
 
 
 def _runs(words: list[Word], start: Word, target: str) -> list[tuple[list[Word], str]]:
@@ -337,15 +292,15 @@ def _verified(label: str, labels: Sequence[str]) -> str | None:
 
 def _table(ctx: _Ctx, t: ReadTable, labels: Sequence[str]) -> list[CellMeaning]:
     verified = {r.label: _verified(r.label, labels) for r in t.rows}
-    placed = place_labels(ctx.page, [v for v in verified.values() if v], ctx.cfg.wrap)
-    top = min((b.y0 for b in placed.boxes.values()), default=-float("inf"))
+    boxes, refused = _place(ctx.page, [v for v in verified.values() if v], ctx.cfg.wrap)
+    top = min((b.y0 for b in boxes.values()), default=-float("inf"))
     heads = _heads(ctx.page, t.columns, top)
     found = {c: h for c, h in heads.items() if isinstance(h, _Head)}
-    tab = _Table(placed.boxes, _row_bands(placed.boxes), heads, _col_bands(found))
+    tab = _Table(boxes, _row_bands(boxes), heads, _col_bands(found))
     out: list[CellMeaning] = []
     for r in t.rows:
         label = verified[r.label]
-        why = ROW_NOT_A_CLASS if label is None else placed.refused.get(label)
+        why = ROW_NOT_A_CLASS if label is None else refused.get(label)
         out += [_one(ctx, tab, label or r.label, why, c) for c in r.cells]
     return out
 
