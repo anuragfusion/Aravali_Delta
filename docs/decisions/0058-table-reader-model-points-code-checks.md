@@ -165,3 +165,28 @@ is re-tested on a NEW random pick, never on these documents.
 at least 90% of the pattern rows accounted for (exact, or a cut-short pattern name); no document worse.
 Also: the 23 reader sources lose no row with the table step on.
 Run with `--blind` (the switch gate skipped; the sources stay unswitched and live ingest is untouched).
+
+## T6 result (2026-12-17): FAIL, recorded as measured
+
+Read: 5 documents, 91 pages, all halves stored after re-reading 5 failed halves; $0.65 total. Code at `52db0a0`
+(frozen; nothing changed during T6). Counts are the table step's own, from stored replies, `--blind`.
+
+| Document | Cells the model gave | Cells matched to a key | Wrong values | Accounted for | Main reason |
+|---|---|---|---|---|---|
+| Travelers (A) | 1,988 | 0 | 0 | 0% | `no_key_on_page` 1,856 (legend keys refused: `no_mark_beside_wording`, `repeated_key_disagrees`) |
+| Chubb portal (A) | 11,728 | 0 | 0 | 0% | `no_key_of_this_signature` 9,672 |
+| Chubb California (B) | 520 | 0 | 0 | 0% | `key_looks_incomplete` 190, `no_key_of_this_signature` 232 |
+| Hartford NC/SC (B) | none | 0 | 0 | 0% | no table found |
+| Hartford MD/VA/WV (B) | none | 0 | 0 | 0% | no table found |
+
+Regression, 23 reader sources, table step off vs on: 3 lose rows (bar: none). QBE manufacturing grid 550 to
+525 (a header found twice on one page); Hartford healthcare pro 19 to 0 table hits (headers twice or not
+found); a Hartford state guide 2 section rows dropped (text cells matching no key still mark the class as in
+a grid). One source skipped (a missing stored page, before T6).
+
+**What held:** 0 wrong values everywhere; every failure is a gap. The model found the tables and code placed
+the rows and headers for most cells. **What failed:** matching a cell's mark to a legend key. That step is
+ADR 0055's key measurement (`page_key`, `label_beside`), whose distances are `VERIFY` values fitted by eye on
+six carriers' layouts: on unseen layouts no key is measured. It is the last layout-tuned piece on the table
+path. Owner (2026-12-17): plan option 1, the person confirms the measured mark groups themselves, with no
+legend geometry. Any fix is judged on a NEW random blind pick, never on these five.
