@@ -73,6 +73,8 @@ def parse(argv: list[str]) -> argparse.Namespace:
         "--pending", action="store_true", help="sources not yet read at the live version"
     )
     p.add_argument("--write", action="store_true", help="insert; the default is a dry run")
+    p.add_argument("--blind", action="store_true",
+                   help="read a named source as if switched, without switching it (ADR 0058 T6)")  # fmt: skip
     args = p.parse_args(argv)
     if args.sources and args.pending:
         p.error("name the sources, or pass --pending, not both")
@@ -142,9 +144,14 @@ class Loaded:
 
 
 async def load_reading(
-    engine: AsyncEngine, store: ObjectStore, settings: Settings, source_id: UUID
+    engine: AsyncEngine,
+    store: ObjectStore,
+    settings: Settings,
+    source_id: UUID,
+    blind: bool = False,
 ) -> Loaded | str:
-    """The latest document as a run would see it, or why the source is skipped. Reads no page."""
+    """The latest document as a run would see it, or why the source is skipped. Reads no page.
+    `blind` (ADR 0058 T6): read it as if switched, without switching it; nothing is written here."""
     async with plain_session(engine) as s:
         source = await fetch_source(s, source_id)
         last = await runs.fetch_last_write(s, source_id)
@@ -164,7 +171,7 @@ async def load_reading(
     except IngestRefused as refused:
         return f"refused: {refused.code}"
     chunks = pattern_drafts(  # the pattern path first: a document with rows is closed
-        chunks, name, switched=source.reader_switched
+        chunks, name, switched=source.reader_switched or blind
     )
     cfg = read_config_for(settings, GLOBAL, uuid7(), name)
     async with plain_session(engine) as s:
@@ -172,10 +179,16 @@ async def load_reading(
     return Loaded(latest.document_id, name, doc, chunks, cfg, stored, renderer(data, settings))
 
 
-async def backfill_source(
-    engine: AsyncEngine, store: ObjectStore, settings: Settings, source_id: UUID, *, write: bool
+async def backfill_source(  # noqa: PLR0913  # blind: ADR 0058 T6
+    engine: AsyncEngine,
+    store: ObjectStore,
+    settings: Settings,
+    source_id: UUID,
+    *,
+    write: bool,
+    blind: bool = False,
 ) -> Outcome:
-    got = await load_reading(engine, store, settings, source_id)
+    got = await load_reading(engine, store, settings, source_id, blind)
     if isinstance(got, str):
         return got
     found = await entries_from_stored(
@@ -213,7 +226,9 @@ async def run(args: argparse.Namespace) -> bool:
         ids = args.sources or await pending_ids(engine, settings)
         print(f"{'WRITE' if args.write else 'DRY RUN'}: {len(ids)} sources")
         for sid in ids:
-            out = await backfill_source(engine, store, settings, sid, write=args.write)
+            out = await backfill_source(
+                engine, store, settings, sid, write=args.write, blind=args.blind
+            )
             ok = ok and (not isinstance(out, str) or out.startswith(EXPECTED_SKIPS))
             print(line(sid, out, args.write))
     finally:
