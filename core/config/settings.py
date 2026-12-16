@@ -183,8 +183,8 @@ class Settings(BaseSettings):
     # text only). VERIFY: not measured.
     reader_min_dpi: int = 72
     # P2 (ADR 0052): the page reader runs in ingest ONLY on a GLOBAL document whose pattern path gives no
-    # appetite draft at all. Off until the owner switches it on.
-    reader_ingest_enabled: bool = False
+    # appetite draft at all. On since 2026-12-16 (owner); the gate still limits it to silent documents.
+    reader_ingest_enabled: bool = True
     # The sections prompt the ingest reader uses (a change is a new reader_version, ADR 0051).
     reader_sections_prompt: str = "sections-v4"
     # Model calls per page read: a read that failed off-schema or at the gateway is asked again up to this
@@ -194,6 +194,9 @@ class Settings(BaseSettings):
     # name is stable, so without this a model swap would put two models' rows under one reader_version.
     # tests/unit/test_reader_model_tag.py fails the build if ops/litellm/config.yaml serves another model.
     reader_model_tag: str = "haiku-5-5"
+    # ADR 0058 (T4): a third page read, `tables`, on every page (D3), its replies stored under their own
+    # version key (D4). Off until the owner turns it on after T5/T6; on, it replaces the mark search.
+    reader_tables_enabled: bool = False
 
     # A drawn mark matches a swatch of its own colour only if their rendered ink shares differ by at most
     # this much (a half circle must not match a lone filled swatch). None means fail closed: with one
@@ -204,6 +207,12 @@ class Settings(BaseSettings):
     # A reader cell match whose ink distance is within this of the band's edge is a near miss, counted in
     # a signal (ADR 0055, B6). VERIFY: a proposal, not measured (docs/verify.md SWATCH INK BAND).
     swatch_ink_near_edge: float = 0.02
+    # Table reader mark groups (ADR 0058 option 1): drawn cell marks of one colour are grouped by rendered
+    # ink in steps of this width; a person confirms each group. None = fail closed (no drawn mark grouped).
+    # VERIFY: a proposal. Same-style spread up to 0.16 measured (Travelers) splits a style into 2 groups
+    # (safe: more to confirm); two styles nearer than a step can share a group (a person sees the group's
+    # lowest- and highest-ink examples). docs/verify.md MARK INK STEP.
+    mark_ink_step: float | None = 0.1
 
     # Delta engine (docs/04). These are the only place the thresholds live.
     # VERIFY: 20 measured on one document with Kimi K2.5 (ADR 0032, docs/verify.md)

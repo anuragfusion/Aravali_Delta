@@ -56,7 +56,10 @@ STATUS_AND_CELL_DISAGREE = "status_and_cell_disagree"
 ROWS_NO_CODE = "rows_no_code"
 GRID_SECTION_LINE_IGNORED = "grid_section_line_ignored"
 KEY_INCOMPLETE = "key_looks_incomplete"  # B8
-_NOT_IN_GRID = frozenset({LABEL_NOT_PLACED, LABEL_FOUND_TWICE, NO_COLUMNS})
+# the table reader's refusals of a row or a header (ADR 0058): code verified no grid for that class.
+# Literals, because table_cells imports this module.
+_TABLE_NOT_IN_GRID = ("row_not_a_verified_class", "header_not_found", "header_found_twice")
+_NOT_IN_GRID = frozenset({LABEL_NOT_PLACED, LABEL_FOUND_TWICE, NO_COLUMNS, *_TABLE_NOT_IN_GRID})
 # every reason a cell in a grid can be unknown for: in the run's counts even at zero (invariant 17)
 UNKNOWN_REASONS = tuple(
     dict.fromkeys(
@@ -77,6 +80,9 @@ class CellConfig:
     band: float | None  # Settings.swatch_ink_band
     near_edge: float  # Settings.swatch_ink_near_edge
     wrap: WrapGeometry | None  # Settings.label_wrap
+    ink_step: float | None = (
+        None  # Settings.mark_ink_step (table reader mark groups; None: fail closed)
+    )
 
 
 @dataclass(frozen=True)

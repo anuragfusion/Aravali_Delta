@@ -95,7 +95,8 @@ def render_checked(
     return replace(sig, colour=best[1]) if best is not None and best[0] < own else sig
 
 
-def _measure(image: PageImage | None, mark: Mark, swatches: list[Signature]) -> Signature | None:
+def measure(image: PageImage | None, mark: Mark, swatches: list[Signature]) -> Signature | None:
+    """The mark's signature: glyph and colour, or drawn colour and rendered ink. None: unmeasurable."""
     if mark.symbol:
         return snap_colour(glyph_signature(mark.symbol, mark.colour or None), swatches)
     if image is None or not is_chromatic(mark.colour):
@@ -129,7 +130,7 @@ def _glyph(sig: Signature, keys: Sequence[Key]) -> CellMatch:
 
 
 def _drawn(sig: Signature, keys: Sequence[Key], band: float | None, near_edge: float) -> CellMatch:
-    ink = sig.ink or 0.0  # _measure never returns a drawn signature without ink
+    ink = sig.ink or 0.0  # measure never returns a drawn signature without ink
     same = sorted(
         (abs(k.sig.ink - ink), k.wording)
         for k in keys
@@ -153,7 +154,7 @@ def match_cell(
     """The key wording a cell's mark matches on its own page, or None with the reason."""
     if not keys.keys:
         return CellMatch(None, NO_KEY)
-    sig = _measure(image, mark, [k.sig for k in keys.keys])
+    sig = measure(image, mark, [k.sig for k in keys.keys])
     if sig is None:
         return CellMatch(None, UNMEASURABLE)
     got = (

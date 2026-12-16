@@ -162,6 +162,17 @@ def attach_appetite(
     return _split_disclaimers(out), tuple(skipped)
 
 
+def pattern_drafts(
+    chunks: list[IncomingChunk], carrier: str | None, *, switched: bool
+) -> list[IncomingChunk]:
+    """The pattern path's drafts, or none for a source a person switched to the page reader: with no
+    draft the reader's gate opens (ADR 0057). Every run that drafts rows calls this, never
+    `attach_appetite` directly, so a switch holds in an ingest, a re-enrich and a backfill alike."""
+    if switched:
+        return list(chunks)
+    return attach_appetite(chunks, carrier)[0]
+
+
 def scopes(chunk: IncomingChunk) -> tuple[Scope, ...]:
     """The rows' scope. Only a stated or an already-expanded list becomes states; anything else is one
     row with no state (invariant 2). An exclusion nobody expanded is never "all states"."""

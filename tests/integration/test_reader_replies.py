@@ -53,9 +53,10 @@ async def test_a_stored_reader_reply_is_never_overwritten(engines: Any) -> None:
     assert await got(engines, raw) == {(1, "sections"): REPLY}
 
 
-async def test_a_reader_other_than_sections_or_legend_is_refused(engines: Any) -> None:
+async def test_a_reader_other_than_sections_legend_or_tables_is_refused(engines: Any) -> None:
+    # "tables" was the unknown example until ADR 0058 D4 (owner 2026-12-16) made it a stored half
     with pytest.raises(DBAPIError):
-        await put(engines, key(), {(1, "tables"): REPLY})
+        await put(engines, key(), {(1, "rows"): REPLY})
     with pytest.raises(DBAPIError):  # a raw_hash is the SHA-256 hex of the bytes, nothing else
         await put(engines, "not-a-hash", {(1, "sections"): REPLY})
 

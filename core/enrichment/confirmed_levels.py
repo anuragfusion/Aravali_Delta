@@ -15,7 +15,7 @@ from core.enrichment.wording import norm  # the key `level_words.level_for_word`
 from core.models.legend import StoredLegendEntry
 
 CONFIRMED_ENTRY = "confirmed_entry"  # a row's level_evidence: f"{CONFIRMED_ENTRY}:{entry_id}"
-LEVEL_KINDS = ("legend", "heading")
+LEVEL_KINDS = ("legend", "heading", "mark")  # mark: ADR 0058 option 1
 
 
 def level_table(entries: Iterable[StoredLegendEntry], confidence: float) -> dict[Key, LevelRow]:

@@ -13,13 +13,12 @@ The rows sit on their section's chunk (ADR 0053); the prose chunks come back exa
 import asyncio
 from collections import Counter
 from collections.abc import Awaitable, Callable, Mapping, Sequence
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from typing import Any
 
 from core.chunking.chunk import ChunkConfig, _chunk, _slug
 from core.chunking.page_key import UNMEASURED, PageKeys, document_keys, page_keys
 from core.chunking.parse import render_within
-from core.chunking.render import PageImage
 from core.chunking.sections_schema import ReadSection, SectionsReading
 from core.chunking.vision import Extractor, norm
 from core.config.settings import Settings
@@ -36,14 +35,19 @@ from core.enrichment.grid_rows import (
     read_cells,
 )
 from core.enrichment.legend_candidates import LegendCandidate
+from core.enrichment.mark_groups import mark_entries
 from core.enrichment.read_document import (
-    KINDS,
     PagePair,
     ReadConfig,
     Stored,
     derive,
+    kinds_for,
     read_missing,
+    read_missing_tables,
+    tables_version_for,
+    version_for,
 )
+from core.enrichment.reader_tables import Pngs, image, table_cells_for
 from core.enrichment.sections_rows import (
     PageGeometry,
     SectionDrafts,
@@ -89,6 +93,16 @@ class ReaderResult:
     counts: Mapping[str, int] | None = None  # None: the gate did not open
     reader_version: str | None = None  # None: the gate did not open
     sections: tuple[IncomingChunk, ...] = ()  # one per reader section with a verified class (0053)
+    cells: Mapping[int, tuple[CellMeaning, ...]] = field(
+        default_factory=dict
+    )  # for review tools only
+
+
+def run_version(cfg: ReadConfig) -> str:
+    """The run's reader version: the replies' key + the section code, + the tables key when that half
+    is on (ADR 0058 D4): turning it on is a new reader version for invariant 3, never a new replies key."""
+    base = f"{version_for(cfg)}+{SECTIONS_VERSION}"
+    return f"{base}+{tables_version_for(cfg)}" if cfg.tables else base
 
 
 def gate_open(tenant_id: str, enabled: bool, chunks: Sequence[IncomingChunk]) -> bool:
@@ -258,22 +272,11 @@ def attach_section_rows(
     return tuple(out), {"rows_verified": verified, "rows_written": written, "rows_no_code": no_code}
 
 
-@dataclass(frozen=True)
-class _Pngs:
-    got: Mapping[int, bytes]  # the pages rendered for the model
-    asked: frozenset[int]  # the pages already asked of the renderer
-    render: Render
-
-
 def _labels(secs: Sequence[GridSection]) -> dict[int, list[str]]:
     out: dict[int, list[str]] = {}
     for s in secs:
         out.setdefault(s.page, []).extend(label for label, _ in s.classes)
     return {n: list(dict.fromkeys(labels)) for n, labels in out.items()}
-
-
-def _image(png: bytes | None, page: Page) -> PageImage | None:
-    return None if png is None else PageImage.from_png(png, page.width)
 
 
 def _key_pages(doc: ParsedDocument, labels: Mapping[int, object], legend: Wordings) -> list[Page]:
@@ -288,7 +291,7 @@ async def _grid_cells(
     secs: Sequence[GridSection],
     legend: Wordings,
     cfg: ReadConfig,
-    pngs: _Pngs,
+    pngs: Pngs,
 ) -> tuple[dict[int, tuple[CellMeaning, ...]], PageKeys | None]:
     """Every verified class's cells, on the pages where some are in a grid (found without the image:
     placement and marks are the text and vector layers), and the document's key. A grid page, and a
@@ -307,8 +310,8 @@ async def _grid_cells(
     drawn = [p.number for p in keyed if UNMEASURED in page_keys(p, None, wordings).refused.values()]
     need = [n for n in dict.fromkeys(grid + drawn) if n not in pngs.asked]
     got = {**pngs.got, **(await pngs.render(need) if need else {})}
-    keys = document_keys([(p, _image(got.get(p.number), p)) for p in keyed], wordings)
-    images = {n: _image(got.get(n), pages[n]) for n in grid}
+    keys = document_keys([(p, image(got.get(p.number), p)) for p in keyed], wordings)
+    images = {n: image(got.get(n), pages[n]) for n in grid}
     return {n: read_cells(pages[n], images[n], labels[n], keys, cc) for n in grid}, keys
 
 
@@ -334,16 +337,23 @@ async def llm_read_silent(
     given: ReaderGiven,
 ) -> ReaderResult:
     """The gate is the caller's (it must not fetch anything for a document it will not read)."""
-    missing = [p.number for p in doc.pages if any((p.number, k) not in given.stored for k in KINDS)]
+    kinds = kinds_for(cfg)
+    missing = [p.number for p in doc.pages if any((p.number, k) not in given.stored for k in kinds)]
     pngs = await given.render(missing) if missing else {}
     pairs, new = await read_missing(gateway, doc, pngs, cfg, given.stored)
     read = derive(doc, pairs, chunks, cfg)
-    version = f"{read.reader_version}+{SECTIONS_VERSION}"  # the replies' key + the section code
+    version = run_version(cfg)  # the replies' key + the section code (+ the tables key)
     found = verified_sections(doc, pairs, chunks, cfg)
     v = [f.verified for f in found]
     secs = [GridSection(f.page, x.classes, x.line, x.rows) for f, x in zip(found, v, strict=True)]
-    images = _Pngs(pngs, frozenset(missing), given.render)
-    cells, keys = await _grid_cells(doc, secs, read.legend, cfg, images)
+    images = Pngs(pngs, frozenset(missing), given.render)
+    extra: dict[str, int] = {}
+    if cfg.tables:  # ADR 0058: the tables half's checked cells replace the mark search
+        tabs, new_tabs = await read_missing_tables(gateway, doc, pngs, cfg, given.stored)
+        new |= new_tabs
+        cells, keys, extra = await table_cells_for(doc, tabs, secs, read.legend, cfg, images)
+    else:
+        cells, keys = await _grid_cells(doc, secs, read.legend, cfg, images)
     grid = apply_grid(secs, cells, dict(cfg.table), given.codes, version)
     built = [(f.chunk, rows) for f, rows in zip(found, grid.rows, strict=True)]
     sections, counts = attach_section_rows(built, version, given.codes)
@@ -351,6 +361,6 @@ async def llm_read_silent(
         replace(c, appetite=c.appetite + d) for c, d in zip(sections, grid.drafts, strict=True)
     )
     grid_counts = grid.counts | page_counts(cells, keys)
-    counts = _run_counts(read.counts, counts, None if cfg.cells is None else grid_counts)
-    legend = queue(read.legend, grid)
-    return ReaderResult(list(chunks), new, legend, counts, version, sections)
+    counts = _run_counts(read.counts, counts, None if cfg.cells is None else grid_counts) | extra
+    legend = queue(read.legend, grid) + (mark_entries(cells) if cfg.tables else ())
+    return ReaderResult(list(chunks), new, legend, counts, version, sections, dict(cells))

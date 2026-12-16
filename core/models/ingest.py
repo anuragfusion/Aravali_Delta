@@ -144,6 +144,7 @@ class SourceRow:
     source_type: str
     carrier_id: UUID | None
     status: str
+    reader_switched: bool = False  # a person switched it to the page reader (ADR 0057)
 
     @property
     def is_upload(self) -> bool:

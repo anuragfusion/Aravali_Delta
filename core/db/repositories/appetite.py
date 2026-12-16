@@ -179,6 +179,20 @@ async def fetch_live_row_count(session: AsyncSession, source_id: UUID) -> int:
     )
 
 
+async def fetch_live_source_rows(session: AsyncSession, source_id: UUID) -> list[dict[str, Any]]:
+    """The live rows one source's live chunks carry, as fetch_live_row_count counts them (ADR 0057)."""
+    rows = await session.execute(
+        text(
+            "SELECT a.class_label, a.lob_code, a.appetite, a.page_start FROM appetite_rows a "
+            "JOIN chunk_ledger c ON c.chunk_id = a.source_chunk_id "
+            "WHERE c.source_id = :s AND c.state = 'live' AND a.state = 'live' "
+            "ORDER BY a.class_label, a.lob_code, a.page_start"
+        ),
+        {"s": source_id},
+    )
+    return [dict(r._mapping) for r in rows]
+
+
 async def fetch_chunk_row_count(session: AsyncSession, chunk_ids: Sequence[UUID]) -> int:
     """The live appetite rows those chunks carry (what retiring them would take away)."""
     return int(

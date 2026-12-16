@@ -45,11 +45,40 @@ async def insert_reader_replies(
     return n
 
 
+async def fetch_reader_halves(
+    session: AsyncSession, raw_hash: str, versions: Mapping[str, str]
+) -> dict[tuple[int, str], dict[str, Any]]:
+    """Each kind's stored halves under ITS version (kind -> version): the tables half has its own key
+    (ADR 0058 D4). A half stored under another kind's version is never returned."""
+    out: dict[tuple[int, str], dict[str, Any]] = {}
+    for version in dict.fromkeys(versions.values()):
+        got = await fetch_reader_replies(session, raw_hash, version)
+        out |= {k: v for k, v in got.items() if versions.get(k[1]) == version}
+    return out
+
+
+async def insert_reader_halves(
+    session: AsyncSession,
+    raw_hash: str,
+    versions: Mapping[str, str],
+    halves: Mapping[tuple[int, str], Mapping[str, Any]],
+) -> int:
+    """Each half under its kind's version. A kind with no version is refused, never stored under a guess."""
+    unknown = {k for _, k in halves} - set(versions)
+    if unknown:
+        raise ValueError(f"no reader version for {sorted(unknown)}")
+    n = 0
+    for version in dict.fromkeys(versions.values()):
+        mine = {key: h for key, h in halves.items() if versions[key[1]] == version}
+        n += await insert_reader_replies(session, raw_hash, version, mine) if mine else 0
+    return n
+
+
 @dataclass(frozen=True)
 class Discard:
     raw_hash: str
     page: int
-    reader: str  # 'sections' or 'legend'
+    reader: str  # 'sections', 'legend' or 'tables'
     reader_version: str
     by: str  # the person, typed; the CHECK refuses a blank one
     reason: str

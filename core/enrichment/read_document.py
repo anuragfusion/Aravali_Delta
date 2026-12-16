@@ -4,6 +4,7 @@ No route or skip gate: a page with no PNG is read from its text. A failed call m
 for that reader and is listed with its reason, never given empty rows or a guessed reading; the other
 pages go on. The model gives no level: levels come only through `rows_from_reading` and the table
 (empty by default, so every level stays unknown). One call per (page, reader): no retry, no fallback.
+A third half, `tables` (ADR 0058), is read only when `ReadConfig.tables` is on, under its own key.
 """
 
 import asyncio
@@ -14,8 +15,8 @@ from typing import Any
 
 from pydantic import BaseModel
 
-from core.chunking import legend_schema, sections_schema
-from core.chunking.read_page import PageRead, llm_read_legend, llm_read_page
+from core.chunking import legend_schema, sections_schema, tables_schema
+from core.chunking.read_page import PageRead, _read, llm_read_legend, llm_read_page
 from core.chunking.vision import Extractor, reading_order_text
 from core.config.settings import WrapGeometry
 from core.enrichment.grid_rows import CellConfig
@@ -59,6 +60,9 @@ class ReadConfig:
     # the model behind the alias, for reader_version only; "" keeps an old version
     model_tag: str = ""
     attempts: int = 1  # model calls per half; a failed off_schema or gateway half is asked again
+    tables: bool = (
+        False  # ADR 0058: the third half; its own key (tables_version_for), never version_for
+    )
 
 
 @dataclass(frozen=True)
@@ -87,6 +91,11 @@ _SCHEMAS: Mapping[str, type[BaseModel]] = MappingProxyType(
     {"sections": sections_schema.SectionsReading, "legend": legend_schema.LegendReading}
 )
 Stored = Mapping[tuple[int, str], Mapping[str, Any]]  # (page, reader) -> a saved half (ADR 0051)
+TABLES = "tables"  # the third half (ADR 0058): read only when ReadConfig.tables is on
+
+
+def kinds_for(cfg: ReadConfig) -> tuple[str, ...]:
+    return (*KINDS, TABLES) if cfg.tables else KINDS
 
 
 RETRYABLE = ("off_schema", "gateway")  # truncated and rejected would fail the same way again
@@ -100,6 +109,13 @@ async def _read_half(
         got: PageRead[Any]
         if kind == "sections":
             got = await llm_read_page(gateway, page, png, cfg.scope, cfg.sections_version)
+        elif kind == TABLES:
+            prompt = (
+                tables_schema.SYSTEM,
+                tables_schema.PROMPT_VERSION,
+                tables_schema.TablesReading,
+            )
+            got = await _read(gateway, reading_order_text(page), png, cfg.scope, prompt)
         else:
             got = await llm_read_legend(gateway, page, png, cfg.scope)
         if got.failure not in RETRYABLE or attempt >= cfg.attempts:
@@ -237,6 +253,48 @@ def version_for(cfg: ReadConfig) -> str:
     """Pure: both prompts, the alias and the model tag. The key a stored reply is kept under (ADR 0051)."""
     system = sections_schema.PROMPTS[cfg.sections_version] + "\0" + legend_schema.SYSTEM
     return reader_version(system, f"{cfg.alias}|{cfg.model_tag}" if cfg.model_tag else cfg.alias)
+
+
+def tables_version_for(cfg: ReadConfig) -> str:
+    """Pure: the tables prompt, the alias and the model tag. The tables half's OWN key (ADR 0058 D4):
+    a change here never makes a stored sections or legend reply stale."""
+    return reader_version(
+        tables_schema.SYSTEM, f"{cfg.alias}|{cfg.model_tag}" if cfg.model_tag else cfg.alias
+    )
+
+
+def versions_for(cfg: ReadConfig) -> dict[str, str]:
+    """Which key each half read under this config is stored under."""
+    out = dict.fromkeys(KINDS, version_for(cfg))
+    return out | ({TABLES: tables_version_for(cfg)} if cfg.tables else {})
+
+
+async def read_missing_tables(
+    gateway: Extractor,
+    doc: ParsedDocument,
+    pngs: Mapping[int, bytes] | None,
+    cfg: ReadConfig,
+    stored: Stored,
+) -> tuple[dict[int, PageRead[Any]], dict[tuple[int, str], dict[str, Any]]]:
+    """The tables half of EVERY page (D3), and the NEW halves to store, as `read_missing` does the
+    other two: a stored half makes no call, a failed one is never stored and is read again next time."""
+    sem = asyncio.Semaphore(cfg.concurrency or 1)
+    schema = tables_schema.TablesReading
+
+    async def one(page: Page) -> PageRead[Any]:
+        if (page.number, TABLES) in stored:
+            return _load_half(stored[(page.number, TABLES)], schema)
+        async with sem:
+            return await _read_half(gateway, page, (pngs or {}).get(page.number), cfg, TABLES)
+
+    reads = await asyncio.gather(*map(one, doc.pages))
+    got = {p.number: r for p, r in zip(doc.pages, reads, strict=True)}
+    new = {
+        (n, TABLES): _save_half(r)
+        for n, r in got.items()
+        if (n, TABLES) not in stored and r.reading is not None and r.failure is None
+    }
+    return got, new
 
 
 def derive(
