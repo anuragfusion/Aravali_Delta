@@ -150,7 +150,13 @@ def in_chunk_in_order(label: str, chunk_text: str) -> bool:
 def wrapped_reason(
     page: Page | None, label: str, chunk_text: str, rules: WrapGeometry | None
 ) -> str | None:
-    """None: verified by the wrapped path. Else why not: not_in_chunk or label_split_across_chunks."""
-    if rules is None or page is None or not wrapped_occurrences(page, label, rules):
+    """None: verified by the wrapped path. Else why not: not_in_chunk or label_split_across_chunks.
+
+    Only a label over SEVERAL runs is wrapped. One inside a single run is not: calling it wrapped made the
+    reason `label_split_across_chunks`, which skips the page-text fallback that runs only for `not_in_chunk`,
+    so the rule cost labels it should only add (owner ruling 2026-12-16, 7 of 79 documents lost content)."""
+    if rules is None or page is None:
+        return NOT_IN_CHUNK
+    if not any(len(boxes) > 1 for boxes in wrapped_occurrences(page, label, rules)):
         return NOT_IN_CHUNK
     return None if in_chunk_in_order(label, chunk_text) else LABEL_SPLIT_ACROSS_CHUNKS

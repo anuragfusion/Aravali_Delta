@@ -391,3 +391,15 @@ answer counted right / unknown / wrong) reports **grid-shaped documents separate
 never-seen shape**. A grid result says how far B1-B6 carry; it must not stand in for the reader's
 result on new shapes. No blind-test entry or right/unknown/wrong script exists yet (PLAN.md, ops/):
 the split is recorded here for whoever builds it, and nothing was built for it in B6.
+
+## Addendum 2026-12-16: the wrap rule may only add labels (owner)
+
+`Settings.label_wrap` stays None in live. Measured on the 79 reader documents (stored Haiku 5.5 replies, no
+model call, rule off against rule on): 7 documents lost content with the rule on (5 QBE grids to 0-5 lines,
+Hartford Healthcare Pro -27, AXIS construction -12). Cause: `wrapped_reason` called a label printed once in
+ONE run "wrapped", so its reason was `label_split_across_chunks`, which skips the page-text fallback that
+runs only for `not_in_chunk` (the page-located class then never verified). Fix: only a label over SEVERAL
+runs is wrapped (`label_wrap.wrapped_reason`). `wrapped_occurrences` is unchanged: a label inside one run
+still counts as found, as `test_an_unmarked_short_line_followed_by_another_item_is_not_a_wrap` says, and
+grid placement relies on it. Measured after the fix: 0 documents lose content, 33 gain, 46 unchanged,
+240 lines gained, grid cell hits +242. Guarded by `tests/unit/test_wrap_never_costs_a_label.py`.
