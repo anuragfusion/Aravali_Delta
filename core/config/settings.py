@@ -194,6 +194,9 @@ class Settings(BaseSettings):
     # name is stable, so without this a model swap would put two models' rows under one reader_version.
     # tests/unit/test_reader_model_tag.py fails the build if ops/litellm/config.yaml serves another model.
     reader_model_tag: str = "haiku-5-5"
+    # ADR 0058 (T4): a third page read, `tables`, on every page (D3), its replies stored under their own
+    # version key (D4). Off until the owner turns it on after T5/T6; on, it replaces the mark search.
+    reader_tables_enabled: bool = False
 
     # A drawn mark matches a swatch of its own colour only if their rendered ink shares differ by at most
     # this much (a half circle must not match a lone filled swatch). None means fail closed: with one

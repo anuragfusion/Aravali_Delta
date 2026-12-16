@@ -20,12 +20,12 @@ from core.config.settings import Settings
 from core.config.tasks import Task
 from core.db.repositories import documents as docs
 from core.db.repositories.legend import fetch_confirmed_lob_codes, fetch_legend_entries
-from core.db.repositories.reader_replies import fetch_reader_replies, insert_reader_replies
+from core.db.repositories.reader_replies import fetch_reader_halves, insert_reader_halves
 from core.db.session import queue_session
 from core.enrichment.confirmed_levels import level_table
 from core.enrichment.grid_rows import CellConfig
 from core.enrichment.level_words import Key, LevelRow
-from core.enrichment.read_document import ReadConfig, version_for
+from core.enrichment.read_document import ReadConfig, versions_for
 from core.enrichment.reader_ingest import (
     Codes,
     ReaderGiven,
@@ -56,6 +56,7 @@ def read_config_for(
         sections_version=s.reader_sections_prompt, wrap=s.label_wrap,
         cells=CellConfig(s.swatch_ink_band, s.swatch_ink_near_edge, s.label_wrap),
         model_tag=s.reader_model_tag, attempts=s.reader_read_attempts,
+        tables=s.reader_tables_enabled,  # ADR 0058: not in version_for; its own key
     )  # fmt: skip
 
 
@@ -68,10 +69,10 @@ Table = dict[Key, LevelRow]
 
 
 async def _given(
-    deps: IngestDeps, inputs: Inputs, raw: str, version: str
+    deps: IngestDeps, inputs: Inputs, raw: str, versions: dict[str, str]
 ) -> tuple[Any, Codes, Table]:
     async with queue_session(deps.engine, deps.queue, inputs.run.tenant_id) as s:
-        stored = await fetch_reader_replies(s, raw, version)
+        stored = await fetch_reader_halves(s, raw, versions)  # each half under its own key
         latest = await docs.fetch_latest_document(s, inputs.source.source_id)
         if latest is None or latest.raw_hash != raw:  # never another document's codes or levels
             return stored, {}, {}
@@ -87,14 +88,14 @@ async def run_reader(
     if not gate_open(inputs.run.tenant_id, deps.settings.reader_ingest_enabled, chunks):
         return closed(chunks)
     cfg = read_config(deps, inputs)
-    raw, version = raw_hash(data), version_for(cfg)
-    stored, codes, table = await _given(deps, inputs, raw, version)
+    raw, versions = raw_hash(data), versions_for(cfg)
+    stored, codes, table = await _given(deps, inputs, raw, versions)
     cfg = replace(cfg, table=table)  # not in the version: a confirmation never re-reads a page
     given = ReaderGiven(stored, codes, renderer(data, deps.settings))
     out = await llm_read_silent(deps.gateway, doc, chunks, cfg, given)
     if out.new_halves:
         async with queue_session(deps.engine, deps.queue, inputs.run.tenant_id) as s:
-            await insert_reader_replies(s, raw, version, out.new_halves)
+            await insert_reader_halves(s, raw, versions, out.new_halves)
     log.info("ingest.stage", stage="reader", state="done", stored=len(stored),
              new=len(out.new_halves), **dict(out.counts or {}))  # fmt: skip
     return out

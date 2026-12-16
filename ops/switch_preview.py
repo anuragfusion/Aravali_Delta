@@ -25,6 +25,7 @@ from core.db import AsyncEngine, create_engine, plain_session
 from core.db.repositories.appetite import fetch_live_source_rows
 from core.db.repositories.legend import fetch_confirmed_lob_codes, fetch_legend_entries
 from core.enrichment.confirmed_levels import level_table
+from core.enrichment.read_document import kinds_for
 from core.enrichment.reader_ingest import ReaderGiven, gate_open, llm_read_silent
 from core.models.context import GLOBAL
 from core.storage.ports import ObjectStore
@@ -109,7 +110,7 @@ async def reader_rows(
         return got
     if not gate_open(GLOBAL, settings.reader_ingest_enabled, got.chunks):
         return "gate closed: not switched, or the pattern path still drafts rows"
-    missing = missing_pages(got.doc, got.stored)
+    missing = missing_pages(got.doc, got.stored, kinds_for(got.cfg))
     if missing:
         return f"missing stored replies on pages {missing}"
     async with plain_session(engine) as s:

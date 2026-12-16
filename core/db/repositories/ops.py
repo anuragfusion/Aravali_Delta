@@ -241,6 +241,7 @@ async def fetch_reader_signals(session: AsyncSession) -> dict[str, int]:
 _EMPTY_PAGES = """
 WITH ver AS (  -- the newest reader version stored for these bytes: an older reader's reply is history
   SELECT DISTINCT ON (raw_hash) raw_hash, reader_version FROM reader_replies
+  WHERE reader <> 'tables'  -- the tables half has its own version (ADR 0058 D4)
   ORDER BY raw_hash, created_at DESC, reader_version
 ), empty AS (
   SELECT d.source_id, d.document_id, r.page FROM documents d

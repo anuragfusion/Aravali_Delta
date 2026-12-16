@@ -248,3 +248,18 @@ async def test_reader_empty_with_pattern_rows_counts_only_an_empty_reply_on_a_pa
     after = await counts(engines)
     assert after["reader_empty_with_pattern_rows"] == before["reader_empty_with_pattern_rows"] + 1
     assert [(r.page, r.rows) for r in listed if r.source_id == missed] == [(2, 1)]
+
+
+async def test_a_newer_tables_reply_does_not_hide_an_empty_sections_page(engines: Any) -> None:
+    """ADR 0058 D4: the tables half has its own reader version and is stored later. The newest
+    version is picked among sections and legend replies only, or every empty page would vanish."""
+    async with plain_session(engines[DbRole.SERVICE]) as s:
+        carrier = await make_carrier(s)
+        missed = await _page(s, carrier, EMPTY, 2)
+        await s.execute(
+            text("INSERT INTO reader_replies (raw_hash, page, reader, reader_version, reply, created_at) "
+                 "SELECT d.raw_hash, 2, 'tables', 't-test', '{\"tables\": []}'::jsonb, now() + interval '1 hour' "
+                 "FROM documents d WHERE d.source_id = :s"), {"s": missed},
+        )  # fmt: skip
+        listed = await fetch_reader_empty_pages(s)
+    assert [(r.page, r.rows) for r in listed if r.source_id == missed] == [(2, 1)]

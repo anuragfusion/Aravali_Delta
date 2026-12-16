@@ -163,7 +163,7 @@ only when `code` is set (ADR 0052: one appetite row per code; confirmations are 
 
 `reader_replies` — a page reader's validated reply, stored once (ADR 0051, migration 0042). The reply
 is an artifact like the document bytes. `raw_hash TEXT` (SHA-256 hex of the bytes, CHECK 64 hex),
-`page INT >= 1`, `reader` (`sections` | `legend`), `reader_version TEXT` (non-blank), `reply JSONB NOT
+`page INT >= 1`, `reader` (`sections` | `legend` | `tables`, the last from migration 0048, ADR 0058), `reader_version TEXT` (non-blank), `reply JSONB NOT
 NULL` (a saved half: `reading`, `failure`, `prompt_version`), `created_at`. PK `(raw_hash, page,
 reader, reader_version)`. **No `tenant_id`**: only GLOBAL carrier documents are read; the agency roles
 have no grant at all. The ingest (`aravali_global`) and service roles INSERT and SELECT; no role has

@@ -26,19 +26,19 @@ from core.config.settings import DbRole, Settings, get_settings
 from core.db import AsyncEngine, create_engine, plain_session
 from core.db.repositories import documents as docs
 from core.db.repositories import legend, runs
-from core.db.repositories.reader_replies import fetch_reader_replies
+from core.db.repositories.reader_replies import fetch_reader_halves
 from core.db.repositories.reference import fetch_carrier_name
 from core.db.repositories.sources import fetch_reader_source_ids_not_at, fetch_source
 from core.enrichment.appetite_rows import pattern_drafts
 from core.enrichment.legend_candidates import LegendCandidate
-from core.enrichment.read_document import KINDS, ReadConfig, version_for
+from core.enrichment.read_document import KINDS, ReadConfig, kinds_for, version_for, versions_for
 from core.enrichment.reader_ingest import (
-    SECTIONS_VERSION,
     ReaderGiven,
     Render,
     gate_open,
     llm_read_silent,
     renderer,
+    run_version,
 )
 from core.hashing.hashes import raw_hash
 from core.ingest import IngestRefused, derive_chunks
@@ -80,8 +80,11 @@ def parse(argv: list[str]) -> argparse.Namespace:
     return args
 
 
-def missing_pages(doc: ParsedDocument, stored: Mapping[tuple[int, str], Any]) -> list[int]:
-    return [p.number for p in doc.pages if any((p.number, k) not in stored for k in KINDS)]
+def missing_pages(
+    doc: ParsedDocument, stored: Mapping[tuple[int, str], Any], kinds: Sequence[str] = KINDS
+) -> list[int]:
+    """Pages with a half missing; the tables half counts only when it is in `kinds` (it is on)."""
+    return [p.number for p in doc.pages if any((p.number, k) not in stored for k in kinds)]
 
 
 async def entries_from_stored(  # noqa: PLR0913  # the reader's own six inputs
@@ -95,7 +98,7 @@ async def entries_from_stored(  # noqa: PLR0913  # the reader's own six inputs
     """The entries a run would queue, or why this source is skipped. Never reads a page."""
     if not gate_open(GLOBAL, enabled, chunks):
         return "gate closed"
-    missing = missing_pages(doc, stored)
+    missing = missing_pages(doc, stored, kinds_for(cfg))
     if missing:
         return f"missing stored replies on pages {missing}"
     res = await llm_read_silent(NoModel(), doc, chunks, cfg, ReaderGiven(dict(stored), {}, render))  # type: ignore[arg-type]
@@ -165,7 +168,7 @@ async def load_reading(
     )
     cfg = read_config_for(settings, GLOBAL, uuid7(), name)
     async with plain_session(engine) as s:
-        stored = await fetch_reader_replies(s, latest.raw_hash, version_for(cfg))
+        stored = await fetch_reader_halves(s, latest.raw_hash, versions_for(cfg))
     return Loaded(latest.document_id, name, doc, chunks, cfg, stored, renderer(data, settings))
 
 
@@ -186,9 +189,9 @@ async def backfill_source(
 
 
 async def pending_ids(engine: AsyncEngine, settings: Settings) -> list[UUID]:
-    replies = version_for(read_config_for(settings, GLOBAL, uuid7(), None))
+    cfg = read_config_for(settings, GLOBAL, uuid7(), None)
     async with plain_session(engine) as s:
-        return await fetch_reader_source_ids_not_at(s, f"{replies}+{SECTIONS_VERSION}", replies)
+        return await fetch_reader_source_ids_not_at(s, run_version(cfg), version_for(cfg))
 
 
 def line(sid: UUID, out: Outcome, write: bool) -> str:
