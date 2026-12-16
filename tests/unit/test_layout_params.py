@@ -16,6 +16,7 @@ PINNED = {
     "c15": "e3fbb652b738",
     "c16": "a33dd4a8583d",
     "c17": "a33dd4a8583d",  # ADR 0065 changes legends and marks, no layout parameter
+    "c18": "a33dd4a8583d",  # ADR 0065 addendum: a title is not a group heading, no layout parameter
 }
 
 

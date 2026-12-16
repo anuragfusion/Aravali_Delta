@@ -69,6 +69,14 @@ def test_every_grid_page_is_read_and_every_row_has_its_class_and_code(guide) -> 
     assert len(rows) == 868 and all(r.label and r.code for r in rows)
 
 
+def test_the_title_is_the_caption_of_every_page_and_no_row_has_a_group(guide) -> None:  # type: ignore[no-untyped-def]
+    """The even pages print "Eligible Classifications" above the column headers, its first word where the
+    class names start: the title, not a group heading (ADR 0065 addendum); the odd pages carry it."""
+    _, a = guide
+    assert {m.caption for m in a.matrices} == {"Eligible Classifications"}
+    assert {r.section for m in a.matrices for r in m.rows} == {""}
+
+
 def test_the_cells_compared_by_eye(guide) -> None:  # type: ignore[no-untyped-def]
     _, a = guide
     for pg, expected in BY_EYE.items():

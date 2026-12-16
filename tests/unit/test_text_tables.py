@@ -1,10 +1,12 @@
 """Tables whose cells are text: coloured glyphs, key symbols and letters (the AmTrust, CNA and biBERK
 families). Abstract content only."""
 
+from dataclasses import replace
+
 import pytest
 
 from core.chunking.document import analyse
-from tests.unit.pdf_builders import GREEN, RED, doc, key_line, text_page
+from tests.unit.pdf_builders import GREEN, LABEL_X, RED, doc, key_line, text_page, word
 
 pytestmark = pytest.mark.unit
 
@@ -141,6 +143,20 @@ def test_bold_group_headings_become_the_section_of_the_rows_below() -> None:
     cells = by_cell(run(p))
     assert "FIRST GROUP" in cells[(0, 0)].text and "FIRST GROUP > Sub group" in cells[(2, 0)].text
     assert "Sub group" not in cells[(1, 0)].text
+
+
+def test_a_bold_title_above_the_column_headers_is_the_caption_not_a_group_heading() -> None:
+    """A table's title can start where the labels start (ADR 0065 addendum): above the column headers it
+    frames the table; only a heading below them groups rows."""
+    key = [key_line("Key: Y=Yes N=No")]
+    p = text_page(1, ROWS, COLS, full("Y"), key=key, headings={2: "Sub group"})
+    title = (
+        word("Bold", LABEL_X - 8, 80.0, 40.0, 26.0, bold=True),
+        word("Title", LABEL_X + 36, 80.0, 50.0, 26.0, bold=True),
+    )
+    (m,) = run(replace(p, words=(*p.words, *title))).matrices
+    assert m.caption == "Bold Title"
+    assert [r.section for r in m.rows] == ["", "", "Sub group", "Sub group"]
 
 
 def test_a_notes_column_with_its_own_header_is_read_as_row_notes() -> None:

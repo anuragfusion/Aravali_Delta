@@ -37,7 +37,9 @@ from core.models.ingest import Versions
 # c17: a legend printed as coloured bullets is a key, and a bullet in one of its colours is a mark however
 #      grey or white; a one-line text key counts beside a legend; a cell's "NA" is the key's "N/A"; a cell
 #      printing a word beside its mark is not read (ADR 0065)
-CHUNKER_VERSION = "c17"
+# c18: a bold line above the column headers is the table's title, never a group heading, even where it
+#      starts at the label column (ADR 0065 addendum)
+CHUNKER_VERSION = "c18"
 
 
 def versions_for(doc: ParsedDocument) -> Versions:

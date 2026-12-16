@@ -1,6 +1,7 @@
 """Rebuild a symbol-coded matrix from geometry: rows and columns come from where the marks sit,
 labels from the text beside and above them. Nothing here reads a colour's meaning."""
 
+import math
 import statistics
 from dataclasses import dataclass, field, replace
 
@@ -165,7 +166,8 @@ def build_matrix(
     used += n_title
     ext = (lx0, label_hi, n_lo, n_hi, ruled, header_bottom)
     rows = rw.with_codes(_rows(page, grid, bounds, ext, used), coded)
-    rows = _sections(page, rows, (lx0, first_x0), used)
+    below = header_bottom if head_words else -math.inf  # a title above the headers is not a group
+    rows = _sections(page, rows, (lx0, first_x0), used, below)
     rows, headed = _segments(page, rows, lx0, used, head_words)
     mods, glyph_words = _modifiers(page, grid, legend)
     used += glyph_words
@@ -344,11 +346,12 @@ def _rows(
 
 
 def _sections(
-    page: Page, rows: list[Row], extent: tuple[float, float], used: list[Word]
+    page: Page, rows: list[Row], extent: tuple[float, float], used: list[Word], below: float
 ) -> list[Row]:
-    """Group headings: bold lines in the label column, a little left of the labels, that no row took.
-    Each row gets the headings above it (an ALL-CAPS line starts a group, a later line is a
-    sub-group). Without headings, rows are returned untouched."""
+    """Group headings: bold lines in the label column, a little left of the labels, that no row took,
+    below the column headers (`below`): a bold title above them can start where the labels start, and
+    is the table's caption (ADR 0065 addendum). Each row gets the headings above it (an ALL-CAPS line
+    starts a group, a later line is a sub-group). Without headings, rows are returned untouched."""
     lx0, first_x0 = extent
     claimed = set(used)
     bold = [
@@ -357,6 +360,7 @@ def _sections(
         if w.bold
         and w.rotation == 0.0
         and w not in claimed
+        and w.box.cy > below
         and lx0 - 12.0 <= w.box.x0 < lx0 + 1.0
         and w.box.x1 <= first_x0
     ]
