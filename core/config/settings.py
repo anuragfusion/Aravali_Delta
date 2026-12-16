@@ -183,7 +183,7 @@ class Settings(BaseSettings):
     # text only). VERIFY: not measured.
     reader_min_dpi: int = 72
     # P2 (ADR 0052): the page reader runs in ingest ONLY on a GLOBAL document whose pattern path gives no
-    # appetite draft at all. Off until the owner switches it on.
+    # appetite draft at all. On since 2026-12-16 (owner); the gate still limits it to silent documents.
     reader_ingest_enabled: bool = True
     # The sections prompt the ingest reader uses (a change is a new reader_version, ADR 0051).
     reader_sections_prompt: str = "sections-v4"
