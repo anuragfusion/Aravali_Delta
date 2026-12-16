@@ -27,7 +27,6 @@ import httpx
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from core.config.settings import DbRole, Settings, get_settings
-from core.config.tasks import Task
 from core.db import create_engine, plain_session
 from core.db.repositories.documents import fetch_latest_document
 from core.db.repositories.reader_replies import (
@@ -38,10 +37,9 @@ from core.db.repositories.reader_replies import (
 )
 from core.db.repositories.sources import fetch_source
 from core.enrichment.read_document import KINDS, ReadConfig, read_missing, version_for
-from core.enrichment.sections_rows import Context
 from core.llm.client import LlmGateway
-from core.models.context import CallScope
 from core.models.ids import uuid7
+from core.reader_run import read_config_for
 from core.storage.s3 import S3Store
 from ops.read_document import GLOBAL, load_document, make_sink
 
@@ -65,13 +63,8 @@ def parse(argv: list[str]) -> argparse.Namespace:
 
 
 def config(settings: Settings, carrier: str | None) -> ReadConfig:
-    """The ingest reader's config (core.reader_run.read_config): the same reader_version."""
-    return ReadConfig(
-        CallScope(GLOBAL, str(uuid7())), settings.task_models[Task.EXTRACT].alias,
-        Context(carrier, ()), row_tol=settings.status_row_tol_points,
-        concurrency=settings.reader_concurrency, sections_version=settings.reader_sections_prompt,
-        wrap=settings.label_wrap, model_tag=settings.reader_model_tag,
-    )  # fmt: skip
+    """The ingest reader's config, from the one place it is built: same version, same attempts."""
+    return read_config_for(settings, GLOBAL, uuid7(), carrier)
 
 
 def describe(half: Mapping[str, Any] | None, kind: str) -> str:
@@ -86,7 +79,9 @@ def describe(half: Mapping[str, Any] | None, kind: str) -> str:
     return f"{len(secs)} sections, {sum(len(s.get('classes', [])) for s in secs)} classes"
 
 
-def side_by_side(pages: list[int], old: Halves, new: Halves | None) -> list[str]:
+def side_by_side(
+    pages: list[int], old: Halves, new: Halves | None, failed: Mapping[tuple[int, str], str] = {}
+) -> list[str]:
     out = []
     for n in pages:
         for k in KINDS:
@@ -95,7 +90,8 @@ def side_by_side(pages: list[int], old: Halves, new: Halves | None) -> list[str]
             elif (n, k) in new:
                 after = describe(new[(n, k)], k)
             else:
-                after = "read failed; old reply kept"
+                why = failed.get((n, k))
+                after = f"read failed{f' ({why})' if why else ''}; old reply kept"
             out.append(f"p{n} {k:<8} old: {describe(old.get((n, k)), k):<28} new: {after}")
     return out
 
@@ -162,9 +158,11 @@ async def _reread(engine: AsyncEngine, a: argparse.Namespace, settings: Settings
     doc = replace(loaded.doc, pages=tuple(p for p in loaded.doc.pages if p.number in a.page))
     async with httpx.AsyncClient() as http:
         gw = LlmGateway(settings, http, make_sink(engine))
-        _, new = await read_missing(gw, doc, loaded.pngs, config(settings, loaded.carrier), {})
+        pairs, new = await read_missing(gw, doc, loaded.pngs, config(settings, loaded.carrier), {})
     moved = await _store(engine, a, raw, version, new)
-    print("\n".join(side_by_side(a.page, old, new)))
+    failed = {(n, k): r.failure for n, pr in pairs.items() for k, r in zip(KINDS, pr, strict=True)
+              if r.failure}  # fmt: skip
+    print("\n".join(side_by_side(a.page, old, new, failed)))
     print(f"discarded {moved}, stored {len(new)} of {len(a.page) * len(KINDS)} halves")
     return 0 if len(new) == len(a.page) * len(KINDS) else 2
 

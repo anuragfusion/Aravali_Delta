@@ -53,3 +53,22 @@ def test_the_side_by_side_counts_sections_classes_and_legend_entries() -> None:
     assert "old: 0 sections, 0 classes" in lines[0] and "new: 2 sections, 3 classes" in lines[0]
     assert "old: none stored" in lines[1] and "new: 1 legend entries" in lines[1]
     assert "read failed; old reply kept" in cli.side_by_side([2], old, {})[0]
+
+
+def test_the_reread_reads_with_the_ingest_config_so_a_half_is_tried_as_often() -> None:
+    from dataclasses import replace
+
+    from core.config.settings import Settings
+    from core.reader_run import read_config_for
+
+    s = Settings()
+    ref = read_config_for(s, "GLOBAL", "t", "carrier-A")
+    got = cli.config(s, "carrier-A")
+    assert got.attempts == s.reader_read_attempts
+    assert replace(got, scope=ref.scope) == ref
+
+
+def test_a_failed_half_names_its_failure() -> None:
+    lines = cli.side_by_side([2], {}, {}, {(2, "sections"): "gateway"})
+    assert "read failed (gateway); old reply kept" in lines[0]
+    assert "new: read failed; old reply kept" in lines[1]
