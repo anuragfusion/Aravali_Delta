@@ -109,7 +109,12 @@ def test_the_side_by_side_counts_tables_and_rows_only_for_the_kinds_named() -> N
     assert lines == [f"p2 {'tables':<8} old: {'none stored':<28} new: 2 tables, 2 rows"]
 
 
-def test_a_tables_read_is_keyed_as_ingest_keys_it_once_that_half_is_on() -> None:
+def test_a_tables_read_is_keyed_as_ingest_keys_it_once_that_half_is_on(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.delenv(
+        "READER_TABLES_ENABLED", raising=False
+    )  # a shell running a tables read sets it
     s = Settings()
     on = read_config_for(s.model_copy(update={"reader_tables_enabled": True}), "GLOBAL", "t", None)
     got = cli.config(s, None, tables=True)
