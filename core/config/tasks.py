@@ -10,4 +10,3 @@ class Task(StrEnum):
     EMBED = "embed"
     RERANK = "rerank"
     EXTRACT = "extract"
-    CLASSIFY = "classify"

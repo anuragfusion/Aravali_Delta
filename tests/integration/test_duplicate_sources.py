@@ -19,7 +19,7 @@ from core.ingest import run_ingest
 from core.models.ids import uuid7
 from core.models.runs import Queue
 from tests.factories import make_carrier, make_document
-from tests.ingest_helpers import CountingClassifier, MemStore, deps, start_run, table_document
+from tests.ingest_helpers import CountingClassifier, MemStore, deps, prose_document, start_run
 
 pytestmark = pytest.mark.integration
 GLOBAL = "GLOBAL"
@@ -84,7 +84,7 @@ async def test_an_ingest_of_bytes_already_live_elsewhere_is_refused_and_names_th
     engines: Any, settings: Settings, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     data = f"pdf-{uuid4().hex}".encode()
-    monkeypatch.setattr(ingest_mod, "read_pdf", lambda _: table_document(3))
+    monkeypatch.setattr(ingest_mod, "read_pdf", lambda _: prose_document(3))
     async with plain_session(engines[DbRole.SERVICE]) as s:
         carrier = await make_carrier(s)
         await s.execute(text("UPDATE carriers SET name = :n WHERE carrier_id = :c"),

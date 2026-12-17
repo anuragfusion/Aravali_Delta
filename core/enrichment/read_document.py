@@ -26,6 +26,7 @@ from core.enrichment.legend_candidates import (
     heading_candidates,
     lob_candidates,
 )
+from core.enrichment.levels import LevelRow
 from core.enrichment.reader_version import reader_version
 from core.enrichment.sections_rows import (
     Context,
@@ -42,7 +43,7 @@ _ITEMS = tuple(
     f"unverified_{k}" for k in ("class", "condition", "heading", "status", "row_condition")
 )
 _WRAPPED = {"class": "classes_wrapped", "heading": "headings_wrapped"}
-_EMPTY: Mapping[tuple[str | None, str], Any] = MappingProxyType({})  # values are LevelRow
+_EMPTY: Mapping[str, LevelRow] = MappingProxyType({})
 _EMPTY_STORED: Mapping[tuple[int, str], Mapping[str, Any]] = MappingProxyType({})
 
 
@@ -51,7 +52,7 @@ class ReadConfig:
     scope: CallScope
     alias: str  # the extract alias in force: for reader_version only
     ctx: Context
-    table: Mapping[tuple[str | None, str], Any] = field(default=_EMPTY)  # empty: levels unknown
+    table: Mapping[str, LevelRow] = field(default=_EMPTY)  # wording -> row; empty: levels unknown
     row_tol: float | None = None  # None: no geometry (fail closed)
     concurrency: int | None = None  # None: one page at a time
     sections_version: str = sections_schema.PROMPT_VERSION  # which sections prompt (v2 default)

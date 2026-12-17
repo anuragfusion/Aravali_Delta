@@ -96,6 +96,7 @@ class ReaderResult:
     cells: Mapping[int, tuple[CellMeaning, ...]] = field(
         default_factory=dict
     )  # for review tools only
+    can_express_decline: bool | None = None  # set by the run from confirmed levels; None: not known
 
 
 def run_version(cfg: ReadConfig) -> str:

@@ -20,7 +20,7 @@ from core.models.ingest import IncomingChunk
 from tests.conftest import build_settings
 
 SCOPE = CallScope("GLOBAL", "0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b")
-CTX = Context(carrier="carrier-A", lobs=("GL",))
+CTX = Context(lobs=("GL",))
 SECTIONS = json.dumps({"sections": [{"heading": "Class A", "classes": [{"label": "Class A"}]}]})
 LEGEND = json.dumps({"legend": [{"mark": "x", "wording": "words", "evidence": "x = words"}]})
 

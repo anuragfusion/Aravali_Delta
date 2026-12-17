@@ -16,7 +16,7 @@ import pytest
 
 from core.enrichment.embed import embed_new
 from core.enrichment.run import KnownHashes, enrich_all, not_in_ledger
-from tests.unit.test_classifier import Fake, chunks, env
+from tests.unit.test_enrich_run import chunks, env
 
 pytestmark = pytest.mark.unit
 
@@ -45,22 +45,22 @@ def test_only_the_copies_beyond_the_ledgers_count_are_new() -> None:
 
 
 async def test_a_second_copy_of_a_live_hash_is_enriched() -> None:
-    cs, gw = twice(), Fake()
-    out = await enrich_all(cs, KnownHashes(Counter({"h0": 1})), env(gw))
-    assert gw.calls == [1]  # the second copy only
-    assert out[0] == cs[0] and out[1].jurisdiction_mode is not None
+    cs = twice()
+    out = await enrich_all(cs, KnownHashes(Counter({"h0": 1})), env())
+    assert out[0] == cs[0] and out[1] != cs[1]  # the second copy only
+    assert out[1].jurisdiction_mode is not None
 
 
 async def test_a_second_copy_of_a_live_hash_is_embedded() -> None:
-    cs, gw = twice(), Fake()
-    enriched = await enrich_all(cs, KnownHashes(Counter({"h0": 1})), env(gw))
+    cs = twice()
+    enriched = await enrich_all(cs, KnownHashes(Counter({"h0": 1})), env())
     emb = Embedder()
     got = await embed_new(emb, enriched, KnownHashes(Counter({"h0": 1})), None, 20)
     assert set(got) == {"h0"} and len(emb.texts) == 1
 
 
 async def test_copies_the_ledger_already_holds_are_not_redone() -> None:
-    cs, gw, emb = twice(), Fake(), Embedder()
+    cs, emb = twice(), Embedder()
     known = KnownHashes(Counter({"h0": 2}))
-    await enrich_all(cs, known, env(gw))
-    assert gw.calls == [] and await embed_new(emb, cs, known, None, 20) == {}
+    assert await enrich_all(cs, known, env()) == cs
+    assert await embed_new(emb, cs, known, None, 20) == {}

@@ -14,7 +14,7 @@ from core.db import plain_session
 from core.ingest import run_ingest
 from core.ingest_trigger import start_rebaseline
 from core.models.runs import Queue, TriggerError
-from tests.g2c_release_helpers import Enqueued, edited_document, read_pdf_from
+from tests.g2c_release_helpers import Enqueued, prose_document, read_pdf_from
 from tests.ingest_helpers import CountingClassifier, MemStore, deps, start_run
 from tests.integration.test_ingest_job import q, world
 
@@ -25,7 +25,7 @@ GLOBAL = "GLOBAL"
 async def ingested(
     engines: Any, settings: Settings, docs: dict[bytes, Any]
 ) -> tuple[Any, Any, UUID]:
-    docs[b"v1"] = edited_document(42, 0)
+    docs[b"v1"] = prose_document(42)
     _, source = await world(engines)
     store = MemStore()
     d = deps(engines, settings, Queue.GLOBAL, store, CountingClassifier())
@@ -56,7 +56,7 @@ async def test_a_rebaseline_job_under_a_new_chunker_applies_without_halting(
 ) -> None:
     docs = read_pdf_from(monkeypatch)
     d, source, _ = await ingested(engines, settings, docs)
-    docs[b"v1"] = edited_document(42, 30)  # 30 of 42 rows read differently
+    docs[b"v1"] = prose_document(42, range(30))  # 30 of 42 rows read differently
     monkeypatch.setattr(version_mod, "CHUNKER_VERSION", "c-test-next")
     started = await start_rebaseline(engines[DbRole.SERVICE], Enqueued(), source)
     result = await run_ingest(d, started.run_id)

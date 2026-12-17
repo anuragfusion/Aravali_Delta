@@ -22,11 +22,11 @@ from tests.g2c_release_helpers import (
     REVIEWER,
     Api,
     Halted,
-    edited_document,
     halt_a_source,
     later,
     make_api,
     one,
+    prose_document,
     q,
     read_pdf_from,
     x,
@@ -305,7 +305,7 @@ async def test_a_release_confirms_nothing_about_absences_they_still_need_two_cra
 ) -> None:
     from tests.ingest_helpers import start_run
 
-    h = await halt_a_source(engines, settings, docs, second=edited_document(n_rows=25))
+    h = await halt_a_source(engines, settings, docs, second=prose_document(25))
     assert h.proposed["absent"] > 0
     api = make_api(settings, h.store)
     try:

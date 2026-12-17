@@ -78,3 +78,17 @@ def test_one_wording_with_two_tokens_is_refused() -> None:
     page = _page(word("Y=Yes", 40, 300, 40.0), word("X=Yes", 40, 340, 40.0))
     got = text_keys([page], [_legend("Y", "Yes"), _legend("X", "Yes")])
     assert not got.keys and dict(got.refused) == {"Yes": TOKENS_DISAGREE}
+
+
+def test_a_dash_then_a_space_after_the_token_is_a_separator() -> None:
+    """ "✓- Yes": the dash follows the token directly and a space follows the dash."""
+    page = _page(word("✓- Yes", 40, 300, 40.0))
+    got = text_keys([page], [_legend("✓", "Yes")])
+    assert dict(got.keys) == {"✓": "Yes"} and not got.refused
+
+
+def test_a_hyphen_inside_a_word_is_not_a_separator() -> None:
+    """ "Y-Yes" with no space after the hyphen is one hyphenated word, not a key."""
+    page = _page(word("Y-Yes", 40, 300, 40.0))
+    got = text_keys([page], [_legend("Y", "Yes")])
+    assert not got.keys and dict(got.refused) == {"Yes": NO_TOKEN}

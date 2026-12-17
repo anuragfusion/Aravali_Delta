@@ -21,7 +21,9 @@ SAME_TOKEN = "same_token_two_wordings"
 KEY_REASONS = (MARK_NOT_TEXT, NO_TOKEN, TOKENS_DISAGREE, SAME_TOKEN)
 
 _SEP = "=:-–—"
-_INLINE = re.compile(r"^(\S+?)(?:\s*[=:–—]\s*|\s+-\s*|\s+)(\S.*)$")  # "Y=Yes", "Y - Yes", "Y Yes"
+_INLINE = re.compile(
+    r"^(\S+?)(?:\s*[=:–—]\s*|\s+-\s*|-\s+|\s+)(\S.*)$"
+)  # "Y=Yes", "Y - Yes", "Y- Yes", "Y Yes"
 
 
 @dataclass(frozen=True)

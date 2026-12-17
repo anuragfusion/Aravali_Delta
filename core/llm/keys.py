@@ -11,6 +11,8 @@ from core.config.tasks import Task
 from core.llm.errors import GatewayError
 from core.models.offboarding import NewKey
 
+RETIRED_TASKS = ("classify",)  # ADR 0056 layer B; never reused as a task name
+
 
 @dataclass(frozen=True)
 class ProvisionedKey:
@@ -47,6 +49,22 @@ async def revoke_virtual_keys(http: httpx.AsyncClient, settings: Settings, tenan
     auth = {"Authorization": f"Bearer {settings.litellm_master_key.get_secret_value()}"}
     aliases = [key_alias(tenant_id, task) for task in settings.task_models]
     await _post(http, f"{settings.litellm_url}/key/delete", {"key_aliases": aliases}, auth)
+    await _revoke_retired(http, settings, tenant_id, auth)
+
+
+async def _revoke_retired(
+    http: httpx.AsyncClient, settings: Settings, tenant_id: str, auth: dict[str, str]
+) -> None:
+    """A tenant made before a task was retired still holds a live key for it; offboarding must end it.
+    A tenant made after holds none, so the gateway refuses the alias: only that refusal is expected."""
+    retired = [f"{tenant_id}:{task}" for task in RETIRED_TASKS]
+    try:
+        await _post(http, f"{settings.litellm_url}/key/delete", {"key_aliases": retired}, auth)
+    except GatewayError as exc:
+        cause = exc.__cause__
+        # VERIFY: LiteLLM answers an unknown alias with a 4xx (docs/verify.md, ADR 0056 layer B)
+        if not (isinstance(cause, httpx.HTTPStatusError) and cause.response.status_code < 500):
+            raise
 
 
 async def _post(

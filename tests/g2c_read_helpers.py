@@ -16,12 +16,11 @@ from sqlalchemy import text
 
 import core.chunking.pipeline as pipeline_mod
 import core.ingest as ingest_mod
-from core.chunking.document import analyse
 from core.config.settings import DbRole, Settings
 from core.db import plain_session
 from tests.factories import make_carrier, make_chunk, make_document, make_source
 from tests.fakes import FakeLitellm, make_app, service_token, token_for
-from tests.ingest_helpers import GREEN, MemStore, Spec, doc, page, unsalted
+from tests.ingest_helpers import MemStore, unsalted
 from tests.integration.test_route import put
 from tests.search_helpers import World
 
@@ -204,22 +203,13 @@ def fresh_label() -> str:
 
 
 def patch_reader(monkeypatch: pytest.MonkeyPatch) -> dict[bytes, Any]:
-    """`read_pdf` becomes a lookup: the bytes name a prepared (document, analysis). Patched where
+    """`read_pdf` becomes a lookup: the bytes name a prepared document. Patched where
     the ingest job reads it AND where it is defined, so a re-read of stored bytes by any caller
     that resolves it at call time gets the same document."""
     table: dict[bytes, Any] = {}
     monkeypatch.setattr(ingest_mod, "read_pdf", lambda data: table[unsalted(data)])
     monkeypatch.setattr(pipeline_mod, "read_pdf", lambda data: table[unsalted(data)])
     return table
-
-
-def long_table_document(n_rows: int, label_len: int = 400) -> tuple[Any, Any]:
-    """Like ingest_helpers.table_document, but each row label is `label_len` characters long, so a
-    row chunk's text is longer than the 200-character preview cap."""
-    marks = {(r, c): GREEN for r in range(n_rows) for c in (0, 1)}
-    labels = [f"Row {i} " + "x" * label_len for i in range(n_rows)]
-    d = doc(page(1, Spec(labels, ["Column A", "Column B"], marks)))
-    return d, analyse(d)
 
 
 async def global_source(engines: Any) -> tuple[str, UUID]:

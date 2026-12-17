@@ -19,8 +19,7 @@ from uuid import UUID
 
 import pytest
 
-from core.chunking.chunk import ChunkConfig, chunk_document
-from core.chunking.document import boilerplate
+from core.chunking.chunk import ChunkConfig, boilerplate, chunk_document
 from core.chunking.pipeline import read_pdf
 from core.enrichment.confirmed_levels import level_table
 from core.enrichment.grid_rows import CellConfig
@@ -71,11 +70,11 @@ async def _run(
     legend = {"reading": {"legend": [{"mark": None, "wording": w, "evidence": w}
                                      for w in key]},
               "failure": None, "prompt_version": "legend-v1"}  # fmt: skip
-    doc, a = read_pdf(data)
+    doc = read_pdf(data)
     assert [p.number for p in doc.pages] == [1]
-    chunks = chunk_document(doc, a, ChunkConfig("carrier_published"), boilerplate(doc))
+    chunks = chunk_document(doc, ChunkConfig("carrier_published"), boilerplate(doc))
     s = build_settings()
-    cfg = ReadConfig(SCOPE, "alias-test", Context(None, ()), table=table or {},
+    cfg = ReadConfig(SCOPE, "alias-test", Context(()), table=table or {},
                      row_tol=s.status_row_tol_points, sections_version=half["prompt_version"],
                      wrap=s.label_wrap,
                      cells=CellConfig(s.swatch_ink_band, s.swatch_ink_near_edge, s.label_wrap))  # fmt: skip
@@ -96,7 +95,7 @@ async def test_qbe_grid_in_the_run_queues_the_headers_and_writes_nothing_unconfi
     assert render.asked == [[1]] and out.new_halves == {}
     c = out.counts
     assert c is not None
-    assert c["classes_verified_on_page"] == 24
+    assert c.get("unverified_class", 0) == 0  # all 24 verify on the page's prose chunk (ADR 0056)
     assert (c["grid_cells"], c["grid_cell_hits"], c["grid_unknown"], c["grid_near_miss"]) == (
         120, 120, 0, 0,
     )  # fmt: skip

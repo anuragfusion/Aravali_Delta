@@ -4,61 +4,48 @@ from uuid import uuid4
 
 import pytest
 
-from core.chunking.chunk import ChunkConfig, chunk_document
-from core.chunking.document import analyse
+from core.chunking.chunk import ChunkConfig, boilerplate, chunk_document
 from core.hashing.delta import compute_delta
+from core.models.blocks import Page
 from core.models.ingest import DeltaConfig, LiveChunk
-from tests.unit.pdf_builders import COLS, GREEN, Spec, doc, page
+from tests.unit.pdf_builders import COLS, GREEN, Spec, doc, page, word
 
 pytestmark = pytest.mark.unit
 CFG = ChunkConfig("carrier_published")
 DELTA = DeltaConfig(halt_fraction=0.30, halt_min_live_chunks=1000)  # isolate the diff from the halt
 
 
-def chunks(rows: list[str]):  # type: ignore[no-untyped-def]
-    marks = {(r, c): GREEN for r in range(len(rows)) for c in range(len(COLS))}
-    d = doc(page(1, Spec(rows, COLS, marks)))
-    return chunk_document(d, analyse(d), CFG)
+def chunks(names: list[str]):  # type: ignore[no-untyped-def]
+    """One headed section per name: a heading line, then two lines of body text."""
+    words, y = [], 60.0
+    for name in names:
+        words += [word(name, 60.0, y, 120.0, 16.0), word(f"Text for {name}", 60.0, y + 24, 300.0),
+                  word("Second synthetic line", 60.0, y + 36, 300.0)]  # fmt: skip
+        y += 60
+    return chunk_document(doc(Page(1, 700.0, y + 40, tuple(words), (), ())), CFG)
 
 
 def live(cs):  # type: ignore[no-untyped-def]
     return [LiveChunk(uuid4(), uuid4(), c.chunk_hash, c.slot_key, 1) for c in cs]
 
 
-def test_inserting_a_row_at_the_top_of_a_200_row_table_is_exactly_one_new_row_chunk() -> None:
-    rows = [f"Item {i:03d}" for i in range(200)]
-    before = chunks(rows)
-    after = chunks(["Item new", *rows])
+def test_inserting_a_section_at_the_top_of_200_is_exactly_one_new_chunk() -> None:
+    names = [f"Item {i:03d}" for i in range(200)]
+    before = chunks(names)
+    after = chunks(["Item new", *names])
     d = compute_delta(live(before), after, DELTA)
-    new_rows = [c for c in d.to_embed if c.chunk_kind == "table_row"]
-    assert len(new_rows) == 1 and new_rows[0].text.count("Item new") >= 1
-    assert sum(1 for _, c in d.to_touch if c.chunk_kind == "table_row") == 200  # none re-hashed
-    assert all(
-        c.chunk_kind == "table_block" for _, c in d.replaced
-    )  # only the table summary changes
+    assert len(d.to_embed) == 1 and "Item new" in d.to_embed[0].text
+    assert len(d.to_touch) == 200 and not d.replaced  # none re-hashed
 
 
-def test_the_stable_path_has_no_row_number() -> None:
-    for c in chunks(["Alpha", "Beta", "Gamma"]):
-        if c.chunk_kind == "table_row":
-            assert "key:" in c.stable_path and not any(
-                ch.isdigit() for ch in c.stable_path.split("key:")[1]
-            )
+def test_a_repeated_heading_gets_a_counter_in_the_slot_only() -> None:
+    cs = chunks(["Same", "Same", "Other"])
+    assert cs[0].stable_path == cs[1].stable_path
+    assert cs[0].slot_key != cs[1].slot_key and len({c.slot_key for c in cs}) == 3
 
 
-def test_a_repeated_row_key_gets_a_counter_in_the_slot_only() -> None:
-    rows = [c for c in chunks(["Same", "Same", "Other"]) if c.chunk_kind == "table_row"]
-    assert rows[0].stable_path == rows[1].stable_path
-    assert rows[0].slot_key != rows[1].slot_key and len({c.slot_key for c in rows}) == 3
-
-
-def test_each_row_chunk_holds_one_statement_per_populated_cell() -> None:
-    row = next(c for c in chunks(["Alpha", "Beta"]) if c.chunk_kind == "table_row")
-    assert [ln.split(":")[0].split(" - ")[-1] for ln in row.text.split("\n")[:3]] == COLS
-
-
-def test_table_chunks_are_not_given_an_authority_or_a_jurisdiction_by_the_parser() -> None:
-    c = next(c for c in chunks(["Alpha", "Beta"]) if c.chunk_kind == "table_row")
+def test_chunks_are_not_given_an_authority_or_a_jurisdiction_by_the_parser() -> None:
+    c = chunks(["Alpha", "Beta"])[0]
     assert c.authority_type == "carrier_published"  # passed in by the caller
     assert (
         c.jurisdiction_mode is None and c.jurisdictions == ()
@@ -76,8 +63,6 @@ REPEATED = "BOP Available: AZ, CA, CO, TX, WA"
 
 
 def repeating(pages: int, unique_on: dict[int, str] | None = None):  # type: ignore[no-untyped-def]
-    from tests.unit.pdf_builders import word
-
     unique_on = unique_on or {}
     built = []
     for n in range(1, pages + 1):
@@ -87,9 +72,7 @@ def repeating(pages: int, unique_on: dict[int, str] | None = None):  # type: ign
         marks = {(r, c): GREEN for r in range(2) for c in range(len(COLS))}
         built.append(page(n, Spec(["Row 1", "Row 2"], COLS, marks, extra_words=extra)))
     d = doc(*built)
-    from core.chunking.document import boilerplate
-
-    return chunk_document(d, analyse(d), CFG, boilerplate(d))
+    return chunk_document(d, CFG, boilerplate(d))
 
 
 def test_a_header_repeated_on_every_page_is_kept_once_with_its_first_page() -> None:
@@ -119,7 +102,6 @@ def test_the_repeated_chunk_is_stable_across_runs() -> None:
 def prose_doc(*page_texts: str):  # type: ignore[no-untyped-def]
     """Pages of plain sentences under ONE heading (no table anywhere), one sentence per line."""
     from core.models.blocks import Page
-    from tests.unit.pdf_builders import word
 
     pages = []
     for n, text in enumerate(page_texts, start=1):
@@ -127,7 +109,7 @@ def prose_doc(*page_texts: str):  # type: ignore[no-untyped-def]
         words += [word(s, 40.0, 100.0 + 14 * i, 300.0) for i, s in enumerate(text.split("|"))]
         pages.append(Page(n, 612.0, 792.0, tuple(words), (), ()))
     d = doc(*pages)
-    return chunk_document(d, analyse(d), CFG)
+    return chunk_document(d, CFG)
 
 
 def test_text_on_page_two_is_cited_to_page_two_not_to_the_page_the_heading_was_on() -> None:
@@ -155,7 +137,6 @@ def two_column_doc():  # type: ignore[no-untyped-def]
     """A label column and a value column, as in a one-page key/value appetite sheet: the label is in a
     larger font and sits on the same line as the first value. Abstract words only."""
     from core.models.blocks import Page
-    from tests.unit.pdf_builders import word
 
     words = [
         word("SECTION ONE", 40.0, 100.0, 120.0, h=16.6),
@@ -167,7 +148,7 @@ def two_column_doc():  # type: ignore[no-untyped-def]
         word("Fifth item", 220.0, 173.9, 150.0, h=12.8),
     ]
     d = doc(Page(1, 612.0, 792.0, tuple(words), (), ()))
-    return [c for c in chunk_document(d, analyse(d), CFG) if c.chunk_kind == "prose"]
+    return [c for c in chunk_document(d, CFG) if c.chunk_kind == "prose"]
 
 
 def test_a_heading_line_keeps_only_the_heading_and_its_first_item_goes_to_the_text() -> None:

@@ -15,8 +15,8 @@ from tests.ingest_helpers import (
     CountingClassifier,
     MemStore,
     deps,
+    prose_document,
     start_run,
-    table_document,
     unsalted,
 )
 
@@ -50,28 +50,24 @@ async def q(engines: Any, sql: str, **p: Any) -> list[Any]:
 async def test_a_global_carrier_run_ends_with_live_enriched_chunks(
     engines: Any, settings: Settings, docs: dict[bytes, Any]
 ) -> None:
-    docs[b"v1"] = table_document()
+    docs[b"v1"] = prose_document()
     tenant, source = await world(engines)
     store, gw = MemStore(), CountingClassifier()
     run = await start_run(engines, store, tenant=tenant, queue=Queue.GLOBAL, source=source)
     result = await run_ingest(deps(engines, settings, Queue.GLOBAL, store, gw), run)
-    assert result.outcome == "ok" and result.inserted > 42
+    assert result.outcome == "ok" and result.inserted == 42  # one chunk per section
     (row,) = await q(
         engines,
         "SELECT count(*) FILTER (WHERE state = 'live'), count(DISTINCT authority_type),"
-        " min(authority_type), count(*) FILTER (WHERE document_kind = 'appetite'),"
-        " count(*) FILTER (WHERE page_start = 1), count(*) FILTER (WHERE provenance ? 'country'),"
-        " count(*) FILTER (WHERE chunk_kind <> 'table_row'),"
-        " count(*) FILTER (WHERE chunk_kind = 'table_row' AND document_kind IS NULL),"
-        " count(*) FILTER (WHERE chunk_kind = 'table_row')"
+        " min(authority_type), count(*) FILTER (WHERE page_start = 1),"
+        " count(*) FILTER (WHERE provenance ? 'country'), count(*) FILTER (WHERE chunk_kind = 'prose')"
         " FROM chunk_ledger WHERE source_id = :s",
         s=source,
     )
-    live, kinds, authority, kind_set, paged, with_country, other, rows_null, rows = row
+    live, kinds, authority, paged, with_country, prose = row
     assert live == result.inserted and kinds == 1 and authority == "carrier_published"
     assert paged == live and with_country == live  # carrier country loaded
-    # a table row with cells is not classified (ADR 0035); everything else is
-    assert kind_set == other and rows_null == rows == 42
+    assert prose == live  # the chunker makes prose only; tables are the reader's (ADR 0056)
     assert (await q(engines, "SELECT outcome FROM ingestion_runs WHERE run_id = :r", r=run))[0][
         0
     ] == "ok"
@@ -80,42 +76,39 @@ async def test_a_global_carrier_run_ends_with_live_enriched_chunks(
 async def test_an_identical_second_run_is_a_noop_with_no_model_call(
     engines: Any, settings: Settings, docs: dict[bytes, Any]
 ) -> None:
-    docs[b"v1"] = table_document()
+    docs[b"v1"] = prose_document()
     tenant, source = await world(engines)
     store, gw = MemStore(), CountingClassifier()
     d = deps(engines, settings, Queue.GLOBAL, store, gw)
     await run_ingest(
         d, await start_run(engines, store, tenant=tenant, queue=Queue.GLOBAL, source=source)
     )
-    calls_after_first = list(gw.calls)
+    calls_after_first = list(gw.embed_calls)
     again = await run_ingest(
         d, await start_run(engines, store, tenant=tenant, queue=Queue.GLOBAL, source=source)
     )
     assert (again.outcome, again.inserted, again.retired) == ("noop", 0, 0)
-    assert gw.calls == calls_after_first  # not one more call
+    assert gw.embed_calls == calls_after_first  # not one more call
 
 
-async def test_editing_one_row_of_a_42_row_table_makes_one_classify_call_with_one_row(
+async def test_editing_one_section_of_42_replaces_one_chunk_and_supersedes_the_old_one(
     engines: Any, settings: Settings, docs: dict[bytes, Any]
 ) -> None:
-    """The PLAN criterion for Phase D, through the whole job: calls follow the edit, not the size."""
-    docs[b"v1"], docs[b"v2"] = table_document(), table_document(edit=7)
+    """The PLAN criterion for Phase D, through the whole job: work follows the edit, not the size.
+    (Its classifier-call half retired with the tier-3 classifier, ADR 0056.)"""
+    docs[b"v1"], docs[b"v2"] = prose_document(), prose_document(edited={7})
     tenant, source = await world(engines)
     store, gw = MemStore(), CountingClassifier()
     d = deps(engines, settings, Queue.GLOBAL, store, gw)
     await run_ingest(
         d, await start_run(engines, store, tenant=tenant, queue=Queue.GLOBAL, source=source)
     )
-    # the first run classified only what has no table read behind it (ADR 0035): not the 42 rows
-    assert 0 < sum(gw.calls) < 10
-    gw.calls.clear()
     second = await run_ingest(
         d,
         await start_run(
             engines, store, tenant=tenant, queue=Queue.GLOBAL, source=source, data=b"v2"
         ),
     )
-    assert gw.calls == [], gw.calls  # an edited table row is not sent to the classifier at all
     assert (second.outcome, second.inserted, second.retired) == ("ok", 1, 1)
     old = await q(
         engines,
@@ -128,7 +121,7 @@ async def test_editing_one_row_of_a_42_row_table_makes_one_classify_call_with_on
 async def test_an_email_source_is_carrier_to_agency_and_waits_for_a_human(
     engines: Any, settings: Settings, docs: dict[bytes, Any]
 ) -> None:
-    docs[b"v1"] = table_document(3)
+    docs[b"v1"] = prose_document(3)
     tenant, source = await world(engines, "email", scope="tenant")
     store, gw = MemStore(), CountingClassifier()
     run = await start_run(engines, store, tenant=tenant, queue=Queue.TENANT, source=source)
@@ -152,7 +145,7 @@ async def test_a_tenant_upload_is_refused_before_a_byte_is_read(
     run = await start_run(engines, store, tenant=tenant, queue=Queue.TENANT, source=source)
     result = await run_ingest(deps(engines, settings, Queue.TENANT, store, gw), run)
     assert (result.outcome, result.halt_reason) == ("error", "unsupported_authority: upload")
-    assert store.calls == [] and gw.calls == []
+    assert store.calls == [] and gw.embed_calls == []
     assert await q(engines, "SELECT count(*) FROM chunk_ledger WHERE source_id = :s", s=source) == [
         (0,)
     ]
@@ -180,13 +173,13 @@ async def test_an_oversized_object_is_refused_on_its_reported_size_without_being
 async def test_a_document_with_too_many_pages_is_recorded_not_skipped(
     engines: Any, settings: Settings, docs: dict[bytes, Any]
 ) -> None:
-    docs[b"v1"] = table_document(3)
+    docs[b"v1"] = prose_document(3)
     tenant, source = await world(engines)
     store, gw = MemStore(), CountingClassifier()
     run = await start_run(engines, store, tenant=tenant, queue=Queue.GLOBAL, source=source)
     d = deps(engines, settings.model_copy(update={"max_pdf_pages": 0}), Queue.GLOBAL, store, gw)
     assert (await run_ingest(d, run)).halt_reason == "too_many_pages"
-    assert gw.calls == []
+    assert gw.embed_calls == []
 
 
 async def test_an_unexpected_failure_is_recorded_by_class_only_and_still_raised(
@@ -225,11 +218,11 @@ async def vectors_of(engines: Any, source: Any) -> list[Any]:
     )
 
 
-async def test_editing_one_row_makes_one_classify_call_and_one_embed_call(
+async def test_editing_one_section_makes_one_embed_call(
     engines: Any, settings: Settings, docs: dict[bytes, Any]
 ) -> None:
     """The Phase D criterion, complete: calls follow what changed, not the size of the document."""
-    docs[b"v1"], docs[b"v2"] = table_document(), table_document(edit=7)
+    docs[b"v1"], docs[b"v2"] = prose_document(), prose_document(edited={7})
     tenant, source = await world(engines)
     store, gw = MemStore(), CountingClassifier()
     d = deps(engines, settings, Queue.GLOBAL, store, gw)
@@ -242,7 +235,6 @@ async def test_editing_one_row_makes_one_classify_call_and_one_embed_call(
         s=source,
     )
     assert sum(gw.embed_calls) == first[0][0] and max(gw.embed_calls) <= settings.embed_batch_size
-    gw.calls.clear()
     gw.embed_calls.clear()
     await run_ingest(
         d,
@@ -250,7 +242,7 @@ async def test_editing_one_row_makes_one_classify_call_and_one_embed_call(
             engines, store, tenant=tenant, queue=Queue.GLOBAL, source=source, data=b"v2"
         ),
     )
-    assert (gw.calls, gw.embed_calls) == ([], [1])  # a table row: no classify call, one embed
+    assert gw.embed_calls == [1]  # one changed chunk, one embed
     live = await q(
         engines,
         "SELECT count(*) FROM chunk_ledger WHERE source_id = :s AND state = 'live'",
@@ -264,7 +256,7 @@ async def test_editing_one_row_makes_one_classify_call_and_one_embed_call(
 async def test_a_second_identical_run_embeds_nothing(
     engines: Any, settings: Settings, docs: dict[bytes, Any]
 ) -> None:
-    docs[b"v1"] = table_document(5)
+    docs[b"v1"] = prose_document(5)
     tenant, source = await world(engines)
     store, gw = MemStore(), CountingClassifier()
     d = deps(engines, settings, Queue.GLOBAL, store, gw)
@@ -281,7 +273,7 @@ async def test_a_second_identical_run_embeds_nothing(
 async def test_every_vector_names_the_configured_model_and_version(
     engines: Any, settings: Settings, docs: dict[bytes, Any]
 ) -> None:
-    docs[b"v1"] = table_document(3)
+    docs[b"v1"] = prose_document(3)
     tenant, source = await world(engines)
     store, gw = MemStore(), CountingClassifier()
     await run_ingest(
@@ -289,7 +281,7 @@ async def test_every_vector_names_the_configured_model_and_version(
         await start_run(engines, store, tenant=tenant, queue=Queue.GLOBAL, source=source),
     )
     count, versions, model, scope = (await vectors_of(engines, source))[0]
-    assert count > 3 and versions == 1 and model == settings.embedding_model and scope == "unknown"
+    assert count == 3 and versions == 1 and model == settings.embedding_model and scope == "unknown"
 
 
 async def test_an_embedding_outage_writes_nothing_and_the_run_says_why(
@@ -298,7 +290,7 @@ async def test_an_embedding_outage_writes_nothing_and_the_run_says_why(
     """`embed` has no fallback: the job fails before the transaction and the queue retries it."""
     from core.llm.errors import GatewayError
 
-    docs[b"v1"] = table_document(3)
+    docs[b"v1"] = prose_document(3)
     tenant, source = await world(engines)
     store, gw = MemStore(), CountingClassifier()
     gw.embed_fails = True
@@ -317,7 +309,7 @@ async def test_an_embedding_outage_writes_nothing_and_the_run_says_why(
 async def test_a_blank_embedding_model_refuses_to_write_a_vector_that_names_nothing(
     engines: Any, settings: Settings, docs: dict[bytes, Any]
 ) -> None:
-    docs[b"v1"] = table_document(3)
+    docs[b"v1"] = prose_document(3)
     tenant, source = await world(engines)
     store, gw = MemStore(), CountingClassifier()
     run = await start_run(engines, store, tenant=tenant, queue=Queue.GLOBAL, source=source)
@@ -332,7 +324,7 @@ async def test_a_blank_embedding_model_refuses_to_write_a_vector_that_names_noth
 async def test_a_level_two_email_run_embeds_nothing_until_a_human_confirms(
     engines: Any, settings: Settings, docs: dict[bytes, Any]
 ) -> None:
-    docs[b"v1"] = table_document(3)
+    docs[b"v1"] = prose_document(3)
     tenant, source = await world(engines, "email", scope="tenant")
     store, gw = MemStore(), CountingClassifier()
     run = await start_run(engines, store, tenant=tenant, queue=Queue.TENANT, source=source)
@@ -340,10 +332,11 @@ async def test_a_level_two_email_run_embeds_nothing_until_a_human_confirms(
     assert gw.embed_calls == [] and (await vectors_of(engines, source))[0][0] == 0
 
 
-class HangingClassifier(CountingClassifier):
-    """A gateway call that never answers: what a 60-page guide looked like to the worker."""
+class HangingGateway(CountingClassifier):
+    """A gateway call that never answers: what a 60-page guide looked like to the worker. (It was a
+    classifier call; the embedding call is the model call left on this path, ADR 0056.)"""
 
-    async def llm_classify(self, system: str, data: str, schema: Any, scope: Any) -> Any:
+    async def llm_embed(self, texts: list[str], scope: Any) -> Any:
         import asyncio
 
         await asyncio.sleep(30)
@@ -356,9 +349,9 @@ async def test_a_run_cut_off_by_the_queue_stays_pending_which_is_the_bug(
     # run_ingest's `except Exception` never records anything and the run reads `pending` forever.
     import asyncio
 
-    docs[b"v1"] = table_document(3)
+    docs[b"v1"] = prose_document(3)
     tenant, source = await world(engines)
-    store, gw = MemStore(), HangingClassifier()
+    store, gw = MemStore(), HangingGateway()
     run = await start_run(engines, store, tenant=tenant, queue=Queue.GLOBAL, source=source)
     d = deps(engines, settings, Queue.GLOBAL, store, gw)
     with pytest.raises(TimeoutError):
@@ -372,9 +365,9 @@ async def test_a_run_cut_off_by_the_queue_stays_pending_which_is_the_bug(
 async def test_a_run_that_outlives_its_time_budget_is_recorded_as_a_timeout_not_left_pending(
     engines: Any, settings: Settings, docs: dict[bytes, Any]
 ) -> None:
-    docs[b"v1"] = table_document(3)
+    docs[b"v1"] = prose_document(3)
     tenant, source = await world(engines)
-    store, gw = MemStore(), HangingClassifier()
+    store, gw = MemStore(), HangingGateway()
     run = await start_run(engines, store, tenant=tenant, queue=Queue.GLOBAL, source=source)
     d = deps(engines, settings, Queue.GLOBAL, store, gw)
     result = await run_ingest_bounded(d, run, 0.3)
@@ -392,7 +385,7 @@ async def test_a_run_that_outlives_its_time_budget_is_recorded_as_a_timeout_not_
 async def test_a_run_that_finishes_inside_its_budget_is_unaffected(
     engines: Any, settings: Settings, docs: dict[bytes, Any]
 ) -> None:
-    docs[b"v1"] = table_document(3)
+    docs[b"v1"] = prose_document(3)
     tenant, source = await world(engines)
     store, gw = MemStore(), CountingClassifier()
     run = await start_run(engines, store, tenant=tenant, queue=Queue.GLOBAL, source=source)

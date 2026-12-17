@@ -4,15 +4,13 @@ on the REAL Arch wholesale guide and its REAL recorded reply (replayed: no model
 Every code and level below is a TEST value, confirmed the way a person does it (the definer function,
 a reviewer from Settings). None is a claim about what the document means."""
 
+import importlib
 from pathlib import Path
-from typing import Any, NoReturn
+from typing import Any
 
 import pytest
 from sqlalchemy import text
 
-import core.enrichment.appetite_rows as appetite_rows
-import core.enrichment.level_words as level_words
-import core.enrichment.wording as wording
 from core.config.settings import DbRole, Settings
 from core.db import plain_session
 from core.db.repositories import legend
@@ -20,7 +18,7 @@ from core.enrichment.confirmed_levels import CONFIRMED_ENTRY
 from core.ingest import run_ingest
 from core.ingest_trigger import start_re_enrich
 from tests.g2c_release_helpers import Enqueued, q
-from tests.integration.test_reader_ingest import ARCH, PATTERN, World, world
+from tests.integration.test_reader_ingest import ARCH, World, world
 
 pytestmark = pytest.mark.integration
 TEST_LEVEL = "acceptable"  # a TEST value: not what any heading of the document means
@@ -28,7 +26,7 @@ TEST_LEVEL = "acceptable"  # a TEST value: not what any heading of the document 
 
 @pytest.fixture(autouse=True)
 def _samples() -> None:
-    if not (ARCH.exists() and PATTERN.exists()):
+    if not ARCH.exists():
         pytest.skip("sample guides not downloaded (ops/fetch_samples.py)")
 
 
@@ -95,7 +93,6 @@ async def test_after_a_level_confirmation_re_enrich_changes_rows_not_chunks_with
     assert len(w.gw.extract) == calls  # stored replies only
     assert await chunks(w) == before  # same slots, hashes, texts
     rows = await w.rows()
-    print(sorted({(r.provenance["level_source"], r.appetite) for r in rows}))
     assert len(rows) == 12 and {r.appetite for r in rows} == {TEST_LEVEL}
     ids = {f"{CONFIRMED_ENTRY}:{e.entry_id}" for e in headings}
     assert all(r.provenance["level_source"] == "heading" for r in rows)
@@ -120,24 +117,30 @@ async def test_a_reader_level_comes_only_from_this_documents_confirmed_entry(
     assert {r.appetite for r in await w.rows()} == {TEST_LEVEL}
 
 
-class _Boom(dict[str, Any]):
-    def _no(self, *a: Any, **k: Any) -> NoReturn:
-        raise AssertionError("the reader path read wording.LEVELS")
-
-    __getitem__ = get = __contains__ = __iter__ = items = keys = values = __len__ = _no
+# Every carrier-keyed level source the pattern path read, deleted in ADR 0056 layer B.
+CARRIER_MODULES = ("core.enrichment.wording", "core.enrichment.level_words")
+CARRIER_CSV = Path(__file__).resolve().parents[2] / "seeds" / "level_words.csv"
 
 
-async def test_the_reader_path_never_reads_the_level_words_csv_or_wording_levels(
-    engines: Any, settings: Settings, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+def _gone(module: str) -> bool:
+    try:
+        importlib.import_module(module)
+    except ModuleNotFoundError:
+        return True
+    return False
+
+
+async def test_the_reader_path_reaches_no_carrier_level_table_and_levels_come_only_from_confirmed_entries(
+    engines: Any, settings: Settings
 ) -> None:
-    def no_csv(*a: Any, **k: Any) -> NoReturn:
-        raise AssertionError("the reader path loaded seeds/level_words.csv")
-
-    monkeypatch.setattr(level_words, "load_level_words", no_csv)
-    monkeypatch.setattr(level_words, "SEED", tmp_path / "absent.csv")
-    monkeypatch.setattr(wording, "LEVELS", _Boom())
-    monkeypatch.setattr(appetite_rows, "LEVELS", _Boom())
+    """Replaces the level-words test (ADR 0056, owner-approved 2026-12-17): the carrier tables and the
+    level-words CSV no longer exist, so no path can reach them, and reader rows still get their level,
+    from this document's confirmed entry."""
+    assert all(_gone(m) for m in CARRIER_MODULES) and not CARRIER_CSV.exists()
     w = await coded_world(engines, settings)
-    await confirm(w, settings, "heading", [TEST_LEVEL])
+    headings = await confirm(w, settings, "heading", [TEST_LEVEL])
     await re_enrich(w)
-    assert {r.appetite for r in await w.rows()} == {TEST_LEVEL}  # the levels came, from the entries
+    rows = await w.rows()
+    assert rows and {r.appetite for r in rows} == {TEST_LEVEL}
+    ids = {f"{CONFIRMED_ENTRY}:{e.entry_id}" for e in headings}
+    assert all(r.provenance["level_evidence"] in ids for r in rows)

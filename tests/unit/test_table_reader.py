@@ -20,7 +20,7 @@ from core.chunking.tables_schema import TablesReading
 from core.enrichment import table_cells as tc
 from core.enrichment.grid_rows import CellConfig, CellMeaning, GridSection, apply_grid, queue
 from core.enrichment.legend_candidates import LegendCandidate
-from core.enrichment.level_words import UNMAPPED
+from core.enrichment.levels import UNMAPPED
 from core.enrichment.sections_rows import SectionRow
 from core.enrichment.table_reader import TableCells, pages_to_render, table_cells, table_counts
 from core.models.appetite import AppetiteDraft

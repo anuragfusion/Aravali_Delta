@@ -33,17 +33,6 @@ model_list:
       model: bedrock/us.anthropic.claude-haiku-4-5-20251001-v1:0
       aws_region_name: os.environ/AWS_REGION
 
-  # ADR 0032. Not nemotron-nano: it answered 1 of 20 rows. Not nemotron-super as a fallback: right
-  # answers but 3,246 tokens a call, past the 30 s Bedrock silence limit.
-  - model_name: classify
-    litellm_params:
-      model: bedrock/moonshotai.kimi-k2.5
-      aws_region_name: os.environ/AWS_REGION
-  - model_name: classify-fallback
-    litellm_params:
-      model: bedrock/us.anthropic.claude-haiku-4-5-20251001-v1:0
-      aws_region_name: os.environ/AWS_REGION
-
   # BAKE-OFF (dev only, ops/model_bakeoff.py): one alias per candidate, NO fallbacks, so a failure
   # is that model's failure and never another model's answer. Not a task: no code calls these but
   # the bake-off. Remove when the extraction model is chosen.
@@ -103,7 +92,6 @@ router_settings:
   # No entry for "embed", ever. tests/unit/test_no_embed_fallback.py asserts this.
   fallbacks:
     - extract: [extract-fallback]
-    - classify: [classify-fallback]
 
 litellm_settings:
   # VERIFY: key name against the LiteLLM version in use. Prompts must never be stored.

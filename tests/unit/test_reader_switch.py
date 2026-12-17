@@ -1,45 +1,10 @@
-"""A source a person switched to the page reader gets no pattern drafts, so the reader's gate opens
-(ADR 0057). Pure: the pattern step is replaced by a sentinel, so no chunk content is needed."""
-
-from dataclasses import dataclass
-from typing import Any
+"""The switch command (ADR 0057): it names a person and is a dry run unless told to write. The two
+tests that a switched source skipped the pattern step retired with that step (ADR 0056); with no
+pattern step left, the switch no longer changes what a read does."""
 
 import pytest
 
-from core.enrichment import appetite_rows
-from core.enrichment.appetite_rows import pattern_drafts
 from ops.switch_reader import parse, refusal
-
-
-@dataclass(frozen=True)
-class _Chunk:
-    name: str
-
-
-def _sentinel(calls: list[Any]) -> Any:
-    def fake(chunks: list[Any], carrier: str | None) -> tuple[list[Any], tuple[str, ...]]:
-        calls.append((chunks, carrier))
-        return [_Chunk("drafted")], ()
-
-    return fake
-
-
-def test_a_switched_source_never_reaches_the_pattern_step(monkeypatch: pytest.MonkeyPatch) -> None:
-    calls: list[Any] = []
-    monkeypatch.setattr(appetite_rows, "attach_appetite", _sentinel(calls))
-    chunks = [_Chunk("a"), _Chunk("b")]
-    out = pattern_drafts(chunks, "carrier-a", switched=True)  # type: ignore[arg-type]
-    assert out == chunks and out is not chunks and calls == []
-
-
-def test_a_source_not_switched_gets_exactly_the_pattern_step(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    calls: list[Any] = []
-    monkeypatch.setattr(appetite_rows, "attach_appetite", _sentinel(calls))
-    chunks = [_Chunk("a")]
-    out = pattern_drafts(chunks, "carrier-a", switched=False)  # type: ignore[arg-type]
-    assert out == [_Chunk("drafted")] and calls == [(chunks, "carrier-a")]
 
 
 def test_a_switch_names_a_person_from_the_confirmers_list() -> None:

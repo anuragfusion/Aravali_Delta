@@ -122,12 +122,17 @@ def test_the_run_version_is_unchanged_off_and_names_the_tables_version_on() -> N
     assert run_version(on()) == f"{RUN_VERSION}+{tables_version_for(on())}"  # invariant 3: new
 
 
-def test_read_config_for_takes_the_flag_from_settings_and_it_is_off_by_default() -> None:
+def test_read_config_for_takes_the_flag_from_settings_and_it_is_off_by_default(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.delenv(
+        "READER_TABLES_ENABLED", raising=False
+    )  # a shell running a tables read sets it
     s = Settings()
     assert s.reader_tables_enabled is False
-    assert read_config_for(s, "GLOBAL", "t", None).tables is False
+    assert read_config_for(s, "GLOBAL", "t").tables is False
     s_on = s.model_copy(update={"reader_tables_enabled": True})
-    assert read_config_for(s_on, "GLOBAL", "t", None).tables is True
+    assert read_config_for(s_on, "GLOBAL", "t").tables is True
 
 
 # ---- flag off: exactly as before ---------------------------------------------------------------------

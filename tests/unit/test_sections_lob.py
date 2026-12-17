@@ -39,7 +39,7 @@ def sec(lob: str | None, *classes: str) -> dict:
 
 
 def ctx(*lobs: str, page_text: str = PAGE) -> Context:
-    return Context("carrier-A", lobs, page_text)
+    return Context(lobs, page_text)
 
 
 def rows(r: SectionsReading, c: Context, ck: IncomingChunk | None = None):  # type: ignore[no-untyped-def]
@@ -121,9 +121,9 @@ def test_line_of_business_code_never_imports_wording() -> None:
         src = Path(mod.__file__).read_text(encoding="utf-8")
         assert "enrichment.wording" not in src and "lobs_named" not in src
     src = Path(sections_rows.__file__).read_text(encoding="utf-8")
-    # the one pre-existing import is the unknown-confidence constant, never the line tables
+    # the line tables are deleted (ADR 0056 layer B); the module still never names them
     assert "LOBS" not in src and "LOB_NAMES" not in src and "lobs_named" not in src
-    assert src.count("enrichment.wording") == 1 and "import UNKNOWN_CONFIDENCE" in src
+    assert "enrichment.wording" not in src
 
 
 def test_a_blank_line_is_null_and_lob_is_not_a_key() -> None:

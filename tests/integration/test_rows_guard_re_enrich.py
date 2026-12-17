@@ -1,10 +1,8 @@
 """The rows guard on the re-enrich path (ADR 0048): a re-enrich that turns a source with appetite rows
 into one with none HALTS and stores nothing, and a release does not lift it (it lifts the 30% fraction
-only, invariant 3). Rows sit on the first 5 table rows only, so the fraction (5 of 44) never trips and
-only this guard can. Synthetic tables only ("Row 7"); the drafts are obviously fictitious."""
+only, invariant 3). Rows sit on the first 5 sections only, so the fraction (5 of 42) never trips and
+only this guard can. Synthetic sections only; the drafts are obviously fictitious."""
 
-import re
-from dataclasses import replace
 from typing import Any
 
 import pytest
@@ -12,32 +10,27 @@ import pytest
 from core.config.settings import DbRole, Settings
 from core.db import plain_session
 from core.db.repositories.ops import fetch_ops_rows
-from core.enrichment import appetite_rows
 from core.models.appetite import AppetiteDraft
 from core.models.ingest import IncomingChunk
 from tests.g2c_release_helpers import one, read_pdf_from
+from tests.ingest_helpers import item_of, reader_drafts
 from tests.integration.test_re_enrich import _approve, changing, ledger, re_enrich
 from tests.integration.test_rebaseline_job import ingested
 
 pytestmark = pytest.mark.integration
-ROW = re.compile(r"\bRow (\d+)\b")
 RUN_ROWS = 5
 
 
 def rows_on(monkeypatch: pytest.MonkeyPatch, keep: int) -> None:
-    """Rows on the first RUN_ROWS table rows; of those only the first `keep` keep theirs."""
+    """Rows on the first RUN_ROWS sections; of those only the first `keep` keep theirs."""
 
-    def attach(chunks: list[IncomingChunk], carrier: str | None) -> tuple[Any, tuple[str, ...]]:
-        out = []
-        for c in chunks:
-            m = ROW.search(c.text)
-            n = int(m.group(1)) if c.chunk_kind == "table_row" and m else None
-            has = n is not None and n < keep
-            draft = AppetiteDraft("BOP", f"class {n}", "target", "Target", 0.9, f"rule {n}", 1)
-            out.append(replace(c, appetite=(draft,) if has else ()))
-        return out, ()
+    def draft_for(c: IncomingChunk) -> AppetiteDraft | None:
+        n = item_of(c)
+        if n is None or n >= keep:
+            return None
+        return AppetiteDraft("BOP", f"class {n}", "target", "Target", 0.9, f"rule {n}", 1)
 
-    monkeypatch.setattr(appetite_rows, "attach_appetite", attach)  # both paths call pattern_drafts
+    reader_drafts(monkeypatch, draft_for)
 
 
 async def live_rows(engines: Any, source: Any) -> int:
@@ -57,7 +50,7 @@ async def test_a_re_enrich_that_reads_no_rows_from_a_source_with_rows_halts_and_
     d, source, _ = await ingested(engines, settings, read_pdf_from(monkeypatch))
     assert await live_rows(engines, source) == RUN_ROWS
     before = await ledger(engines, source)
-    changing(monkeypatch, RUN_ROWS)  # the same 5 chunks change: 5 of 44 is under the 30% fraction
+    changing(monkeypatch, RUN_ROWS)  # the same 5 chunks change: 5 of 42 is under the 30% fraction
     rows_on(monkeypatch, 0)
     run, result = await re_enrich(engines, d, source)
     assert (result.outcome, "rows_vanished" in (result.halt_reason or "")) == ("halted", True)

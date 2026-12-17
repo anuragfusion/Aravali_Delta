@@ -15,10 +15,8 @@ import unicodedata
 from collections.abc import Sequence
 from dataclasses import dataclass
 
-from core.chunking.label_beside import label_after
-from core.chunking.marks import glyph_marks, group_marks
 from core.chunking.render import PageImage
-from core.models.blocks import BBox, Page, Word
+from core.models.blocks import BBox
 from core.models.tables import Mark
 
 
@@ -125,51 +123,9 @@ def match_swatch(
     return SwatchMatch(dist[0][1], "ok")
 
 
-def nearest_swatch(
-    swatches: Sequence[Signature], mark: Signature, band: float | None = None
-) -> int | None:
-    return match_swatch(swatches, mark, band).index
-
-
 def mark_signature(image: PageImage | None, mark: Mark) -> Signature | None:
     if mark.symbol:
         return glyph_signature(mark.symbol, mark.colour or None)
     if image is None:
         return None
     return drawn_signature(image, mark.box, mark.colour)
-
-
-def entry_swatch(
-    page: Page, image: PageImage | None, wording: str, line_wordings: Sequence[str] = ()
-) -> Signature | None:
-    """The swatch MEASURED beside an entry's wording on its page, or None.
-
-    1. Label-adjacent: exactly one swatch or glyph whose label (label_beside.label_after) is the wording.
-    2. Same-line key: `line_wordings` are the wordings of every entry printed on that line; the
-    swatches on the line are paired k-th to k-th by x, ONLY when the counts are equal.
-    Anything else (no swatch, two candidates) is None."""
-    marks = group_marks(page) + glyph_marks(page)
-    words = [w for w in page.words if w.rotation == 0.0]
-    want = _norm(wording)
-    hits = [m for m in marks if (lab := label_after(words, m.box)) and _norm(lab[0]) == want]
-    if len(hits) == 1:
-        return mark_signature(image, hits[0])
-    if hits:
-        return None
-    return _same_line(image, marks, words, want, [_norm(w) for w in line_wordings])
-
-
-def _same_line(
-    image: PageImage | None, marks: list[Mark], words: list[Word], want: str, names: list[str]
-) -> Signature | None:
-    found = sorted((w for w in words if _norm(w.text) in names), key=lambda w: w.box.x0)
-    texts = [_norm(w.text) for w in found]
-    if want not in names or sorted(texts) != sorted(names) or len(set(names)) != len(names):
-        return None  # a wording missing, or printed twice: the order cannot be trusted
-    cy = sum(w.box.cy for w in found) / len(found)
-    line = sorted(
-        (m for m in marks if abs(m.box.cy - cy) <= max(m.box.h, 8.0)), key=lambda m: m.box.x0
-    )
-    if len(line) != len(found):
-        return None
-    return mark_signature(image, line[texts.index(want)])

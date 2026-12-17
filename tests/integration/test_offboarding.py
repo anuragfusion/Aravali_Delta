@@ -136,9 +136,9 @@ async def test_onboarding_creates_an_active_tenant_with_its_epoch_row_key_and_vi
         q = text("SELECT count(*) FROM corpus_epochs WHERE scope_key = :t")
         assert (await s.execute(q, {"t": tid})).scalar_one() == 1
     # the caller gets the secrets once; the database holds only their hashes
-    assert {k.task for k in keys} == {"classify", "extract"}
+    assert {k.task for k in keys} == {"extract", "rerank"}
     assert await key_rows(engines, tid) == [
-        ("classify", f"hash-classify-{tid}"), ("extract", f"hash-extract-{tid}"),
+        ("extract", f"hash-extract-{tid}"), ("rerank", f"hash-rerank-{tid}"),
     ]  # fmt: skip
     async with plain_session(engines[DbRole.SERVICE]) as s:
         dump = (

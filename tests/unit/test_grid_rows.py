@@ -28,7 +28,7 @@ from core.enrichment.grid_rows import (
     rows_from_cells,
     section_rows_off_grid,
 )
-from core.enrichment.level_words import UNMAPPED
+from core.enrichment.levels import UNMAPPED
 from core.enrichment.reader_ingest import EXTRACTOR, attach_section_rows
 from core.enrichment.sections_rows import SectionRow
 from core.models.appetite import AppetiteDraft

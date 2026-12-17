@@ -4,8 +4,8 @@ Fictitious state lists: these test shape, not coverage."""
 
 import pytest
 
-from core.enrichment.appetite_rows import scopes
-from core.models.appetite import Scope
+from core.enrichment.jurisdictions import draft_scopes, scopes
+from core.models.appetite import AppetiteDraft, Scope
 from core.models.ingest import IncomingChunk
 
 pytestmark = pytest.mark.unit
@@ -79,3 +79,30 @@ def test_varies_by_state_is_one_row_with_no_state_and_never_expanded() -> None:
 def test_no_stated_state_is_an_unknown_scope(mode: str | None) -> None:
     """An explicit mode with an empty list, or no mode, is unknown: the state is never invented."""
     assert scopes(chunk(mode)) == (Scope(None, "unknown", "unknown", ()),)
+
+
+# ---- a row's own exclusion (moved from the retired test_appetite_notes, ADR 0056) ---------------
+def draft(excluded: tuple[str, ...]) -> AppetiteDraft:
+    return AppetiteDraft("BOP", "Class-1", "target", "Meaning one", 0.9, "e", 1,
+                         footnote="*BOP not available in: TX.", excluded=excluded)  # fmt: skip
+
+
+def test_a_row_with_read_exclusions_and_no_stated_states_says_where_it_does_not_apply() -> None:
+    (sc,), why = draft_scopes(chunk("unknown"), draft(("US-TX",)))
+    assert (sc.code, sc.mode, sc.resolution, sc.excluded) == (
+        None, "explicit_exclusion", "blocked_on_reference", ("US-TX",),
+    )  # fmt: skip
+    assert why is None
+
+
+def test_an_exclusion_never_overrides_the_states_a_chunk_states() -> None:
+    """Two statements of where: never merged by guessing. The stated states stay, and the exclusion
+    is carried as an unresolved note."""
+    c = chunk("explicit_inclusion", ("US-CA",), "expanded")
+    got, why = draft_scopes(c, draft(("US-TX",)))
+    assert got == scopes(c) and why is not None and why.kind == "exclusion_not_applied"
+
+
+def test_a_row_with_no_exclusion_takes_its_chunks_scopes() -> None:
+    c = chunk("explicit_inclusion", ("US-CA",), "expanded")
+    assert draft_scopes(c, draft(())) == (scopes(c), None)

@@ -25,7 +25,7 @@ FALLBACKS: dict[str, list[str]] = {
 
 
 def test_the_task_list_is_exactly_the_documented_one() -> None:
-    assert {t.value for t in Task} == {"embed", "rerank", "extract", "classify"}
+    assert {t.value for t in Task} == {"embed", "rerank", "extract"}
     assert not {"answer", "summarise", "summarize"} & {t.value for t in Task}
 
 

@@ -8,7 +8,7 @@ import pytest
 from pydantic import ValidationError
 
 from core.chunking.sections_schema import SYSTEM, SectionsReading
-from core.enrichment.level_words import NO_HEADING, UNMAPPED, LevelRow
+from core.enrichment.levels import NO_HEADING, UNMAPPED, LevelRow
 from core.enrichment.reader_version import reader_version
 from core.enrichment.sections_rows import (
     HEADING_NOT_ABOVE_CLASSES,
@@ -22,8 +22,8 @@ from core.models.blocks import BBox, Page, Word
 from core.models.ingest import IncomingChunk
 
 pytestmark = pytest.mark.unit
-TABLE = {(None, "heading one"): LevelRow("target", 0.9, "a page")}
-CTX = Context(carrier="carrier-a", lobs=("GL",))
+TABLE = {"heading one": LevelRow("target", 0.9, "a page")}
+CTX = Context(lobs=("GL",))
 TEXT = "Heading One\nClass A\nClass B\nMust have five years in business\nHeading Two\nClass C"
 
 
@@ -171,14 +171,14 @@ def test_no_line_of_business_means_no_row_and_it_is_said() -> None:
         reading(sec("Heading One", ["Class A"])),
         chunk(),
         TABLE,
-        Context(carrier="carrier-a", lobs=()),
+        Context(lobs=()),
         None,
     )
     assert out.rows == () and [(u.kind, u.reason) for u in out.unverified] == [("class", NO_LINE)]
 
 
 def test_every_line_of_a_class_gets_its_row() -> None:
-    ctx = Context(carrier=None, lobs=("GL", "BOP"))
+    ctx = Context(lobs=("GL", "BOP"))
     out = rows_from_reading(reading(sec("Heading One", ["Class A"])), chunk(), TABLE, ctx, None)
     assert [r.draft.lob_code for r in out.rows] == ["GL", "BOP"]
 
@@ -215,7 +215,7 @@ def _geo(*words: Word, tol: float | None = None) -> PageGeometry:
 
 
 def _page_heading(geo: PageGeometry | None, page_text: str = PAGE_TEXT, classes=("Class A",)):
-    ctx = Context("carrier-a", ("GL",), page_text)
+    ctx = Context(("GL",), page_text)
     return rows_from_reading(
         reading(sec("Heading One", list(classes))), chunk(BODY), TABLE, ctx, geo
     )
@@ -260,7 +260,7 @@ def test_a_heading_printed_nowhere_is_still_heading_not_in_chunk() -> None:
 
 def test_a_status_is_never_in_row_when_the_row_tolerance_is_none() -> None:
     # geometry is now always built; row_tol None must still fail closed for a status
-    ctx = Context("carrier-a", ("GL",), PAGE_TEXT)
+    ctx = Context(("GL",), PAGE_TEXT)
     rd = reading(
         {
             "heading": None,
@@ -320,7 +320,7 @@ def test_a_wrapped_class_with_wrap_off_stays_not_in_chunk() -> None:
 def test_a_wrapped_class_with_no_printed_line_is_still_counted_as_wrapped() -> None:
     from core.config.settings import WrapGeometry
 
-    no_line = Context(None, ())
+    no_line = Context(())
     geo = PageGeometry(_wrap_page(), None, WrapGeometry())
     out = rows_from_reading(
         reading(sec(None, [WRAPPED])), chunk("alpha beta other gamma"), TABLE, no_line, geo
@@ -336,7 +336,7 @@ VPAGE = "Heading-A\n" + VBODY
 
 def _verified_only(heading_y: float, classes: tuple[str, ...]):
     words = (_w("Heading-A", heading_y), _w("class-1", 90), _w("class-2", 130))
-    ctx = Context("carrier-a", ("GL",), VPAGE)
+    ctx = Context(("GL",), VPAGE)
     sec_ = sec("Heading-A", list(classes))
     return rows_from_reading(reading(sec_), chunk(VBODY), TABLE, ctx, _geo(*words))
 

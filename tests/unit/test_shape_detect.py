@@ -10,7 +10,8 @@ pytestmark = pytest.mark.unit
 
 
 def shapes(pages: list[int], matrices: set[int], class_list: int | None) -> list[tuple[int, str]]:
-    return [(s.page, s.shape) for s in detect_shapes(pages, frozenset(matrices), class_list)]
+    found = {"matrix": matrices, "class_list": set() if class_list is None else {class_list}}
+    return [(s.page, s.shape) for s in detect_shapes(pages, found)]
 
 
 def test_a_page_no_reader_matched_is_none_never_prose() -> None:
@@ -36,7 +37,7 @@ def test_a_document_with_no_pages_has_no_shapes() -> None:
 
 
 def test_the_record_names_the_reader_that_matched() -> None:
-    (s,) = detect_shapes([4], frozenset({4}), None)
+    (s,) = detect_shapes([4], {"matrix": {4}})
     assert (s.shape, s.reader) == ("matrix", "matrix")
-    (n,) = detect_shapes([4], frozenset(), None)
+    (n,) = detect_shapes([4], {"matrix": set()})
     assert n.reader is None

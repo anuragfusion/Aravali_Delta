@@ -13,7 +13,7 @@ from pydantic import BaseModel, ConfigDict, field_validator, model_validator
 from core.config.tasks import Task
 
 Field = Literal["api_key", "api_base", "api_version", "deployment", "aws_region_name"]
-BYO_TASKS: frozenset[Task] = frozenset({Task.EXTRACT, Task.CLASSIFY})
+BYO_TASKS: frozenset[Task] = frozenset({Task.EXTRACT})
 DEFAULT_PATH = Path(__file__).resolve().parents[2] / "ops" / "model_catalog.yaml"
 
 

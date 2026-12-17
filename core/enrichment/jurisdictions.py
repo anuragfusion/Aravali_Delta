@@ -10,6 +10,8 @@ import re
 from dataclasses import dataclass, replace
 
 from core.enrichment.reference import Context, Reference
+from core.models.appetite import AppetiteDraft, Condition, Scope
+from core.models.ingest import IncomingChunk
 
 # Every two-letter code must sit in a list ("CA, FL & NY") or follow a cue word ("except HI"): so "PR"
 # in "Advertising & PR", "CT" in "CT scan" and "NY" in a street address are never read.
@@ -290,3 +292,42 @@ def _resolve_body(text: str, ref: Reference, ctx: Context) -> Resolved:
     if varies:
         return Resolved("varies_unspecified", evidence=_sentence(text, varies.start()))
     return _listed(text, find_hits(text, ref, ctx.country))
+
+
+# ---- a row's scope, from its chunk (moved from appetite_rows.py, ADR 0056) ----
+
+EXCLUDING = ("all_except", "explicit_exclusion")
+
+
+def scopes(chunk: IncomingChunk) -> tuple[Scope, ...]:
+    """The rows' scope. Only a stated or an already-expanded list becomes states; anything else is one
+    row with no state (invariant 2). An exclusion nobody expanded is never "all states"."""
+    mode = chunk.jurisdiction_mode
+    states = chunk.jurisdictions
+    resolution = (chunk.provenance.get("scope_resolution") or {}).get("value")
+    excluded = tuple(chunk.jurisdiction_exclusions)
+    if mode == "explicit_inclusion" and states:
+        partial = (chunk.provenance.get("jurisdiction_partial") or {}).get("value")
+        return tuple(Scope(c, mode, "expanded", partial=partial) for c in states)
+    if mode in EXCLUDING:
+        if states and resolution == "expanded":
+            return tuple(Scope(c, mode, "expanded", excluded) for c in states)
+        if not states and resolution == "blocked_on_reference":
+            return (Scope(None, mode, "blocked_on_reference", excluded),)
+        return (Scope(None, "unknown", "unknown", excluded),)
+    if mode == "varies_unspecified":
+        return (Scope(None, mode, "unknown"),)
+    return (Scope(None, "unknown", "unknown"),)
+
+
+def draft_scopes(c: IncomingChunk, d: AppetiteDraft) -> tuple[tuple[Scope, ...], Condition | None]:
+    """The scopes one draft is written with. A row whose own note says where it does not apply, in a
+    chunk that states no where, is `explicit_exclusion` with those states: they were read, and "we
+    cannot expand it yet" is not "nothing is known". Against states the chunk does state, the two are
+    not merged by guessing: the chunk's stay, and the exclusion is returned as an unresolved note."""
+    base = scopes(c)
+    if not d.excluded:
+        return base, None
+    if all(s.mode == "unknown" for s in base):
+        return (Scope(None, "explicit_exclusion", "blocked_on_reference", d.excluded),), None
+    return base, Condition("exclusion_not_applied", d.footnote or "", d.lob_code)

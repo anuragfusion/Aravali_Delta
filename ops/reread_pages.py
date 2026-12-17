@@ -80,7 +80,7 @@ def parse(argv: list[str]) -> argparse.Namespace:
 def config(settings: Settings, carrier: str | None, tables: bool = False) -> ReadConfig:
     """The ingest reader's config, from the one place it is built: same version, same attempts. A
     tables read is keyed as the ingest reader keys it once that half is on (ADR 0058)."""
-    cfg = read_config_for(settings, GLOBAL, uuid7(), carrier)
+    cfg = read_config_for(settings, GLOBAL, uuid7())
     return replace(cfg, tables=True) if tables else cfg
 
 

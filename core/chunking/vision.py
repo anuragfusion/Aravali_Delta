@@ -18,7 +18,6 @@ from collections import Counter
 from dataclasses import dataclass, field, replace
 from typing import Any, Protocol
 
-from core.chunking.statements import qualified_label
 from core.chunking.vision_checks import repeated_labels
 from core.chunking.vision_schema import (  # noqa: F401 - re-exported: callers import them from here
     SYSTEM,
@@ -42,6 +41,19 @@ class Extractor(Protocol):
         scope: Any,
         images: tuple[bytes, ...] = (),
     ) -> PageReading: ...
+
+
+# VERIFY: a label that starts with one of these qualifies the segment beside it (Chubb 2026 p2 "Oil and
+# Gas | except Pipeline Operations"); not confirmed for any other carrier (docs/verify.md, ADR 0036)
+QUALIFIERS = ("except", "excluding")
+
+
+def qualified_label(section: str, label: str) -> str:
+    """The class a row stands for. 'except Pipeline Operations' means nothing without the segment it
+    qualifies, so only then is the segment part of the label; an ordinary label is left as it is.
+    (Moved from statements.py with the pattern readers, ADR 0056.)"""
+    first = label.split(" ", 1)[0].lower().rstrip(":,")
+    return f"{section} {label}" if section and first in QUALIFIERS else label
 
 
 _ASK = "Read the table or lists on the attached page."

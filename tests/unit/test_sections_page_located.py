@@ -33,7 +33,7 @@ LINE = "Widget Line"
 PLACEHOLDER = (
     "A table on page 1 could not be read reliably (x). No appetite is stated by this entry."
 )
-CTX = Context("carrier-A", ())
+CTX = Context(())
 
 
 def _w(text: str, y: float, x: float = 10) -> Word:

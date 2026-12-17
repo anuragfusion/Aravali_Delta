@@ -70,7 +70,7 @@ CHUNK = IncomingChunk(
 
 
 def cfg(cells: bool = True, table: Any = None) -> ReadConfig:
-    c = ReadConfig(SCOPE, "alias-test", Context(None, ()), sections_version="sections-v4",
+    c = ReadConfig(SCOPE, "alias-test", Context(()), sections_version="sections-v4",
                    cells=CellConfig(0.17, 0.02, None) if cells else None)  # fmt: skip
     return replace(c, table=table) if table is not None else c
 

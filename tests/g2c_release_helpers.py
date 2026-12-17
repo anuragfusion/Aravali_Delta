@@ -1,6 +1,6 @@
 """Shared pieces for the release tests (Phase G2c): halt a source with REAL engine calls, then decide it.
 
-Documents are synthetic (`table_document`'s rows, "Row 7", "Column A"); nothing here is appetite content.
+Documents are synthetic (`prose_document`'s rows, "Row 7", "Column A"); nothing here is appetite content.
 """
 
 from dataclasses import dataclass, field
@@ -14,7 +14,6 @@ from sqlalchemy import text
 
 import core.chunking.pipeline as pipeline_mod
 import core.ingest as ingest_mod
-from core.chunking.document import analyse
 from core.config.settings import DbRole, Settings
 from core.db import plain_session
 from core.ingest import IngestDeps, run_ingest
@@ -22,17 +21,11 @@ from core.models.runs import Queue
 from tests.factories import make_carrier, make_source, make_tenant
 from tests.fakes import FakeLitellm, make_app, service_token, token_for
 from tests.ingest_helpers import (
-    BLUE,  # noqa: F401
-    GREEN,
-    RED,
     CountingClassifier,
     MemStore,
-    Spec,
     deps,
-    doc,
-    page,
+    prose_document,
     start_run,
-    table_document,
     unsalted,
 )
 
@@ -70,14 +63,6 @@ def read_pdf_from(monkeypatch: pytest.MonkeyPatch) -> dict[bytes, Any]:
     monkeypatch.setattr(ingest_mod, "read_pdf", lambda data: table[unsalted(data)])
     monkeypatch.setattr(pipeline_mod, "read_pdf", lambda data: table[unsalted(data)])
     return table
-
-
-def edited_document(n_rows: int = 42, edited: int = 0) -> tuple[Any, Any]:
-    """`table_document` with the FIRST `edited` rows changed (one cell colour each)."""
-    marks = {(r, c): GREEN for r in range(n_rows) for c in (0, 1)}
-    marks |= {(r, 0): RED for r in range(edited)}
-    d = doc(page(1, Spec([f"Row {i}" for i in range(n_rows)], ["Column A", "Column B"], marks)))
-    return d, analyse(d)
 
 
 async def q(engines: Any, sql: str, **p: Any) -> list[Any]:
@@ -168,7 +153,7 @@ async def halt_a_source(  # noqa: PLR0913 - a test builder: what to halt and how
     halts for real. A tenant halt uses an email source (its authority is carrier_to_agency); its
     chunks are confirmed by hand afterwards so that the tenant has LIVE chunks to halt on."""
     is_global = scope == "global"
-    docs[b"v1"], docs[b"v2"] = table_document(), second or edited_document(edited=20)
+    docs[b"v1"], docs[b"v2"] = prose_document(), second or prose_document(edited=range(20))
     queue = Queue.GLOBAL if is_global else Queue.TENANT
     async with plain_session(engines[DbRole.SERVICE]) as s:
         tenant = GLOBAL if is_global else await make_tenant(s)

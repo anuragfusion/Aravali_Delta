@@ -2,7 +2,7 @@
 spread (owner ruling 2026-12-09). There is no accuracy and no ranking here: the counts answer
 different questions and are never added up. See core/chunking/reader_score.py for what each means.
 
-    uv run python -m ops.bakeoff_report OUT [--empty-pages FILE] [--key tests/golden/expected/hartford_class_list.json]
+    uv run python -m ops.bakeoff_report OUT [--empty-pages FILE] [--key FILE]  (an old class-list key: git show 90312f5:tests/golden/expected/hartford_class_list.json)
 """
 
 import argparse

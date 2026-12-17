@@ -54,13 +54,6 @@ def test_required_secrets_have_no_defaults(monkeypatch: pytest.MonkeyPatch) -> N
         Settings(_env_file=None)  # type: ignore[call-arg]
 
 
-def test_classify_batch_size_is_twenty_again() -> None:
-    # config tripwire, not a behaviour test. 8 was a workaround for nemotron-nano answering ONE row of a
-    # batch; the classifier is now Kimi K2.5 (20 of 20 rows, ADR 0032) so the workaround is gone.
-    # Lowering it again hides a model that skips rows instead of fixing it (docs/verify.md).
-    assert build_settings().classify_batch_size == 20
-
-
 def test_label_wrap_is_off_by_default() -> None:
     assert build_settings().label_wrap is None  # fail closed, like status_row_tol_points
 

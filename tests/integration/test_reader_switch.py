@@ -1,14 +1,13 @@
-"""Switching a named source from the pattern path to the page reader (ADR 0057), in two runs.
+"""The switch column (ADR 0057), and moving a source that still holds pattern rows to reader rows.
 
-A person sets the switch; the next re-baseline reads the document with the reader (its section chunks
-and rows go live beside the pattern rows), and a re-enrich then supersedes the pattern rows away with
-the tested re-enrich path. Real guides and their REAL recorded replies, replayed: no model is called.
-The pattern rows on the Arch guide are SYNTHETIC ("fictitious class N", a test code): Arch's pattern
-path drafts nothing, so the test gives it drafts to retire. They are not a claim about the document.
+The pattern path is gone (ADR 0056), so the switch no longer changes what a run reads; its column and
+checks stay until a migration removes them. What still matters is the deploy: 37 sources hold rows the
+pattern path wrote, and their next runs read with the reader. Here those old rows are SYNTHETIC
+("fictitious class N", a test code) on the Arch guide, put there by a stand-in reader on the first
+ingest only; they are not a claim about the document. REAL recorded replies, replayed: no model call.
 """
 
 import json
-from dataclasses import replace
 from typing import Any
 
 import pytest
@@ -20,7 +19,6 @@ from core.db import plain_session
 from core.db.repositories import legend
 from core.db.repositories.reader_replies import insert_reader_replies
 from core.db.repositories.sources import fetch_source, touch_source_reader_switch
-from core.enrichment import appetite_rows
 from core.enrichment.read_document import version_for
 from core.hashing.hashes import raw_hash
 from core.ingest import run_ingest
@@ -32,8 +30,8 @@ from core.reader_run import read_config_for
 from ops.backfill_reader_entries import backfill_source
 from tests.factories import make_carrier, make_source, make_tenant
 from tests.g2c_release_helpers import Enqueued, q, x
-from tests.ingest_helpers import CountingClassifier, salted
-from tests.integration.test_reader_ingest import ARCH, PATTERN, REPLY, World, lob_entries, world
+from tests.ingest_helpers import CountingClassifier, reader_drafts, salted
+from tests.integration.test_reader_ingest import ARCH, REPLY, World, lob_entries, world
 
 pytestmark = pytest.mark.integration
 WHO = "test-reviewer"
@@ -41,7 +39,7 @@ WHO = "test-reviewer"
 
 @pytest.fixture(autouse=True)
 def _samples() -> None:
-    if not (ARCH.exists() and PATTERN.exists()):
+    if not ARCH.exists():
         pytest.skip("sample guides not downloaded (ops/fetch_samples.py)")
 
 
@@ -65,17 +63,16 @@ async def switch(w: World, who: str | None = WHO) -> None:
         assert await touch_source_reader_switch(s, w.source, who)
 
 
-def synthetic_drafts(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Three synthetic pattern rows on the first three chunks: something for the switch to retire."""
+def old_pattern_rows(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Three synthetic rows on the first three prose chunks, as rows the pattern path left live."""
+    seen: dict[str, int] = {}
 
-    def fake(chunks: list[Any], carrier: str | None) -> tuple[list[Any], tuple[str, ...]]:
-        out = list(chunks)
-        for i in range(3):
-            d = AppetiteDraft("BOP", f"fictitious class {i}", "target", "Target", 0.9, f"x{i}", 1)
-            out[i] = replace(out[i], appetite=(d,))
-        return out, ()
+    def draft_for(c: Any) -> AppetiteDraft | None:
+        i = seen.setdefault(c.chunk_hash, len(seen)) if c.chunk_kind == "prose" else 3
+        return AppetiteDraft("BOP", f"fictitious class {i}", "target", "Target", 0.9, f"x{i}", 1) \
+            if i < 3 else None  # fmt: skip
 
-    monkeypatch.setattr(appetite_rows, "attach_appetite", fake)
+    reader_drafts(monkeypatch, draft_for)
 
 
 async def run(w: World, mode: str) -> Any:
@@ -136,50 +133,39 @@ async def test_only_a_global_source_can_be_switched(engines: Any) -> None:
                    "AND reader_switched_at IS NOT NULL", s=tenant) == []  # fmt: skip
 
 
-# ---- what the switch changes in a run ----------------------------------------------------------
+# ---- a source that still holds pattern rows ----------------------------------------------------------
 
 
-async def test_a_switched_pattern_document_is_read_and_one_not_switched_is_not(
-    engines: Any, settings: Settings
+async def test_a_source_whose_reader_reads_no_rows_halts_and_keeps_every_old_row(
+    engines: Any, settings: Settings, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    kept, moved = await world(engines, settings, PATTERN), await world(engines, settings, PATTERN)
-    for w in (kept, moved):
-        w.gw = EmptyReader()
-        w.deps.gateway = w.gw
-    await switch(moved)
-    assert (await kept.ingest()).outcome == "ok" and (await moved.ingest()).outcome == "ok"
-    assert kept.gw.extract == 0 and moved.gw.extract > 0  # type: ignore[attr-defined]
-    assert by_extractor(await kept.rows()).get("pattern", 0) > 0
-    assert await moved.rows() == []  # an empty reading writes nothing; no pattern row either
-
-
-async def test_a_switch_whose_reader_reads_no_rows_halts_and_keeps_every_pattern_row(
-    engines: Any, settings: Settings
-) -> None:
-    w = await world(engines, settings, PATTERN)
-    w.gw = EmptyReader()
-    w.deps.gateway = w.gw
+    """The deploy's safety net: a source that held rows and now reads none halts and keeps them all."""
+    old_pattern_rows(monkeypatch)
+    w = await world(engines, settings)
     assert (await w.ingest()).outcome == "ok"
     before = await w.rows()
-    assert before and w.gw.extract == 0
-    await switch(w)
+    assert len(before) == 3
+    monkeypatch.undo()  # the real reader from here on, reading every page as empty
+    w.gw = EmptyReader()
+    w.deps.gateway = w.gw
     result = await run(w, "rebaseline")
+    assert w.gw.extract > 0
     assert result.outcome == "halted" and "rows_vanished" in (result.halt_reason or "")
     assert await w.rows() == before
 
 
-async def test_two_runs_move_a_switched_source_from_pattern_rows_to_reader_rows(
+async def test_two_runs_move_a_source_from_old_pattern_rows_to_reader_rows(
     engines: Any, settings: Settings, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    synthetic_drafts(monkeypatch)
+    old_pattern_rows(monkeypatch)
     w = await world(engines, settings)
     assert (await w.ingest()).outcome == "ok"
-    assert by_extractor(await w.rows()) == {"pattern": 3} and w.gw.extract == []  # gate closed
-    await store_recorded_replies(w)  # the paid read, done before the switch (ADR 0057 order)
-    await switch(w)
+    assert by_extractor(await w.rows()) == {"pattern": 3} and w.gw.extract == []
+    monkeypatch.undo()  # the real reader from here on
+    await store_recorded_replies(w)  # the paid read, done before the run (ADR 0057 order)
     out = await backfill_source(engines[DbRole.GLOBAL], w.store, w.deps.settings, w.source,
                                 write=True)  # fmt: skip
-    assert not isinstance(out, str), out  # the switched source is read from its stored replies
+    assert not isinstance(out, str), out  # read from its stored replies
     await confirm_lines(w, settings)
     calls = len(w.gw.extract)
     assert (await run(w, "rebaseline")).outcome == "ok"
@@ -192,7 +178,7 @@ async def test_two_runs_move_a_switched_source_from_pattern_rows_to_reader_rows(
 
 async def store_recorded_replies(w: World) -> None:
     """The recorded reply, stored for these bytes under the live reader version."""
-    cfg = read_config_for(w.deps.settings, GLOBAL, uuid7(), None)
+    cfg = read_config_for(w.deps.settings, GLOBAL, uuid7())
     pages = json.loads(REPLY.read_text())["pages"]
     halves = {(int(n), kind): half for n, page in pages.items() for kind, half in page.items()}
     async with plain_session(w.engines[DbRole.GLOBAL]) as s:
@@ -211,15 +197,3 @@ async def confirm_lines(w: World, settings: Settings) -> None:
             == "confirmed"  # fmt: skip
         assert await legend.touch_confirm_lob_codes(s, two_lines.entry_id, codes[1:], who, allowed) \
             == "confirmed"  # fmt: skip
-
-
-async def test_undo_before_any_run_leaves_the_pattern_path_exactly_as_it_was(
-    engines: Any, settings: Settings
-) -> None:
-    w = await world(engines, settings, PATTERN)
-    w.gw = EmptyReader()
-    w.deps.gateway = w.gw
-    await switch(w)
-    await switch(w, None)  # the preview failed the per-document gate: undone before any run
-    assert (await w.ingest()).outcome == "ok"
-    assert w.gw.extract == 0 and by_extractor(await w.rows()).get("pattern", 0) > 0

@@ -55,12 +55,10 @@ def owning(alias: str | None) -> Any:
     return resolve
 
 
-@pytest.mark.parametrize("task", ["extract", "classify"])
-async def test_a_tenants_own_alias_is_used_for_extract_and_classify(task: str) -> None:
+async def test_a_tenants_own_alias_is_used_for_extract() -> None:
     sent: list[dict[str, Any]] = []
     gw = gateway(owning("agy_a-x-1"), sent)
-    call = gw.llm_extract if task == "extract" else gw.llm_classify
-    await call("sys", "text", Out, CallScope("agy_a", TRACE))
+    await gw.llm_extract("sys", "text", Out, CallScope("agy_a", TRACE))
     assert sent[0]["model"] == "agy_a-x-1"
 
 
@@ -73,8 +71,8 @@ async def test_no_row_means_the_default_alias() -> None:
 async def test_the_resolver_is_asked_for_this_tenant_and_task_only() -> None:
     sent: list[dict[str, Any]] = []
     resolver = owning(None)
-    await gateway(resolver, sent).llm_classify("s", "t", Out, CallScope("agy_b", TRACE))
-    assert resolver.calls == [("agy_b", Task.CLASSIFY)]
+    await gateway(resolver, sent).llm_extract("s", "t", Out, CallScope("agy_b", TRACE))
+    assert resolver.calls == [("agy_b", Task.EXTRACT)]
 
 
 async def test_embed_and_rerank_never_consult_the_resolver() -> None:

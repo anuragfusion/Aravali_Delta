@@ -57,7 +57,7 @@ async def test_catalog_lists_providers_and_no_secrets(env: Env) -> None:
     assert res.status_code == 200
     body = res.json()
     assert {m["provider"] for m in body["models"]} >= {"openai", "azure", "bedrock", "gemini"}
-    assert set(body["tasks"]) == {"extract", "classify"}
+    assert set(body["tasks"]) == {"extract"}
     assert "litellm_model" not in res.text
 
 
@@ -92,10 +92,9 @@ async def test_switching_keeps_exactly_one_active_per_task(env: Env) -> None:
     assert [m["id"] for m in active] == [first]
 
 
-async def test_tasks_are_independent(env: Env) -> None:
-    await env.add(activate=True, task="extract")
-    await env.add(activate=True, task="classify", label="c")
-    assert len([m for m in await env.models() if m["is_active"]]) == 2
+async def test_the_retired_classify_task_cannot_be_registered(env: Env) -> None:
+    assert (await env.add(activate=True, task="classify", label="c")).status_code == 422
+    assert await env.models() == []
 
 
 async def test_deactivate_returns_the_task_to_the_default_but_keeps_the_model(env: Env) -> None:

@@ -12,8 +12,7 @@ from uuid import uuid4
 import httpx
 import pytest
 
-from core.chunking.chunk import ChunkConfig, chunk_document
-from core.chunking.document import boilerplate
+from core.chunking.chunk import ChunkConfig, boilerplate, chunk_document
 from core.chunking.pipeline import read_pdf
 from core.config.settings import Settings
 from core.ingest_trigger import store_global_pdf
@@ -72,8 +71,8 @@ def test_html_is_sniffed_from_the_bytes_and_a_pdf_is_not_html() -> None:
 
 
 def test_the_axis_target_classes_heading_keeps_its_list_in_the_chunks() -> None:
-    doc, analysis = read_pdf(AXIS.read_bytes())  # the ingest path: html bytes go to parse_html
-    chunks = chunk_document(doc, analysis, ChunkConfig("carrier_published"), boilerplate(doc))
+    doc = read_pdf(AXIS.read_bytes())  # the ingest path: html bytes go to parse_html
+    chunks = chunk_document(doc, ChunkConfig("carrier_published"), boilerplate(doc))
     (target,) = [c for c in chunks if c.display_path == "Target classes"]
     assert target.text.splitlines()[:3] == [
         "Allied training schools",

@@ -118,8 +118,8 @@ async def load_document(
             "refused: the stored bytes are not this document's "
             f"(document {document_id} hash {str(want_hash)[:12]}, bytes hash {got[:12]})"
         )
-    # the one path ingest uses: parse, tables, chunks (no model, no write)
-    doc, _, chunks = await ingest_mod.derive_chunks(settings, data, "carrier_published")
+    # the one path ingest uses: parse and chunk (no model, no write)
+    doc, chunks = await ingest_mod.derive_chunks(settings, data, "carrier_published")
     pngs = render_for_reader(data, [p.number for p in doc.pages], settings)
     return Loaded(doc, list(chunks), pngs, carrier, versions_for(doc).parser, last.versions.parser)
 
@@ -136,7 +136,7 @@ async def run(
         print_parser(loaded.parser, loaded.stored_parser)
         alias = args.alias or settings.task_models[Task.EXTRACT].alias
         cfg = ReadConfig(
-            CallScope(GLOBAL, str(uuid7())), alias, Context(loaded.carrier, _lines(args.lobs)),
+            CallScope(GLOBAL, str(uuid7())), alias, Context(_lines(args.lobs)),
             row_tol=settings.status_row_tol_points, concurrency=settings.reader_concurrency,
             wrap=settings.label_wrap, model_tag=args.alias or settings.reader_model_tag,
             sections_version=args.prompt,

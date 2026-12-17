@@ -29,7 +29,6 @@ from core.db.repositories import legend, runs
 from core.db.repositories.reader_replies import fetch_reader_halves
 from core.db.repositories.reference import fetch_carrier_name
 from core.db.repositories.sources import fetch_reader_source_ids_not_at, fetch_source
-from core.enrichment.appetite_rows import pattern_drafts
 from core.enrichment.legend_candidates import LegendCandidate
 from core.enrichment.read_document import KINDS, ReadConfig, kinds_for, version_for, versions_for
 from core.enrichment.reader_ingest import (
@@ -73,8 +72,6 @@ def parse(argv: list[str]) -> argparse.Namespace:
         "--pending", action="store_true", help="sources not yet read at the live version"
     )
     p.add_argument("--write", action="store_true", help="insert; the default is a dry run")
-    p.add_argument("--blind", action="store_true",
-                   help="read a named source as if switched, without switching it (ADR 0058 T6)")  # fmt: skip
     args = p.parse_args(argv)
     if args.sources and args.pending:
         p.error("name the sources, or pass --pending, not both")
@@ -135,9 +132,7 @@ class Loaded:
     document_id: UUID
     carrier: str | None
     doc: ParsedDocument
-    chunks: list[
-        IncomingChunk
-    ]  # after the pattern step: a document with rows keeps the gate closed
+    chunks: list[IncomingChunk]
     cfg: ReadConfig
     stored: Mapping[tuple[int, str], Any]
     render: Render
@@ -148,10 +143,8 @@ async def load_reading(
     store: ObjectStore,
     settings: Settings,
     source_id: UUID,
-    blind: bool = False,
 ) -> Loaded | str:
-    """The latest document as a run would see it, or why the source is skipped. Reads no page.
-    `blind` (ADR 0058 T6): read it as if switched, without switching it; nothing is written here."""
+    """The latest document as a run would see it, or why the source is skipped. Reads no page."""
     async with plain_session(engine) as s:
         source = await fetch_source(s, source_id)
         last = await runs.fetch_last_write(s, source_id)
@@ -167,28 +160,24 @@ async def load_reading(
     if raw_hash(data) != latest.raw_hash:  # the stored bytes are not the latest document's
         return "stored bytes are not the latest document"
     try:
-        doc, _, chunks = await derive_chunks(settings, data, "carrier_published")
+        doc, chunks = await derive_chunks(settings, data, "carrier_published")
     except IngestRefused as refused:
         return f"refused: {refused.code}"
-    chunks = pattern_drafts(  # the pattern path first: a document with rows is closed
-        chunks, name, switched=source.reader_switched or blind
-    )
-    cfg = read_config_for(settings, GLOBAL, uuid7(), name)
+    cfg = read_config_for(settings, GLOBAL, uuid7())
     async with plain_session(engine) as s:
         stored = await fetch_reader_halves(s, latest.raw_hash, versions_for(cfg))
     return Loaded(latest.document_id, name, doc, chunks, cfg, stored, renderer(data, settings))
 
 
-async def backfill_source(  # noqa: PLR0913  # blind: ADR 0058 T6
+async def backfill_source(
     engine: AsyncEngine,
     store: ObjectStore,
     settings: Settings,
     source_id: UUID,
     *,
     write: bool,
-    blind: bool = False,
 ) -> Outcome:
-    got = await load_reading(engine, store, settings, source_id, blind)
+    got = await load_reading(engine, store, settings, source_id)
     if isinstance(got, str):
         return got
     found = await entries_from_stored(
@@ -202,7 +191,7 @@ async def backfill_source(  # noqa: PLR0913  # blind: ADR 0058 T6
 
 
 async def pending_ids(engine: AsyncEngine, settings: Settings) -> list[UUID]:
-    cfg = read_config_for(settings, GLOBAL, uuid7(), None)
+    cfg = read_config_for(settings, GLOBAL, uuid7())
     async with plain_session(engine) as s:
         return await fetch_reader_source_ids_not_at(s, run_version(cfg), version_for(cfg))
 
@@ -226,9 +215,7 @@ async def run(args: argparse.Namespace) -> bool:
         ids = args.sources or await pending_ids(engine, settings)
         print(f"{'WRITE' if args.write else 'DRY RUN'}: {len(ids)} sources")
         for sid in ids:
-            out = await backfill_source(
-                engine, store, settings, sid, write=args.write, blind=args.blind
-            )
+            out = await backfill_source(engine, store, settings, sid, write=args.write)
             ok = ok and (not isinstance(out, str) or out.startswith(EXPECTED_SKIPS))
             print(line(sid, out, args.write))
     finally:

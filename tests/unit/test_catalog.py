@@ -20,7 +20,7 @@ def entry(**over: object) -> dict[str, object]:
 
 def test_the_shipped_catalog_loads_and_is_well_formed() -> None:
     cat = load_catalog()
-    assert set(cat.tasks) == {Task.EXTRACT, Task.CLASSIFY}
+    assert set(cat.tasks) == {Task.EXTRACT}
     assert len(cat.models) > 10
     assert {m.provider for m in cat.models} >= {"openai", "anthropic", "gemini", "azure", "bedrock"}
     assert all("api_key" in m.fields for m in cat.models)

@@ -1,8 +1,8 @@
-"""A reconstructed symbol-coded matrix and the findings that say whether to trust it."""
+"""Marks a reader measures on a page, and the findings a reader reports."""
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 
-from core.models.blocks import BBox, Word
+from core.models.blocks import BBox
 
 
 @dataclass(frozen=True)
@@ -17,122 +17,8 @@ class Mark:
 
 
 @dataclass(frozen=True)
-class LegendEntry:
-    colour: str  # "" for a text-key entry
-    label: str
-    box: BBox
-    symbol: str = ""  # "" for a swatch entry
-
-
-@dataclass(frozen=True)
-class Legend:
-    page: int
-    entries: tuple[LegendEntry, ...]
-    glyphs: tuple[tuple[str, str], ...] = ()  # ("+", "Indicates E&O")
-    text_boxes: tuple[BBox, ...] = ()  # where the legend text sits, so coverage can account for it
-
-
-@dataclass(frozen=True)
 class Finding:
     severity: str  # 'error' quarantines the table; 'warn' and 'info' are reported
     code: str
     message: str
     page: int = 0
-
-
-@dataclass(frozen=True)
-class Row:
-    index: int
-    label: str
-    detail: str
-    note: str
-    cy: float
-    section: str = ""  # the group heading above this row, if the table has them
-
-
-@dataclass(frozen=True)
-class Cell:
-    row: int
-    col: int
-    mark: Mark
-    modifiers: tuple[str, ...] = ()  # meanings of glyphs sitting on the mark, from the legend
-
-
-@dataclass(frozen=True)
-class Matrix:
-    page: int
-    caption: str
-    columns: tuple[str, ...]
-    rows: tuple[Row, ...]
-    cells: tuple[Cell, ...]
-    legend: Legend | None
-    legend_page: int | None
-    footnotes: tuple[str, ...]
-    box: BBox
-    accounted: tuple[Word, ...]  # words that were given a role (header, label, note, caption, ...)
-    stray_marks: tuple[Mark, ...] = ()
-    col_x: tuple[float, ...] = ()  # column centres, to recognise a continuation on the next page
-    findings: list[Finding] = field(default_factory=list)
-
-    @property
-    def is_quarantined(self) -> bool:
-        return any(f.severity == "error" for f in self.findings)
-
-
-@dataclass(frozen=True)
-class Statement:
-    """One populated cell as a standalone sentence carrying both axis labels (docs PLAN, Phase C)."""
-
-    text: str
-    row: int
-    col: int
-    row_label: str
-    column_label: str
-    meaning: str
-    page: int
-    mark_box: BBox
-    modifiers: tuple[str, ...] = ()
-
-
-@dataclass(frozen=True)
-class ClassItem:
-    """One class a list names, as printed (a wrapped name joined into one)."""
-
-    label: str
-    page: int
-    box: BBox
-    restriction: str | None = None  # printed inside the label: "Excl General Liability" (ADR 0043)
-    printed: str | None = None  # the label as printed, when `label` is its core name
-
-
-@dataclass(frozen=True)
-class ClassList:
-    """A page that lists classes with no marks (ADR 0041). No cell rates a class: the list page's own
-    sentence (`claim`) speaks for all of them, for every line the scope sentence on an earlier page names.
-    So there is one level for the whole list and never a decline: absence from a list says nothing."""
-
-    page: int
-    claim: str  # e.g. "Offer our total account solution to all of these business classes."
-    scope_page: int
-    scope_sentence: (
-        str  # e.g. "We offer all the following lines for all business classes listed ..."
-    )
-    lob_labels: tuple[str, ...]  # the bold lines under the scope sentence, as printed
-    condition: str | None  # the page's "vary by state" sentence, carried on every row
-    items: tuple[ClassItem, ...]
-    consumed: tuple[BBox, ...]  # the words the list accounts for, left out of prose
-
-
-@dataclass(frozen=True)
-class ParseReport:
-    """What a person reads to decide whether to trust a parse (and what a test pins)."""
-
-    pages: int
-    tables: int
-    quarantined: int
-    statements: int
-    coverage: float  # share of words inside tables that were given a role
-    findings: tuple[Finding, ...]
-
-    def codes(self, severity: str | None = None) -> list[str]:
-        return sorted({f.code for f in self.findings if severity in (None, f.severity)})

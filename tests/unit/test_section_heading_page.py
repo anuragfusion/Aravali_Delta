@@ -6,7 +6,7 @@ two chunks gets identical rows, which reader_ingest._verified merges. Fictitious
 import pytest
 
 from core.chunking.sections_schema import SectionsReading
-from core.enrichment.level_words import LevelRow
+from core.enrichment.levels import LevelRow
 from core.enrichment.reader_ingest import _verified
 from core.enrichment.sections_rows import (
     HEADING_NOT_ABOVE_CLASSES,
@@ -19,7 +19,7 @@ from core.models.blocks import BBox, Page, Word
 from core.models.ingest import IncomingChunk
 
 pytestmark = pytest.mark.unit
-TABLE = {(None, "heading a"): LevelRow("target", 0.9, "a page")}
+TABLE = {"heading a": LevelRow("target", 0.9, "a page")}
 
 
 def _chunk(text: str) -> IncomingChunk:
@@ -34,7 +34,7 @@ def _run(texts: tuple[str, ...], ys: dict[str, float], classes: list[str]):
     """Every chunk's drafts for one section on one page, and what _verified merges them into."""
     page = Page(3, 600.0, 800.0, tuple(_w(t, y) for t, y in ys.items()), ())
     chunks = [_chunk(t) for t in texts]
-    ctx = page_context(Context("carrier-a", ("GL",)), page, chunks)
+    ctx = page_context(Context(("GL",)), page, chunks)
     sec = {"heading": "Heading-A", "classes": [{"label": c} for c in classes], "conditions": []}
     reading = SectionsReading.model_validate({"sections": [sec], "uncertain": []})
     geo = PageGeometry(page, None)

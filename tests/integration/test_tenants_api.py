@@ -96,7 +96,7 @@ async def test_onboarding_creates_a_tenant_and_a_repeat_or_a_retired_id_is_409(e
     body = {"id": tid, "name": "Fictitious Agency", "country": "US"}
     r = await env["http"].post("/v1/tenants", json=body, headers=svc())
     assert r.status_code == 201
-    assert {k["task"] for k in r.json()["keys"]} == {"classify", "extract"}  # the secrets, once
+    assert {k["task"] for k in r.json()["keys"]} == {"extract", "rerank"}  # the secrets, once
     assert (await env["http"].post("/v1/tenants", json=body, headers=svc())).status_code == 409
     await delete(env, tid, {"confirm_id": tid}, svc())
     assert (await env["http"].post("/v1/tenants", json=body, headers=svc())).status_code == 409

@@ -156,11 +156,6 @@ class LlmGateway:
         prompt = Prompt(system, data_text, tuple(images), long_output=True, no_fallback=True)
         return await self._chat(Task.EXTRACT, prompt, schema, scope)
 
-    async def llm_classify(
-        self, system: str, data_text: str, schema: type[T], scope: CallScope
-    ) -> T:
-        return await self._chat(Task.CLASSIFY, Prompt(system, data_text), schema, scope)
-
     async def _chat(self, task: Task, prompt: "Prompt", schema: type[T], scope: CallScope) -> T:
         text = f"<data>\n{prompt.data}\n</data>"
         content: str | list[dict[str, Any]] = text
@@ -173,11 +168,6 @@ class LlmGateway:
             {"role": "user", "content": content},
         ]
         body: dict[str, Any] = {"messages": messages}
-        if (
-            task is Task.CLASSIFY
-        ):  # bounded and deterministic: a runaway reply outlives the connection
-            body["max_tokens"] = self._s.classify_max_tokens
-            body["temperature"] = 0
         if (
             images or prompt.long_output
         ):  # a page of table cells is long: do not let a provider default cut it off

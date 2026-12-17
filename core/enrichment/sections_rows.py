@@ -6,7 +6,7 @@ The model names headings, classes and conditions. Three things are decided here,
    the normalisation the hashes see and a hyphen join: a name that wraps a line still verifies, so a
    failure means the model wrote something the page does not print. What fails makes no row, is listed
    in `unverified` for review, and is counted.
-2. THE LEVEL. It comes from the heading through the level-words table (`level_words.resolve_level`).
+2. THE LEVEL. It comes from the heading through the confirmed level table (`levels.resolve_level`).
    A heading that is null, unmapped or not on the chunk gives `unknown` and says why; the row is
    still made: no heading means the level is not known, not that it is not a class.
 3. THE VERSION is the caller's (`reader_version`): it keys a re-enrich.
@@ -31,7 +31,7 @@ from core.enrichment.label_wrap import (
     LABEL_SPLIT_ACROSS_CHUNKS as LABEL_SPLIT_ACROSS_CHUNKS,
 )
 from core.enrichment.label_wrap import wrapped_occurrences, wrapped_reason
-from core.enrichment.level_words import Key, LevelChoice, LevelRow, resolve_level
+from core.enrichment.levels import UNKNOWN_CONFIDENCE, LevelChoice, LevelTable, resolve_level
 from core.enrichment.row_locality import (
     has_tokens,
     heading_above,
@@ -60,7 +60,6 @@ from core.enrichment.sections_types import (
 from core.enrichment.sections_types import (
     Unverified as Unverified,
 )
-from core.enrichment.wording import UNKNOWN_CONFIDENCE
 from core.hashing.normalise import normalise
 from core.models.appetite import AppetiteDraft
 from core.models.blocks import Page
@@ -157,7 +156,7 @@ class _Head:
 class _Gate:
     chunk: IncomingChunk
     page: set[str]
-    table: dict[Key, LevelRow]
+    table: LevelTable
     ctx: Context
     geo: PageGeometry | None
     page_no: int
@@ -189,7 +188,7 @@ def _status_choice(
 ) -> tuple[LevelChoice, str | None]:
     """The class's level and where it came from. A status the table maps wins over the heading."""
     if c.printed_status and _status_ok(c.printed_status, c.label, g, bad):
-        own = resolve_level(None, g.ctx.carrier, c.printed_status, g.table)
+        own = resolve_level(None, c.printed_status, g.table)
         if own.source != "none":
             return own, "status"
     return head, (None if head.source == "none" else "heading")
@@ -314,9 +313,7 @@ def _conditions(
     return ok, bad
 
 
-def _gate(
-    chunk: IncomingChunk, table: dict[Key, LevelRow], ctx: Context, geo: PageGeometry | None
-) -> _Gate:
+def _gate(chunk: IncomingChunk, table: LevelTable, ctx: Context, geo: PageGeometry | None) -> _Gate:
     if chunk.page_start is None:
         raise ValueError("a chunk with no page cannot be cited (invariant 11)")
     page = text_forms(chunk.text)
@@ -332,7 +329,7 @@ def _located(sections: Sequence[ReadSection], g: _Gate) -> tuple[str, ...]:
 def rows_from_reading(
     reading: SectionsReading,
     chunk: IncomingChunk,
-    table: dict[Key, LevelRow],
+    table: LevelTable,
     ctx: Context,
     geo: PageGeometry | None,
 ) -> SectionDrafts:
@@ -351,7 +348,7 @@ def rows_from_reading(
         wrapped += [f"heading:{heading}"] * by_wrap
         if heading and heading not in heads:
             heads.append(heading)
-        head = resolve_level(None, ctx.carrier, heading, table)
+        head = resolve_level(None, heading, table)
         hd = _Head(heading, why or head.review_reason, lob)
         for c in s.classes:
             r, b, by = _class_rows(c, hd, g, head)

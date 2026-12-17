@@ -84,7 +84,7 @@ def _total(seen: list[SpendRecord]) -> Decimal:
 def _config(a: argparse.Namespace, loaded: Loaded, settings: Settings) -> ReadConfig:
     alias = a.alias or settings.task_models[Task.EXTRACT].alias
     return ReadConfig(
-        CallScope(GLOBAL, str(uuid7())), alias, Context(loaded.carrier, ()),
+        CallScope(GLOBAL, str(uuid7())), alias, Context(()),
         row_tol=settings.status_row_tol_points, concurrency=settings.reader_concurrency,
         wrap=settings.label_wrap, model_tag=a.alias or settings.reader_model_tag,
         sections_version=a.prompt,

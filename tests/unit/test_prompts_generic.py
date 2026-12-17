@@ -2,8 +2,8 @@
 
 No carrier name (seeds/carriers.csv names and aliases, the fixtures' carriers, the level table's
 carriers), and no wording a real document prints: the legend, heading and lob wordings of the recorded
-replies (tests/fixtures/reader_replies) and every word of seeds/level_words.csv, carrier-keyed rows
-included. Both sides go through the reader's `norm` before matching, as whole words.
+replies (tests/fixtures/reader_replies) and every word of the old carrier level table
+(tests/fixtures/carrier_level_words.csv), carrier-keyed rows included. Both sides go through the reader's `norm` before matching, as whole words.
 
 A wording is caught when its prompt copy is:
 - the wording itself, or one of its parts between list separators (| : ; , ( ) or a spaced dash), of
@@ -30,7 +30,8 @@ ROOT = Path(__file__).resolve().parents[2]
 PROMPTS = sorted((ROOT / "core" / "chunking" / "prompts").glob("*"))
 REPLIES = sorted((ROOT / "tests" / "fixtures" / "reader_replies").glob("*.json"))
 CARRIERS = ROOT / "seeds" / "carriers.csv"
-LEVEL_WORDS = ROOT / "seeds" / "level_words.csv"
+# the carrier level words that used to be a seed (ADR 0027), kept as a deny-list only (ADR 0056)
+LEVEL_WORDS = ROOT / "tests" / "fixtures" / "carrier_level_words.csv"
 
 # A generic line-of-business name the v3/v4 prompts give as an example line; one recorded reply also
 # prints it as a heading. A name every carrier uses, not one carrier's format. Never a level word.

@@ -35,8 +35,7 @@ class FakeStores:
         if self.fail_provision:
             raise ConnectionError("gateway is down")
         return [
-            NewKey(t, f"sk-{t}-{tenant_id}", f"hash-{t}-{tenant_id}")
-            for t in ("classify", "extract")
+            NewKey(t, f"sk-{t}-{tenant_id}", f"hash-{t}-{tenant_id}") for t in ("extract", "rerank")
         ]
 
     async def create_key(self, tenant_id: str) -> str:  # the KMS

@@ -68,7 +68,7 @@ def test_the_reread_reads_with_the_ingest_config_so_a_half_is_tried_as_often() -
     from core.reader_run import read_config_for
 
     s = Settings()
-    ref = read_config_for(s, "GLOBAL", "t", "carrier-A")
+    ref = read_config_for(s, "GLOBAL", "t")
     got = cli.config(s, "carrier-A")
     assert got.attempts == s.reader_read_attempts
     assert replace(got, scope=ref.scope) == ref
@@ -109,9 +109,14 @@ def test_the_side_by_side_counts_tables_and_rows_only_for_the_kinds_named() -> N
     assert lines == [f"p2 {'tables':<8} old: {'none stored':<28} new: 2 tables, 2 rows"]
 
 
-def test_a_tables_read_is_keyed_as_ingest_keys_it_once_that_half_is_on() -> None:
+def test_a_tables_read_is_keyed_as_ingest_keys_it_once_that_half_is_on(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.delenv(
+        "READER_TABLES_ENABLED", raising=False
+    )  # a shell running a tables read sets it
     s = Settings()
-    on = read_config_for(s.model_copy(update={"reader_tables_enabled": True}), "GLOBAL", "t", None)
+    on = read_config_for(s.model_copy(update={"reader_tables_enabled": True}), "GLOBAL", "t")
     got = cli.config(s, None, tables=True)
     assert versions_for(got) == versions_for(on) and tables_version_for(got) == tables_version_for(
         on

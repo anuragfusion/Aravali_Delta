@@ -24,7 +24,7 @@ GLOBAL = "GLOBAL"
 async def nothing_happened(
     engines: Any, store: MemStore, gw: CountingClassifier, run: Any, source: Any
 ) -> None:
-    assert store.calls == [] and gw.calls == []
+    assert store.calls == [] and gw.embed_calls == []
     async with plain_session(engines[DbRole.SERVICE]) as s:
         n = await s.scalar(
             text("SELECT count(*) FROM chunk_ledger WHERE source_id = :s"), {"s": source}

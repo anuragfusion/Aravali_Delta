@@ -78,7 +78,6 @@ def _default_task_models() -> dict[Task, TaskConfig]:
         Task.EMBED: TaskConfig(alias="embed"),  # NO fallback, by rule (ADR 0003)
         Task.RERANK: TaskConfig(alias="rerank"),
         Task.EXTRACT: TaskConfig(alias="extract", fallbacks=("extract-fallback",)),
-        Task.CLASSIFY: TaskConfig(alias="classify", fallbacks=("classify-fallback",)),
     }
 
 
@@ -215,10 +214,6 @@ class Settings(BaseSettings):
     mark_ink_step: float | None = 0.1
 
     # Delta engine (docs/04). These are the only place the thresholds live.
-    # VERIFY: 20 measured on one document with Kimi K2.5 (ADR 0032, docs/verify.md)
-    classify_batch_size: int = 20  # chunks per classify call (docs/05, tier 3)
-    # VERIFY: off because nothing reads its tags and it quarantined real text (ADR 0035, docs/verify.md)
-    classify_enabled: bool = False
     halt_fraction: float = 0.30
     halt_min_live_chunks: int = 20
     # VERIFY: 0.5 is a guess, not measured (docs/verify.md; ADR 0048). A new document whose appetite rows
@@ -242,9 +237,6 @@ class Settings(BaseSettings):
     enrich_retry_max_chunks: int = 200
     enrich_retry_max_sources: int = 10
     enrich_retry_every_minutes: int = 15
-    classify_max_tokens: int = (
-        2000  # a normal 20-row reply was seen at 60-213 tokens; a runaway reply must be cut off
-    )
     vision_max_tokens: int = 16000  # output room for a page-sized table read by a model
     cache_ttl_seconds: int = 3600  # a backstop only; correctness comes from the key
 

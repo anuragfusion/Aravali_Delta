@@ -1,8 +1,7 @@
 """Re-enrich and enrich-retry through the worker path (ADR 0044). The same stored bytes, the same parser,
 new enrichment: a changed chunk is superseded by a new revision in one transaction, its vector carried,
-nothing embedded; an unchanged one is only marked current. Synthetic tables only ("Row 7")."""
+nothing embedded; an unchanged one is only marked current. Synthetic sections only (`prose_document`)."""
 
-import re
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from typing import Any
@@ -20,21 +19,21 @@ from core.ingest_trigger import start_re_enrich
 from core.models.ingest import IngestResult
 from core.models.runs import TriggerError
 from tests.g2c_release_helpers import Enqueued, one, q, read_pdf_from, x
+from tests.ingest_helpers import item_of
 from tests.integration.test_rebaseline_job import ingested
 
 pytestmark = pytest.mark.integration
-ROW = re.compile(r"\bRow (\d+)\b")
 NEXT = "e-test-next"
 
 
 def changing(monkeypatch: pytest.MonkeyPatch, rows: int, *, fail: bool = False) -> None:
-    """Enrichment that now reads the first `rows` table rows differently (or fails on them)."""
+    """Enrichment that now reads the first `rows` sections differently (or fails on them)."""
     orig = run_mod.enrich
 
     def enrich(c: Any, ref: Any, ctx: Any) -> Any:
         out = orig(c, ref, ctx)
-        m = ROW.search(c.text)
-        if c.chunk_kind != "table_row" or not m or int(m.group(1)) >= rows:
+        n = item_of(c)
+        if n is None or n >= rows:
             return out
         if fail:
             return replace(out, is_quarantined=True, quarantine_reason="enrichment_failed: test")
@@ -90,7 +89,7 @@ async def test_re_enrich_carries_the_vector_and_embeds_nothing(
     d, source, _ = await ingested(engines, settings, read_pdf_from(monkeypatch))
     vectors = "SELECT embedding::text, embedding_model FROM vector_store v JOIN chunk_ledger c"
     vectors += " USING (chunk_id) WHERE c.source_id = :s AND c.slot_key = :k"
-    (slot,) = [r.slot_key for r in await ledger(engines, source, "text LIKE '%Row 0 %'")]
+    (slot,) = [r.slot_key for r in await ledger(engines, source, "text LIKE 'Synthetic text 0 %'")]
     was = await one(engines, vectors, s=source, k=slot)
     embedded = len(d.gateway.embed_calls)
     changing(monkeypatch, 5)
@@ -239,15 +238,15 @@ async def test_re_enrich_refuses_changed_versions(
 async def test_re_enrich_refuses_content_that_differs(
     engines: Any, settings: Settings, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from tests.g2c_release_helpers import edited_document
+    from tests.g2c_release_helpers import prose_document
 
     docs = read_pdf_from(monkeypatch)
     d, source, _ = await ingested(engines, settings, docs)
-    docs[b"v1"] = edited_document(42, 3)  # the same bytes now read otherwise, same versions
-    asked = len(d.gateway.calls)
+    docs[b"v1"] = prose_document(42, range(3))  # the same bytes now read otherwise, same versions
+    asked = len(d.gateway.embed_calls)
     _, result = await re_enrich(engines, d, source)
     assert (result.outcome, result.halt_reason) == ("error", "re_enrich_content_differs")
-    assert len(d.gateway.calls) == asked  # refused before any model call
+    assert len(d.gateway.embed_calls) == asked  # refused before any model call
 
 
 def later(minutes: int) -> datetime:

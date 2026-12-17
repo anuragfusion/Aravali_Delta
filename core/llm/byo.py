@@ -136,7 +136,7 @@ async def byo_activate(bc: ByoContext, ctx: TenantContext, model_row_id: UUID) -
 
 async def byo_deactivate(bc: ByoContext, ctx: TenantContext, task: Task) -> None:
     if task not in BYO_TASKS:
-        raise UnknownCatalogEntryError("tenant models exist for extract and classify only")
+        raise UnknownCatalogEntryError("tenant models exist for extract only")
     async with tenant_session(bc.engine, ctx) as s:
         await repo.touch_deactivate_task(s, ctx.tenant_id, task.value)
 

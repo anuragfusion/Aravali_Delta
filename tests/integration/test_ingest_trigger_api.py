@@ -15,7 +15,7 @@ from core.ingest import run_ingest
 from core.models.runs import Queue
 from tests.factories import make_carrier
 from tests.g2d_helpers import GLOBAL, PDF, body, counts, q, svc, trigger_env
-from tests.ingest_helpers import CountingClassifier, deps, table_document, unsalted
+from tests.ingest_helpers import CountingClassifier, deps, prose_document, unsalted
 
 pytestmark = pytest.mark.integration
 URL = "/v1/ingest/global"
@@ -91,7 +91,7 @@ async def test_bytes_without_the_pdf_magic_are_422_and_nothing_is_stored(env: An
 async def test_a_pdf_over_the_page_cap_is_422_and_nothing_is_stored(
     env: Any, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(ingest_mod, "read_pdf", lambda data: table_document()[0])
+    monkeypatch.setattr(ingest_mod, "read_pdf", lambda data: prose_document())
     env["app"].state.settings = env["app"].state.settings.model_copy(update={"max_pdf_pages": 0})
     before = await counts(env)
     assert (await post(env, source_id=str(env["source"]))).status_code == 422
@@ -164,7 +164,7 @@ async def test_a_failed_enqueue_is_503_marks_the_run_error_and_frees_the_source(
 async def test_a_run_made_by_the_endpoint_runs_to_ok(
     env: Any, settings: Settings, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    table = {PDF: table_document()}
+    table = {PDF: prose_document()}
     monkeypatch.setattr(ingest_mod, "read_pdf", lambda data: table[unsalted(data)])
     r = await post(env, source_id=str(env["source"]))
     assert r.status_code == 202

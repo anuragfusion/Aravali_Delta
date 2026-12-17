@@ -45,7 +45,7 @@ async def test_a_mark_group_is_stored_confirmed_to_a_level_and_read_as_one(
                                                        ("anurag",)) == "confirmed"  # fmt: skip
     async with plain_session(engines[DbRole.GLOBAL]) as s:
         table = level_table(await legend.fetch_legend_entries(s, doc), 0.9)
-    assert table[(None, KEY)].level == "target"
+    assert table[KEY].level == "target"
 
 
 async def test_a_mark_entry_never_takes_a_line_of_business_code(engines: Any, doc: UUID) -> None:

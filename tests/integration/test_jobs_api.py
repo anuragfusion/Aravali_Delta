@@ -13,13 +13,12 @@ from core.ingest import run_ingest
 from core.models.runs import Queue
 from tests.g2c_read_helpers import (
     global_source,
-    long_table_document,
     patch_reader,
     q,
     read_env,
     svc,
 )  # fmt: skip
-from tests.ingest_helpers import CountingClassifier, deps, start_run, table_document
+from tests.ingest_helpers import CountingClassifier, deps, prose_document, start_run
 
 pytestmark = pytest.mark.integration
 ITEM_KEYS = {
@@ -59,7 +58,7 @@ async def get_job(env: Any, run: Any) -> Any:
 async def test_a_halted_run_returns_its_row_and_a_diff_that_matches_proposed_diff(
     env: Any,
 ) -> None:
-    run, source = await halted(env, table_document(), table_document(10))
+    run, source = await halted(env, prose_document(), prose_document(10))
     r = await get_job(env, run)
     assert r.status_code == 200, r.text
     j = r.json()
@@ -83,7 +82,7 @@ async def test_a_halted_run_returns_its_row_and_a_diff_that_matches_proposed_dif
 
 
 async def test_the_diff_cannot_leak_more_than_200_characters_of_chunk_text(env: Any) -> None:
-    run, source = await halted(env, long_table_document(30), long_table_document(5))
+    run, source = await halted(env, prose_document(30, pad=400), prose_document(5, pad=400))
     (longest,) = await q(
         env["engines"],
         "SELECT max(length(text)) FROM chunk_ledger WHERE source_id = :s",
@@ -98,7 +97,7 @@ async def test_the_diff_cannot_leak_more_than_200_characters_of_chunk_text(env: 
 
 
 async def test_getting_a_job_changes_nothing(env: Any) -> None:
-    run, source = await halted(env, table_document(), table_document(10))
+    run, source = await halted(env, prose_document(), prose_document(10))
     sql = "SELECT count(*), count(*) FILTER (WHERE state = 'live') FROM chunk_ledger WHERE source_id = :s"
     runs = "SELECT run_id, outcome FROM ingestion_runs WHERE source_id = :s ORDER BY created_at"
     before = (await q(env["engines"], sql, s=source), await q(env["engines"], runs, s=source))
@@ -113,7 +112,7 @@ async def test_getting_a_job_changes_nothing(env: Any) -> None:
 
 
 async def test_a_run_whose_bytes_are_gone_is_410_with_no_fetch_and_no_write(env: Any) -> None:
-    run, source = await halted(env, table_document(), table_document(10))
+    run, source = await halted(env, prose_document(), prose_document(10))
     env["store"].objects.clear()  # lifecycle expiry, or an offboarding purge
     r = await get_job(env, run)
     assert r.status_code == 410, r.text
@@ -124,7 +123,7 @@ async def test_a_run_whose_bytes_are_gone_is_410_with_no_fetch_and_no_write(env:
 
 
 async def test_a_run_that_was_not_halted_has_no_diff(env: Any) -> None:
-    env["docs"][b"v1"] = table_document(5)
+    env["docs"][b"v1"] = prose_document(5)
     tenant, source = await global_source(env["engines"])
     d = deps(env["engines"], env["settings"], Queue.GLOBAL, env["store"], CountingClassifier())
     run = await start_run(
@@ -143,7 +142,7 @@ async def test_an_unknown_run_is_404_and_a_malformed_id_is_422(env: Any) -> None
 
 
 async def test_the_list_filters_by_outcome_and_source_and_pages_by_keyset(env: Any) -> None:
-    run, source = await halted(env, table_document(), table_document(10))
+    run, source = await halted(env, prose_document(), prose_document(10))
     http = env["http"]
     both = await http.get("/v1/jobs", params={"source_id": str(source)}, headers=svc())
     assert both.status_code == 200

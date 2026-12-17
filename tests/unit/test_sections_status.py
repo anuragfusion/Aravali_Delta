@@ -5,15 +5,15 @@ Abstract words only (CLAUDE.md s.8)."""
 import pytest
 
 from core.chunking.sections_schema import SectionsReading
-from core.enrichment.level_words import LevelRow
+from core.enrichment.levels import LevelRow
 from core.enrichment.sections_rows import Context, PageGeometry, rows_from_reading
 from core.models.blocks import BBox, Page, Word
 from core.models.ingest import IncomingChunk
 
 pytestmark = pytest.mark.unit
-CTX = Context(carrier="carrier-a", lobs=("GL",))
-STATUS_TABLE = {("carrier-a", "status-1"): LevelRow("restricted", 0.8, "a page")}
-HEADING_TABLE = {(None, "heading one"): LevelRow("target", 0.9, "a page")}
+CTX = Context(lobs=("GL",))
+STATUS_TABLE = {"status-1": LevelRow("restricted", 0.8, "a page")}
+HEADING_TABLE = {"heading one": LevelRow("target", 0.9, "a page")}
 TEXT = "Heading One\nclass-A status-1\nclass-B\nmust have five years\n* class-C"
 
 

@@ -16,7 +16,6 @@ from core.ingest_trigger import start_re_enrich, start_rebaseline
 from tests.g2c_release_helpers import Enqueued, q
 from tests.integration.test_reader_ingest import (
     ARCH,
-    PATTERN,
     World,
     captured,
     lob_entries,
@@ -31,7 +30,7 @@ SECTIONS = 10
 
 @pytest.fixture(autouse=True)
 def _samples() -> None:
-    if not (ARCH.exists() and PATTERN.exists()):
+    if not ARCH.exists():
         pytest.skip("sample guides not downloaded (ops/fetch_samples.py)")
 
 
@@ -109,20 +108,6 @@ async def test_after_confirmation_the_reader_rows_cite_section_chunks_and_no_chu
     live = await q(engines, "SELECT slot_key, chunk_hash FROM chunk_ledger WHERE source_id = :s "
                    "AND state = 'live' ORDER BY 1, 2", s=w.source)  # fmt: skip
     assert len({r.slot_key for r in live}) == len(live)  # one live chunk per slot
-
-
-async def test_a_pattern_document_gets_no_section_chunk_with_the_reader_on(
-    engines: Any, settings: Settings, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    seen = captured(monkeypatch)
-    off, on = (
-        await world(engines, settings, PATTERN, False),
-        await world(engines, settings, PATTERN),
-    )
-    assert (await off.ingest()).outcome == "ok" and (await on.ingest()).outcome == "ok"
-    a, b = seen
-    assert b.chunks == a.chunks and not any(c.chunk_kind == "list" for c in b.chunks)
-    assert await sections(on) == [] and await on.rows() == await off.rows()
 
 
 async def test_a_re_enrich_whose_reading_lacks_the_ledgers_section_chunks_is_refused(

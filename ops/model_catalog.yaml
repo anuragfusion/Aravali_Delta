@@ -7,9 +7,9 @@
 #
 # `fields` is what the form must ask for; `litellm_model` is the string sent to LiteLLM.
 # `{deployment}` is filled from the tenant's own Azure deployment name.
-# Only the extract and classify tasks are allowed: embeddings can never be tenant-supplied.
+# Only the extract task is allowed: embeddings can never be tenant-supplied.
 
-tasks: [extract, classify]
+tasks: [extract]
 
 models:
   # --- OpenAI ---------------------------------------------------------------------------

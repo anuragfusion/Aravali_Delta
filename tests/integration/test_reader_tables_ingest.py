@@ -72,7 +72,7 @@ async def replies(w: World) -> list[tuple[int, str, str]]:
 
 
 def cfg(w: World) -> Any:
-    return read_config_for(w.deps.settings, "GLOBAL", "t", None)
+    return read_config_for(w.deps.settings, "GLOBAL", "t")
 
 
 def tables_calls(w: World) -> list[int]:

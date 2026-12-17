@@ -20,9 +20,7 @@ from core.db.repositories import ledger
 from core.db.repositories import re_enrich as repo
 from core.db.session import queue_session
 from core.enrichment import version as enrichment_version
-from core.enrichment.appetite_rows import pattern_drafts
 from core.enrichment.embed import embed_new, embedding_identity
-from core.enrichment.legend_collect import collect_legend_candidates
 from core.enrichment.reader_ingest import is_section_slot
 from core.enrichment.reference import Context
 from core.enrichment.run import Env, KnownHashes, carry_model_output, enrich_all
@@ -112,7 +110,7 @@ class _Pass:
     async def enrich(
         self, chunks: list[IncomingChunk], todo: dict[int, UUID]
     ) -> list[IncomingChunk]:
-        out = await enrich_all(chunks, KnownHashes(), self.env, list(todo), classify=self.redo)
+        out = await enrich_all(chunks, KnownHashes(), self.env, list(todo))
         return out if self.redo or not todo else await _carried(self.deps, self.run, out, todo)
 
 
@@ -120,20 +118,18 @@ async def run_re_enrich(deps: IngestDeps, run: RunScope, mode: str, now: datetim
     """Refusals raise (the caller records them on the run, as for an ingest)."""
     inputs = await _load(deps, run)
     data = await _read(deps, run, inputs.given)
-    doc, analysis, chunks = await derive_chunks(deps.settings, data, inputs.authority)
+    doc, chunks = await derive_chunks(deps.settings, data, inputs.authority)
     versions = versions_for(doc)
     held = await _held(deps, inputs, now)
     # the prose reading is matched BEFORE any model is asked (ADR 0044); the reader's section chunks
     # can be matched only once it has read (ADR 0053)
     todo = _todo(held.without_sections(), chunks, versions, mode)
     s = deps.settings
-    env = Env(deps.gateway, inputs.ref, Context(country=inputs.country),
-              CallScope(run.tenant_id, str(run.trace_id)), s.classify_batch_size, s.classify_enabled)  # fmt: skip
+    env = Env(inputs.ref, Context(country=inputs.country))
+    scope = CallScope(run.tenant_id, str(run.trace_id))
     step = _Pass(deps, run, env, mode == "enrich_retry")
-    enriched = pattern_drafts(
-        await step.enrich(chunks, todo), inputs.carrier_name, switched=inputs.source.reader_switched
-    )
-    # a silent document's reader rows: stored replies (no model call) and this document's confirmed
+    enriched = await step.enrich(chunks, todo)
+    # the document's reader rows: stored replies (no model call) and this document's confirmed
     # codes; the reader's row decides `changed` like any other enrichment (ADR 0052)
     reader = await run_reader(deps, inputs, data, doc, enriched)
     every = [*reader.chunks, *reader.sections]
@@ -143,15 +139,13 @@ async def run_re_enrich(deps: IngestDeps, run: RunScope, mode: str, now: datetim
     mine = [every[i] for i in todo]
     vectors: dict[str, VectorInput] = {}
     if step.redo:  # a chunk that becomes live needs a vector; a re-enrich carries its own
-        vectors = await embed_new(deps.gateway, mine, KnownHashes(), env.scope, s.embed_batch_size)
+        vectors = await embed_new(deps.gateway, mine, KnownHashes(), scope, s.embed_batch_size)
     req = ReEnrichRequest(
         run.run_id, inputs.source.source_id, mode, raw_hash(data), tuple(every),
         versions, enrichment_version.ENRICHMENT_VERSION, now,
         lexical={c.chunk_hash: lexical_text(c.stable_path, c.text) for c in mine},
         vectors=vectors, embedding=embedding_identity(s), release_of=inputs.given.release_of,
-        legend_entries=collect_legend_candidates(
-            chunks, [m.legend for m in analysis.matrices if m.legend]
-        ) + reader.legend,
+        legend_entries=reader.legend,
         reader_version=reader.reader_version, reader_counts=reader.counts,
     )  # fmt: skip
     async with queue_session(deps.engine, deps.queue, run.tenant_id) as session:

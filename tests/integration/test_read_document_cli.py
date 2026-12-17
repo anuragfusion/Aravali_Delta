@@ -30,13 +30,26 @@ from core.models.runs import Queue
 from core.models.spend import SpendRecord
 from ops.read_document_report import print_rows
 from tests.factories import GLOBAL, make_document, make_source
-from tests.ingest_helpers import MemStore, table_document
+from tests.ingest_helpers import MemStore, prose_document
 
 pytestmark = pytest.mark.integration
-SECTIONS = json.dumps({"sections": [{"heading": "Column A", "classes": [{"label": "Row 1"}]}]})
-LEGEND = json.dumps({"legend": [{"mark": "Row", "wording": "Row", "evidence": "Row 1"}]})
+SECTIONS = json.dumps(
+    {"sections": [{"heading": "Section 1", "classes": [{"label": "Synthetic text 1"}]}]}
+)
+LEGEND = json.dumps(
+    {"legend": [{"mark": "Synthetic", "wording": "Synthetic", "evidence": "Synthetic text 1"}]}
+)
 BANNED = json.dumps(
-    {"legend": [{"mark": "Row", "wording": "Row", "evidence": "Row 1", "level": "target"}]}
+    {
+        "legend": [
+            {
+                "mark": "Synthetic",
+                "wording": "Synthetic",
+                "evidence": "Synthetic text 1",
+                "level": "target",
+            }
+        ]
+    }
 )
 STORE = MemStore()
 
@@ -58,8 +71,8 @@ class Fake:
 
 @pytest_asyncio.fixture
 async def doc(engines: Any, monkeypatch: pytest.MonkeyPatch) -> UUID:
-    d, analysis = table_document(6)
-    monkeypatch.setattr(ingest_mod, "read_pdf", lambda data: (d, analysis))
+    d = prose_document(6)
+    monkeypatch.setattr(ingest_mod, "read_pdf", lambda data: d)
     monkeypatch.setattr(parse_mod, "render_pages", lambda data, pages, dpi=100: {})
     async with plain_session(engines[DbRole.SERVICE]) as s:
         source = await make_source(s, GLOBAL, "carrier_site")
@@ -147,7 +160,7 @@ async def test_the_cli_prints_counts_and_never_chunk_text(
     await go(doc, settings, Fake())
     out = capsys.readouterr().out
     assert "counts:" in out and "reader_version:" in out and "unread_pages: []" in out
-    assert "Row 3" not in out and "Column B" not in out
+    assert "Synthetic text 3" not in out and "Section 2" not in out
     assert "page=" not in out and "kind=" not in out  # no rows, no legend lines without the flag
 
 
@@ -222,7 +235,7 @@ async def test_show_rows_prints_rows_and_legend_entries_only_with_the_flag(
     assert "class=" not in capsys.readouterr().out
     await go(doc, settings, Fake(), "--show-rows")
     out = capsys.readouterr().out
-    assert re.search(r"^page=\d+ kind=legend mark=Row hint=\S+ wording=Row$", out, re.M)
+    assert re.search(r"^page=\d+ kind=legend mark=Synthetic hint=\S+ wording=Synthetic$", out, re.M)
     # the CLI reads with no line of business, so it yields no rows (NO_LINE); the row line is checked
     # on in-memory objects with fictitious ids: de-duplicated across chunks of one page
     draft = AppetiteDraft("lob-1", "class-A", "unknown", "raw", 0.5, "ev", 3)
@@ -244,7 +257,7 @@ async def test_show_rows_prints_rows_with_an_unmapped_line_and_stores_no_row(
     before = await counts(engines)
     assert await go(doc, settings, Fake(), "--show-rows", "--no-store", "--lobs", "unmapped") == 0
     out = capsys.readouterr().out
-    assert "lob=unmapped" in out and "class=Row 1" in out
+    assert "lob=unmapped" in out and "class=Synthetic text 1" in out
     assert await counts(engines) == before  # DELTA 0: nothing is stored
 
 

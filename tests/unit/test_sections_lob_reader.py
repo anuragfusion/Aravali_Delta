@@ -13,7 +13,7 @@ from core.models.context import CallScope
 from core.models.ingest import IncomingChunk
 
 SCOPE = CallScope("GLOBAL", "0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b")
-CTX = Context("carrier-A", ())
+CTX = Context(())
 
 
 class Fake:

@@ -13,7 +13,6 @@ from core.models.ingest import IncomingChunk
 
 @dataclass(frozen=True)
 class Context:
-    carrier: str | None
     lobs: tuple[
         str, ...
     ]  # the line(s) the owner names for the run; empty: no row without a section line

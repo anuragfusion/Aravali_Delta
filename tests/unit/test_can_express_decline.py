@@ -47,3 +47,42 @@ def test_a_modifier_is_not_a_rating_and_never_makes_a_legend_unmapped() -> None:
 
 def test_not_applicable_is_a_mapped_level_that_is_not_a_decline() -> None:
     assert can_express_decline([rating("target"), rating("not_applicable")]) is False
+
+
+# ---- from the reader's entries and a person's confirmations (ADR 0056: no carrier wording table) ----
+
+from core.enrichment.decline import reader_entries  # noqa: E402
+from core.enrichment.legend_candidates import LegendCandidate  # noqa: E402
+from core.enrichment.levels import LevelRow  # noqa: E402
+
+
+def _found(kind: str, wording: str) -> LegendCandidate:
+    return LegendCandidate(1, kind, None, False, wording, wording)
+
+
+def test_a_confirmed_declined_mark_lets_the_document_express_a_decline() -> None:
+    table = {"mark glyph u25a0 c00000": LevelRow("declined", 0.9, "e")}
+    found = [_found("mark", "mark glyph u25a0 c00000"), _found("legend", "Preferred")]
+    assert can_express_decline(reader_entries(found, table)) is True
+
+
+def test_an_unconfirmed_legend_entry_leaves_the_answer_unknown_never_false() -> None:
+    """Invariant 17: a wording nobody confirmed is not a level, so the answer is not known."""
+    table = {"preferred": LevelRow("target", 0.9, "e")}
+    found = [_found("legend", "Preferred"), _found("legend", "Ineligible")]
+    assert can_express_decline(reader_entries(found, table)) is None
+
+
+def test_every_rating_confirmed_and_none_declined_cannot_express_a_decline() -> None:
+    table = {"preferred": LevelRow("target", 0.9, "e")}
+    assert can_express_decline(reader_entries([_found("legend", "Preferred")], table)) is False
+
+
+def test_headings_and_lines_of_business_rate_nothing() -> None:
+    found = [_found("heading", "We write"), _found("lob", "WC")]
+    assert reader_entries(found, {}) == []
+
+
+def test_a_wording_confirmed_unknown_is_still_not_known() -> None:
+    table = {"maybe": LevelRow("unknown", 0.9, "e")}
+    assert can_express_decline(reader_entries([_found("legend", "Maybe")], table)) is None

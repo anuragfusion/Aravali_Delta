@@ -13,7 +13,7 @@ from uuid import UUID
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from core.enrichment.appetite_rows import draft_scopes
+from core.enrichment.jurisdictions import draft_scopes
 from core.models.appetite import AppetiteDraft, Condition, Scope
 from core.models.ids import uuid7
 from core.models.ingest import AUTHORITY_RANK, IncomingChunk, NewChunk

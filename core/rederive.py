@@ -87,7 +87,7 @@ async def rederive_diff(
     data = await _stored_bytes(store, run["tenant_id"], run["source_object_key"])
     authority = ingest_mod.authority_for(source.tenant_id, source.source_type)
     # looked up at call time through the module: the very function the ingest job calls
-    doc, _, chunks = await ingest_mod.derive_chunks(settings, data, authority)
+    doc, chunks = await ingest_mod.derive_chunks(settings, data, authority)
     delta = diff_chunks(live, chunks)
     old_ids = [o.chunk_id for o in delta.absent[:sample]] + [
         o.chunk_id for o, _ in delta.replaced[:sample]

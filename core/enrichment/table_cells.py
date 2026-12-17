@@ -39,7 +39,7 @@ from core.chunking.grid import (
     occurrences,
     place_labels,
 )
-from core.chunking.headers import box_of, rotated_runs
+from core.chunking.headers import box_of
 from core.chunking.label_beside import plain_words
 from core.chunking.marks import glyph_marks, group_marks
 from core.chunking.page_key import PageKeys
@@ -54,6 +54,17 @@ from core.enrichment.grid_rows import (
     _without_fills,
 )
 from core.enrichment.mark_groups import mark_key
+from core.enrichment.table_headers import HEADER_FOUND_TWICE as HEADER_FOUND_TWICE
+from core.enrichment.table_headers import HEADER_NOT_FOUND as HEADER_NOT_FOUND
+from core.enrichment.table_headers import (
+    Fence,
+    _Head,
+    _heads,
+    _next_right,
+    _runs,
+    _starts_line,
+    fence,
+)
 from core.enrichment.text_keys import (  # re-exported: the T2 contract names them here
     KEY_REASONS as KEY_REASONS,
 )
@@ -64,12 +75,10 @@ from core.enrichment.text_keys import TOKENS_DISAGREE as TOKENS_DISAGREE
 from core.enrichment.text_keys import TextKeys as TextKeys
 from core.enrichment.text_keys import _forms, _tok
 from core.enrichment.text_keys import text_keys as text_keys
-from core.models.blocks import BBox, Page, Word
+from core.models.blocks import BBox, Page
 from core.models.tables import Mark
 
 ROW_NOT_A_CLASS = "row_not_a_verified_class"  # with grid's label reasons: the cell is not in a grid
-HEADER_NOT_FOUND = "header_not_found"
-HEADER_FOUND_TWICE = "header_found_twice"
 TEXT_NOT_AT_CELL = "text_not_at_cell"
 TEXT_NOT_A_KEY = "text_not_a_key"
 NO_MARK_AT_CELL = "no_mark_at_cell"
@@ -85,10 +94,10 @@ Band = tuple[float, float]
 
 
 @dataclass(frozen=True)
-class _Head:
-    text: str  # as printed
-    box: BBox
-    cx: float  # the column's centre (a rotated header: where it starts)
+class _Placed:
+    verified: Mapping[str, str | None]  # the model's row label -> the verified class, or None
+    boxes: Mapping[str, BBox]
+    refused: Mapping[str, str]
 
 
 @dataclass(frozen=True)
@@ -107,26 +116,6 @@ class _Table:
     rows: Mapping[str, Band]
     heads: Mapping[str, _Head | str]  # column -> header found, or why not
     cols: Mapping[str, Band]
-
-
-def _next_right(words: list[Word], w: Word) -> Word | None:
-    """The nearest run right of `w` on its line, at most a word's height away."""
-    right = [
-        v
-        for v in words
-        if v.box.cx > w.box.x1
-        and v.box.y0 <= w.box.cy <= v.box.y1
-        and v.box.x0 - w.box.x1 <= w.box.h
-    ]
-    return min(right, key=lambda v: v.box.x0, default=None)
-
-
-def _starts_line(words: list[Word], w: Word) -> bool:
-    """No run ends within a word's height left of `w` on its line."""
-    return not any(
-        v.box.cx < w.box.x0 and v.box.y0 <= w.box.cy <= v.box.y1 and w.box.x0 - v.box.x1 <= w.box.h
-        for v in words
-    )
 
 
 def _joined(page: Page, label: str) -> list[BBox]:
@@ -156,64 +145,6 @@ def _place(
             else:
                 refused[label] = LABEL_FOUND_TWICE
     return boxes, refused
-
-
-def _runs(words: list[Word], start: Word, target: str) -> list[tuple[list[Word], str]]:
-    """Runs from `start` rightward whose joined text is `target` or a whole-word prefix of it."""
-    out: list[tuple[list[Word], str]] = []
-    seq: list[Word] = []
-    cur: Word | None = start
-    while cur is not None:
-        seq = [*seq, cur]
-        acc = norm(" ".join(w.text for w in seq))
-        if acc != target and not target.startswith(acc + " "):
-            break
-        out.append((seq, acc))
-        cur = None if acc == target else _next_right(words, cur)
-    return out
-
-
-def _below(words: list[Word], seq: list[Word], rest: str) -> list[list[Word]]:
-    """The rest of a header on the next line down, under the first line's words."""
-    b = box_of(seq)
-    starts = [
-        w
-        for w in words
-        if b.y1 <= w.box.cy and w.box.y0 - b.y1 <= b.h and w.box.x0 < b.x1 and b.x0 < w.box.x1
-    ]
-    return [s for w in starts for s, acc in _runs(words, w, rest) if acc == rest]
-
-
-def _header(page: Page, column: str, top: float) -> list[_Head]:
-    target = norm(column)
-    words = [w for w in plain_words(page) if w.box.y1 <= top]
-    seqs: dict[tuple[BBox, ...], list[Word]] = {}
-    for w in words if target else ():
-        for seq, acc in _runs(words, w, target):
-            more: list[list[Word]] = (
-                [[]] if acc == target else _below(words, seq, target[len(acc) + 1 :])
-            )
-            seqs |= {tuple(x.box for x in seq + m): seq + m for m in more}
-    hits = [_Head(" ".join(w.text for w in s), box_of(s), box_of(s).cx) for s in seqs.values()]
-    hits += [
-        _Head(r.text, box_of(list(r.words)), r.start_x)
-        for r in rotated_runs(list(page.words))
-        if target and norm(r.text) == target and r.start_y <= top
-    ]
-    return hits
-
-
-def _heads(page: Page, columns: Sequence[str], top: float) -> dict[str, _Head | str]:
-    """Each column's header. One found twice (a title naming it) is the copy on the line of the
-    headers found once; with none to settle it, or two on that line, it is refused."""
-    hits = {c.strip(): _header(page, c, top) for c in columns}
-    once = [h[0].box for h in hits.values() if len(h) == 1]
-    lo, hi = min((b.y0 for b in once), default=0.0), max((b.y1 for b in once), default=0.0)
-    out: dict[str, _Head | str] = {}
-    for col, h in hits.items():
-        on = [x for x in h if x.box.y0 < hi and lo < x.box.y1] if len(h) > 1 else h
-        out[col] = on[0] if len(on) == 1 else HEADER_FOUND_TWICE if h else HEADER_NOT_FOUND
-    return out
 
 
 def _col_bands(heads: Mapping[str, _Head]) -> dict[str, Band]:
@@ -344,11 +275,25 @@ def _settle(
             del refused[label]
 
 
-def _table(ctx: _Ctx, t: ReadTable, labels: Sequence[str]) -> list[CellMeaning]:
+def _placed(ctx: _Ctx, t: ReadTable, labels: Sequence[str]) -> _Placed:
     verified = {r.label: _verified(r.label, labels) for r in t.rows}
     boxes, refused = _place(ctx.page, [v for v in verified.values() if v], ctx.cfg.wrap)
+    return _Placed(verified, boxes, refused)
+
+
+def _span(p: _Placed) -> BBox | None:
+    b = list(p.boxes.values())
+    if not b:
+        return None
+    return BBox(
+        min(x.x0 for x in b), min(x.y0 for x in b), max(x.x1 for x in b), max(x.y1 for x in b)
+    )
+
+
+def _table(ctx: _Ctx, t: ReadTable, p: _Placed, region: Fence) -> list[CellMeaning]:
+    verified, boxes, refused = p.verified, dict(p.boxes), dict(p.refused)
     top = min((b.y0 for b in boxes.values()), default=-float("inf"))
-    heads = _heads(ctx.page, t.columns, top)
+    heads = _heads(ctx.page, t.columns, top, region)
     found = {c: h for c, h in heads.items() if isinstance(h, _Head)}
     cols = _col_bands(found)
     by_label: dict[str, list[ReadCell]] = {}
@@ -385,4 +330,12 @@ def check_page(  # noqa: PLR0913  # the page, its image, the reply and the three
     if not tables:
         return ()
     ctx = _Ctx(page, image, keys, text, cfg, _marks(page, keys))
-    return tuple(c for t in tables for c in _table(ctx, t, labels))
+    placed = [_placed(ctx, t, labels) for t in tables]
+    spans = [_span(p) for p in placed]
+    others = [
+        [s for j, s in enumerate(spans) if j != i and s is not None] for i in range(len(spans))
+    ]
+    regions = [fence(s, o) for s, o in zip(spans, others, strict=True)]
+    return tuple(
+        c for t, p, r in zip(tables, placed, regions, strict=True) for c in _table(ctx, t, p, r)
+    )

@@ -6,7 +6,7 @@ understood nothing, so it cannot also mean "fine". Only a person declares a sour
 a detection failure. Pure: it takes page numbers, not documents.
 """
 
-from collections.abc import Iterable
+from collections.abc import Collection, Iterable, Mapping
 
 from core.models.shape import NONE, PageShape
 
@@ -14,18 +14,12 @@ __all__ = ["NONE", "PageShape", "detect_shapes"]
 
 
 def detect_shapes(
-    pages: Iterable[int], matrix_pages: frozenset[int], class_list_page: int | None
+    pages: Iterable[int], found: Mapping[str, Collection[int]]
 ) -> tuple[PageShape, ...]:
-    """One entry per (page, reader that matched); a page nothing matched has the single entry `none`."""
+    """One entry per (page, reader that matched); a page nothing matched has the single entry `none`.
+    `found` names each reader and the pages it matched (since ADR 0056 only the page reader)."""
     out: list[PageShape] = []
     for page in pages:
-        found = [
-            PageShape(page, name, name)
-            for name, hit in (
-                ("matrix", page in matrix_pages),
-                ("class_list", page == class_list_page),
-            )
-            if hit
-        ]
-        out += found or [PageShape(page, NONE, None)]
+        hits = [PageShape(page, name, name) for name, on in sorted(found.items()) if page in on]
+        out += hits or [PageShape(page, NONE, None)]
     return tuple(out)

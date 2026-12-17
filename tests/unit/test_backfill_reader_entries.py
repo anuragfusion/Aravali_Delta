@@ -126,7 +126,7 @@ def test_the_script_reads_the_same_version_as_production(settings: Settings) -> 
         run=SimpleNamespace(tenant_id="GLOBAL", trace_id="t-1"), carrier_name="carrier-A"
     )
     a = read_config(deps, inputs)  # type: ignore[arg-type]
-    b = read_config_for(settings, "GLOBAL", "t-1", "carrier-A")
+    b = read_config_for(settings, "GLOBAL", "t-1")
     assert (
         version_for(a) == version_for(b) and a == b
     )  # a stored reply is found only under this key

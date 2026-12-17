@@ -43,9 +43,8 @@ from core.chunking.render import PageImage
 from core.chunking.signature import Signature, glyph_signature
 from core.config.settings import WrapGeometry
 from core.enrichment.legend_candidates import LegendCandidate
-from core.enrichment.level_words import Key, LevelChoice, LevelRow, resolve_level
+from core.enrichment.levels import UNKNOWN_CONFIDENCE, LevelChoice, LevelTable, norm, resolve_level
 from core.enrichment.sections_rows import SectionRow
-from core.enrichment.wording import UNKNOWN_CONFIDENCE, norm
 from core.models.appetite import AppetiteDraft
 from core.models.blocks import BBox, Page
 from core.models.tables import Mark
@@ -211,22 +210,22 @@ def section_rows_off_grid(
 
 @dataclass(frozen=True)
 class _Gate:
-    table: dict[Key, LevelRow]
+    table: LevelTable
     codes: Codes
     page_no: int
     ctx: GridContext
 
 
-def _agrees(status: str, wording: str, cell: LevelChoice, table: dict[Key, LevelRow]) -> bool:
+def _agrees(status: str, wording: str, cell: LevelChoice, table: LevelTable) -> bool:
     if norm(status) == norm(wording):
         return True
-    own = resolve_level(None, None, status, table)
+    own = resolve_level(None, status, table)
     return own.source != "none" and cell.source != "none" and own.level == cell.level
 
 
 def _level(c: CellMeaning, wording: str, g: _Gate) -> LevelChoice:
     """Only a confirmed entry's level (the table holds nothing else); a disagreeing status: unknown."""
-    choice = resolve_level(None, None, wording, g.table)
+    choice = resolve_level(None, wording, g.table)
     status = g.ctx.statuses.get(c.label)
     if status is not None and not _agrees(status, wording, choice, g.table):
         return LevelChoice("unknown", None, STATUS_AND_CELL_DISAGREE, "none")
@@ -267,7 +266,7 @@ def _cell_rows(c: CellMeaning, g: _Gate, n: Counter[str]) -> list[AppetiteDraft]
 
 def rows_from_cells(
     cells: Sequence[CellMeaning],
-    table: dict[Key, LevelRow],
+    table: LevelTable,
     codes: Codes,
     page_no: int,
     ctx: GridContext,
@@ -326,7 +325,7 @@ def run_counts(drafts: Sequence[GridDrafts]) -> dict[str, int]:
 
 @dataclass(frozen=True)
 class _Given:
-    table: dict[Key, LevelRow]
+    table: LevelTable
     codes: Codes
     version: str
 
@@ -343,7 +342,7 @@ def _one(s: GridSection, cells: Sequence[CellMeaning], g: _Given) -> GridDrafts 
 def apply_grid(
     secs: Sequence[GridSection],
     cells: Mapping[int, Sequence[CellMeaning]],
-    table: dict[Key, LevelRow],
+    table: LevelTable,
     codes: Codes,
     version: str,
 ) -> GridOut:

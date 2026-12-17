@@ -14,7 +14,7 @@ the document and never from a model (invariants 12, 18, 19). The order is fixed:
 import asyncio
 import time
 from collections import Counter
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any
@@ -22,8 +22,7 @@ from uuid import UUID
 
 import structlog
 
-from core.chunking.chunk import ChunkConfig, chunk_document
-from core.chunking.document import boilerplate
+from core.chunking.chunk import ChunkConfig, boilerplate, chunk_document
 from core.chunking.pipeline import read_pdf
 from core.chunking.shape import detect_shapes
 from core.chunking.version import versions_for
@@ -38,11 +37,8 @@ from core.db.repositories.reference import (
 from core.db.repositories.sources import fetch_source
 from core.db.session import queue_session
 from core.enrichment import version as enrichment_version
-from core.enrichment.appetite_rows import pattern_drafts
-from core.enrichment.decline import can_express_decline, legend_entries
 from core.enrichment.embed import embed_new, embedding_identity
 from core.enrichment.legend_candidates import LegendCandidate
-from core.enrichment.legend_collect import collect_legend_candidates
 from core.enrichment.reference import Context
 from core.enrichment.run import Env, KnownHashes, enrich_all, not_in_ledger
 from core.hashing.apply import SourceBusyError, ingest
@@ -80,7 +76,7 @@ log = structlog.get_logger()
 class IngestDeps:
     queue: Queue
     engine: AsyncEngine
-    gateway: Any  # LlmGateway: llm_classify is all enrichment calls
+    gateway: Any  # LlmGateway: llm_embed for the chunks
     store: ObjectStore
     settings: Settings
 
@@ -154,44 +150,32 @@ def _since(t: float) -> float:
     return round(time.monotonic() - t, 1)
 
 
-async def derive_chunks(
-    settings: Settings, data: bytes, authority: str
-) -> tuple[Any, Any, list[Any]]:
+async def derive_chunks(settings: Settings, data: bytes, authority: str) -> tuple[Any, list[Any]]:
     """Bytes to chunks, with the refusals: the ONE path the worker and the re-derivation share."""
     t = time.monotonic()
     log.info("ingest.stage", stage="parse", state="start", bytes=len(data))
-    doc, analysis = await asyncio.to_thread(read_pdf, data)  # blocking: LiteParse and a render
+    doc = await asyncio.to_thread(read_pdf, data)  # blocking: LiteParse
     log.info("ingest.stage", stage="parse", state="done", pages=len(doc.pages), s=_since(t))
     # VERIFY: the page limit is checked after parsing, the byte limit before (docs/verify.md)
     if len(doc.pages) > settings.max_pdf_pages:
         raise IngestRefused("too_many_pages")
-    chunks = chunk_document(doc, analysis, ChunkConfig(authority), boilerplate(doc))
+    chunks = chunk_document(doc, ChunkConfig(authority), boilerplate(doc))
     if not chunks:
         raise IngestRefused("no_chunks")
     log.info("ingest.stage", stage="chunk", state="done", chunks=len(chunks), s=_since(t))
-    return doc, analysis, chunks
+    return doc, chunks
 
 
 async def _prepare(deps: IngestDeps, data: bytes, inputs: Inputs) -> Prepared:
-    doc, analysis, chunks = await derive_chunks(deps.settings, data, inputs.authority)
+    doc, chunks = await derive_chunks(deps.settings, data, inputs.authority)
     scope = CallScope(inputs.run.tenant_id, str(inputs.run.trace_id))
-    env = Env(
-        deps.gateway,
-        inputs.ref,
-        Context(country=inputs.country),
-        scope,
-        deps.settings.classify_batch_size,
-        deps.settings.classify_enabled,
-    )
+    env = Env(inputs.ref, Context(country=inputs.country))
     t = time.monotonic()
     enriched = await enrich_all(chunks, inputs.known, env)
     log.info("ingest.stage", stage="enrich", state="done", s=_since(t))
-    enriched = pattern_drafts(  # skipped cells: nothing is written
-        enriched, inputs.carrier_name, switched=inputs.source.reader_switched
-    )
     from core.reader_run import run_reader  # late: it imports this module
 
-    reader = await run_reader(deps, inputs, data, doc, enriched)  # silent documents only
+    reader = await run_reader(deps, inputs, data, doc, enriched)  # GLOBAL, setting on
     enriched = [*reader.chunks, *reader.sections]  # section chunks enriched as every new chunk
     if reader.sections:
         new = [i for i in not_in_ledger(enriched, inputs.known) if i >= len(reader.chunks)]
@@ -203,21 +187,16 @@ async def _prepare(deps: IngestDeps, data: bytes, inputs: Inputs) -> Prepared:
         deps.gateway, enriched, inputs.known, scope, deps.settings.embed_batch_size
     )
     log.info("ingest.stage", stage="embed", state="done", vectors=len(vectors), s=_since(t))
-    decline = can_express_decline(legend_entries(analysis.matrices, inputs.carrier_name))
-    entries = collect_legend_candidates(chunks, [m.legend for m in analysis.matrices if m.legend])
     return Prepared(
-        doc, enriched, vectors, decline, _shapes(doc, analysis), entries + reader.legend,
+        doc, enriched, vectors, reader.can_express_decline, _shapes(doc, enriched), reader.legend,
         reader.reader_version, reader.counts,
     )  # fmt: skip
 
 
-def _shapes(doc: Any, analysis: Any) -> tuple[PageShape, ...]:
-    cl = analysis.class_list
-    return detect_shapes(
-        [p.number for p in doc.pages],
-        frozenset(m.page for m in analysis.matrices),
-        cl.page if cl is not None else None,
-    )
+def _shapes(doc: Any, chunks: Sequence[IncomingChunk]) -> tuple[PageShape, ...]:
+    """The pages the page reader drew rows from (ADR 0048 record; the only reader since ADR 0056)."""
+    rows = frozenset(c.page_start for c in chunks if c.appetite and c.page_start is not None)
+    return detect_shapes([p.number for p in doc.pages], {"reader": rows})
 
 
 def _request(

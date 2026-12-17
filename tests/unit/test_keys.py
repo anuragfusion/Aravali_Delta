@@ -50,9 +50,39 @@ async def test_only_a_hash_of_the_key_is_exposed_for_storage() -> None:
 async def test_revoke_deletes_by_alias() -> None:
     calls: list[httpx.Request] = []
     await revoke_virtual_keys(client(calls), build_settings(), "agy_a")
-    (call,) = calls
+    call = calls[0]
     assert call.url.path == "/key/delete"
     assert set(json.loads(call.content)["key_aliases"]) == {key_alias("agy_a", t) for t in Task}
+
+
+def gateway_without(missing: str, calls: list[httpx.Request], status: int) -> httpx.AsyncClient:
+    def handler(request: httpx.Request) -> httpx.Response:
+        calls.append(request)
+        hit = missing in json.loads(request.content)["key_aliases"]
+        return httpx.Response(status if hit else 200, json={})
+
+    return httpx.AsyncClient(transport=httpx.MockTransport(handler))
+
+
+async def test_revoke_also_deletes_a_key_left_from_a_retired_task() -> None:
+    calls: list[httpx.Request] = []
+    await revoke_virtual_keys(client(calls), build_settings(), "agy_a")
+    assert [json.loads(c.content)["key_aliases"] for c in calls[1:]] == [["agy_a:classify"]]
+
+
+async def test_a_tenant_made_after_the_task_was_retired_still_offboards() -> None:
+    calls: list[httpx.Request] = []
+    await revoke_virtual_keys(
+        gateway_without("agy_a:classify", calls, 400), build_settings(), "agy_a"
+    )
+    assert len(calls) == 2
+
+
+async def test_a_gateway_fault_deleting_a_retired_key_is_not_swallowed() -> None:
+    with pytest.raises(GatewayError):
+        await revoke_virtual_keys(
+            gateway_without("agy_a:classify", [], 500), build_settings(), "agy_a"
+        )
 
 
 async def test_provisioning_failure_raises_a_gateway_error() -> None:

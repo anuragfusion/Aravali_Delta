@@ -14,10 +14,10 @@ from core.config.settings import DbRole, Settings
 from core.db import plain_session
 from core.db.repositories.appetite import fetch_live_appetite, insert_appetite_rows
 from core.db.repositories.reference import upsert_lob
-from core.enrichment.wording import LOB_NAMES
 from core.models.appetite import AppetiteDraft
 from core.models.ids import uuid7
 from core.models.ingest import NewChunk, Versions
+from seeds.run import LOBS, lob_rows
 from tests.factories import GLOBAL, make_carrier, make_chain, make_source, make_tenant
 from tests.integration.test_ingest_delta import Crawler, chunk
 
@@ -28,7 +28,7 @@ NOW = datetime(2026, 1, 1, tzinfo=UTC)
 
 async def _lobs(engines: Any) -> None:
     async with plain_session(engines[DbRole.SERVICE]) as s:
-        await upsert_lob(s, [{"code": k, "name": v} for k, v in LOB_NAMES.items()])
+        await upsert_lob(s, lob_rows(LOBS))
 
 
 def _new(chunk_id: UUID, source: UUID, state: str, **over: Any) -> NewChunk:

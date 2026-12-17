@@ -57,8 +57,6 @@
   <div id="app" hidden>
     <section><h2>Extraction models</h2><ul id="list-extract"></ul>
       <p class="muted" id="state-extract"></p></section>
-    <section><h2>Classification models</h2><ul id="list-classify"></ul>
-      <p class="muted" id="state-classify"></p></section>
 
     <section>
       <h2>Add a model</h2>
@@ -119,7 +117,7 @@ function readFields(fields, prefix) { const o = {};
 const entryOf = (id) => catalog.models.find((m) => m.id === id);
 
 function renderCatalog() {
-  $("addTask").replaceChildren(...catalog.tasks.map((t) => new Option(t === "extract" ? "Extraction" : "Classification", t)));
+  $("addTask").replaceChildren(...catalog.tasks.map((t) => new Option("Extraction", t)));
   const sel = $("addModel"); sel.replaceChildren();
   const groups = {};
   for (const m of catalog.models) (groups[m.provider] ||= []).push(m);

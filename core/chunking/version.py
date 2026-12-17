@@ -18,7 +18,8 @@ from core.models.ingest import Versions
 # c7: a heading line keeps only the heading-size words; a first item beside it goes to the text
 # c8: a ruled table's notes zone ends at its rules; a header caveat word is never also a row note
 #     (ADR 0024 addendum 2026-12-12)
-CHUNKER_VERSION = "c8"
+# c9: prose only; the pattern table, class-list and legend chunkers are gone (ADR 0056 layer A)
+CHUNKER_VERSION = "c9"
 
 
 def versions_for(doc: ParsedDocument) -> Versions:

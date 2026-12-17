@@ -2,21 +2,19 @@
 recorded reply (tests/fixtures/reader_replies). No model is called. Skipped if the sample is absent
 (ops/fetch_samples.py); pinned by tests/golden/samples.json.
 
-The pattern path quarantines the QBE consumer-goods grid: its chunk text is a placeholder, so no class
-label is in any chunk. Before B5 the reader verified none of them; with a quarantined chunk on the
-page, each class that grid.place_labels places verifies on the page text, marked page_located.
+The pattern path used to quarantine the QBE consumer-goods grid behind a placeholder chunk, so its
+classes verified only on the page text (page_located). With the pattern path gone (ADR 0056) the grid's
+words are prose chunks, and the same classes verify on a chunk's own text.
 """
 
 import hashlib
 import json
-from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
 import pytest
 
-from core.chunking.chunk import ChunkConfig, chunk_document
-from core.chunking.document import boilerplate
+from core.chunking.chunk import ChunkConfig, boilerplate, chunk_document
 from core.chunking.pipeline import read_pdf
 from core.enrichment.read_document import ReadConfig, derive, load_pair
 from core.enrichment.reader_ingest import section_chunks
@@ -42,30 +40,27 @@ def _setup() -> tuple[Any, Any, list[Any], ReadConfig, list[str]]:
     reply = json.loads((HERE.parent / "fixtures" / "reader_replies" / REPLY).read_text())
     half = reply["pages"]["1"]["sections"]
     labels = [c["label"] for s in half["reading"]["sections"] for c in s["classes"]]
-    doc, a = read_pdf(data)
-    chunks = chunk_document(doc, a, ChunkConfig("carrier_published"), boilerplate(doc))
+    doc = read_pdf(data)
+    chunks = chunk_document(doc, ChunkConfig("carrier_published"), boilerplate(doc))
     pairs = {1: load_pair({"sections": half, "legend": NO_LEGEND})}
     settings = build_settings()
-    cfg = ReadConfig(SCOPE, "alias-test", Context(None, ()), row_tol=settings.status_row_tol_points,
+    cfg = ReadConfig(SCOPE, "alias-test", Context(()), row_tol=settings.status_row_tol_points,
                      sections_version=half["prompt_version"], wrap=settings.label_wrap)  # fmt: skip
     return doc, pairs, chunks, cfg, labels
 
 
-def test_qbe_consumer_goods_classes_verify_on_the_page_only_with_the_quarantined_chunk() -> None:
-    """Measured 2026-12-13: page 1 holds two chunks, the quarantined grid placeholder and one prose
-    chunk. Without page verification (no quarantined chunk) 0 of 24 classes verify; with it 24 of 24,
-    every one placed once, and the page's section chunk prints all 24 labels."""
+def test_qbe_consumer_goods_classes_verify_on_the_pages_own_chunks() -> None:
+    """Measured 2026-12-13 with the pattern chunker: the grid's words were on no chunk, so 24 of 24
+    classes verified only through the quarantined placeholder (page_located). Measured 2026-12-17 with
+    prose-only chunking (ADR 0056): no placeholder; the grid's words are prose, and the same 24 classes,
+    rows, conditions and section chunk come out, each class verified on a chunk's own text."""
     doc, pairs, chunks, cfg, labels = _setup()
     assert len(labels) == 24
-    assert [c.is_quarantined for c in chunks if c.page_start == 1].count(True) == 1
-    before = [replace(c, is_quarantined=False) for c in chunks]
-    old = derive(doc, pairs, before, cfg)
-    assert old.counts["classes_verified_on_page"] == 0
-    assert old.counts["unverified_class"] == 24
-    assert section_chunks(doc, pairs, before, cfg) == []
-    new = derive(doc, pairs, chunks, cfg)
-    assert new.counts["classes_verified_on_page"] == 24
-    assert new.counts["unverified_class"] == 0
+    assert not any(c.is_quarantined for c in chunks if c.page_start == 1)
+    read = derive(doc, pairs, chunks, cfg)
+    verified = {label for _, d in read.rows for label, _ in d.classes}
+    assert set(labels) <= verified and read.counts.get("unverified_class", 0) == 0
+    assert sum(len(d.rows) for _, d in read.rows) == 24
     built = section_chunks(doc, pairs, chunks, cfg)
     printed = {line for sec, _ in built for line in sec.text.splitlines()}
     assert set(labels) <= printed

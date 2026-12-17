@@ -5,7 +5,7 @@ import pytest
 from core.chunking.version import CHUNKER_VERSION, versions_for
 from core.hashing.normalise import NORMALISER_VERSION
 from core.ingest import IngestRefused, authority_for
-from tests.ingest_helpers import table_document
+from tests.ingest_helpers import prose_document
 
 pytestmark = pytest.mark.unit
 
@@ -30,7 +30,7 @@ def test_a_tenant_source_that_could_be_an_sop_or_a_public_pdf_gets_no_authority(
 
 
 def test_a_run_is_stamped_with_both_the_parser_and_the_normaliser_version() -> None:
-    doc, _ = table_document(2)
+    doc = prose_document(2)
     v = versions_for(doc)
     assert v.parser.endswith(f"+{CHUNKER_VERSION}") and doc.parser in v.parser
     assert v.normaliser == NORMALISER_VERSION

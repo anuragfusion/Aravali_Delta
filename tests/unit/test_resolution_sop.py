@@ -4,10 +4,9 @@ always displayed. Hard rules come from exact SQL, so this module never sees retr
 
 from datetime import date
 
-from core.resolution.sop import apply_sop
-
 from core.models.resolution import SopContext, SopRule
 from core.resolution.authority import resolve_fact
+from core.resolution.sop import apply_sop
 from tests.unit.resolution_builders import KEY, st
 
 TODAY = date(2026, 12, 7)

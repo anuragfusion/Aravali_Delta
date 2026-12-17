@@ -124,15 +124,13 @@ async def reader_rows(
     store: ObjectStore,
     settings: Settings,
     source_id: UUID,
-    blind: bool = False,
 ) -> list[Row] | str:
-    """The rows a re-baseline would draft now, from stored replies and confirmed entries. `blind`:
-    as if the source were switched, without switching it (ADR 0058 T6)."""
-    got = await load_reading(engine, store, settings, source_id, blind)
+    """The rows a re-baseline would draft now, from stored replies and confirmed entries."""
+    got = await load_reading(engine, store, settings, source_id)
     if isinstance(got, str):
         return got
     if not gate_open(GLOBAL, settings.reader_ingest_enabled, got.chunks):
-        return "gate closed: not switched, or the pattern path still drafts rows"
+        return "gate closed: the reader is off"
     missing = missing_pages(got.doc, got.stored, kinds_for(got.cfg))
     if missing:
         return f"missing stored replies on pages {missing}"
@@ -154,9 +152,8 @@ async def preview_source(
     store: ObjectStore,
     settings: Settings,
     source_id: UUID,
-    blind: bool = False,
 ) -> Preview | str:
-    reader = await reader_rows(engine, store, settings, source_id, blind)
+    reader = await reader_rows(engine, store, settings, source_id)
     if isinstance(reader, str):
         return reader
     async with plain_session(engine) as s:
@@ -186,7 +183,7 @@ async def run(args: argparse.Namespace) -> bool:
     ok = True
     try:
         for sid in args.sources:
-            pv = await preview_source(engine, S3Store(settings), settings, sid, args.blind)
+            pv = await preview_source(engine, S3Store(settings), settings, sid)
             print("\n".join(report(sid, pv, args.show)))
             ok = ok and isinstance(pv, Preview) and pv.passes
     finally:
@@ -198,8 +195,6 @@ def main() -> None:
     p = argparse.ArgumentParser(prog="ops.switch_preview")
     p.add_argument("sources", nargs="+", type=UUID)
     p.add_argument("--show", type=int, default=0, help="class names per difference (default 0)")
-    p.add_argument("--blind", action="store_true",
-                   help="as if the source were switched, without switching it (ADR 0058 T6)")  # fmt: skip
     sys.exit(0 if asyncio.run(run(p.parse_args())) else 1)
 
 

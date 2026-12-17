@@ -35,12 +35,11 @@ pytestmark = pytest.mark.integration
 SAMPLES = Path("tests/fixtures/samples")
 ARCH = SAMPLES / "arch-wholesale-appetite-guide.pdf"
 REPLY = Path("tests/fixtures/reader_replies/arch-wholesale-appetite-guide.json")
-PATTERN = SAMPLES / "biberk-appetite-guide-commercial-lines-2021.pdf"  # the pattern path gives rows
 
 
 @pytest.fixture(autouse=True)
 def _samples() -> None:
-    if not (ARCH.exists() and PATTERN.exists()):
+    if not ARCH.exists():
         pytest.skip("sample guides not downloaded (ops/fetch_samples.py)")
 
 
@@ -49,7 +48,7 @@ class Replay(CountingClassifier):
 
     def __init__(self, data: bytes) -> None:
         super().__init__()
-        doc, _ = read_pdf(data)
+        doc = read_pdf(data)
         self.page_of = {ask(reading_order_text(p)): p.number for p in doc.pages}
         self.pages = json.loads(REPLY.read_text())["pages"]
         self.extract: list[tuple[int, str]] = []
@@ -210,18 +209,19 @@ async def test_replies_are_stored_even_when_the_run_halts(engines: Any, settings
     assert n == 6 and await w.rows() == []
 
 
-async def test_a_document_the_pattern_path_reads_is_identical_with_the_reader_on_and_off(
+async def test_with_the_reader_off_a_global_document_gets_no_rows_and_the_same_chunks_as_with_it_on(
     engines: Any, settings: Settings, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    """Replaces the pattern-path parity test (ADR 0056, owner-approved 2026-12-17): with no pattern path,
+    the flag decides whether a document gets a reader at all. Off: no model call, no row, no reader
+    version or counts. On: the reader only ADDS its section chunks; every other chunk is unchanged."""
     seen = captured(monkeypatch)
-    off, on = (
-        await world(engines, settings, PATTERN, False),
-        await world(engines, settings, PATTERN),
-    )
+    off, on = await world(engines, settings, on=False), await world(engines, settings)
     assert (await off.ingest()).outcome == "ok" and (await on.ingest()).outcome == "ok"
     a, b = seen
-    assert a.row_count > 0 and b.chunks == a.chunks and b.legend_entries == a.legend_entries
-    assert (b.reader_version, b.reader_counts) == (None, None)
-    assert on.gw.extract == [] and off.gw.extract == []
-    assert await on.rows() == await off.rows()
-    assert (await on.last_ok()) == (await off.last_ok()) == (None, None)
+    assert off.gw.extract == [] and on.gw.extract != []
+    assert a.row_count == 0 and await off.rows() == []
+    assert (a.reader_version, a.reader_counts) == (None, None) == (await off.last_ok())
+    assert b.reader_version is not None
+    added = [c for c in b.chunks if c.slot_key.startswith("Reader section")]
+    assert added and [c for c in b.chunks if c not in added] == list(a.chunks)

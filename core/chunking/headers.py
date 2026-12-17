@@ -9,7 +9,6 @@ from core.models.blocks import BBox, Word
 
 ROTATED = 20.0  # degrees: more than this counts as a rotated header
 _LINE_TOL = 4.0  # perpendicular distance within which runs share one diagonal line
-_BAND = 70.0  # how far above the first row a horizontal header may sit
 
 
 @dataclass(frozen=True)
@@ -85,23 +84,6 @@ def match_rotated(
         else:
             left.append(run)
     return got, left
-
-
-def horizontal_headers(
-    words: list[Word], cols: list[float], top: float, spacing: float
-) -> dict[int, list[Word]]:
-    out: dict[int, list[Word]] = {}
-    for w in words:
-        if w.rotation != 0.0 or not (top - _BAND <= w.box.y0 and w.box.y1 <= top + 2.0):
-            continue
-        i = _nearest(cols, w.box.cx, spacing / 2)
-        if i is not None:
-            out.setdefault(i, []).append(w)
-    return out
-
-
-def join_words(words: list[Word]) -> str:
-    return " ".join(w.text for w in sorted(words, key=lambda w: (round(w.box.y0 / 4), w.box.x0)))
 
 
 def box_of(words: list[Word]) -> BBox:

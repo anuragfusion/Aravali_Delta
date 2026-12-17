@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from uuid import UUID
 
-from core.enrichment.wording import norm
+from core.enrichment.levels import norm
 from core.models.legend import StoredLegendEntry
 
 CARRIED_KINDS = ("legend", "lob")  # a heading's level belongs to its own page: stays manual

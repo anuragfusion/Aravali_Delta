@@ -1,17 +1,21 @@
-"""Shared pieces for the ingest-job tests: an in-memory object store, a counting classifier, and a
-synthetic document whose rows can be edited one at a time. All text is obviously synthetic."""
+"""Shared pieces for the ingest-job tests: an in-memory object store, a fake gateway, and a
+synthetic document whose sections can be edited one at a time. All text is obviously synthetic."""
 
+import re
+from collections.abc import Callable, Iterable
+from dataclasses import replace
 from typing import Any
 from uuid import uuid4
 
-from core.chunking.document import analyse
 from core.config.settings import DbRole, Settings
 from core.db import plain_session
 from core.db.repositories.runs import insert_run
-from core.enrichment.tier3_classifier import ChunkTag, TagBatch
 from core.ingest import IngestDeps
+from core.models.appetite import AppetiteDraft
+from core.models.blocks import Page, ParsedDocument
+from core.models.ingest import IncomingChunk
 from core.models.runs import Queue
-from tests.unit.pdf_builders import BLUE, GREEN, RED, Spec, doc, page  # noqa: F401
+from tests.unit.pdf_builders import word
 
 
 class MemStore:
@@ -40,10 +44,9 @@ class MemStore:
 
 
 class CountingClassifier:
-    """Answers every row 'appetite / target' with evidence taken from the row itself."""
+    """A fake gateway: counts embedding calls, and can fail them."""
 
     def __init__(self) -> None:
-        self.calls: list[int] = []
         self.embed_calls: list[int] = []
         self.embed_fails = False
 
@@ -55,39 +58,51 @@ class CountingClassifier:
         self.embed_calls.append(len(texts))
         return [[0.1, 0.2, 0.3] for _ in texts]
 
-    async def llm_classify(self, system: str, data: str, schema: Any, scope: Any) -> TagBatch:
-        import json
 
-        rows = json.loads(data)
-        self.calls.append(len(rows))
-        return TagBatch(
-            tags=[
-                ChunkTag(
-                    id=r["id"], document_kind="appetite", polarity="target",
-                    conditional="no", evidence=" ".join(r["text"].split()[:2]),
-                )
-                for r in rows
-            ]
-        )  # fmt: skip
+def prose_document(n: int = 42, edited: Iterable[int] = (), pad: int = 0) -> ParsedDocument:
+    """`n` headed sections, one prose chunk each (ADR 0056: tables are the reader's, so the chunker
+    sees text only). `edited` sections carry different text, so exactly those chunks differ between
+    two versions. `pad` lengthens each section's text (a chunk longer than a preview cap)."""
+    changed, words, y = set(edited), [], 60.0
+    for i in range(n):
+        body = f"Synthetic text {i}" + (" edited" if i in changed else "") + " x" * (pad // 2)
+        words += [word(f"Section {i}", 60.0, y, 120.0, 16.0), word(body, 60.0, y + 24, 300.0),
+                  word("Second synthetic line", 60.0, y + 36, 300.0)]  # fmt: skip
+        y += 60
+    return ParsedDocument((Page(1, 700.0, y + 40, tuple(words), (), ()),), "synthetic", "0")
 
 
-def table_document(n_rows: int = 42, edit: int | None = None) -> tuple[Any, Any]:
-    """A parsed document and its analysis: one table of `n_rows` rows. `edit` changes ONE row's
-    cell colour, so exactly one row chunk's text differs between two versions."""
-    marks = {(r, 0): GREEN for r in range(n_rows)} | {(r, 1): GREEN for r in range(n_rows)}
-    if edit is not None:
-        marks[(edit, 0)] = RED
-    d = doc(page(1, Spec([f"Row {i}" for i in range(n_rows)], ["Column A", "Column B"], marks)))
-    return d, analyse(d)
+ITEM = re.compile(r"\bSynthetic text (\d+)\b")
+
+
+def item_of(chunk: IncomingChunk) -> int | None:
+    """The section number of a `prose_document` chunk, or None for any other chunk."""
+    m = ITEM.search(chunk.text) if chunk.chunk_kind == "prose" else None
+    return int(m.group(1)) if m else None
+
+
+def reader_drafts(
+    monkeypatch: Any, draft_for: Callable[[IncomingChunk], AppetiteDraft | None]
+) -> None:
+    """Stands in for the page reader in ingest AND re-enrich: each chunk gets `draft_for(chunk)` as its
+    one row, or none. Rows then flow as the reader's do. (Replaces patching the pattern writer, ADR 0056.)"""
+    import core.re_enrich as re_enrich_mod
+    import core.reader_run as reader_run
+    from core.enrichment.reader_ingest import ReaderResult
+
+    async def fake(deps: Any, inputs: Any, data: Any, doc: Any, chunks: Any) -> ReaderResult:
+        out = [replace(c, appetite=(d,) if (d := draft_for(c)) else ()) for c in chunks]
+        return ReaderResult(out, {})
+
+    monkeypatch.setattr(reader_run, "run_reader", fake)
+    monkeypatch.setattr(re_enrich_mod, "run_reader", fake)
 
 
 def deps(
     engines: Any, settings: Settings, queue: Queue, store: MemStore, gateway: CountingClassifier
 ) -> IngestDeps:
-    """The classifier is off by default (ADR 0035); most job tests are about what it does, so it is on."""
     role = DbRole.GLOBAL if queue is Queue.GLOBAL else DbRole.TENANT
-    on = settings.model_copy(update={"classify_enabled": True})
-    return IngestDeps(queue, engines[role], gateway, store, on)
+    return IngestDeps(queue, engines[role], gateway, store, settings)
 
 
 SALT = b"\n%test-source:"  # a PDF comment after %%EOF: parsers ignore it

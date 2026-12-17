@@ -1,18 +1,12 @@
 """Matching a cell mark to its page's own legend swatch by measured geometry (no model, no hint text)."""
 
+from collections.abc import Sequence
+
 from PIL import Image, ImageDraw
 
 from core.chunking.render import PageImage
-from core.chunking.signature import (
-    Signature,
-    drawn_signature,
-    entry_swatch,
-    glyph_signature,
-    match_swatch,
-    nearest_swatch,
-)
-from core.models.blocks import BBox, Page
-from tests.unit.pdf_builders import square, word
+from core.chunking.signature import Signature, drawn_signature, glyph_signature, match_swatch
+from core.models.blocks import BBox
 
 BLUE, RED = "0058a4", "d13239"
 
@@ -22,6 +16,14 @@ def drawn(ink: float, colour: str = BLUE) -> Signature:
 
 
 SWATCHES = [drawn(0.7), drawn(0.45), drawn(0.25)]
+
+
+def nearest_swatch(
+    swatches: Sequence[Signature], mark: Signature, band: float | None = None
+) -> int | None:
+    return match_swatch(
+        swatches, mark, band
+    ).index  # the index only (the wrapper left core, ADR 0056)
 
 
 def test_one_glyph_in_three_colours_gives_three_signatures() -> None:
@@ -98,41 +100,3 @@ def test_drawn_signature_reads_ink_share_from_the_render() -> None:
     sig = drawn_signature(PageImage(im, 100.0), BBox(10, 10, 20, 20), BLUE)
     assert sig.glyph is None and sig.colour == BLUE and sig.ink is not None
     assert abs(sig.ink - 0.7) < 0.01
-
-
-# --- finding the swatch beside an entry's wording ----------------------------------------------
-def _page(shapes: list, words: list) -> tuple[Page, PageImage]:
-    im = Image.new("RGB", (400, 100), "white")
-    draw = ImageDraw.Draw(im)
-    for s in shapes:
-        draw.rectangle((s.box.x0, s.box.y0, s.box.x1 - 1, s.box.y1 - 1), fill="#" + s.fill)
-    return Page(1, 400.0, 100.0, tuple(words), tuple(shapes)), PageImage(im, 400.0)
-
-
-def _line(n: int) -> tuple[Page, PageImage]:
-    colours = ["41ad49", RED, BLUE][:n]
-    shapes = [square(20 + 20 * i, 20, c) for i, c in enumerate(colours)]
-    words = [word(f"Wording {i}", 150 + 80 * i, 15, 60.0) for i in range(3)]
-    return _page(shapes, words)
-
-
-def test_same_line_key_pairs_in_order_only_when_counts_are_equal() -> None:
-    page, img = _line(3)
-    names = ["Wording 0", "Wording 1", "Wording 2"]
-    got = entry_swatch(page, img, "Wording 1", names)
-    assert got is not None and got.colour == RED
-    page2, img2 = _line(2)
-    assert entry_swatch(page2, img2, "Wording 1", names) is None
-
-
-def test_a_label_next_to_a_swatch_gives_that_swatch() -> None:
-    shapes = [square(20, 20, "41ad49"), square(120, 20, RED)]
-    words = [word("Meaning one", 30, 15, 60.0), word("Meaning two", 130, 15, 60.0)]
-    page, img = _page(shapes, words)
-    got = entry_swatch(page, img, "Meaning two")
-    assert got is not None and got.colour == RED
-
-
-def test_a_wording_with_no_swatch_beside_it_gives_nothing() -> None:
-    page, img = _page([square(20, 20, RED)], [word("Elsewhere", 300, 80, 60.0)])
-    assert entry_swatch(page, img, "Elsewhere") is None

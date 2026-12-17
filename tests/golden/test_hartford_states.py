@@ -9,8 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from core.chunking.chunk import ChunkConfig, chunk_document
-from core.chunking.document import boilerplate
+from core.chunking.chunk import ChunkConfig, boilerplate, chunk_document
 from core.chunking.pipeline import read_pdf
 from core.enrichment.deterministic import enrich
 from core.enrichment.doc_scope import find_doc_scope
@@ -40,8 +39,8 @@ def enriched(name: str):  # type: ignore[no-untyped-def]
         pytest.skip(f"{name} not fetched: run `uv run python -m ops.fetch_samples`")
     data = path.read_bytes()
     assert hashlib.sha256(data).hexdigest() == MANIFEST[f"hartford/{name}"]["sha256"]
-    doc, a = read_pdf(data)
-    cs = chunk_document(doc, a, ChunkConfig("carrier_published"), boilerplate(doc))
+    doc = read_pdf(data)
+    cs = chunk_document(doc, ChunkConfig("carrier_published"), boilerplate(doc))
     ctx = Context(country="US", document_scope=find_doc_scope(cs, REF, Context(country="US")))
     return [enrich(c, REF, ctx) for c in cs]
 

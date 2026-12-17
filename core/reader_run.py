@@ -1,6 +1,6 @@
 """The page reader's step in an ingest or a re-enrich run (ADR 0052). A module, not a package.
 
-Order, after the pattern path has drafted its rows:
+Order (the pattern path is gone, ADR 0056):
 
   1. the gate (no IO): setting on, GLOBAL, not one appetite draft in the document; else nothing;
   2. a short read session: the stored reply halves for (these bytes, this reader_version), and the
@@ -23,8 +23,9 @@ from core.db.repositories.legend import fetch_confirmed_lob_codes, fetch_legend_
 from core.db.repositories.reader_replies import fetch_reader_halves, insert_reader_halves
 from core.db.session import queue_session
 from core.enrichment.confirmed_levels import level_table
+from core.enrichment.decline import can_express_decline, reader_entries
 from core.enrichment.grid_rows import CellConfig
-from core.enrichment.level_words import Key, LevelRow
+from core.enrichment.levels import LevelTable
 from core.enrichment.read_document import ReadConfig, versions_for
 from core.enrichment.reader_ingest import (
     Codes,
@@ -44,14 +45,12 @@ from core.models.ingest import IncomingChunk
 log = structlog.get_logger()
 
 
-def read_config_for(
-    s: Settings, tenant_id: str, trace_id: object, carrier_name: str | None
-) -> ReadConfig:
+def read_config_for(s: Settings, tenant_id: str, trace_id: object) -> ReadConfig:
     """No line named by the run (owner ruling); the level table is added once it is read. The grid
     step is on (ADR 0055 B6). One place, so a backfill reads under the version a run does."""
     return ReadConfig(
         CallScope(tenant_id, str(trace_id)),
-        s.task_models[Task.EXTRACT].alias, Context(carrier_name, ()),
+        s.task_models[Task.EXTRACT].alias, Context(()),
         row_tol=s.status_row_tol_points, concurrency=s.reader_concurrency,
         sections_version=s.reader_sections_prompt, wrap=s.label_wrap,
         cells=CellConfig(s.swatch_ink_band, s.swatch_ink_near_edge, s.label_wrap, s.mark_ink_step),
@@ -62,10 +61,10 @@ def read_config_for(
 
 def read_config(deps: IngestDeps, inputs: Inputs) -> ReadConfig:
     run = inputs.run
-    return read_config_for(deps.settings, run.tenant_id, run.trace_id, inputs.carrier_name)
+    return read_config_for(deps.settings, run.tenant_id, run.trace_id)
 
 
-Table = dict[Key, LevelRow]
+Table = LevelTable
 
 
 async def _given(
@@ -98,4 +97,4 @@ async def run_reader(
             await insert_reader_halves(s, raw, versions, out.new_halves)
     log.info("ingest.stage", stage="reader", state="done", stored=len(stored),
              new=len(out.new_halves), **dict(out.counts or {}))  # fmt: skip
-    return out
+    return replace(out, can_express_decline=can_express_decline(reader_entries(out.legend, table)))

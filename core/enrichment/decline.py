@@ -1,13 +1,18 @@
 """Can a document say "declined" at all (ADR 0028 decision 2)? Computed from its legend, never read
-by a model. Whatever the answer, a class that is absent from a document is never declined by it."""
+by a model. Whatever the answer, a class that is absent from a document is never declined by it.
 
-from collections.abc import Sequence
+The legend is what the page reader found (legend wordings and measured mark groups) and the level of
+each is only the one a named person confirmed for this document (ADR 0050, 0054, 0058). There is no
+carrier wording table (ADR 0056)."""
 
-from core.enrichment.appetite_rows import level_for
+from collections.abc import Iterable, Mapping, Sequence
+
+from core.enrichment.legend_candidates import LegendCandidate
+from core.enrichment.levels import LevelRow, norm
 from core.models.appetite import LegendEntry
-from core.models.tables import Matrix
 
 UNMAPPED = (None, "unknown")
+RATING_KINDS = ("legend", "mark")  # a heading or a line of business rates nothing
 
 
 def can_express_decline(legend: Sequence[LegendEntry]) -> bool | None:
@@ -22,18 +27,14 @@ def can_express_decline(legend: Sequence[LegendEntry]) -> bool | None:
     return False
 
 
-def legend_entries(matrices: Sequence[Matrix], carrier: str | None) -> list[LegendEntry]:
-    """What the document's legends say, for `can_express_decline`. A swatch label is a rating whose
-    level comes from the wording table (None when the table gives none). A glyph ("+", "*") modifies,
-    so it rates nothing. A table read with no legend leaves the answer open: a legend may exist unread,
-    and "no legend" is not "cannot decline" (invariant 17)."""
+def reader_entries(
+    found: Iterable[LegendCandidate], table: Mapping[str, LevelRow]
+) -> list[LegendEntry]:
+    """Each legend wording or mark group the reader found rates; its level is the confirmed one, None
+    until a person confirms it (so the answer stays unknown, never a guessed False)."""
     out: list[LegendEntry] = []
-    for m in matrices:
-        if m.legend is None:
-            out.append(LegendEntry("rating", None))
-            continue
-        for e in m.legend.entries:
-            level, _ = level_for(e.label, carrier)
-            out.append(LegendEntry("rating", None if level == "unknown" else level))
-        out.extend(LegendEntry("modifier", None) for _ in m.legend.glyphs)
+    for c in found:
+        if c.kind in RATING_KINDS:
+            row = table.get(norm(c.wording))
+            out.append(LegendEntry("rating", None if row is None else row.level))
     return out

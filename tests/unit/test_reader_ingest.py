@@ -71,7 +71,7 @@ def chunk(n: int = 1, text: str = f"{LINE}\nClass A") -> IncomingChunk:
 
 
 def cfg() -> ReadConfig:
-    return ReadConfig(SCOPE, "alias-test", Context("carrier-A", ()), sections_version="sections-v4")
+    return ReadConfig(SCOPE, "alias-test", Context(()), sections_version="sections-v4")
 
 
 RUN_VERSION = f"{version_for(cfg())}+{SECTIONS_VERSION}"

@@ -39,7 +39,7 @@ def chunk(text: str = TEXT) -> IncomingChunk:
 
 
 def cfg() -> ReadConfig:
-    return ReadConfig(SCOPE, "alias-test", Context("carrier-A", ()), row_tol=3.0,
+    return ReadConfig(SCOPE, "alias-test", Context(()), row_tol=3.0,
                       sections_version="sections-v4")  # fmt: skip
 
 

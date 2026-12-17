@@ -127,7 +127,7 @@ async def test_extract_accepts_schema_valid_output() -> None:
 async def test_off_schema_output_is_rejected_never_coerced(content: str) -> None:
     h = Harness(chat_reply(content))
     with pytest.raises(OffSchemaError):
-        await h.gateway.llm_classify("sys", "x", Verdict, SCOPE)
+        await h.gateway.llm_extract("sys", "x", Verdict, SCOPE)
 
 
 async def test_chunk_text_is_delimited_as_data_and_the_system_prompt_says_so() -> None:
@@ -221,19 +221,6 @@ async def test_a_json_code_fence_around_the_reply_is_stripped_not_repaired() -> 
         await bad.gateway.llm_extract("s", "t", Verdict, SCOPE)
 
 
-async def test_a_classify_call_is_capped_and_deterministic_so_a_runaway_reply_cannot_hang_the_run() -> (
-    None
-):
-    """Bedrock drops a connection that stays silent for about 30 s; an unbounded reply once ran to
-    3,246 tokens in 37 s and every such call failed the whole ingest run (docs/verify.md)."""
-    h = Harness(chat_reply('{"polarity": "p", "confidence": 0.5}'))
-    await h.gateway.llm_classify("sys", "text", Verdict, SCOPE)
-    body = h.body()
-    assert body["max_tokens"] == build_settings(embed_dim=3).classify_max_tokens
-    assert 0 < body["max_tokens"] <= 4000
-    assert body["temperature"] == 0
-
-
 def flaky_gateway(
     statuses: list[int], monkeypatch: pytest.MonkeyPatch
 ) -> tuple[LlmGateway, list[Any]]:
@@ -265,7 +252,7 @@ async def test_a_dropped_provider_connection_is_retried_and_the_run_survives(
     """Bedrock answered 'Server disconnected' (a 500 from the proxy) on a call that worked on retry;
     one such blip used to fail a whole 400-chunk ingest run."""
     gw, calls = flaky_gateway([500, 500], monkeypatch)
-    out = await gw.llm_classify("sys", "text", Verdict, SCOPE)
+    out = await gw.llm_extract("sys", "text", Verdict, SCOPE)
     assert out.polarity == "p" and len(calls) == 3
 
 
@@ -274,7 +261,7 @@ async def test_retries_are_bounded_and_the_last_failure_is_raised(
 ) -> None:
     gw, calls = flaky_gateway([500] * 10, monkeypatch)
     with pytest.raises(GatewayError):
-        await gw.llm_classify("sys", "text", Verdict, SCOPE)
+        await gw.llm_extract("sys", "text", Verdict, SCOPE)
     assert len(calls) == build_settings(embed_dim=3).llm_attempts
 
 
@@ -282,7 +269,7 @@ async def test_a_client_error_is_never_retried(monkeypatch: pytest.MonkeyPatch) 
     """A 4xx means our request is wrong; sending it again only repeats the mistake."""
     gw, calls = flaky_gateway([400], monkeypatch)
     with pytest.raises(GatewayError):
-        await gw.llm_classify("sys", "text", Verdict, SCOPE)
+        await gw.llm_extract("sys", "text", Verdict, SCOPE)
     assert len(calls) == 1
 
 
@@ -296,7 +283,7 @@ async def test_a_failed_call_says_the_status_and_keeps_the_provider_words_out_of
         {"error": {"message": "image input is not supported", "type": "bad_request"}}, status=400
     )
     with pytest.raises(GatewayError) as err:
-        await h.gateway.llm_classify("sys", "text", Verdict, SCOPE)
+        await h.gateway.llm_extract("sys", "text", Verdict, SCOPE)
     assert err.value.status == 400 and "HTTP 400" in str(err.value)
     assert "image input" not in str(err.value)
     assert "image input is not supported" in (err.value.detail or "")
@@ -307,7 +294,7 @@ async def test_the_detail_is_cut_short_and_a_transport_failure_has_none(
 ) -> None:
     h = Harness({"error": {"message": "x" * 5000}}, status=400)
     with pytest.raises(GatewayError) as err:
-        await h.gateway.llm_classify("sys", "text", Verdict, SCOPE)
+        await h.gateway.llm_extract("sys", "text", Verdict, SCOPE)
     assert err.value.detail is not None and len(err.value.detail) <= 300
     assert GatewayError("no response").status is None and GatewayError("no response").detail is None
 
@@ -320,18 +307,18 @@ async def test_a_reply_that_stopped_at_the_token_limit_is_truncated_even_if_its_
     reply = chat_reply('{"polarity": "p", "confidence": 0.5}')
     reply["choices"][0]["finish_reason"] = "length"
     with pytest.raises(OutputTruncatedError):
-        await Harness(reply).gateway.llm_classify("sys", "x", Verdict, SCOPE)
+        await Harness(reply).gateway.llm_extract("sys", "x", Verdict, SCOPE)
     cut = chat_reply('{"polarity": "p"')
     cut["choices"][0]["finish_reason"] = "length"
     with pytest.raises(OutputTruncatedError):
-        await Harness(cut).gateway.llm_classify("sys", "x", Verdict, SCOPE)
+        await Harness(cut).gateway.llm_extract("sys", "x", Verdict, SCOPE)
 
 
 async def test_an_off_schema_reply_that_finished_normally_is_not_called_truncated() -> None:
     reply = chat_reply("not json")
     reply["choices"][0]["finish_reason"] = "stop"
     with pytest.raises(OffSchemaError) as e:
-        await Harness(reply).gateway.llm_classify("sys", "x", Verdict, SCOPE)
+        await Harness(reply).gateway.llm_extract("sys", "x", Verdict, SCOPE)
     assert not isinstance(e.value, OutputTruncatedError)
 
 
