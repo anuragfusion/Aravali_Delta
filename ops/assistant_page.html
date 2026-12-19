@@ -1,0 +1,92 @@
+<style>
+.two{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:14px;align-items:start}@media(max-width:800px){.two{grid-template-columns:minmax(0,1fr)}}
+main{max-width:1200px}.q{font-size:18px;font-weight:600;margin:26px 0 4px}.c h3{font-size:15px;margin:14px 0 4px}.c ul{margin:4px 0;padding-left:20px}.c li{margin:5px 0}.c p{margin:6px 0}
+textarea{width:100%;font:inherit;padding:9px;border:1px solid var(--line);border-radius:6px;resize:vertical}a.cite{font-size:12px;text-decoration:none;border:1px solid currentColor;border-radius:4px;padding:0 4px;margin:0 1px}
+details{border-top:1px solid var(--line);padding:8px 0}summary{cursor:pointer}.head{font-weight:600}.gen{border-style:dashed}button:disabled{opacity:.5}
+</style>
+<form id=f class=c><label for=q>Describe the client or ask anything about insurance. Follow-up questions work too.</label>
+<textarea id=q rows=3 maxlength=500 required placeholder="My client runs a 40 year old frame restaurant in Texas, two claims, deep fryers. Who should I send it to?"></textarea>
+<button id=go>Ask</button> <button id=fresh type=button class=s>Start a new client</button></form>
+<div id=log aria-live=polite></div>
+<script>
+const $ = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e };
+const form = document.getElementById("f"), box = document.getElementById("q"), log = document.getElementById("log"), go = document.getElementById("go");
+let earlier = [], turn = 0;
+const tone = s => s && s.state_note.includes("not confirmed") ? "warn" : "ok";
+
+// Model text only ever becomes text nodes: no HTML from a model or a guide reaches the page.
+function inline(into, text, sources, n) {
+  for (const part of text.split(/(\*\*[^*]+\*\*|\[[SVL]\d+(?:\s*[,;]\s*[SVL]\d+)*\])/)) {
+    if (part.startsWith("**") && part.length > 4) into.append($("b", "", part.slice(2, -2)));
+    else if (/^\[[SVL]\d/.test(part)) for (const id of part.slice(1, -1).split(/\s*[,;]\s*/)) {
+      const a = $("a", "cite " + tone(sources[id]), id), s = sources[id];
+      a.href = `#t${n}-${id}`; if (s) a.title = `${s.carrier}, ${s.where}. ${s.state_note}`;
+      a.onclick = () => { for (let d = document.getElementById(`t${n}-${id}`); d; d = d.parentElement) if (d.tagName === "DETAILS") d.open = true };
+      into.append(a);
+    } else into.append(part);
+  }
+}
+function writer(box, sources, n) {  // a heading waits for its first line: checks may leave it empty
+  let list = null, heading = null;
+  return line => {
+    const h = line.match(/^#{1,6}\s+(.*)/), li = line.match(/^\s*(?:[-*•]|\d+[.)])\s+(.*)/);
+    if (h) { heading = h[1]; list = null; return }
+    if (heading) { box.append($("h3", "", heading.replaceAll("**", ""))); heading = null }
+    if (li) { if (!list) box.append(list = $("ul")); const e = $("li"); inline(e, li[1], sources, n); list.append(e) }
+    else { list = null; const p = $("p"); inline(p, line, sources, n); box.append(p) }
+  };
+}
+function card(s, n) {
+  const d = $("details"), head = $("summary"); d.id = `t${n}-${s.sid}`;
+  head.append($("b", "", `${s.sid} ${s.carrier}`), ` ${s.where}${s.dated ? ", guide of " + s.dated : ""} `, $("small", tone(s), s.state_note));
+  d.append(head); if (s.path) d.append($("small", "", s.path)); d.append($("pre", "", s.text)); return d;
+}
+function verdicts(list) {
+  const wrap = $("div", "c t"), t = $("table"), top = $("tr");
+  for (const h of ["Carrier", "Business class: verdict by line", "States", "Where"]) top.append($("th", "", h));
+  t.append(top);
+  for (const s of list) { const r = $("tr"), what = $("td"); for (const l of s.text.split("\n")) what.append($("div", "", l)); r.append($("td", "", s.carrier), what, $("td", tone(s), s.state_note), $("td", "", `${s.where} (${s.sid})`)); t.append(r) }
+  const d = $("details"); d.append($("summary", "head", `Verdict table, read from the guides by code (${list.length})`), t); wrap.append(d); return wrap;
+}
+async function ask(q) {
+  const n = ++turn, sources = {}, removed = [], first = {}, out = $("div"), two = $("div", "two"), left = $("div", "c"), right = $("div", "c gen"), foot = $("p", "d", "Reading the question…"), under = $("div");
+  left.append($("div", "head", "From the carrier guides")); right.append($("div", "head", "General insurance knowledge, not from any carrier"), $("small", "", "Written from the model's own knowledge and not checked against a source."));
+  out.append($("div", "q", q), foot, two, under); two.append(left, right); log.prepend(out);
+  const wait = $("p", "d", "Searching the guides…"); left.append(wait);
+  const say = { carrier: writer(left, sources, n), general: writer(right, sources, n) };
+  const body = new URLSearchParams({ q }); earlier.slice(-3).forEach((e, i) => body.set("e" + (i + 1), e));
+  const r = await fetch("/assistant/ask", { method: "POST", body });
+  if (!r.ok) throw new Error("The page could not ask (HTTP " + r.status + ").");
+  const reader = r.body.pipeThrough(new TextDecoderStream()).getReader(); let held = "";
+  for (;;) {
+    const { value, done } = await reader.read(); if (done) break;
+    const lines = (held + value).split("\n"); held = lines.pop();
+    for (const e of lines.map(l => JSON.parse(l))) {
+      if (!(e.kind in first)) first[e.kind] = e.at;
+      if (e.kind === "status") { foot.textContent = `Understood as: ${e.question} | Carrier: ${e.carrier || "any"} | States: ${e.states.join(", ") || "the test agency's licensed states"} | Lines: ${e.lines.join(", ") || "any"}`; if (e.route === "general") left.remove(); if (e.route === "carrier") right.remove() }
+      else if (e.kind === "source") sources[e.sid] = e;
+      else if (e.kind === "found") {
+        const all = Object.values(sources), v = all.filter(s => s.sid[0] === "V"); wait.textContent = `Found ${all.length} sources. Writing…`;
+        if (v.length) under.append(verdicts(v));
+        const d = $("details", "c"); d.append($("summary", "head", `Every source it was given (${all.length})`)); all.forEach(s => d.append(card(s, n))); under.append(d);
+      }
+      else if (e.kind === "carrier" || e.kind === "general") { if (e.kind === "carrier") wait.remove(); say[e.kind](e.text) }
+      else if (e.kind === "removed") removed.push(e.text);
+      else if (e.kind === "error") out.insertBefore($("p", "bad", e.text), two);
+      else if (e.kind === "done") {
+        if (wait.isConnected) wait.textContent = "No checked answer came from the guides.";
+        if (left.isConnected) left.append($("p", "d", "Green source: the guide names the state. Amber: it names no state, so confirm with the carrier. Appetite is not placement: check your licence and appointment with the carrier first. A cited number is checked to be in its source, but its meaning is not: open the source before you rely on it."));
+        if (removed.length) { const d = $("details", "c"), u = $("ul"); d.append($("summary", "head", `Sentences our checks removed (${removed.length})`), u); removed.forEach(x => u.append($("li", "", x))); under.append(d) }
+        under.append($("p", "d", `First words ${Math.min(first.general ?? 99, first.carrier ?? 99)}s, guides part ${first.carrier ?? "none"}s, finished ${e.at}s.`));
+      }
+    }
+  }
+  earlier.push(q);
+}
+form.onsubmit = async ev => {
+  ev.preventDefault(); const q = box.value.trim(); if (!q) return;
+  go.disabled = true; try { await ask(q); box.value = "" } catch (e) { log.prepend($("p", "bad", String(e.message || e))) } finally { go.disabled = false }
+};
+box.onkeydown = e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); form.requestSubmit() } };
+document.getElementById("fresh").onclick = () => { earlier = []; log.replaceChildren(); box.focus() };
+</script>

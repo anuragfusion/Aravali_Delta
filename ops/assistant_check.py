@@ -1,0 +1,163 @@
+"""Pure rules for the test-only assistant: which route a question takes, and which written sentences
+may be shown. No IO and no model, so every rule has an exact test.
+
+Weaker than the answer lab's quote check, on purpose (a detailed answer cannot quote every line): a
+number must be in a cited chunk, but its meaning there is not checked. The page says so."""
+
+import re
+from collections.abc import Iterable, Mapping
+
+from ops.answer_check import _STATE_TALK, Source, numbers, squash
+
+ROUTES = ("carrier", "general", "both")
+CITE = re.compile(r"\[((?:[SVL]\d+)(?:\s*[,;]\s*[SVL]\d+)*)\]")
+_PAGE = re.compile(r"(?<=\d),?\s*(?:pages?|p\.)\s*[\d–-]+(?=[^\[\]]*\])")  # "[V5, page 32]"
+_PRICE = re.compile(r"\b(premium|cost|price|rate|fee|minimum)s?\b[^.]{0,30}\$|\$[\d,.]+\w*\s*(a|per|every) (year|month)\b", re.I)  # fmt: skip
+_SENTENCE = re.compile(r"(?<=[.!?])\s+(?=[A-Z*\"“])")
+_WORDS = {w: str(i) for i, w in enumerate("two three four five six seven eight nine ten eleven twelve".split(), 2)}  # fmt: skip
+_WORD = re.compile(rf"\b({'|'.join(_WORDS)})\b", re.I)
+_GENERIC = re.compile(r"^the | (insurance( group| companies)?|group|north america|national insurance|specialty)$", re.I)  # fmt: skip
+_ASKS = re.compile(r"^(ask|confirm|check|whether|how)\b|\b(do|does|did) not (say|state|specify|mention|address)\b", re.I)  # fmt: skip
+_CONFIRMS = re.compile(r"\bstates? (is |are )?confirmed\b|\bconfirmed (for|in)\b")
+_LEVEL = re.compile(r"\b(target|acceptable|restrict|decline)")
+_VERDICT = re.compile(r"^.* \((\w+)\), business class (.*?): (\w+)\.\s*(.*)$", re.S)
+_MONEY = re.compile(r"[$%]|\bpercent\b|\b(million|billion)\b", re.I)
+
+
+def choose_route(wanted: str, names_carrier: bool, wants_market: bool, has_class: bool) -> str:
+    """The model proposes, code decides. `general` skips the guides, so it is refused whenever the
+    question could have a carrier's rule behind it: the dangerous mistake is the one that skips it."""
+    route = wanted if wanted in ROUTES else "both"
+    if route == "general" and (names_carrier or wants_market or has_class):
+        return "both"
+    return route
+
+
+def short_names(carriers: Iterable[str]) -> dict[str, str]:
+    """The name a person writes -> the carrier: "AXIS", "Hartford", "Berkshire Hathaway"."""
+    out: dict[str, str] = {}
+    for full in carriers:
+        short = full
+        while (cut := _GENERIC.sub("", short).strip()) != short and cut:
+            short = cut
+        out[squash(full)] = full
+        out[squash(short)] = full
+    return out
+
+
+def named(text: str, names: Mapping[str, str]) -> set[str]:
+    low = squash(text)
+    return {full for key, full in names.items() if re.search(rf"\b{re.escape(key)}\b", low)}
+
+
+def cites(text: str) -> list[str]:
+    return [c.strip() for group in CITE.findall(text) for c in re.split("[,;]", group)]
+
+
+def _numbers(text: str) -> set[float]:
+    return numbers(_WORD.sub(lambda m: _WORDS[m[1].lower()], text))
+
+
+def check_carrier_line(
+    line: str, sources: Mapping[str, Source], names: Mapping[str, str], question: str
+) -> tuple[str, list[str]]:
+    """The line with unproven sentences removed, and why each was. A sentence with no citation of its
+    own leans on the others in its line. When the first one goes the whole line goes: the rest would
+    be left talking about nobody."""
+    line = _PAGE.sub("", line)
+    body = re.sub(r"^\s*(?:[-*•]|\d+[.)])\s+", "", line)
+    lead = line[: len(line) - len(body)]
+    shared, asked = cites(body), _numbers(question)
+    sentences = _SENTENCE.split(body)
+    kept: list[str] = []
+    why: list[str] = []
+    for i, sentence in enumerate(sentences):
+        problem = _problem(sentence, cites(sentence) or shared, sources, names, asked)
+        if problem is None:
+            kept.append(sentence)
+            continue
+        why.append(f"{sentence} ({problem})")
+        if not kept:
+            why += [f"{s} (it leans on a removed sentence)" for s in sentences[i + 1 :]]
+            break
+    return (lead + " ".join(kept) if kept else ""), why
+
+
+def _problem(
+    text: str, ids: list[str], sources: Mapping[str, Source], names: Mapping[str, str], asked: set[float]
+) -> str | None:  # fmt: skip
+    if unknown := [i for i in ids if i not in sources]:
+        return f"cites a source it was not given: {', '.join(unknown)}"
+    plain = CITE.sub(" ", text)
+    used = [sources[i] for i in ids]
+    given = asked.union(*(_numbers(s.text) for s in used))
+    if extra := _numbers(plain) - given:
+        return f"a number is in no cited source: {sorted(extra)}"
+    unproven = named(plain, names) - {s.carrier for s in used}
+    if unproven and not _ASKS.search(plain.strip(" *")):
+        return f"names {', '.join(sorted(unproven))} without a source from it"
+    if wrong := _wrong_level(plain, ids, used):
+        return f"the verdict it cites does not say {wrong}"
+    if _STATE_TALK.search(squash(plain)) or _CONFIRMS.search(squash(plain)):
+        return "speaks about state confirmation, which only code may do"
+    return None
+
+
+def _wrong_level(plain: str, ids: list[str], used: list[Source]) -> str | None:
+    """A sentence resting only on SQL verdicts must use their own level words."""
+    if not ids or any(i[0] != "V" for i in ids):
+        return None
+    told = " ".join(s.text for s in used).lower()
+    return next((w for w in _LEVEL.findall(plain.lower()) if w not in told), None)
+
+
+def check_general_line(
+    line: str,
+    names: Mapping[str, str],
+    places: Iterable[str] = (),
+    question: str = "",
+    teaching: bool = False,
+) -> str | None:
+    """General knowledge has no source to prove it, so it may not touch what only a guide can say,
+    nor one state's law: it told a user Texas makes most employers buy workers' comp (2026-12-17).
+    `teaching`: the question is only what a term means, so a worked example may have figures; a price
+    may not."""
+    if who := named(line, names):
+        return f"names {', '.join(sorted(who))}"
+    example = teaching and not _PRICE.search(line)
+    if (
+        _MONEY.search(line) and not example and _numbers(line) - _numbers(question)
+    ):  # the user's own $2M is fine
+        return "gives an amount"
+    if where := [p for p in places if re.search(rf"\b{re.escape(p)}\b", line)]:
+        return f"speaks for {where[0]}: a state's rules are not general knowledge"
+    return None
+
+
+def group_verdicts(verdicts: Iterable[Source]) -> list[Source]:
+    """One source per carrier, page and state status, one line per business class: 46 single verdicts
+    were too many to read, for a person or a model. A verdict with no level says nothing: left out."""
+    groups: dict[tuple[str, str, str], dict[str, list[str]]] = {}
+    for s in verdicts:
+        m = _VERDICT.match(s.text)
+        if m and m[3] != "unknown":
+            said = f"{m[1]} {m[3]}" + (f" ({m[4].strip()})" if m[4].strip() else "")
+            rows = groups.setdefault((s.carrier, s.where, s.state_note), {})
+            rows.setdefault(m[2], []).append(said)
+    return [
+        Source(
+            f"V{i}", carrier, where, note, "\n".join(f"{c}: {', '.join(v)}" for c, v in rows.items())
+        )
+        for i, ((carrier, where, note), rows) in enumerate(groups.items(), 1)
+    ]  # fmt: skip
+
+
+def limit_rows(in_sql: Iterable[bool], most: int) -> list[int]:
+    """Positions to keep: at most `most` chunks whose verdict SQL already holds, best first. Hundreds of
+    near-equal class rows buried the prose that states limits (rank 100, measured 2026-12-17)."""
+    out, rows = [], 0
+    for i, known in enumerate(in_sql):
+        rows += known
+        if not known or rows <= most:
+            out.append(i)
+    return out

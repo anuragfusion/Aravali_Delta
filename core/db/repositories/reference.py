@@ -59,6 +59,13 @@ async def upsert_lob(session: AsyncSession, rows: Sequence[dict[str, str]]) -> N
     )
 
 
+async def fetch_lob_names(session: AsyncSession) -> dict[str, str]:
+    return {
+        str(r[0]): str(r[1])
+        for r in await session.execute(text("SELECT lob_code, name FROM lines_of_business"))
+    }
+
+
 async def upsert_carrier(session: AsyncSession, name: str, country: str) -> UUID:
     """One carrier per (name, country): found if it exists, created if not."""
     found = await session.scalar(

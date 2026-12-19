@@ -29,6 +29,7 @@ class CacheKeyInputs:
     lob_codes: tuple[str, ...]  # resolved
     class_codes: tuple[str, ...]  # resolved, "system:code"
     include_global: bool
+    include_unconfirmed: bool  # ADR 0059: a flag-on answer never serves a flag-off request
     k: int
     submission_id: str | None
     submission_profile_version: str | None

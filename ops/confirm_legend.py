@@ -2,7 +2,7 @@
 
     uv run python -m ops.confirm_legend list DOCUMENT_ID
     uv run python -m ops.confirm_legend confirm ENTRY_ID VALUE [VALUE ...] --reviewer NAME
-    uv run python -m ops.confirm_legend queue [--kind legend|heading|lob] [--carrier NAME]
+    uv run python -m ops.confirm_legend queue [--kind legend|heading|lob] [--carrier NAME] [--per-carrier] [--skip-headings]
     uv run python -m ops.confirm_legend confirm-group KIND WORDING VALUE [VALUE ...] --reviewer NAME
         (--carrier NAME | --all-carriers)
 
@@ -61,6 +61,10 @@ def parse(argv: list[str]) -> argparse.Namespace:
     qp = sub.add_parser("queue")
     qp.add_argument("--kind", choices=KINDS)
     qp.add_argument("--carrier")
+    qp.add_argument("--skip-headings", action="store_true", help="leave out heading entries")
+    qp.add_argument(
+        "--per-carrier", action="store_true", help="do not merge one wording over carriers"
+    )
     g = sub.add_parser("confirm-group")
     g.add_argument("kind", choices=KINDS)
     g.add_argument("wording")
@@ -128,7 +132,7 @@ async def run(args: argparse.Namespace, settings: Settings) -> int:
             return await run_group(engine, args, settings)
         async with plain_session(engine) as s:
             if args.cmd == "queue":
-                print(await queue(s, args.kind, args.carrier))
+                print(await queue(s, args.kind, args.carrier, args.per_carrier, args.skip_headings))
                 return 0
             if args.cmd == "list":
                 for e in await fetch_legend_entries(s, args.document_id):

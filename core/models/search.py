@@ -19,12 +19,16 @@ class Filters:
     jurisdictions: tuple[str, ...] = ()
     carrier_ids: tuple[UUID, ...] = ()
     class_codes: tuple[str, ...] = ()  # "NAICS:238160": the system is always present
+    # ADR 0059: ONLY chunks of unknown state, from GLOBAL guides of carriers in these countries
+    blind_countries: tuple[str, ...] = ()
 
     def __post_init__(self) -> None:
         bad = [j for j in self.jurisdictions if not _JURISDICTION.match(j)]
         bad += [c for c in self.class_codes if not _CLASS_CODE.match(c)]
         if bad:
             raise ValueError(f"unresolved filter values: {bad}")
+        if self.jurisdictions and self.blind_countries:
+            raise ValueError("a filter is for confirmed states or for unknown ones, never both")
 
 
 NOT_EVALUATED = "not_evaluated"  # invariant 13: licence and appointment were never looked at
@@ -36,10 +40,13 @@ class SearchRequest:
     filters: Filters = field(default_factory=Filters)
     k: int = 8
     include_global: bool = True
+    unconfirmed: Filters | None = None  # a second, separate search (ADR 0059)
 
     def __post_init__(self) -> None:
         if self.k < 1:
             raise ValueError(f"k must be at least 1, got {self.k}")
+        if self.unconfirmed and not self.unconfirmed.blind_countries:
+            raise ValueError("the unconfirmed search needs a country: without one it is all states")
 
 
 @dataclass(frozen=True)
@@ -73,3 +80,4 @@ class Hit:
 class SearchResult:
     hits: tuple[Hit, ...]
     timings_ms: dict[str, float]
+    unconfirmed: tuple[Hit, ...] = ()  # never merged into `hits`: their state is unknown

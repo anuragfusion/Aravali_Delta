@@ -2,6 +2,7 @@
 (invariant 18); unknown fields are refused, not dropped."""
 
 from datetime import date
+from typing import Literal
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -10,6 +11,7 @@ from api.schemas.evidence import AuthorityOut, CitationOut, PlacementNoteOut, le
 from api.schemas.resolution import ResolutionOut
 from core.models.resolve import Resolution
 from core.models.search import Hit
+from core.retrieval.unconfirmed import Unconfirmed
 from core.retrieve_all import Resolved, Retrieved, RetrieveRequest, placement_note
 
 _STATE = "^[A-Z]{2}-[A-Z0-9]{2,3}$"
@@ -34,12 +36,14 @@ class RetrieveIn(BaseModel):
     k: int = Field(default=8, ge=1)
     include_global: bool = True
     as_of: date | None = None
+    include_unconfirmed: bool = False
 
     def to_request(self) -> RetrieveRequest:
         f = self.filters
         return RetrieveRequest(
             self.query, tuple(f.jurisdictions), tuple(f.carrier_ids), tuple(f.lob_codes),
             f.class_label, tuple(f.class_codes), self.k, self.include_global, self.as_of,
+            self.include_unconfirmed,
         )  # fmt: skip
 
 
@@ -62,10 +66,25 @@ class ChunkOut(BaseModel):
         )  # fmt: skip
 
 
+class UnconfirmedChunkOut(ChunkOut):
+    """Text from a guide that names no state (ADR 0059). Its own list, never mixed into `chunks`: the
+    caller must show that the state is not confirmed."""
+
+    jurisdiction_status: Literal["not_established"] = "not_established"
+    jurisdiction_reason: Literal["guide_names_no_states"] = "guide_names_no_states"
+    not_established_for: list[str]
+
+    @classmethod
+    def mark(cls, u: Unconfirmed, res: Resolution) -> "UnconfirmedChunkOut":
+        chunk = ChunkOut.of(u.hit, res)
+        return cls(**dict(chunk), not_established_for=list(u.not_established_for))
+
+
 class RetrieveOut(BaseModel):
     trace_id: str
     cache_token: str
     chunks: list[ChunkOut]
+    unconfirmed_chunks: list[UnconfirmedChunkOut]  # empty unless `include_unconfirmed` was sent
     resolution: ResolutionOut
     timings_ms: dict[str, float]
 
@@ -74,6 +93,7 @@ class RetrieveOut(BaseModel):
         return cls(
             trace_id=trace_id, cache_token=r.resolved.cache_token,
             chunks=[ChunkOut.of(h, r.resolved.resolution) for h in r.result.hits],
+            unconfirmed_chunks=[UnconfirmedChunkOut.mark(u, r.resolved.resolution) for u in r.unconfirmed],
             resolution=resolution_of(r.resolved),
             timings_ms=r.resolved.timings_ms,
         )  # fmt: skip

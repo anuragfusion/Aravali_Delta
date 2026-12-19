@@ -30,6 +30,13 @@ def _where(f: Filters) -> tuple[str, dict[str, Any]]:
         sql += " AND jurisdiction_mode <> ALL(:blind) AND jurisdictions && CAST(:juris AS text[])"
         p["blind"] = list(JURISDICTION_BLIND_MODES)
         p["juris"] = list(f.jurisdictions)
+    if f.blind_countries:  # ADR 0059; a chunk with no carrier has no country, so it stays out
+        sql += (
+            " AND jurisdiction_mode = ANY(:blind) AND carrier_id IN"
+            " (SELECT carrier_id FROM carriers WHERE country = ANY(CAST(:countries AS text[])))"
+        )
+        p["blind"] = list(JURISDICTION_BLIND_MODES)
+        p["countries"] = list(f.blind_countries)
     if f.carrier_ids:
         sql += " AND carrier_id = ANY(CAST(:carriers AS uuid[]))"
         p["carriers"] = list(f.carrier_ids)
@@ -37,6 +44,28 @@ def _where(f: Filters) -> tuple[str, dict[str, Any]]:
         sql += " AND class_codes && CAST(:classes AS text[])"
         p["classes"] = list(f.class_codes)
     return sql, p
+
+
+async def fetch_carrier_countries(session: AsyncSession, ids: list[UUID]) -> dict[UUID, str]:
+    rows = await session.execute(
+        text(
+            "SELECT carrier_id, country FROM carriers WHERE carrier_id = ANY(CAST(:ids AS uuid[]))"
+        ),
+        {"ids": ids},
+    )
+    return {r[0]: str(r[1]) for r in rows}
+
+
+async def fetch_titled_sources(session: AsyncSession, ids: list[UUID]) -> set[UUID]:
+    """Sources whose document title names its states: their chunks took the title's (ADR 0059)."""
+    rows = await session.execute(
+        text(
+            "SELECT DISTINCT source_id FROM chunk_ledger WHERE mode_inherited AND state = 'live'"
+            " AND source_id = ANY(CAST(:ids AS uuid[]))"
+        ),
+        {"ids": ids},
+    )
+    return {r[0] for r in rows}
 
 
 async def count_scope(session: AsyncSession, scope: str, version: str) -> int:

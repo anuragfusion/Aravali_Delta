@@ -54,7 +54,9 @@ async def search_scopes(
     if k < 1:
         raise ValueError(f"k must be at least 1, got {k}")
     timer = Timer()
-    scopes = ([GLOBAL] if include_global else []) + [ctx.tenant_id]
+    scopes = [GLOBAL] if include_global else []
+    if not q.filters.blind_countries:  # text of unknown state: public guides only (ADR 0059)
+        scopes.append(ctx.tenant_id)
     with timer.stage("search"):
         parts = await asyncio.gather(*(_one_scope(deps, ctx, q, s, timer) for s in scopes))
     # Each scope's scores come from the same formula, so they can be compared; the authority rank

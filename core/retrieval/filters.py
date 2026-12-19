@@ -21,3 +21,14 @@ def build_filters(
         tuple(sorted(set(carrier_ids), key=str)),
         tuple(sorted({c.strip().upper() for c in class_codes})),
     )
+
+
+def reachable(jurisdictions: Iterable[str], reach: frozenset[str]) -> dict[str, tuple[str, ...]]:
+    """Country -> the asked states a guide naming none may be shown for, marked unconfirmed: states,
+    the district and provinces, never a territory (ADR 0033, 0059). A guide speaks for its own country
+    only. An empty reach (no reference data) reaches nowhere."""
+    out: dict[str, tuple[str, ...]] = {}
+    for j in jurisdictions:
+        if j in reach:
+            out[j[:2]] = (*out.get(j[:2], ()), j)
+    return out

@@ -21,6 +21,7 @@ from core.resolve import resolve_all
 from core.retrieval.scope import RetrievalDeps
 from core.retrieval.search import retrieve
 from core.retrieval.timing import Timer
+from core.retrieval.unconfirmed import Unconfirmed, fetch_places, mark
 
 
 class ClassCodesNotSupportedError(ValueError):
@@ -39,6 +40,7 @@ class RetrieveRequest:
     k: int = 8
     include_global: bool = True
     as_of: date | None = None
+    include_unconfirmed: bool = False  # ADR 0059
 
     def __post_init__(self) -> None:
         if self.class_codes:
@@ -70,6 +72,7 @@ class Resolved:
 class Retrieved:
     result: SearchResult
     resolved: Resolved
+    unconfirmed: tuple[Unconfirmed, ...] = ()
 
 
 # VERIFY: an SOP edit moves the token only if it bumps the tenant epoch or changes the rule-id set (docs/verify.md).
@@ -159,9 +162,17 @@ async def retrieve_resolved(
     r = await resolve_request(deps.engine, deps.settings, ctx, req)
     # "no state" is the licensed set, never all states: with none, nothing is searched either
     hits = SearchResult((), {})
+    marked: tuple[Unconfirmed, ...] = ()
     if r.jurisdictions:
+        wanted = req.include_unconfirmed
+        places = await fetch_places(deps.engine, ctx, r.jurisdictions) if wanted else None
+        blind = None
+        if places and places.by_country:
+            blind = Filters((), req.carrier_ids, blind_countries=tuple(places.by_country))
         sr = SearchRequest(
-            req.query, Filters(r.jurisdictions, req.carrier_ids), req.k, req.include_global
+            req.query, Filters(r.jurisdictions, req.carrier_ids), req.k, req.include_global, blind
         )
         hits = await retrieve(deps, ctx, sr, trace_id)
-    return Retrieved(hits, replace(r, timings_ms={**hits.timings_ms, **r.timings_ms}))
+        if places:
+            marked = await mark(deps.engine, ctx, hits.unconfirmed, places, req.k)
+    return Retrieved(hits, replace(r, timings_ms={**hits.timings_ms, **r.timings_ms}), marked)
