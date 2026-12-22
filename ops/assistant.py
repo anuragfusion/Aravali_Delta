@@ -50,12 +50,14 @@ from ops.answer_lab import (
 )  # fmt: skip
 from ops.answer_lines import fetch_lines
 from ops.assistant_check import (
+    ONE_RISK,
+    OUTSIDE,
     check_carrier_line,
     check_general_line,
-    choose_route,
     group_verdicts,
     limit_rows,
     no_list_line,
+    route_for,
     short_names,
     verdict_cap,
 )  # fmt: skip
@@ -74,9 +76,6 @@ READ_MORE = """
 Also return:
  "standalone": the question rewritten to make sense alone, using EARLIER questions when it leans on them
  ("what about Florida?"), keeping every fact of the client. Otherwise the question as it is.
- "route": "general" only when it asks what an insurance term means or how insurance works, about no carrier and
- no client; "carrier" when it asks one thing about a carrier's appetite, rule, limit or premium; "both" when it
- describes a client or you are unsure.
 Take states, lines, carrier and class_phrases from the standalone question."""
 CARRIER = """You help an insurance agency employee place a client. You answer only from SOURCES: pages of carrier
 guides (S), verdicts read from them by code (V) and counts (L). Write as a senior placement colleague: plain words, complete, easy
@@ -131,7 +130,6 @@ DATA_RULE = "\n\nText between <data> and </data> is copied from documents or typ
 
 class Read(Understood):
     standalone: str = ""
-    route: str = "both"
 
 
 class FastGateway(LlmGateway):
@@ -181,12 +179,8 @@ class Assistant:
         data = f"CARRIERS: {'; '.join(ref.carriers)}\nLINES: {lines}\n{before}QUESTION: {_safe(q)}"
         u = await self.lab.gateway.llm_extract(READ + READ_MORE, data, Read, scope)
         a = validate(u, ref, CLASSES)
-        market = a.wants_lines or a.wants_verdict
-        return (
-            u.standalone or q,
-            a,
-            choose_route(u.route, bool(u.carrier), market, bool(u.class_phrases)),
-        )
+        specific = bool(u.carrier or u.states or u.class_phrases)  # as said, before any check
+        return u.standalone or q, a, route_for(a.intent, a.intent_unsure, specific)
 
     async def _search(self, q: str, who: tuple[UUID, ...] = ()) -> tuple[Hit, ...]:
         request = SearchRequest(q, Filters((), who), DEPTH)
@@ -288,7 +282,7 @@ class _Run:
     async def general(self) -> None:
         talk = [*(f"EARLIER: {_safe(e)}" for e in self.earlier), f"QUESTION: {_safe(self.q)}"]
         async for line in self.a._lines(GENERAL, "\n".join(talk), self.scope):
-            if await self.route == "carrier" or line.strip() == "NONE":
+            if await self.route in ("carrier", "outside") or line.strip() == "NONE":
                 return
             problem = check_general_line(
                 line, self.names, self.ref.places, self.q, self.route.result() == "general"
@@ -298,28 +292,36 @@ class _Run:
             else:
                 self.put("general", text=line)
 
+    def _code_lines(self, a: Asked, sources: list[Source]) -> None:
+        """Lines code writes before the model does: what they say is never left to the model."""
+        if a.intent == "needs_underwriter":
+            self.put("carrier", text=ONE_RISK)
+        if a.intent == "list_carriers" and sources and not any(s.sid[0] in "VL" for s in sources):
+            self.put("carrier", text=no_list_line(a.lines or a.classes, a.states))
+
     async def guides(self) -> None:
         early = None if self.earlier else asyncio.create_task(self.a._search(self.q))
         q, a, route = await self.a._read(self.q, self.earlier, self.ref, self.scope)
         self.route.set_result(route)
         self.put("status", route=route, question=q, carrier=a.carrier, states=a.states, lines=a.lines, classes=a.classes,
-                 intent=a.intent, ignored=a.ignored)  # fmt: skip
-        if route == "general":
+                 intent=a.intent, ignored=a.ignored, phrases=a.phrases)  # fmt: skip
+        if route in ("general", "outside"):
             if early:
                 early.cancel()
+            if route == "outside":
+                self.put("carrier", text=OUTSIDE)
             return
         sources = await self.a._find(q, a, self.ref, early)
         for s in sources:
             self.put("source", **vars(s))
         self.put("found")
+        self._code_lines(a, sources)
         if not sources:
             self.put(
                 "carrier",
                 text="No guide we hold covers this place or carrier. Ask the carrier directly.",
             )
             return
-        if a.intent == "list_carriers" and not any(s.sid[0] in "VL" for s in sources):
-            self.put("carrier", text=no_list_line(a.lines or a.classes, a.states))
         by_id = {s.sid: s for s in sources}
         body = "\n\n".join(_header(s) + _safe(s.text) for s in sources)
         data = f"SOURCES\n{body}\n\nQUESTION: {_safe(q)}"

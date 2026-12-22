@@ -6,6 +6,7 @@ Not checked, and said on the page: whether the words around a right number mean 
 import re
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
+from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -149,6 +150,17 @@ def match_classes(
         if extras:
             scored.append((min(extras), len(label), label))
     return [label for _, _, label in sorted(scored)[:limit]]
+
+
+def closest_per_carrier(
+    phrases: Sequence[str], labels: Iterable[tuple[UUID, str]], per: int
+) -> list[str]:
+    """Each carrier's `per` closest printed classes. A top 15 over all carriers let one that prints
+    many subtypes take 6 places and left 4 of the 12 that print a restaurant class unread (2026-12-22)."""
+    by: dict[UUID, list[str]] = {}
+    for owner, label in labels:
+        by.setdefault(owner, []).append(label)
+    return list(dict.fromkeys(x for own in by.values() for x in match_classes(phrases, own, per)))
 
 
 def grade(expected: str, kept: Sequence[str]) -> str:

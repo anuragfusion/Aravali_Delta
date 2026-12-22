@@ -64,7 +64,7 @@ async function ask(q) {
     const lines = (held + value).split("\n"); held = lines.pop();
     for (const e of lines.map(l => JSON.parse(l))) {
       if (!(e.kind in first)) first[e.kind] = e.at;
-      if (e.kind === "status") { foot.textContent = `Understood as: ${e.question} | Carrier: ${e.carrier || "any"} | States: ${e.states.join(", ") || "the test agency's licensed states"} | Lines: ${e.lines.join(", ") || "any"}${e.ignored.length ? " | Not found in our list: " + e.ignored.join(", ") : ""}`; listing = e.intent === "list_carriers"; if (e.route === "general") left.remove(); if (e.route === "carrier") right.remove() }
+      if (e.kind === "status") { foot.textContent = `Understood as: ${e.question} | Carrier: ${e.carrier || "any"} | States: ${e.states.join(", ") || "the test agency's licensed states"} | Lines: ${e.lines.join(", ") || "any"}${e.ignored.length ? " | Not found in our list: " + e.ignored.join(", ") : ""}`; listing = e.intent === "list_carriers"; if (e.route === "general") left.remove(); if (e.route === "carrier" || e.route === "outside") right.remove() }
       else if (e.kind === "source") sources[e.sid] = e;
       else if (e.kind === "found") {
         const all = Object.values(sources), v = all.filter(s => "VL".includes(s.sid[0])); wait.textContent = `Found ${all.length} sources. Writing…`;

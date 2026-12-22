@@ -5,13 +5,14 @@ import pytest
 from ops.answer_check import Source
 from ops.answer_lines import count_lines, list_claims
 from ops.assistant_check import (
+    ONE_RISK,
     check_carrier_line,
     check_general_line,
-    choose_route,
     cites,
     group_verdicts,
     limit_rows,
     no_list_line,
+    route_for,
     short_names,
     verdict_cap,
 )  # fmt: skip
@@ -29,20 +30,52 @@ def line(text: str, question: str = "") -> str:
 
 
 @pytest.mark.parametrize(
-    ("wanted", "carrier", "market", "has_class", "route"),
+    ("intent", "unsure", "specific", "route"),
     [
-        ("general", False, False, False, "general"),
-        ("general", True, False, False, "both"),
-        ("general", False, True, False, "both"),
-        ("general", False, False, True, "both"),
-        ("carrier", False, False, False, "carrier"),
-        ("nonsense", False, False, False, "both"),
+        ("meaning", False, False, "general"),
+        ("meaning", False, True, "both"),
+        ("outside", False, True, "both"),
+        ("verdict", False, False, "carrier"),
+        (None, False, False, "both"),
     ],
 )
 def test_the_guides_are_never_skipped_for_a_market_question(
-    wanted: str, carrier: bool, market: bool, has_class: bool, route: str
+    intent: str | None, unsure: bool, specific: bool, route: str
 ) -> None:
-    assert choose_route(wanted, carrier, market, has_class) == route
+    """Was choose_route (the model's own route); since A2 the route comes from the intent."""
+    assert route_for(intent, unsure, specific) == route
+
+
+def test_route_for_unsure_is_both() -> None:
+    assert route_for("meaning", True, False) == "both"
+    assert route_for("verdict", True, False) == "both"
+
+
+def test_route_for_no_intent_is_both() -> None:
+    assert route_for(None, False, False) == "both"
+
+
+def test_route_for_general_with_carrier_is_both() -> None:
+    assert route_for("meaning", False, True) == "both"
+
+
+def test_route_for_outside_with_state_is_both() -> None:
+    assert route_for("outside", False, True) == "both"
+    assert route_for("outside", False, False) == "outside"
+
+
+def test_route_for_list_is_carrier() -> None:
+    assert route_for("list_carriers", False, False) == "carrier"
+
+
+def test_route_for_client_and_one_risk_read_both() -> None:
+    assert route_for("client", False, True) == "both"
+    assert route_for("needs_underwriter", False, False) == "both"
+
+
+def test_the_one_risk_reply_says_nobody_may_or_may_not_bind() -> None:
+    said = ONE_RISK.lower()
+    assert not any(w in said for w in ("only", "underwriter", "bind", "appointed"))
 
 
 def test_a_cited_fact_is_kept() -> None:
@@ -183,6 +216,10 @@ def test_list_rows_keep_every_carrier() -> None:
     assert len(list_claims(counted)) == 80
     told = group_verdicts([_verdict(f"V{i}", c, "target") for i, c in enumerate(carriers, 1)])
     assert [s.carrier for s in told] == carriers
+
+
+def test_a_client_question_has_no_verdict_cap() -> None:
+    assert verdict_cap("client", 60) is None
 
 
 def test_a_list_question_has_no_verdict_cap() -> None:

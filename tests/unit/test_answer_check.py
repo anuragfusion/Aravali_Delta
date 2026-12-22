@@ -12,6 +12,7 @@ from ops.answer_check import (
     ModelAnswer,
     Source,
     check_claim,
+    closest_per_carrier,
     grade,
     match_classes,
     novel_first,
@@ -249,3 +250,30 @@ def test_a_list_question_has_no_class_cap() -> None:
     listed = validate(Understood.model_validate({**said, "intent": "list_carriers"}), ref, 2)
     one = validate(Understood.model_validate({**said, "intent": "verdict"}), ref, 2)
     assert (len(listed.classes), len(one.classes)) == (10, 2)
+
+
+def _crowded() -> tuple[UUID, UUID, UUID, list[tuple[UUID, str]]]:
+    """One carrier prints many short widget classes; two print one long one each."""
+    many, b, c = UUID(int=1), UUID(int=2), UUID(int=3)
+    labels = [(many, f"Widgets {k}") for k in "ABCDEFGH"]
+    labels += [(b, "Widgets for large outdoor storage sites"), (c, "Widgets made to order on site")]
+    return many, b, c, labels
+
+
+def test_closest_per_carrier_keeps_each_carriers_best_three() -> None:
+    many, b, c, labels = _crowded()
+    got = closest_per_carrier(["widgets"], labels, 3)
+    owners = {o for o, x in labels if x in got}
+    assert owners == {many, b, c}
+    assert len([x for o, x in labels if o == many and x in got]) == 3
+
+
+def test_a_client_question_keeps_every_carriers_closest_classes() -> None:
+    many, b, c, labels = _crowded()
+    ref = Reference({}, {}, frozenset(), tuple(labels))
+    said = {"class_phrases": ["widgets"], "intent_sure": True}
+    client = validate(Understood.model_validate({**said, "intent": "client"}), ref, 2)
+    one = validate(Understood.model_validate({**said, "intent": "verdict"}), ref, 2)
+    assert {o for o, x in labels if x in client.classes} == {many, b, c}
+    assert len([x for o, x in labels if o == many and x in client.classes]) == 3  # not all 8
+    assert {o for o, x in labels if x in one.classes} == {many}  # a top 2 overall: one carrier

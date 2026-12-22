@@ -9,7 +9,12 @@ from collections.abc import Iterable, Mapping, Sequence
 
 from ops.answer_check import _STATE_TALK, Source, numbers, squash
 
-ROUTES = ("carrier", "general", "both")
+ROUTE = {
+    "meaning": "general", "outside": "outside", "needs_underwriter": "both", "client": "both",
+    "list_carriers": "carrier", "verdict": "carrier", "rule_or_amount": "carrier",
+}  # fmt: skip
+OUTSIDE = "This assistant answers commercial insurance questions: ask about a carrier, a line, a business or a term."
+ONE_RISK = "No guide can decide one specific risk: ask the market you place with. What the guides say follows."
 UNREADABLE = "listed (level not readable)"
 CITE = re.compile(r"\[((?:[SVL]\d+)(?:\s*[,;]\s*[SVL]\d+)*)\]")
 _PAGE = re.compile(r"(?<=\d),?\s*(?:pages?|p\.)\s*[\d–-]+(?=[^\[\]]*\])")  # "[V5, page 32]"
@@ -25,13 +30,12 @@ _VERDICT = re.compile(r"^.* \((\w+)\), business class (.*?): (\w+)\.\s*(.*)$", r
 _MONEY = re.compile(r"[$%]|\bpercent\b|\b(million|billion)\b", re.I)
 
 
-def choose_route(wanted: str, names_carrier: bool, wants_market: bool, has_class: bool) -> str:
-    """The model proposes, code decides. `general` skips the guides, so it is refused whenever the
-    question could have a carrier's rule behind it: the dangerous mistake is the one that skips it."""
-    route = wanted if wanted in ROUTES else "both"
-    if route == "general" and (names_carrier or wants_market or has_class):
-        return "both"
-    return route
+def route_for(intent: str | None, unsure: bool, specific: bool) -> str:
+    """The model names the intent, code picks the route. `general` and `outside` skip the guides, so
+    both are refused when the question names a carrier, a place or a business (`specific`) or the
+    model is unsure: the dangerous mistake is the one that skips a guide."""
+    route = "both" if intent is None or unsure else ROUTE.get(intent, "both")
+    return "both" if specific and route in ("general", "outside") else route
 
 
 def short_names(carriers: Iterable[str]) -> dict[str, str]:
@@ -155,10 +159,10 @@ def group_verdicts(verdicts: Iterable[Source]) -> list[Source]:
 
 
 def verdict_cap(intent: str | None, most: int) -> int | None:
-    """A list question shows every carrier: a cut there would drop one without a word. Used for both
+    """A list or client question shows every carrier: a cut there would drop one without a word. Used for both
     caps, classes and verdicts: at 15 classes a restaurant list showed 8 of the 12 carriers that print
     one (2026-12-22); none costs 0.6s more."""
-    return None if intent == "list_carriers" else most
+    return None if intent in ("list_carriers", "client") else most
 
 
 def no_list_line(asked: Sequence[str], states: Sequence[str]) -> str:

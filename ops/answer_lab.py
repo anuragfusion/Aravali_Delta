@@ -35,6 +35,7 @@ from ops.answer_check import (
     ModelAnswer,
     Source,
     check_claim,
+    closest_per_carrier,
     match_classes,
     novel_first,
 )
@@ -45,6 +46,7 @@ from ops.query_ui import API, CTX, SVC, S
 MODEL = "bakeoff-claude-haiku-5-5"
 BUDGET_USD = Decimal("2")  # owner 2026-12-17, for every run together: the file below remembers it
 SPENT = Path(".dev/answer_lab_spent_usd")
+PER_CARRIER = 3  # restaurant client in Texas: the same 10 carriers as no cap, a quarter of the rows (2026-12-22)
 K, POOL = 10, 100  # 100: for one question the best 40 were all the same small print (2026-12-17)
 TERRITORIES = frozenset({"US-AS", "US-GU", "US-MP", "US-PR", "US-VI"})
 PRICE_IN, PRICE_OUT = Decimal(3), Decimal(15)  # per million, only when the gateway reports no cost
@@ -119,6 +121,7 @@ class Asked:
     wants_verdict: bool = False  # a "will they write it" question: code states every SQL verdict
     intent: Intent | None = None  # the model's reading; code derives the two above from it
     intent_unsure: bool = False
+    phrases: tuple[str, ...] = ()  # the model's class phrases, before any cap: for reports
 
 
 @dataclass
@@ -235,19 +238,22 @@ def validate(u: Understood, ref: Reference, max_classes: int = 6) -> Asked:
     states = tuple(dict.fromkeys(s.upper() for s in u.states if s.upper() in ref.states))
     lines = tuple(dict.fromkeys(x for x in u.lines if x in ref.lines))
     who = ref.carriers[carrier] if carrier else None
-    classes = match_classes(
-        u.class_phrases[:4],
-        [n for c, n in ref.labels if who in (None, c)],
-        verdict_cap(u.intent, max_classes),
-    )
+    classes = _pick_classes(u, [x for x in ref.labels if who in (None, x[0])], max_classes)
     ignored = [x for x in (*u.states, *u.lines) if x.upper() not in (*states, *lines)]
     if u.carrier and not carrier:
         ignored.append(u.carrier)
     wants_lines = u.intent == "list_carriers" and not u.class_phrases and bool(carrier or lines)
     return Asked(
         carrier, states, lines, tuple(classes), tuple(ignored), wants_lines,
-        u.intent in VERDICT_INTENTS, u.intent, not u.intent_sure,
+        u.intent in VERDICT_INTENTS, u.intent, not u.intent_sure, tuple(u.class_phrases[:4]),
     )  # fmt: skip
+
+
+def _pick_classes(u: Understood, labels: list[tuple[UUID, str]], most: int) -> list[str]:
+    """A client question: each carrier's closest few. A list: every match. Else the closest overall."""
+    if u.intent == "client":
+        return closest_per_carrier(u.class_phrases[:4], labels, PER_CARRIER)
+    return match_classes(u.class_phrases[:4], [n for _, n in labels], verdict_cap(u.intent, most))
 
 
 def to_sources(
