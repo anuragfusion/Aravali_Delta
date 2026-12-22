@@ -207,6 +207,24 @@ def test_group_verdicts_unknown_never_reads_as_declined() -> None:
     assert check_carrier_line("Beta lists widgets [V1].", told, NAMES, "")[0]
 
 
+def test_grouped_verdicts_keep_their_placement_and_guide_date() -> None:
+    def v(sid: str, held: str, dated: str = "") -> Source:
+        s = _verdict(sid, "Beta North America", "target")
+        return Source(s.sid, s.carrier, s.where, s.state_note, s.text, dated=dated, placement=held)
+
+    out = group_verdicts(
+        [
+            v("V1", "licence held", "2025"),
+            v("V2", "licence held", "2025"),
+            v("V3", "licence not held"),
+        ]
+    )
+    assert [(s.placement, s.dated) for s in out] == [
+        ("licence held", "2025"),
+        ("licence not held", ""),
+    ]
+
+
 def test_list_rows_keep_every_carrier() -> None:
     carriers = [f"carrier-{i:02}" for i in range(1, 81)]
     counted = count_lines(
