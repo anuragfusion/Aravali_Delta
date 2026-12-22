@@ -42,6 +42,7 @@ from ops.answer_check import (
 from ops.answer_lines import fetch_lines, list_claims, with_verdicts
 from ops.assistant_check import verdict_cap
 from ops.query_ui import API, CTX, SVC, S
+from ops.verdicts import _domestic, verdict_sources
 
 MODEL = "bakeoff-claude-haiku-5-5"
 # owner: $2 on 2026-12-17, raised to $4 on 2026-12-22; every run together, the file below remembers it
@@ -49,7 +50,6 @@ BUDGET_USD = Decimal("4")
 SPENT = Path(".dev/answer_lab_spent_usd")
 PER_CARRIER = 3  # restaurant client in Texas: the same 10 carriers as no cap, a quarter of the rows (2026-12-22)
 K, POOL = 10, 100  # 100: for one question the best 40 were all the same small print (2026-12-17)
-TERRITORIES = frozenset({"US-AS", "US-GU", "US-MP", "US-PR", "US-VI"})
 PRICE_IN, PRICE_OUT = Decimal(3), Decimal(15)  # per million, only when the gateway reports no cost
 
 # carrier_as_written stays last: second in the list, it moved a client question to list_carriers
@@ -232,10 +232,6 @@ class Lab:
         return verdicts + to_sources(found.hits, states, names)
 
 
-def _domestic(states: tuple[str, ...]) -> bool:
-    return all(s.startswith("US-") and s not in TERRITORIES for s in states)
-
-
 def _lap(start: float) -> float:
     return round((time.perf_counter() - start) * 1000)
 
@@ -334,29 +330,8 @@ async def fetch_reference() -> Reference:
 async def fetch_verdicts(
     a: Asked, who: tuple[UUID, ...], names: dict[str, str], ref: Reference, cap: int | None = 20
 ) -> tuple[list[Source], tuple[str, ...]]:
-    """The SQL half, through the product's own resolver, one printed class at a time. The same verdict
-    in several states is one source. Also returns the states asked (the licensed set when none was)."""
+    """The SQL half, through the product's own resolver, one printed class at a time. Also returns
+    the states asked (the licensed set when none was)."""
     reqs = [RetrieveRequest("-", a.states, who, a.lines, label) for label in a.classes or (None,)]
     done = await asyncio.gather(*(resolve_request(API, S, CTX, r) for r in reqs))
-    grouped: dict[tuple[str, str, str, str], list[str]] = {}
-    for req, r in zip(reqs, done, strict=True):
-        for lob, m in r.resolution.by_lob.items():
-            for x in m.results:
-                w = x.fact.winner
-                if w is None or w.value == "not_applicable":
-                    continue
-                ev = r.evidence.get(w.statement_id)
-                page = f"page {ev.hit.page_start}" if ev and ev.hit else "source retired"
-                notes = " ".join(f"Note: {c.text}" for c in x.fact.conditions)
-                line = f"{ref.lines.get(lob, lob)} ({lob}), business class {req.class_label}: {w.value}. {notes}".strip()
-                note = CONFIRMED if x.fact.jurisdiction_status == "confirmed" else UNCONFIRMED
-                if note == UNCONFIRMED and not _domestic((x.jurisdiction,)):
-                    continue  # a US guide that names no state says nothing about Ontario
-                grouped.setdefault((names.get(x.carrier_id, "?"), page, note, line), []).append(
-                    x.jurisdiction
-                )
-    out = [
-        Source(f"V{i}", c, f"verdict, {p}", f"{n}: {', '.join(st)}", t)
-        for i, ((c, p, n, t), st) in enumerate(list(grouped.items())[:cap], 1)
-    ]
-    return out, done[0].jurisdictions
+    return verdict_sources(reqs, done, names, ref.lines, cap), done[0].jurisdictions
