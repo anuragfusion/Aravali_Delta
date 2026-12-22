@@ -1,12 +1,16 @@
 """Verdict sources built by code from core's resolver results (ops/verdicts.py). The resolver's results
 are stand-ins with fictitious ids; nothing here is appetite content."""
 
+from dataclasses import replace
+from datetime import date
 from types import SimpleNamespace as NS
 from typing import Any
-from uuid import UUID
+from uuid import UUID, uuid4
 
+from core.models.search import Hit
 from ops.answer_check import UNCONFIRMED
-from ops.verdicts import RETIRED, placement_words, verdict_sources
+from ops.answer_lab import to_sources
+from ops.verdicts import RETIRED, date_words, placement_words, verdict_sources
 
 NAMES = {"carrier-A": "Widget Mutual"}
 LINES = {"GL": "General liability"}
@@ -17,7 +21,13 @@ HELD = NS(licence="held", appointment="not_recorded", loa="not_recorded", appoin
 def _result(
     state: str = "US-TX", confirmed: bool = True, value: str = "target", placement: Any = HELD
 ) -> Any:
-    winner = NS(statement_id="st-1", value=value)
+    winner = NS(
+        statement_id="st-1",
+        value=value,
+        effective_date=None,
+        date_is_inferred=False,
+        date_precision="day",
+    )
     fact = NS(winner=winner, conditions=(), jurisdiction_status="confirmed" if confirmed else None)
     return NS(carrier_id="carrier-A", jurisdiction=state, fact=fact, placement=placement)
 
@@ -89,3 +99,38 @@ def test_two_states_with_different_placement_stay_apart() -> None:
     )
     out = _sources([_result("US-TX"), _result("US-OK", placement=unlicensed)])
     assert [s.state_note[-5:] for s in out] == ["US-TX", "US-OK"]
+
+
+HIT = Hit(uuid4(), "global", 1.0, 1, None, "widgets", "p", uuid4(), uuid4(), 1, "carrier_published", 10,
+          "explicit_inclusion", ("US-TX",), "not_evaluated", "not_evaluated")  # fmt: skip
+
+
+def test_an_unknown_guide_date_is_never_made_up() -> None:
+    """Every live guide here has no date (0 of 6,016 chunks, 2026-12-23): the page says "not recorded"."""
+    assert date_words(None, False) == date_words(None, True) == ""
+    [s] = _sources([_result()])
+    assert s.dated == ""
+
+
+def test_an_inferred_date_says_inferred() -> None:
+    assert date_words(date(2025, 3, 1), True, "month") == "2025-03 (inferred)"
+
+
+def test_a_date_is_shown_to_its_own_precision() -> None:
+    """A year-only date is never shown as 1 January: that precision would be made up."""
+    assert date_words(date(2025, 1, 1), False, "year") == "2025"
+    assert date_words(date(2025, 3, 14), False) == "2025-03-14"
+
+
+def test_a_verdict_carries_its_guide_date() -> None:
+    r = _result()
+    r.fact.winner.effective_date, r.fact.winner.date_precision = date(2025, 3, 1), "month"
+    [s] = _sources([r])
+    assert s.dated == "2025-03"
+
+
+def test_a_guide_page_carries_its_guide_date() -> None:
+    """A search hit records no precision, so only the year is shown."""
+    hit = replace(HIT, effective_date=date(2024, 6, 30), effective_date_is_inferred=True)
+    [s] = to_sources((hit,), ("US-TX",), {})
+    assert s.dated == "2024 (inferred)"

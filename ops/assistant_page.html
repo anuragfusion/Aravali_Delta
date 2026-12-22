@@ -38,7 +38,7 @@ function writer(box, sources, n) {  // a heading waits for its first line: check
 }
 function card(s, n) {
   const d = $("details"), head = $("summary"); d.id = `t${n}-${s.sid}`;
-  head.append($("b", "", `${s.sid} ${s.carrier}`), ` ${s.where}${s.dated ? ", guide of " + s.dated : ""} `, $("small", tone(s), s.state_note));
+  head.append($("b", "", `${s.sid} ${s.carrier}`), ` ${s.where}${s.dated ? ", guide of " + s.dated : "SV".includes(s.sid[0]) ? ", guide date not recorded" : ""} `, $("small", tone(s), s.state_note));
   d.append(head); if (s.placement) d.append($("small", "", "Your agency there: " + s.placement)); if (s.path) d.append($("small", "", s.path)); d.append($("pre", "", s.text)); return d;
 }
 function verdicts(list, open) {

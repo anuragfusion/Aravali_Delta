@@ -2,6 +2,7 @@
 results. Pure: the database calls stay in ops/answer_lab.py `fetch_verdicts`."""
 
 from collections.abc import Mapping, Sequence
+from datetime import date
 
 from core.models.resolution import Placement
 from core.retrieve_all import Resolved, RetrieveRequest
@@ -13,6 +14,15 @@ RETIRED = "source retired"
 
 def _domestic(states: tuple[str, ...]) -> bool:
     return all(s.startswith("US-") and s not in TERRITORIES for s in states)
+
+
+def date_words(d: date | None, inferred: bool, precision: str = "day") -> str:
+    """Pure. A guide's date as precise as it was recorded, and "(inferred)" when it was guessed from
+    the document. Nothing when there is none: the page says so, a date is never made up."""
+    if d is None:
+        return ""
+    shown = {"year": f"{d:%Y}", "month": f"{d:%Y-%m}"}.get(precision, d.isoformat())
+    return f"{shown} (inferred)" if inferred else shown
 
 
 def placement_words(p: Placement) -> str:
@@ -33,7 +43,7 @@ def verdict_sources(
     """Pure. One source per verdict, one request per printed class; the same verdict in several
     states is one source. A verdict whose chunk was retired after it was decided keeps its verdict,
     marked, with no page: it was true when decided (ADR 0030, ruling 5)."""
-    grouped: dict[tuple[str, str, str, str, str], list[str]] = {}
+    grouped: dict[tuple[str, str, str, str, str, str], list[str]] = {}
     for req, r in zip(reqs, done, strict=True):
         for lob, m in r.resolution.by_lob.items():
             for x in m.results:
@@ -48,9 +58,10 @@ def verdict_sources(
                 notes = " ".join(f"Note: {c.text}" for c in x.fact.conditions)
                 line = f"{lines.get(lob, lob)} ({lob}), business class {req.class_label}: {w.value}. {notes}"
                 held = placement_words(x.placement)  # by state: a verdict splits where it differs
-                key = (names.get(x.carrier_id, "?"), page, note, line.strip(), held)
+                dated = date_words(w.effective_date, w.date_is_inferred, w.date_precision)
+                key = (names.get(x.carrier_id, "?"), page, note, line.strip(), held, dated)
                 grouped.setdefault(key, []).append(x.jurisdiction)
     return [
-        Source(f"V{i}", c, f"verdict, {p}", f"{n}: {', '.join(st)}", t, placement=h)
-        for i, ((c, p, n, t, h), st) in enumerate(list(grouped.items())[:cap], 1)
+        Source(f"V{i}", c, f"verdict, {p}", f"{n}: {', '.join(st)}", t, dated=d, placement=h)
+        for i, ((c, p, n, t, h, d), st) in enumerate(list(grouped.items())[:cap], 1)
     ]

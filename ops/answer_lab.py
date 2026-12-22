@@ -42,7 +42,7 @@ from ops.answer_check import (
 from ops.answer_lines import fetch_lines, list_claims, with_verdicts
 from ops.assistant_check import verdict_cap
 from ops.query_ui import API, CTX, SVC, S
-from ops.verdicts import _domestic, verdict_sources
+from ops.verdicts import _domestic, date_words, verdict_sources
 
 MODEL = "bakeoff-claude-haiku-5-5"
 # owner: $2 on 2026-12-17, raised to $4 on 2026-12-22; every run together, the file below remembers it
@@ -292,7 +292,9 @@ def to_sources(
                 note,
                 h.text,
                 h.display_path,
-                str(h.effective_date.year) if h.effective_date else "",
+                date_words(
+                    h.effective_date, h.effective_date_is_inferred, "year"
+                ),  # no precision on a hit
             )
         )
         if len(out) == k:
