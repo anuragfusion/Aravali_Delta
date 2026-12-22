@@ -3,6 +3,7 @@
 import pytest
 
 from ops.answer_check import Source
+from ops.answer_lines import count_lines, list_claims
 from ops.assistant_check import (
     check_carrier_line,
     check_general_line,
@@ -10,7 +11,9 @@ from ops.assistant_check import (
     cites,
     group_verdicts,
     limit_rows,
+    no_list_line,
     short_names,
+    verdict_cap,
 )  # fmt: skip
 
 NAMES = short_names(["The Alpha Insurance Group", "Beta North America"])
@@ -124,7 +127,7 @@ def test_verdicts_are_grouped_by_carrier_page_and_state_and_none_is_changed() ->
     out = group_verdicts([v("V1", "BOP", "target"), v("V2", "WC", "declined"), v("V3", "GL", "unknown"),
                           v("V4", "BOP", "declined", "state not confirmed: US-OH")])  # fmt: skip
     assert [(s.sid, s.text) for s in out] == [
-        ("V1", "Widgets: big: BOP target, WC declined"),
+        ("V1", "Widgets: big: BOP target, WC declined, GL listed (level not readable)"),
         ("V2", "Widgets: big: BOP declined"),
     ]
 
@@ -151,3 +154,46 @@ def test_an_example_may_have_figures_only_when_a_term_is_explained_and_never_a_p
     assert check_general_line("Shops pay $500 a year.", NAMES, teaching=True)
     defined = "Insure to a set share, often 80%, or pay a lower premium than you should."
     assert check_general_line(defined, NAMES, teaching=True) is None
+
+
+def _verdict(sid: str, carrier: str, level: str) -> Source:
+    text = f"Some line (GL), business class Widgets: {level}."
+    return Source(sid, carrier, "verdict, page 1", "state confirmed: US-TX", text)
+
+
+def test_group_verdicts_keeps_unknown_level_as_not_readable() -> None:
+    out = group_verdicts([_verdict("V1", "Beta North America", "unknown")])
+    assert [(s.carrier, s.text) for s in out] == [
+        ("Beta North America", "Widgets: GL listed (level not readable)")
+    ]
+
+
+def test_group_verdicts_unknown_never_reads_as_declined() -> None:
+    told = {"V1": group_verdicts([_verdict("V1", "Beta North America", "unknown")])[0]}
+    assert check_carrier_line("Beta declines widgets [V1].", told, NAMES, "")[0] == ""
+    assert check_carrier_line("Beta lists widgets [V1].", told, NAMES, "")[0]
+
+
+def test_list_rows_keep_every_carrier() -> None:
+    carriers = [f"carrier-{i:02}" for i in range(1, 81)]
+    counted = count_lines(
+        [(c, "Widgets (GL)", "widgets", "target", True) for c in carriers], ["US-TX"]
+    )
+    assert [s.carrier for s in counted] == carriers
+    assert len(list_claims(counted)) == 80
+    told = group_verdicts([_verdict(f"V{i}", c, "target") for i, c in enumerate(carriers, 1)])
+    assert [s.carrier for s in told] == carriers
+
+
+def test_a_list_question_has_no_verdict_cap() -> None:
+    assert verdict_cap("list_carriers", 60) is None
+    assert verdict_cap("verdict", 60) == 60
+    assert verdict_cap(None, 60) == 60
+
+
+def test_no_guide_line_says_library_not_market() -> None:
+    said = no_list_line(("BOP",), ("US-TX",))
+    assert "BOP" in said and "US-TX" in said and "library, not the market" in said
+    # page text of a guide may still name it (2026-12-22, aviation)
+    assert "no guide" not in said.lower()
+    assert not any(w in said.lower() for w in ("no carrier", "nobody", "no one", "not written"))

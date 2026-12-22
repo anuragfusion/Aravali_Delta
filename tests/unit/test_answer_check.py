@@ -1,6 +1,7 @@
 """The answer lab's guards (ops/answer_check.py). Ids are fictitious; nothing here is appetite content."""
 
 from pathlib import Path
+from uuid import UUID
 
 import pytest
 from pydantic import ValidationError
@@ -18,6 +19,7 @@ from ops.answer_check import (
     split_at,
 )  # fmt: skip
 from ops.answer_harness import add_case, load_cases, remove_case
+from ops.answer_lab import Asked, Reference, Understood, validate
 from ops.answer_lines import count_lines, list_claims, with_verdicts
 
 SRC = {
@@ -190,3 +192,60 @@ def test_a_class_that_says_it_is_without_the_thing_asked_is_not_a_match() -> Non
 
 def test_a_footnote_mark_on_the_unit_does_not_change_the_number() -> None:
     assert numbers("up to $3 million1 for homes") == {3_000_000}
+
+
+CARRIER_A = UUID("00000000-0000-0000-0000-00000000000a")
+REF = Reference(
+    {"carrier-A": CARRIER_A},
+    {"BOP": "Businessowners"},
+    frozenset({"US-TX"}),
+    ((CARRIER_A, "Widgets"),),
+)
+
+
+def _read(**said: object) -> Asked:
+    return validate(Understood.model_validate(said), REF)
+
+
+def test_validate_keeps_known_intent() -> None:
+    a = _read(carrier="carrier-A", class_phrases=["widgets"], intent="verdict", intent_sure=True)
+    assert (a.intent, a.intent_unsure, a.wants_verdict) == ("verdict", False, True)
+
+
+def test_validate_unsure_intent_marks_unsure() -> None:
+    assert _read(intent="verdict").intent_unsure
+
+
+def test_validate_list_intent_sets_wants_lines() -> None:
+    a = _read(lines=["BOP"], states=["US-TX"], intent="list_carriers", intent_sure=True)
+    assert (a.wants_lines, a.wants_verdict) == (True, True)
+
+
+def test_validate_list_intent_with_class_uses_verdicts() -> None:
+    a = _read(lines=["BOP"], class_phrases=["widgets"], intent="list_carriers", intent_sure=True)
+    assert (a.wants_lines, a.wants_verdict, a.classes) == (False, True, ("Widgets",))
+
+
+def test_validate_no_intent_wants_nothing() -> None:
+    a = _read(lines=["BOP"], states=["US-TX"])
+    assert (a.intent, a.wants_lines, a.wants_verdict) == (None, False, False)
+
+
+@pytest.mark.parametrize("intent", ["rule_or_amount", "meaning", "outside"])
+def test_a_rule_meaning_or_outside_question_asks_for_no_list_and_no_verdict(intent: str) -> None:
+    a = _read(lines=["BOP"], states=["US-TX"], intent=intent, intent_sure=True)
+    assert (a.wants_lines, a.wants_verdict) == (False, False)
+
+
+def test_the_reader_cannot_invent_an_intent() -> None:
+    with pytest.raises(ValidationError):
+        Understood.model_validate({"intent": "answer"})
+
+
+def test_a_list_question_has_no_class_cap() -> None:
+    ids = [UUID(int=i) for i in range(1, 11)]
+    ref = Reference({}, {}, frozenset(), tuple((c, f"Widgets kind {i}") for i, c in enumerate(ids)))
+    said = {"class_phrases": ["widgets"], "intent_sure": True}
+    listed = validate(Understood.model_validate({**said, "intent": "list_carriers"}), ref, 2)
+    one = validate(Understood.model_validate({**said, "intent": "verdict"}), ref, 2)
+    assert (len(listed.classes), len(one.classes)) == (10, 2)

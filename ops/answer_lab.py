@@ -9,6 +9,7 @@ import time
 from dataclasses import dataclass, field
 from decimal import Decimal
 from pathlib import Path
+from typing import Literal
 from uuid import UUID, uuid4
 
 import httpx
@@ -38,6 +39,7 @@ from ops.answer_check import (
     novel_first,
 )
 from ops.answer_lines import fetch_lines, list_claims, with_verdicts
+from ops.assistant_check import verdict_cap
 from ops.query_ui import API, CTX, SVC, S
 
 MODEL = "bakeoff-claude-haiku-5-5"
@@ -52,11 +54,17 @@ READ = """You turn an insurance agent's question into search filters. Return JSO
  "states": [codes like "US-TX" or "CA-ON", only for places the question names],
  "lines": [codes copied from LINES, only for lines the question names],
  "class_phrases": [up to 4 short names for the type of business or property asked about: the words used, then how an
- insurance guide would print it, e.g. "law firm" -> "law office", "lawyers", "attorneys"],
- "wants_lines": true only when the question asks which lines of business a carrier offers, or which carriers
- offer a line, and names no type of business; else false,
- "wants_verdict": true only when the question asks whether a carrier, or which carriers, will write, cover or
- accept a type of business; false when it asks for an amount, a price, a date, a rule or a list of states}
+ insurance guide would print it, e.g. "law firm" -> "law office", "lawyers", "attorneys"; the last one always the shortest, one or two words],
+ "intent": the one INTENT below that the question asks for, or null when none fits,
+ "intent_sure": true only when the question clearly asks for that one intent and could not be read as another}
+Return only these six keys. INTENT is one of these words:
+- meaning: what an insurance term means or how insurance works
+- list_carriers: a list: which carriers write a line or a type of business, or which lines one carrier writes
+- verdict: whether a named carrier will write, cover or accept a type of business
+- rule_or_amount: a carrier's rule, limit, amount, premium, deductible, date or required item
+- client: describes one client and asks who could take it or what is needed
+- needs_underwriter: a decision on one specific risk that no guide can give: to bind it, to price it, an exception
+- outside: not about commercial insurance
 LOB and LOBs mean line of business, never a type of business. A line of business is not a type of business.
 Use null or [] for anything the question does not name. Never guess a carrier or a state."""
 WRITE = """You answer an insurance agent's question using only the numbered SOURCES. Return JSON:
@@ -67,14 +75,26 @@ Use one source per claim. Do not mention states unless the quote does. For a ver
 claim for each and name the product. If the sources do not answer the question, return {"claims": []}. At most 6 claims."""
 
 
+Intent = Literal[
+    "meaning",
+    "outside",
+    "needs_underwriter",
+    "client",
+    "list_carriers",
+    "verdict",
+    "rule_or_amount",
+]
+VERDICT_INTENTS = frozenset({"list_carriers", "client", "verdict"})
+
+
 class Understood(BaseModel):
     model_config = ConfigDict(extra="forbid")
     carrier: str | None = None
     states: list[str] = Field(default_factory=list)
     lines: list[str] = Field(default_factory=list)
     class_phrases: list[str] = Field(default_factory=list)
-    wants_lines: bool = False
-    wants_verdict: bool = False
+    intent: Intent | None = None
+    intent_sure: bool = False
 
 
 @dataclass(frozen=True)
@@ -97,6 +117,8 @@ class Asked:
     ignored: tuple[str, ...] = ()
     wants_lines: bool = False  # a list question: SQL answers it, no model writes
     wants_verdict: bool = False  # a "will they write it" question: code states every SQL verdict
+    intent: Intent | None = None  # the model's reading; code derives the two above from it
+    intent_unsure: bool = False
 
 
 @dataclass
@@ -184,7 +206,7 @@ class Lab:
     async def find(self, q: str, a: Asked, ref: Reference, hidden: bool) -> list[Source]:
         who = (ref.carriers[a.carrier],) if a.carrier else ()
         names = {str(i): n for n, i in ref.carriers.items()}
-        verdicts, licensed = await fetch_verdicts(a, who, names, ref)
+        verdicts, licensed = await fetch_verdicts(a, who, names, ref, verdict_cap(a.intent, 20))
         states = a.states or licensed
         if states and a.wants_lines:
             verdicts += await fetch_lines(who, a.lines, states, _domestic(states))
@@ -214,15 +236,18 @@ def validate(u: Understood, ref: Reference, max_classes: int = 6) -> Asked:
     lines = tuple(dict.fromkeys(x for x in u.lines if x in ref.lines))
     who = ref.carriers[carrier] if carrier else None
     classes = match_classes(
-        u.class_phrases[:4], [n for c, n in ref.labels if who in (None, c)], max_classes
+        u.class_phrases[:4],
+        [n for c, n in ref.labels if who in (None, c)],
+        verdict_cap(u.intent, max_classes),
     )
     ignored = [x for x in (*u.states, *u.lines) if x.upper() not in (*states, *lines)]
     if u.carrier and not carrier:
         ignored.append(u.carrier)
-    wants_lines = u.wants_lines and not u.class_phrases and bool(carrier or lines)
+    wants_lines = u.intent == "list_carriers" and not u.class_phrases and bool(carrier or lines)
     return Asked(
-        carrier, states, lines, tuple(classes), tuple(ignored), wants_lines, u.wants_verdict
-    )
+        carrier, states, lines, tuple(classes), tuple(ignored), wants_lines,
+        u.intent in VERDICT_INTENTS, u.intent, not u.intent_sure,
+    )  # fmt: skip
 
 
 def to_sources(
@@ -287,7 +312,7 @@ async def fetch_reference() -> Reference:
 
 
 async def fetch_verdicts(
-    a: Asked, who: tuple[UUID, ...], names: dict[str, str], ref: Reference, cap: int = 20
+    a: Asked, who: tuple[UUID, ...], names: dict[str, str], ref: Reference, cap: int | None = 20
 ) -> tuple[list[Source], tuple[str, ...]]:
     """The SQL half, through the product's own resolver, one printed class at a time. The same verdict
     in several states is one source. Also returns the states asked (the licensed set when none was)."""

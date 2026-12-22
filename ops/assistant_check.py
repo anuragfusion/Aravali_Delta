@@ -5,11 +5,12 @@ Weaker than the answer lab's quote check, on purpose (a detailed answer cannot q
 number must be in a cited chunk, but its meaning there is not checked. The page says so."""
 
 import re
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Mapping, Sequence
 
 from ops.answer_check import _STATE_TALK, Source, numbers, squash
 
 ROUTES = ("carrier", "general", "both")
+UNREADABLE = "listed (level not readable)"
 CITE = re.compile(r"\[((?:[SVL]\d+)(?:\s*[,;]\s*[SVL]\d+)*)\]")
 _PAGE = re.compile(r"(?<=\d),?\s*(?:pages?|p\.)\s*[\d–-]+(?=[^\[\]]*\])")  # "[V5, page 32]"
 _PRICE = re.compile(r"\b(premium|cost|price|rate|fee|minimum)s?\b[^.]{0,30}\$|\$[\d,.]+\w*\s*(a|per|every) (year|month)\b", re.I)  # fmt: skip
@@ -136,12 +137,13 @@ def check_general_line(
 
 def group_verdicts(verdicts: Iterable[Source]) -> list[Source]:
     """One source per carrier, page and state status, one line per business class: 46 single verdicts
-    were too many to read, for a person or a model. A verdict with no level says nothing: left out."""
+    were too many to read, for a person or a model. A class listed with no readable level stays, said
+    so: dropping it hid a carrier that lists the class, and naming a level would be a guess."""
     groups: dict[tuple[str, str, str], dict[str, list[str]]] = {}
     for s in verdicts:
-        m = _VERDICT.match(s.text)
-        if m and m[3] != "unknown":
-            said = f"{m[1]} {m[3]}" + (f" ({m[4].strip()})" if m[4].strip() else "")
+        if m := _VERDICT.match(s.text):
+            level = UNREADABLE if m[3] == "unknown" else m[3]
+            said = f"{m[1]} {level}" + (f" ({m[4].strip()})" if m[4].strip() else "")
             rows = groups.setdefault((s.carrier, s.where, s.state_note), {})
             rows.setdefault(m[2], []).append(said)
     return [
@@ -150,6 +152,24 @@ def group_verdicts(verdicts: Iterable[Source]) -> list[Source]:
         )
         for i, ((carrier, where, note), rows) in enumerate(groups.items(), 1)
     ]  # fmt: skip
+
+
+def verdict_cap(intent: str | None, most: int) -> int | None:
+    """A list question shows every carrier: a cut there would drop one without a word. Used for both
+    caps, classes and verdicts: at 15 classes a restaurant list showed 8 of the 12 carriers that print
+    one (2026-12-22); none costs 0.6s more."""
+    return None if intent == "list_carriers" else most
+
+
+def no_list_line(asked: Sequence[str], states: Sequence[str]) -> str:
+    """Written by code when a list has no rows. It is about our tables, never the market, and never
+    "no guide": a guide's page text can name what its tables do not (aviation, 2026-12-22)."""
+    where = ", ".join(states) or "the agency's licensed states"
+    return (
+        f"The tables read from our guides have no {', '.join(asked) or 'such'} rows for {where}, so code "
+        "cannot list carriers for it. That is our library, not the market: check the guide text "
+        "below and ask the markets you place with."
+    )
 
 
 def limit_rows(in_sql: Iterable[bool], most: int) -> list[int]:

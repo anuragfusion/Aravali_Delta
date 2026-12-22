@@ -55,7 +55,9 @@ from ops.assistant_check import (
     choose_route,
     group_verdicts,
     limit_rows,
+    no_list_line,
     short_names,
+    verdict_cap,
 )  # fmt: skip
 from ops.query_ui import CTX, SVC, S
 
@@ -98,7 +100,10 @@ give the related conditions, limits and exceptions from the same guide as bullet
 Rules:
 - End every sentence that states a guide's fact with its source, before the full stop, like [S3] or [S3, V1]: ids only, no page numbers.
 - Start from the V sources: they are the guides' own verdicts for each class and line, and every carrier in them that fits
-  the client belongs in the answer. Levels: target, acceptable, restricted, declined.
+  the client belongs in the answer. Levels: target, acceptable, restricted, declined. "listed (level not
+  readable)" means the guide lists it but its level could not be read: say exactly that, never give it a level.
+- For a list question the page shows every carrier of the V and L sources in a table under your answer: give the
+  short answer and the strongest few, then say the table has the rest.
 - A bullet about a carrier starts with its name. Do not join two carriers in one sentence.
 - The short answer too: cite every sentence there that names a carrier or gives a number.
 - A guide that is silent about the class has not declined it. Never list a carrier under "likely to say no" for silence:
@@ -195,7 +200,7 @@ class Assistant:
         who = (ref.carriers[a.carrier],) if a.carrier else ()
         names = {str(i): n for n, i in ref.carriers.items()}
         (verdicts, licensed), found = await asyncio.gather(
-            fetch_verdicts(a, who, names, ref, VERDICTS),
+            fetch_verdicts(a, who, names, ref, verdict_cap(a.intent, VERDICTS)),
             early if early and not who else self._search(q, who),
         )
         states = a.states or licensed
@@ -297,7 +302,8 @@ class _Run:
         early = None if self.earlier else asyncio.create_task(self.a._search(self.q))
         q, a, route = await self.a._read(self.q, self.earlier, self.ref, self.scope)
         self.route.set_result(route)
-        self.put("status", route=route, question=q, carrier=a.carrier, states=a.states, lines=a.lines, classes=a.classes)  # fmt: skip
+        self.put("status", route=route, question=q, carrier=a.carrier, states=a.states, lines=a.lines, classes=a.classes,
+                 intent=a.intent, ignored=a.ignored)  # fmt: skip
         if route == "general":
             if early:
                 early.cancel()
@@ -312,6 +318,8 @@ class _Run:
                 text="No guide we hold covers this place or carrier. Ask the carrier directly.",
             )
             return
+        if a.intent == "list_carriers" and not any(s.sid[0] in "VL" for s in sources):
+            self.put("carrier", text=no_list_line(a.lines or a.classes, a.states))
         by_id = {s.sid: s for s in sources}
         body = "\n\n".join(_header(s) + _safe(s.text) for s in sources)
         data = f"SOURCES\n{body}\n\nQUESTION: {_safe(q)}"

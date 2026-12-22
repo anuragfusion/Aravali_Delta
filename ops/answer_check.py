@@ -137,7 +137,9 @@ def check_claim(claim: Claim, sources: dict[str, Source], carriers: Iterable[str
     return Checked(claim, src, None)
 
 
-def match_classes(phrases: Sequence[str], labels: Iterable[str], limit: int = 6) -> list[str]:
+def match_classes(
+    phrases: Sequence[str], labels: Iterable[str], limit: int | None = 6
+) -> list[str]:
     """Printed class names holding every word of a phrase, closest (fewest extra words) first."""
     wanted = [s for p in phrases if (s := stems(p))]
     scored = []

@@ -41,14 +41,15 @@ function card(s, n) {
   head.append($("b", "", `${s.sid} ${s.carrier}`), ` ${s.where}${s.dated ? ", guide of " + s.dated : ""} `, $("small", tone(s), s.state_note));
   d.append(head); if (s.path) d.append($("small", "", s.path)); d.append($("pre", "", s.text)); return d;
 }
-function verdicts(list) {
+function verdicts(list, open) {
   const wrap = $("div", "c t"), t = $("table"), top = $("tr");
-  for (const h of ["Carrier", "Business class: verdict by line", "States", "Where"]) top.append($("th", "", h));
+  for (const h of ["Carrier", "What the guide lists", "States", "Where"]) top.append($("th", "", h));
   t.append(top);
   for (const s of list) { const r = $("tr"), what = $("td"); for (const l of s.text.split("\n")) what.append($("div", "", l)); r.append($("td", "", s.carrier), what, $("td", tone(s), s.state_note), $("td", "", `${s.where} (${s.sid})`)); t.append(r) }
-  const d = $("details"); d.append($("summary", "head", `Verdict table, read from the guides by code (${list.length})`), t); wrap.append(d); return wrap;
+  const d = $("details"); d.open = open; d.append($("summary", "head", `Table read from the guides by code (${list.length})`), t); wrap.append(d); return wrap;
 }
 async function ask(q) {
+  let listing = false;
   const n = ++turn, sources = {}, removed = [], first = {}, out = $("div"), two = $("div", "two"), left = $("div", "c"), right = $("div", "c gen"), foot = $("p", "d", "Reading the question…"), under = $("div");
   left.append($("div", "head", "From the carrier guides")); right.append($("div", "head", "General insurance knowledge, not from any carrier"), $("small", "", "Written from the model's own knowledge and not checked against a source."));
   out.append($("div", "q", q), foot, two, under); two.append(left, right); log.prepend(out);
@@ -63,11 +64,11 @@ async function ask(q) {
     const lines = (held + value).split("\n"); held = lines.pop();
     for (const e of lines.map(l => JSON.parse(l))) {
       if (!(e.kind in first)) first[e.kind] = e.at;
-      if (e.kind === "status") { foot.textContent = `Understood as: ${e.question} | Carrier: ${e.carrier || "any"} | States: ${e.states.join(", ") || "the test agency's licensed states"} | Lines: ${e.lines.join(", ") || "any"}`; if (e.route === "general") left.remove(); if (e.route === "carrier") right.remove() }
+      if (e.kind === "status") { foot.textContent = `Understood as: ${e.question} | Carrier: ${e.carrier || "any"} | States: ${e.states.join(", ") || "the test agency's licensed states"} | Lines: ${e.lines.join(", ") || "any"}${e.ignored.length ? " | Not found in our list: " + e.ignored.join(", ") : ""}`; listing = e.intent === "list_carriers"; if (e.route === "general") left.remove(); if (e.route === "carrier") right.remove() }
       else if (e.kind === "source") sources[e.sid] = e;
       else if (e.kind === "found") {
-        const all = Object.values(sources), v = all.filter(s => s.sid[0] === "V"); wait.textContent = `Found ${all.length} sources. Writing…`;
-        if (v.length) under.append(verdicts(v));
+        const all = Object.values(sources), v = all.filter(s => "VL".includes(s.sid[0])); wait.textContent = `Found ${all.length} sources. Writing…`;
+        if (v.length) under.append(verdicts(v, listing));
         const d = $("details", "c"); d.append($("summary", "head", `Every source it was given (${all.length})`)); all.forEach(s => d.append(card(s, n))); under.append(d);
       }
       else if (e.kind === "carrier" || e.kind === "general") { if (e.kind === "carrier") wait.remove(); say[e.kind](e.text) }
