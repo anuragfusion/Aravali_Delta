@@ -6,7 +6,9 @@ verdicts are code reading SQL, the carrier part cites chunks and is checked sent
 and general knowledge may name no carrier and give no amount.
 
 Why it is fast: Haiku 5.5 thinks before it writes unless told not to, and that hidden text was most
-of the wait (measured 2026-12-17: first word 6 s with it, 1 s without)."""
+of the wait (measured 2026-12-17: first word 6 s with it, 1 s without), so the answers are written
+without it. The question is read WITH it (owner, 2026-12-22): without, Puerto Rico was lost in 4 of 8
+reads and a described client read as a list in 8 of 8; with, 8 of 8 and 7 of 8, for 1.1 s more."""
 
 import asyncio
 import json
@@ -23,7 +25,6 @@ from sqlalchemy import text
 
 from core.config.tasks import Task
 from core.db import plain_session
-from core.llm.client import LlmGateway
 from core.llm.errors import GatewayError
 from core.models.context import CallScope
 from core.models.ids import uuid7
@@ -132,16 +133,6 @@ class Read(Understood):
     standalone: str = ""
 
 
-class FastGateway(LlmGateway):
-    """The gateway, asking the model not to think first. Embeddings are untouched."""
-
-    async def _post(
-        self, task: Task, path: str, body: dict[str, Any], scope: CallScope
-    ) -> tuple[dict[str, Any], httpx.Response]:
-        extra = NO_THINKING if task is Task.EXTRACT else {}
-        return await super()._post(task, path, {**body, **extra}, scope)
-
-
 @dataclass(frozen=True)
 class Event:
     """One thing for the page: kind is status, verdict, carrier, general, removed, source or done."""
@@ -156,7 +147,6 @@ class Assistant:
         self.lab = Lab(http)
         wide = self.lab.deps.settings.model_copy(update={"retrieval_candidates": DEPTH})
         self.deps = replace(self.lab.deps, settings=wide)
-        self.lab.gateway = FastGateway(self.lab.gateway._s, http, self.lab._sink)
 
     async def ask(self, question: str, earlier: tuple[str, ...] = ()) -> AsyncIterator[Event]:
         """The general part starts at once and is held back until the route is known; the carrier part

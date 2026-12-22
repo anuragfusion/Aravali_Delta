@@ -180,6 +180,12 @@ def render_regular(rows: list[Row]) -> list[str]:
     return out
 
 
+def _reading(o: Outcome) -> str:
+    """What the model read: two runs of one question can differ here, and the counts follow it."""
+    s = o.status
+    return f"read as {s.get('intent')}, {', '.join(s.get('states', ())) or 'no state'}, lines {', '.join(s.get('lines', ())) or 'any'}, phrases {', '.join(s.get('phrases', ())) or 'none'}"  # fmt: skip
+
+
 def render_edges(results: list[tuple[EdgeCase, Outcome, list[tuple[str, bool, str]]]]) -> list[str]:
     tally: dict[str, int] = {}
     lines = ["| ID | Question | The edge case | Expected | What happened | Result |", "|---|---|---|---|---|---|"]  # fmt: skip
@@ -187,8 +193,9 @@ def render_edges(results: list[tuple[EdgeCase, Outcome, list[tuple[str, bool, st
         r = result(case, checks, o.error)
         tally[r.split(" (")[0]] = tally.get(r.split(" (")[0], 0) + 1
         got = "; ".join(f"{'✓' if ok else '✗'} {part}: {seen}" for part, ok, seen in checks)
+        got = f"{_reading(o)} — {got}" if o.status else got
         q = case.question + (f" (after: {case.earlier})" if case.earlier else "")
-        lines.append(f"| {case.id} | {_cell(q, 90)} | {_cell(case.why, 120)} | {case.expect} | {_cell(o.error or got, 400)} | {r} |")  # fmt: skip
+        lines.append(f"| {case.id} | {_cell(q, 90)} | {_cell(case.why, 120)} | {case.expect} | {_cell(o.error or got, 520)} | {r} |")  # fmt: skip
     return [
         "## Part 2: edge cases (expected behaviour, checked by code)",
         "",
