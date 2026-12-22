@@ -58,6 +58,7 @@ carrier_ids                 resolved, sorted
 lob_codes                   resolved, sorted
 class_codes                 resolved, sorted (system + code)
 include_global              request flag
+include_unconfirmed         request flag (ADR 0059)
 k                           request value
 submission_id               null when none
 submission_profile_version  null when no submission is in scope; always paired with submission_id

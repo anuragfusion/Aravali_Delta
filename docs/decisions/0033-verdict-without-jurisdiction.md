@@ -57,3 +57,8 @@ Not changed: the search filter and invariant 2 (that chunk still never enters `c
 ids only, with `text` null, since it can list hundreds of chunks.
 
 `include_global`: the text is present whatever it says (option a); it still shortens the chunk list only.
+
+## Amended 2026-12-17 by ADR 0059
+
+Decision 6 stands for `chunks`. Text of unknown state may now be returned in a separate, labelled list,
+`unconfirmed_chunks`, when the caller asks for it.

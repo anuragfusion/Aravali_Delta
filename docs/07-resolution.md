@@ -50,7 +50,8 @@ statement for the subject (even a less restrictive one, even a decline) wins out
 statement for ANOTHER state does not confirm this one. An "all states except ..." row is not covered by
 this rule (it names an exclusion; `carve_outs` owns it). Invariant 2 holds: an unknown jurisdiction never
 satisfies a state filter and never enters the chunk list; its text appears only as the cited source of the
-`_unconfirmed` verdict, in `resolution.citations`.
+`_unconfirmed` verdict, in `resolution.citations`, and, when the caller asks, in the separate labelled list
+`unconfirmed_chunks` (ADR 0059).
 
 **A guide covering part of a state is never confirmed for it** (ADR 0043). A statement carrying a
 `partial_jurisdiction` condition ("New York City") is left out of the confirmed pass and joins the

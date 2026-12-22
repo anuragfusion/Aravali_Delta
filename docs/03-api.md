@@ -44,7 +44,8 @@ Request:
   },
   "k": 8,
   "include_global": true,
-  "as_of": null
+  "as_of": null,
+  "include_unconfirmed": false
 }
 ```
 
@@ -65,6 +66,9 @@ Response:
                  "effective_date":"2026-04-01","effective_date_is_inferred":false},
     "scope": "global | tenant | group"
   }],
+  "unconfirmed_chunks": [],  // empty unless include_unconfirmed; a chunk as above, plus
+                             // "jurisdiction_status":"not_established", "jurisdiction_reason":"guide_names_no_states",
+                             // "not_established_for":["US-TX"]
   "resolution": {
     "jurisdiction_basis": "request | tenant_licensed_set",
     "skipped": null,        // "no_class_label" | "no_licensed_jurisdictions" | "no_carriers": the question could not be asked
@@ -149,6 +153,13 @@ Rules:
 - `include_global` controls whether GLOBAL is searched alongside the tenant
   scope. It cannot widen scope beyond the caller's own tenant plus enabled
   group content plus GLOBAL.
+- **`unconfirmed_chunks` is text from guides that name no state (ADR 0059).** It is returned only when
+  `include_unconfirmed` is true, up to `k` items, GLOBAL guides only, and only for a state, the district
+  or a province in the carrier's own country: never a territory. It is never in `chunks`, and it changes
+  no verdict, gap or chunk. Text that names any state but whose scope could not be read is in neither
+  list. `not_established_for` lists the asked states it is NOT confirmed for. The
+  consumer must show that label with the text. A consumer that caches must put the flag in its own key:
+  `cache_token` covers what was read, not how it was asked.
 - An empty `chunks` array with a populated `gaps` is a correct, successful
   response. Never pad it.
 - `cache_token` changes whenever any scope the caller read, or the caller's SOP
