@@ -108,7 +108,8 @@ def numbers(text: str) -> set[float]:
 def stems(text: str) -> set[str]:
     """Rough word roots: roofer, roofers and roofing meet. For finding, never for proving."""
     words = re.findall(r"[a-z]+", text.lower())
-    return {_root(w) for w in words} - _STOP
+    # y to i after the stop words: pharmacy meets pharmacies, and "company" stays a stop word
+    return {r[:-1] + "i" if len(r) > 4 and r[-1] == "y" else r for r in map(_root, words) if r not in _STOP}  # fmt: skip
 
 
 def _root(word: str) -> str:

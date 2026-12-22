@@ -18,6 +18,7 @@ from ops.answer_check import (
     novel_first,
     numbers,
     split_at,
+    stems,
 )  # fmt: skip
 from ops.answer_harness import add_case, load_cases, remove_case
 from ops.answer_lab import Asked, Reference, Understood, validate
@@ -296,3 +297,14 @@ def test_a_question_naming_any_carrier_is_specific() -> None:
     assert Understood(carrier_as_written="Delta Mutual").names_something
     assert Understood(states=["US-TX"]).names_something
     assert not Understood(lines=["BOP"]).names_something  # a line alone is not
+
+
+def test_a_word_ending_in_y_meets_its_plural_in_ies() -> None:
+    """ "pharmacy" missed a printed "Pharmacies" whenever the reader left out the plural (2026-12-22)."""
+    assert stems("pharmacy") == stems("Pharmacies") == stems("pharmacies")
+    assert match_classes(["pharmacy"], ["Pharmacies", "Pharmacists"]) == ["Pharmacies"]
+
+
+def test_company_is_still_a_stop_word() -> None:
+    """The y to i step comes after the stop words, or "company" would turn into a word to match."""
+    assert stems("trucking company") == stems("trucking")
