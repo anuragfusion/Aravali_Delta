@@ -39,13 +39,13 @@ function writer(box, sources, n) {  // a heading waits for its first line: check
 function card(s, n) {
   const d = $("details"), head = $("summary"); d.id = `t${n}-${s.sid}`;
   head.append($("b", "", `${s.sid} ${s.carrier}`), ` ${s.where}${s.dated ? ", guide of " + s.dated : ""} `, $("small", tone(s), s.state_note));
-  d.append(head); if (s.path) d.append($("small", "", s.path)); d.append($("pre", "", s.text)); return d;
+  d.append(head); if (s.placement) d.append($("small", "", "Your agency there: " + s.placement)); if (s.path) d.append($("small", "", s.path)); d.append($("pre", "", s.text)); return d;
 }
 function verdicts(list, open) {
   const wrap = $("div", "c t"), t = $("table"), top = $("tr");
-  for (const h of ["Carrier", "What the guide lists", "States", "Where"]) top.append($("th", "", h));
+  for (const h of ["Carrier", "What the guide lists", "States", "Where", "Your agency there"]) top.append($("th", "", h));
   t.append(top);
-  for (const s of list) { const r = $("tr"), what = $("td"); for (const l of s.text.split("\n")) what.append($("div", "", l)); r.append($("td", "", s.carrier), what, $("td", tone(s), s.state_note), $("td", "", `${s.where} (${s.sid})`)); t.append(r) }
+  for (const s of list) { const r = $("tr"), what = $("td"); for (const l of s.text.split("\n")) what.append($("div", "", l)); r.append($("td", "", s.carrier), what, $("td", tone(s), s.state_note), $("td", "", `${s.where} (${s.sid})`), $("td", "", s.placement || "not checked for this row")); t.append(r) }
   const d = $("details"); d.open = open; d.append($("summary", "head", `Table read from the guides by code (${list.length})`), t); wrap.append(d); return wrap;
 }
 async function ask(q) {

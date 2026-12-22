@@ -59,6 +59,9 @@ class Source:
     text: str
     path: str = ""  # where in the guide: title, table, row
     dated: str = ""  # the guide's own date, when it has one
+    placement: str = (
+        ""  # a verdict's licence, appointment and line of authority: code's, never the model's
+    )
 
 
 @dataclass(frozen=True)

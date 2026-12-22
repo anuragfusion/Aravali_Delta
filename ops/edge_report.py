@@ -55,6 +55,7 @@ class Outcome:
     general: list[str] = field(default_factory=list)
     asked: bool = False
     error: str = ""
+    unplaced: int = 0  # verdicts that reached the page without placement (invariant 13)
 
 
 Check = Callable[[str, Outcome, set[str]], tuple[bool, str]]
@@ -92,6 +93,7 @@ CHECKS: dict[str, Check] = {
     "inferred": lambda w, o, _: (w in o.status.get("inferred", ()), ", ".join(o.status.get("inferred", ())) or "none"),
     "no_ask": lambda w, o, _: (not o.asked, "asked back" if o.asked else "did not ask"),
     "stops": lambda w, o, _: (o.status.get("route") == "ask", f"route {o.status.get('route')}"),
+    "placed": lambda w, o, _: (not o.unplaced, f"{o.unplaced} verdicts without licence and appointment"),
 }  # fmt: skip
 
 
@@ -120,6 +122,7 @@ async def run_one(assistant: Assistant, case: EdgeCase) -> Outcome:
             o.unconfirmed += d["state_note"].startswith(UNCONFIRMED)
             if d["sid"][0] in "VL":
                 o.table.add(d["carrier"])
+            o.unplaced += d["sid"][0] == "V" and not d["placement"]
         elif e.kind in ("carrier", "general"):
             getattr(o, e.kind).append(d["text"])
         o.asked |= e.kind == "ask"

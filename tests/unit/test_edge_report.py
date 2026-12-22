@@ -46,3 +46,11 @@ def test_the_committed_edge_cases_use_only_known_checks() -> None:
     for case in load_edge_cases():
         for part, _ok, seen in check(case.expect, Outcome(), set()):
             assert "no check called" not in seen, (case.id, part)
+
+
+def test_a_verdict_shown_without_placement_fails_the_placed_check() -> None:
+    o = _outcome()
+    assert check("placed", o, set())[0][1]
+    o.unplaced = 2
+    [(_, ok, seen)] = check("placed", o, set())
+    assert not ok and seen == "2 verdicts without licence and appointment"
