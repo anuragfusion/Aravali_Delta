@@ -308,3 +308,20 @@ def test_a_word_ending_in_y_meets_its_plural_in_ies() -> None:
 def test_company_is_still_a_stop_word() -> None:
     """The y to i step comes after the stop words, or "company" would turn into a word to match."""
     assert stems("trucking company") == stems("trucking")
+
+
+def test_business_is_a_stop_word_in_every_form() -> None:
+    """ "landscaping business" matched no printed class at all (2026-12-22)."""
+    assert stems("landscaping business") == stems("landscaping businesses") == stems("landscaping")
+    assert match_classes(["landscaping business"], ["Landscapers", "Pet Groomers"]) == [
+        "Landscapers"
+    ]
+
+
+def test_companies_is_a_stop_word_like_company() -> None:
+    assert stems("trucking companies") == stems("trucking")
+
+
+def test_store_is_a_word_to_match() -> None:
+    """Dropped, "pet store" met 22 printed names (groomers, sitters) instead of 5 (2026-12-22)."""
+    assert match_classes(["pet store"], ["Pet Stores", "Pet Groomers"]) == ["Pet Stores"]

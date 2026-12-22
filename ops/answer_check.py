@@ -15,7 +15,8 @@ CONFIRMED, UNCONFIRMED = "state confirmed", "state not confirmed"
 _NUM = re.compile(r"(\d[\d,]*(?:\.\d+)?)\s*(?:(k|m|mm|b|thousand|million|billion)\d?)?\b", re.I)
 _SCALE = {"k": 1e3, "thousand": 1e3, "m": 1e6, "mm": 1e6, "million": 1e6, "b": 1e9, "billion": 1e9}
 _END = re.compile(r"(ers|er|ing|ed|es|s|e|d)$")
-_STOP = frozenset("a an and or of the for in to with any business company shop store".split())
+# "store" is a word to match: dropped, "pet store" met 22 printed names (groomers, sitters), not 5 (2026-12-22)
+_STOP_WORDS = "a an and or of the for in to with any business company shop".split()
 # the state note is code's to write: a model once called a confirmed state "not confirmed" (2026-12-17)
 _STATE_TALK = re.compile(r"\b(un|not |not be |isn't |cannot be )confirmed\b")
 # "the sources do not say ..." can never be proved by a quote (2026-12-17: it sat under a right verdict)
@@ -107,9 +108,13 @@ def numbers(text: str) -> set[float]:
 
 def stems(text: str) -> set[str]:
     """Rough word roots: roofer, roofers and roofing meet. For finding, never for proving."""
-    words = re.findall(r"[a-z]+", text.lower())
-    # y to i after the stop words: pharmacy meets pharmacies, and "company" stays a stop word
-    return {r[:-1] + "i" if len(r) > 4 and r[-1] == "y" else r for r in map(_root, words) if r not in _STOP}  # fmt: skip
+    return {_norm(w) for w in re.findall(r"[a-z]+", text.lower())} - _STOP
+
+
+def _norm(word: str) -> str:
+    """A root, then a final y as i: pharmacy meets pharmacies."""
+    word = _root(word)
+    return word[:-1] + "i" if len(word) > 4 and word[-1] == "y" else word
 
 
 def _root(word: str) -> str:
@@ -117,6 +122,10 @@ def _root(word: str) -> str:
     while len(word) > 4 and (cut := _END.sub("", word)) != word:
         word = cut
     return word
+
+
+# compared as roots, so every form is one: "businesses" and "companies" were kept as words (2026-12-22)
+_STOP = frozenset(map(_norm, _STOP_WORDS))
 
 
 def check_claim(claim: Claim, sources: dict[str, Source], carriers: Iterable[str]) -> Checked:
