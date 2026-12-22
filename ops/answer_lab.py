@@ -52,15 +52,17 @@ K, POOL = 10, 100  # 100: for one question the best 40 were all the same small p
 TERRITORIES = frozenset({"US-AS", "US-GU", "US-MP", "US-PR", "US-VI"})
 PRICE_IN, PRICE_OUT = Decimal(3), Decimal(15)  # per million, only when the gateway reports no cost
 
+# carrier_as_written stays last: second in the list, it moved a client question to list_carriers
+# in 5 of 8 reads, against 1 of 8 last (2026-12-22)
 READ = """You turn an insurance agent's question into search filters. Return JSON:
 {"carrier": one name copied exactly from CARRIERS, or null,
- "carrier_as_written": the carrier's name exactly as the question writes it, even misspelled or not in CARRIERS, or null,
  "states": [codes like "US-TX" or "CA-ON", only for places the question names],
  "lines": [codes copied from LINES, only for lines the question names],
  "class_phrases": [up to 4 short names for the type of business or property asked about: the words used, then how an
  insurance guide would print it, e.g. "law firm" -> "law office", "lawyers", "attorneys"; the last one always the shortest, one or two words],
  "intent": the one INTENT below that the question asks for, or null when none fits,
- "intent_sure": true only when the question clearly asks for that one intent and could not be read as another}
+ "intent_sure": true only when the question clearly asks for that one intent and could not be read as another,
+ "carrier_as_written": the carrier's name exactly as the question writes it, even misspelled or not in CARRIERS, or null}
 Return only these seven keys. INTENT is one of these words:
 - meaning: what an insurance term means or how insurance works
 - list_carriers: a list: which carriers write a line or a type of business, or which lines one carrier writes
