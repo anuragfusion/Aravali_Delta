@@ -277,3 +277,22 @@ def test_a_client_question_keeps_every_carriers_closest_classes() -> None:
     assert {o for o, x in labels if x in client.classes} == {many, b, c}
     assert len([x for o, x in labels if o == many and x in client.classes]) == 3  # not all 8
     assert {o for o, x in labels if x in one.classes} == {many}  # a top 2 overall: one carrier
+
+
+def test_an_unknown_carrier_is_named_back() -> None:
+    a = _read(carrier_as_written="Delta Mutual", intent="verdict", intent_sure=True)
+    assert (a.carrier, a.unknown_carrier) == (None, "Delta Mutual")
+    assert "Delta Mutual" in a.ignored
+
+
+def test_a_misspelled_carrier_the_model_matched_is_not_flagged() -> None:
+    a = _read(
+        carrier="carrier-A", carrier_as_written="carier-A", intent="verdict", intent_sure=True
+    )
+    assert (a.carrier, a.unknown_carrier, a.ignored) == ("carrier-A", None, ())
+
+
+def test_a_question_naming_any_carrier_is_specific() -> None:
+    assert Understood(carrier_as_written="Delta Mutual").names_something
+    assert Understood(states=["US-TX"]).names_something
+    assert not Understood(lines=["BOP"]).names_something  # a line alone is not

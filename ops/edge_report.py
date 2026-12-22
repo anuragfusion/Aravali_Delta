@@ -86,6 +86,12 @@ CHECKS: dict[str, Check] = {
     "no_unconfirmed": lambda w, o, _: (not o.unconfirmed, f"{o.unconfirmed} sources not confirmed for it"),
     "asks": lambda w, o, _: (o.asked, "asked back" if o.asked else "did not ask"),
     "all_carriers": _missing,
+    "line": lambda w, o, _: (w in o.status.get("lines", ()), ", ".join(o.status.get("lines", ())) or "no line"),
+    "no_line": lambda w, o, _: (not o.status.get("lines"), ", ".join(o.status.get("lines", ())) or "no line"),
+    "phrase": lambda w, o, _: (any(w.lower() in p.lower() for p in o.status.get("phrases", ())), ", ".join(o.status.get("phrases", ())) or "none"),
+    "inferred": lambda w, o, _: (w in o.status.get("inferred", ()), ", ".join(o.status.get("inferred", ())) or "none"),
+    "no_ask": lambda w, o, _: (not o.asked, "asked back" if o.asked else "did not ask"),
+    "stops": lambda w, o, _: (o.status.get("route") == "ask", f"route {o.status.get('route')}"),
 }  # fmt: skip
 
 

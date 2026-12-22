@@ -62,6 +62,7 @@ from ops.assistant_check import (
     short_names,
     verdict_cap,
 )  # fmt: skip
+from ops.clarify import inferred_states, what_to_ask
 from ops.query_ui import CTX, SVC, S
 
 # measured 2026-12-17 on 15 agency questions: 10 chunks held 20 of 31 facts, these settings 28
@@ -169,8 +170,7 @@ class Assistant:
         data = f"CARRIERS: {'; '.join(ref.carriers)}\nLINES: {lines}\n{before}QUESTION: {_safe(q)}"
         u = await self.lab.gateway.llm_extract(READ + READ_MORE, data, Read, scope)
         a = validate(u, ref, CLASSES)
-        specific = bool(u.carrier or u.states or u.class_phrases)  # as said, before any check
-        return u.standalone or q, a, route_for(a.intent, a.intent_unsure, specific)
+        return u.standalone or q, a, route_for(a.intent, a.intent_unsure, u.names_something)
 
     async def _search(self, q: str, who: tuple[UUID, ...] = ()) -> tuple[Hit, ...]:
         request = SearchRequest(q, Filters((), who), DEPTH)
@@ -272,7 +272,7 @@ class _Run:
     async def general(self) -> None:
         talk = [*(f"EARLIER: {_safe(e)}" for e in self.earlier), f"QUESTION: {_safe(self.q)}"]
         async for line in self.a._lines(GENERAL, "\n".join(talk), self.scope):
-            if await self.route in ("carrier", "outside") or line.strip() == "NONE":
+            if await self.route in ("carrier", "outside", "ask") or line.strip() == "NONE":
                 return
             problem = check_general_line(
                 line, self.names, self.ref.places, self.q, self.route.result() == "general"
@@ -284,18 +284,31 @@ class _Run:
 
     def _code_lines(self, a: Asked, sources: list[Source]) -> None:
         """Lines code writes before the model does: what they say is never left to the model."""
+        if a.unknown_carrier:
+            self.put("carrier", text=f"We hold no guide from {a.unknown_carrier}. What follows is from the carriers we hold.")  # fmt: skip
         if a.intent == "needs_underwriter":
             self.put("carrier", text=ONE_RISK)
         if a.intent == "list_carriers" and sources and not any(s.sid[0] in "VL" for s in sources):
             self.put("carrier", text=no_list_line(a.lines or a.classes, a.states))
 
+    async def _understand(self) -> tuple[str, Asked, str]:
+        """Read the question, pick the route and anything to ask back, and tell the page."""
+        q, a, route = await self.a._read(self.q, self.earlier, self.ref, self.scope)
+        ask = what_to_ask(a, self.q, self.ref)
+        route = "ask" if ask and ask.stops else route
+        self.route.set_result(route)
+        said = " ".join((*self.earlier, self.q))
+        inferred = inferred_states(a.states, said, self.ref.place_codes, self.ref.carriers)
+        self.put("status", route=route, question=q, carrier=a.carrier, states=a.states, lines=a.lines, classes=a.classes,
+                 intent=a.intent, ignored=a.ignored, phrases=a.phrases, inferred=inferred)  # fmt: skip
+        if ask:
+            self.put("ask", text=ask.text, options=list(ask.options), stops=ask.stops)
+        return q, a, route
+
     async def guides(self) -> None:
         early = None if self.earlier else asyncio.create_task(self.a._search(self.q))
-        q, a, route = await self.a._read(self.q, self.earlier, self.ref, self.scope)
-        self.route.set_result(route)
-        self.put("status", route=route, question=q, carrier=a.carrier, states=a.states, lines=a.lines, classes=a.classes,
-                 intent=a.intent, ignored=a.ignored, phrases=a.phrases)  # fmt: skip
-        if route in ("general", "outside"):
+        q, a, route = await self._understand()
+        if route in ("general", "outside", "ask"):
             if early:
                 early.cancel()
             if route == "outside":

@@ -44,7 +44,8 @@ from ops.assistant_check import verdict_cap
 from ops.query_ui import API, CTX, SVC, S
 
 MODEL = "bakeoff-claude-haiku-5-5"
-BUDGET_USD = Decimal("2")  # owner 2026-12-17, for every run together: the file below remembers it
+# owner: $2 on 2026-12-17, raised to $4 on 2026-12-22; every run together, the file below remembers it
+BUDGET_USD = Decimal("4")
 SPENT = Path(".dev/answer_lab_spent_usd")
 PER_CARRIER = 3  # restaurant client in Texas: the same 10 carriers as no cap, a quarter of the rows (2026-12-22)
 K, POOL = 10, 100  # 100: for one question the best 40 were all the same small print (2026-12-17)
@@ -53,13 +54,14 @@ PRICE_IN, PRICE_OUT = Decimal(3), Decimal(15)  # per million, only when the gate
 
 READ = """You turn an insurance agent's question into search filters. Return JSON:
 {"carrier": one name copied exactly from CARRIERS, or null,
+ "carrier_as_written": the carrier's name exactly as the question writes it, even misspelled or not in CARRIERS, or null,
  "states": [codes like "US-TX" or "CA-ON", only for places the question names],
  "lines": [codes copied from LINES, only for lines the question names],
  "class_phrases": [up to 4 short names for the type of business or property asked about: the words used, then how an
  insurance guide would print it, e.g. "law firm" -> "law office", "lawyers", "attorneys"; the last one always the shortest, one or two words],
  "intent": the one INTENT below that the question asks for, or null when none fits,
  "intent_sure": true only when the question clearly asks for that one intent and could not be read as another}
-Return only these six keys. INTENT is one of these words:
+Return only these seven keys. INTENT is one of these words:
 - meaning: what an insurance term means or how insurance works
 - list_carriers: a list: which carriers write a line or a type of business, or which lines one carrier writes
 - verdict: whether a named carrier will write, cover or accept a type of business
@@ -97,6 +99,12 @@ class Understood(BaseModel):
     class_phrases: list[str] = Field(default_factory=list)
     intent: Intent | None = None
     intent_sure: bool = False
+    carrier_as_written: str | None = None
+
+    @property
+    def names_something(self) -> bool:
+        """A carrier (known or not), a place or a business: such a question never skips the guides."""
+        return bool(self.carrier or self.carrier_as_written or self.states or self.class_phrases)
 
 
 @dataclass(frozen=True)
@@ -106,6 +114,7 @@ class Reference:
     states: frozenset[str]
     labels: tuple[tuple[UUID, str], ...]
     places: tuple[str, ...] = ()  # state and province names
+    place_codes: dict[str, str] = field(default_factory=dict)  # name -> code
 
 
 @dataclass(frozen=True)
@@ -122,6 +131,7 @@ class Asked:
     intent: Intent | None = None  # the model's reading; code derives the two above from it
     intent_unsure: bool = False
     phrases: tuple[str, ...] = ()  # the model's class phrases, before any cap: for reports
+    unknown_carrier: str | None = None  # named in the question, held by no guide of ours
 
 
 @dataclass
@@ -240,12 +250,13 @@ def validate(u: Understood, ref: Reference, max_classes: int = 6) -> Asked:
     who = ref.carriers[carrier] if carrier else None
     classes = _pick_classes(u, [x for x in ref.labels if who in (None, x[0])], max_classes)
     ignored = [x for x in (*u.states, *u.lines) if x.upper() not in (*states, *lines)]
-    if u.carrier and not carrier:
-        ignored.append(u.carrier)
+    unknown = None if carrier else (u.carrier_as_written or u.carrier)
+    if unknown:
+        ignored.append(unknown)
     wants_lines = u.intent == "list_carriers" and not u.class_phrases and bool(carrier or lines)
     return Asked(
         carrier, states, lines, tuple(classes), tuple(ignored), wants_lines,
-        u.intent in VERDICT_INTENTS, u.intent, not u.intent_sure, tuple(u.class_phrases[:4]),
+        u.intent in VERDICT_INTENTS, u.intent, not u.intent_sure, tuple(u.class_phrases[:4]), unknown,
     )  # fmt: skip
 
 
@@ -314,7 +325,8 @@ async def fetch_reference() -> Reference:
             )
         )
         pairs = tuple((UUID(str(c)), n) for c, n in labels)
-        return Reference(carriers, lines, frozenset(places), pairs, tuple(places.values()))
+        named = {n: c for c, n in places.items()}
+        return Reference(carriers, lines, frozenset(places), pairs, tuple(places.values()), named)
 
 
 async def fetch_verdicts(

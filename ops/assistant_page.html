@@ -2,7 +2,7 @@
 .two{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:14px;align-items:start}@media(max-width:800px){.two{grid-template-columns:minmax(0,1fr)}}
 main{max-width:1200px}.q{font-size:18px;font-weight:600;margin:26px 0 4px}.c h3{font-size:15px;margin:14px 0 4px}.c ul{margin:4px 0;padding-left:20px}.c li{margin:5px 0}.c p{margin:6px 0}
 textarea{width:100%;font:inherit;padding:9px;border:1px solid var(--line);border-radius:6px;resize:vertical}a.cite{font-size:12px;text-decoration:none;border:1px solid currentColor;border-radius:4px;padding:0 4px;margin:0 1px}
-details{border-top:1px solid var(--line);padding:8px 0}summary{cursor:pointer}.head{font-weight:600}.gen{border-style:dashed}button:disabled{opacity:.5}
+details{border-top:1px solid var(--line);padding:8px 0}summary{cursor:pointer}.head{font-weight:600}.gen{border-style:dashed}button:disabled{opacity:.5}.ask{border-color:#c80}.ask button{margin:4px 6px 0 0}
 </style>
 <form id=f class=c><label for=q>Describe the client or ask anything about insurance. Follow-up questions work too.</label>
 <textarea id=q rows=3 maxlength=500 required placeholder="My client runs a 40 year old frame restaurant in Texas, two claims, deep fryers. Who should I send it to?"></textarea>
@@ -64,7 +64,8 @@ async function ask(q) {
     const lines = (held + value).split("\n"); held = lines.pop();
     for (const e of lines.map(l => JSON.parse(l))) {
       if (!(e.kind in first)) first[e.kind] = e.at;
-      if (e.kind === "status") { foot.textContent = `Understood as: ${e.question} | Carrier: ${e.carrier || "any"} | States: ${e.states.join(", ") || "the test agency's licensed states"} | Lines: ${e.lines.join(", ") || "any"}${e.ignored.length ? " | Not found in our list: " + e.ignored.join(", ") : ""}`; listing = e.intent === "list_carriers"; if (e.route === "general") left.remove(); if (e.route === "carrier" || e.route === "outside") right.remove() }
+      if (e.kind === "status") { foot.textContent = `Understood as: ${e.question} | Carrier: ${e.carrier || "any"} | States: ${e.states.join(", ") || "the test agency's licensed states"}${e.inferred.length ? " (" + e.inferred.join(", ") + " is not in your words: check it)" : ""} | Lines: ${e.lines.join(", ") || "any"}${e.ignored.length ? " | Not found in our list: " + e.ignored.join(", ") : ""}`; listing = e.intent === "list_carriers"; if (e.route === "general") left.remove(); if (e.route === "carrier" || e.route === "outside") right.remove(); if (e.route === "ask") { left.remove(); right.remove() } }
+      else if (e.kind === "ask") { const b = $("div", "c ask"); b.append($("p", "", e.text)); for (const o of e.options) { const k = $("button", "", o); k.type = "button"; k.onclick = () => { box.value = o; form.requestSubmit() }; b.append(k) } out.insertBefore(b, two) }
       else if (e.kind === "source") sources[e.sid] = e;
       else if (e.kind === "found") {
         const all = Object.values(sources), v = all.filter(s => "VL".includes(s.sid[0])); wait.textContent = `Found ${all.length} sources. Writing…`;
