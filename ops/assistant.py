@@ -45,6 +45,7 @@ from ops.answer_lab import (
     _safe,
     fetch_reference,
     fetch_verdicts,
+    source_urls,
     spent,
     to_sources,
     validate,
@@ -193,9 +194,10 @@ class Assistant:
         known = await _in_sql([h.chunk_id for h in found])
         keep = limit_rows([h.chunk_id in known for h in found], TABLE_ROWS)
         hits = tuple(found[i] for i in keep)
+        urls = await source_urls([h.source_id for h in hits])
         told = [s for s in verdicts if s.sid[0] == "V"]
         counted = [s for s in verdicts if s.sid[0] == "L"]
-        return group_verdicts(told) + counted + to_sources(hits, states, names, CHUNKS)
+        return group_verdicts(told) + counted + to_sources(hits, states, names, CHUNKS, urls)
 
     async def _lines(self, system: str, data: str, scope: CallScope) -> AsyncIterator[str]:
         """Whole lines as they finish: a line is checked before anyone sees it."""

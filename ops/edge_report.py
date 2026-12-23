@@ -56,6 +56,7 @@ class Outcome:
     asked: bool = False
     error: str = ""
     unplaced: int = 0  # verdicts that reached the page without placement (invariant 13)
+    unlinked: int = 0  # cited pages that reached the page with no link to the page
 
 
 Check = Callable[[str, Outcome, set[str]], tuple[bool, str]]
@@ -94,6 +95,7 @@ CHECKS: dict[str, Check] = {
     "no_ask": lambda w, o, _: (not o.asked, "asked back" if o.asked else "did not ask"),
     "stops": lambda w, o, _: (o.status.get("route") == "ask", f"route {o.status.get('route')}"),
     "placed": lambda w, o, _: (not o.unplaced, f"{o.unplaced} verdicts without licence and appointment"),
+    "linked": lambda w, o, _: (not o.unlinked, f"{o.unlinked} cited pages without a link"),
 }  # fmt: skip
 
 
@@ -123,6 +125,7 @@ async def run_one(assistant: Assistant, case: EdgeCase) -> Outcome:
             if d["sid"][0] in "VL":
                 o.table.add(d["carrier"])
             o.unplaced += d["sid"][0] == "V" and not d["placement"]
+            o.unlinked += "page " in d["where"] and not d["link"]
         elif e.kind in ("carrier", "general"):
             getattr(o, e.kind).append(d["text"])
         o.asked |= e.kind == "ask"

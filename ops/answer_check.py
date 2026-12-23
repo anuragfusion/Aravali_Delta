@@ -62,6 +62,7 @@ class Source:
     placement: str = (
         ""  # a verdict's licence, appointment and line of authority: code's, never the model's
     )
+    link: str = ""  # the cited page at the address we read: on the page, never to the model
 
 
 @dataclass(frozen=True)

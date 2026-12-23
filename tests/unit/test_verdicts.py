@@ -10,11 +10,13 @@ from uuid import UUID, uuid4
 from core.models.search import Hit
 from ops.answer_check import UNCONFIRMED
 from ops.answer_lab import to_sources
-from ops.verdicts import RETIRED, date_words, placement_words, verdict_sources
+from ops.verdicts import RETIRED, date_words, page_link, placement_words, verdict_sources
 
 NAMES = {"carrier-A": "Widget Mutual"}
 LINES = {"GL": "General liability"}
-PAGE_12 = NS(page_start=12)
+GUIDE = UUID(int=7)
+PAGE_12 = NS(page_start=12, source_id=GUIDE)
+URLS = {GUIDE: "https://carrier.example/guide.pdf"}
 HELD = NS(licence="held", appointment="not_recorded", loa="not_recorded", appointment_type=None)
 
 
@@ -39,7 +41,7 @@ def _resolved(results: list[Any], hit: Any) -> Any:
 
 def _sources(results: list[Any], hit: Any = PAGE_12) -> list[Any]:
     req = NS(class_label="Widgets")
-    return verdict_sources([req], [_resolved(results, hit)], NAMES, LINES, None)  # type: ignore[list-item]
+    return verdict_sources([req], [_resolved(results, hit)], NAMES, LINES, URLS)  # type: ignore[list-item]
 
 
 def test_a_verdict_cites_its_page() -> None:
@@ -134,3 +136,47 @@ def test_a_guide_page_carries_its_guide_date() -> None:
     hit = replace(HIT, effective_date=date(2024, 6, 30), effective_date_is_inferred=True)
     [s] = to_sources((hit,), ("US-TX",), {})
     assert s.dated == "2024 (inferred)"
+
+
+def test_a_pdf_link_opens_the_cited_page() -> None:
+    """The registry keeps two copies of one file apart with a `#marker`: it is never part of the link."""
+    assert (
+        page_link("https://carrier.example/guide.pdf", 12)
+        == "https://carrier.example/guide.pdf#page=12"
+    )
+    assert (
+        page_link("https://carrier.example/Guide.PDF#off1", 3)
+        == "https://carrier.example/Guide.PDF#page=3"
+    )
+
+
+def test_a_web_page_link_has_no_page_number() -> None:
+    assert (
+        page_link("https://carrier.example/state-guide/texas", 3)
+        == "https://carrier.example/state-guide/texas"
+    )
+
+
+def test_a_link_that_is_not_http_is_never_shown() -> None:
+    """Every address in the registry came from the open web: only an http(s) one becomes a link."""
+    for url in ("javascript:alert(1)", " JavaScript:alert(1)", "java\tscript:alert(1)",
+                "data:text/html,x", "file:///etc/passwd", "//carrier.example/a.pdf", "https:///a.pdf", "", None):  # fmt: skip
+        assert page_link(url, 1) == "", url
+
+
+def test_a_verdict_links_to_its_page() -> None:
+    [s] = _sources([_result()])
+    assert s.link == "https://carrier.example/guide.pdf#page=12"
+
+
+def test_a_retired_source_has_no_link() -> None:
+    """ADR 0030 ruling 5: a retired verdict has no page, so nothing to link to."""
+    [s] = _sources([_result()], hit=None)
+    assert s.link == ""
+
+
+def test_a_guide_page_links_to_its_page() -> None:
+    [s] = to_sources((HIT,), ("US-TX",), {}, urls={HIT.source_id: "https://carrier.example/g.pdf"})
+    assert s.link == "https://carrier.example/g.pdf#page=1"
+    [s] = to_sources((HIT,), ("US-TX",), {})
+    assert s.link == ""  # no address recorded: no link, never a made-up one

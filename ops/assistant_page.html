@@ -13,6 +13,8 @@ const $ = (tag, cls, text) => { const e = document.createElement(tag); if (cls) 
 const form = document.getElementById("f"), box = document.getElementById("q"), log = document.getElementById("log"), go = document.getElementById("go");
 let earlier = [], turn = 0;
 const tone = s => s && s.state_note.includes("not confirmed") ? "warn" : "ok";
+// Code builds the link (ops/verdicts.py page_link); the page checks the scheme again before using it.
+const where = s => { if (!/^https?:\/\//i.test(s.link || "")) return $("span", "", s.where); const a = $("a", "", s.where); a.href = s.link; a.target = "_blank"; a.rel = "noopener noreferrer"; a.title = "Opens the file at the address we read it from: it may have changed since"; return a };
 
 // Model text only ever becomes text nodes: no HTML from a model or a guide reaches the page.
 function inline(into, text, sources, n) {
@@ -38,14 +40,14 @@ function writer(box, sources, n) {  // a heading waits for its first line: check
 }
 function card(s, n) {
   const d = $("details"), head = $("summary"); d.id = `t${n}-${s.sid}`;
-  head.append($("b", "", `${s.sid} ${s.carrier}`), ` ${s.where}${s.dated ? ", guide of " + s.dated : "SV".includes(s.sid[0]) ? ", guide date not recorded" : ""} `, $("small", tone(s), s.state_note));
+  head.append($("b", "", `${s.sid} ${s.carrier}`), " ", where(s), `${s.dated ? ", guide of " + s.dated : "SV".includes(s.sid[0]) ? ", guide date not recorded" : ""} `, $("small", tone(s), s.state_note));
   d.append(head); if (s.placement) d.append($("small", "", "Your agency there: " + s.placement)); if (s.path) d.append($("small", "", s.path)); d.append($("pre", "", s.text)); return d;
 }
 function verdicts(list, open) {
   const wrap = $("div", "c t"), t = $("table"), top = $("tr");
   for (const h of ["Carrier", "What the guide lists", "States", "Where", "Your agency there"]) top.append($("th", "", h));
   t.append(top);
-  for (const s of list) { const r = $("tr"), what = $("td"); for (const l of s.text.split("\n")) what.append($("div", "", l)); r.append($("td", "", s.carrier), what, $("td", tone(s), s.state_note), $("td", "", `${s.where} (${s.sid})`), $("td", "", s.placement || "not checked for this row")); t.append(r) }
+  for (const s of list) { const r = $("tr"), what = $("td"); for (const l of s.text.split("\n")) what.append($("div", "", l)); const at = $("td"); at.append(where(s), ` (${s.sid})`); r.append($("td", "", s.carrier), what, $("td", tone(s), s.state_note), at, $("td", "", s.placement || "not checked for this row")); t.append(r) }
   const d = $("details"); d.open = open; d.append($("summary", "head", `Table read from the guides by code (${list.length})`), t); wrap.append(d); return wrap;
 }
 async function ask(q) {
@@ -77,7 +79,7 @@ async function ask(q) {
       else if (e.kind === "error") out.insertBefore($("p", "bad", e.text), two);
       else if (e.kind === "done") {
         if (wait.isConnected) wait.textContent = "No checked answer came from the guides.";
-        if (left.isConnected) left.append($("p", "d", "Green source: the guide names the state. Amber: it names no state, so confirm with the carrier. Appetite is not placement: check your licence and appointment with the carrier first. A cited number is checked to be in its source, but its meaning is not: open the source before you rely on it."));
+        if (left.isConnected) left.append($("p", "d", "Green source: the guide names the state. Amber: it names no state, so confirm with the carrier. Appetite is not placement: check your licence and appointment with the carrier first. A cited number is checked to be in its source, but its meaning is not: open the source before you rely on it. A page link opens the file at the address we read it from, which may not be the carrier's own site, and the file may have changed since."));
         if (removed.length) { const d = $("details", "c"), u = $("ul"); d.append($("summary", "head", `Sentences our checks removed (${removed.length})`), u); removed.forEach(x => u.append($("li", "", x))); under.append(d) }
         under.append($("p", "d", `First words ${Math.min(first.general ?? 99, first.carrier ?? 99)}s, guides part ${first.carrier ?? "none"}s, finished ${e.at}s.`));
       }

@@ -143,21 +143,22 @@ def group_verdicts(verdicts: Iterable[Source]) -> list[Source]:
     """One source per carrier, page, state status, guide date and placement, one line per business
     class: 46 single verdicts were too many to read, for a person or a model. A class listed with no
     readable level stays, said so: dropping it hid a carrier that lists the class, and naming a level
-    would be a guess. Date and placement are code's and split a group: merged, they were lost (2026-12-23)."""
-    groups: dict[tuple[str, str, str, str, str], dict[str, list[str]]] = {}
+    would be a guess. Date, placement and page link are code's and split a group: merged, they were lost (2026-12-23)."""
+    groups: dict[tuple[str, ...], dict[str, list[str]]] = {}
     for s in verdicts:
         if m := _VERDICT.match(s.text):
             level = UNREADABLE if m[3] == "unknown" else m[3]
             said = f"{m[1]} {level}" + (f" ({m[4].strip()})" if m[4].strip() else "")
-            key = (s.carrier, s.where, s.state_note, s.dated, s.placement)  # code's, kept apart
+            # code's, kept apart
+            key = (s.carrier, s.where, s.state_note, s.dated, s.placement, s.link)
             rows = groups.setdefault(key, {})
             rows.setdefault(m[2], []).append(said)
     return [
         Source(
             f"V{i}", carrier, where, note, "\n".join(f"{c}: {', '.join(v)}" for c, v in rows.items()),
-            dated=dated, placement=held,
+            dated=dated, placement=held, link=link,
         )
-        for i, ((carrier, where, note, dated, held), rows) in enumerate(groups.items(), 1)
+        for i, ((carrier, where, note, dated, held, link), rows) in enumerate(groups.items(), 1)
     ]  # fmt: skip
 
 

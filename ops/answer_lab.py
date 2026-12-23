@@ -6,6 +6,7 @@ question and writes claims; code finds the sources, proves every claim and sets 
 
 import asyncio
 import time
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from decimal import Decimal
 from pathlib import Path
@@ -19,6 +20,7 @@ from sqlalchemy import text
 from core.config.settings import TaskConfig
 from core.config.tasks import Task
 from core.db import plain_session, tenant_session
+from core.db.repositories.sources import fetch_source_urls
 from core.db.repositories.spend import insert_spend
 from core.llm.client import LlmGateway
 from core.models.context import CallScope
@@ -42,7 +44,7 @@ from ops.answer_check import (
 from ops.answer_lines import fetch_lines, list_claims, with_verdicts
 from ops.assistant_check import verdict_cap
 from ops.query_ui import API, CTX, SVC, S
-from ops.verdicts import _domestic, date_words, verdict_sources
+from ops.verdicts import _domestic, date_words, page_link, verdict_sources
 
 MODEL = "bakeoff-claude-haiku-5-5"
 # owner: $2 on 2026-12-17, $4 on 2026-12-22, $8 on 2026-12-23; every run together, the file below remembers it
@@ -266,7 +268,11 @@ def _pick_classes(u: Understood, labels: list[tuple[UUID, str]], most: int) -> l
 
 
 def to_sources(
-    hits: tuple[Hit, ...], states: tuple[str, ...], names: dict[str, str], k: int = K
+    hits: tuple[Hit, ...],
+    states: tuple[str, ...],
+    names: dict[str, str],
+    k: int = K,
+    urls: Mapping[UUID, str] | None = None,
 ) -> list[Source]:
     """Pure. A chunk confirmed for another state is never used; one naming no state is used only for
     a US state (every guide here is a US one) and says so. Repeated text is sent once."""
@@ -295,6 +301,7 @@ def to_sources(
                 date_words(
                     h.effective_date, h.effective_date_is_inferred, "year"
                 ),  # no precision on a hit
+                link=page_link((urls or {}).get(h.source_id), h.page_start),
             )
         )
         if len(out) == k:
@@ -336,4 +343,11 @@ async def fetch_verdicts(
     the states asked (the licensed set when none was)."""
     reqs = [RetrieveRequest("-", a.states, who, a.lines, label) for label in a.classes or (None,)]
     done = await asyncio.gather(*(resolve_request(API, S, CTX, r) for r in reqs))
-    return verdict_sources(reqs, done, names, ref.lines, cap), done[0].jurisdictions
+    urls = await source_urls([e.hit.source_id for r in done for e in r.evidence.values() if e.hit])
+    return verdict_sources(reqs, done, names, ref.lines, urls)[:cap], done[0].jurisdictions
+
+
+async def source_urls(ids: Sequence[UUID]) -> dict[UUID, str]:
+    """The cited guides' web addresses, read as the test agency may see them."""
+    async with plain_session(SVC) as ses:
+        return await fetch_source_urls(ses, CTX.tenant_id, ids)

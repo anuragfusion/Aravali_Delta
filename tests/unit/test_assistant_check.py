@@ -1,5 +1,7 @@
 """The test assistant's guards (ops/assistant_check.py). Names are fictitious; nothing here is appetite content."""
 
+from dataclasses import replace
+
 import pytest
 
 from ops.answer_check import Source
@@ -223,6 +225,16 @@ def test_grouped_verdicts_keep_their_placement_and_guide_date() -> None:
         ("licence held", "2025"),
         ("licence not held", ""),
     ]
+
+
+def test_grouped_verdicts_keep_their_page_link() -> None:
+    """Two guides of one carrier can share a page number: the link keeps them apart, and survives."""
+    a, b = "https://carrier.example/a.pdf#page=4", "https://carrier.example/b.pdf#page=4"
+    s = _verdict("V1", "Beta North America", "target")
+    out = group_verdicts(
+        [replace(s, link=a), replace(s, sid="V2", link=a), replace(s, sid="V3", link=b)]
+    )
+    assert [x.link for x in out] == [a, b]
 
 
 def test_list_rows_keep_every_carrier() -> None:

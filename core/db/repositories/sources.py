@@ -1,3 +1,4 @@
+from collections.abc import Sequence
 from datetime import datetime
 from uuid import UUID
 
@@ -151,3 +152,19 @@ async def fetch_reader_source_ids_not_at(
         {"run": run_version, "rep": replies_version},
     )
     return [r[0] for r in rows]
+
+
+async def fetch_source_urls(
+    session: AsyncSession, tenant_id: str, ids: Sequence[UUID]
+) -> dict[UUID, str]:
+    """Each source's web address, to link a citation to its page. Only GLOBAL sources and the asking
+    agency's own: a service session reads every row, so the filter is here. A source with no address
+    has no entry."""
+    rows = await session.execute(
+        text(
+            "SELECT source_id, url FROM sources_registry WHERE source_id = ANY(:ids) "
+            "AND url IS NOT NULL AND tenant_id IN ('GLOBAL', :t)"
+        ),
+        {"ids": list(set(ids)), "t": tenant_id},
+    )
+    return {r[0]: r[1] for r in rows}

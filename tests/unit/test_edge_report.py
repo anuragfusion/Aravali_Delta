@@ -1,6 +1,10 @@
 """The edge report's checks (ops/edge_report.py). Names are fictitious; nothing here is appetite content."""
 
-from ops.edge_report import EdgeCase, Outcome, check, load_edge_cases, result
+from collections.abc import AsyncIterator
+from typing import Any
+
+from ops.assistant import Event
+from ops.edge_report import EdgeCase, Outcome, check, load_edge_cases, result, run_one
 
 
 def _outcome() -> Outcome:
@@ -54,3 +58,29 @@ def test_a_verdict_shown_without_placement_fails_the_placed_check() -> None:
     o.unplaced = 2
     [(_, ok, seen)] = check("placed", o, set())
     assert not ok and seen == "2 verdicts without licence and appointment"
+
+
+def test_a_cited_page_shown_without_a_link_fails_the_linked_check() -> None:
+    o = _outcome()
+    assert check("linked", o, set())[0][1]
+    o.unlinked = 3
+    [(_, ok, seen)] = check("linked", o, set())
+    assert not ok and seen == "3 cited pages without a link"
+
+
+async def test_a_cited_page_reaching_the_page_without_a_link_is_counted() -> None:
+    """A retired verdict has no page, so no link is owed for it."""
+
+    class Page:
+        async def ask(self, q: str, earlier: tuple[str, ...]) -> AsyncIterator[Event]:
+            for sid, where, link in (
+                ("V1", "verdict, page 3", ""),
+                ("S1", "page 2", "https://carrier.example/a.pdf#page=2"),
+                ("V2", "verdict, source retired", ""),
+            ):
+                yield Event("source", {"sid": sid, "carrier": "Widget Mutual", "where": where,
+                                       "state_note": "confirmed", "placement": "held", "link": link})  # fmt: skip
+
+    page: Any = Page()
+    o = await run_one(page, EdgeCase("T-1", "t", "q", "", "linked", "", ""))
+    assert o.unlinked == 1
