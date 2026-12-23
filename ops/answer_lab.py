@@ -45,8 +45,8 @@ from ops.query_ui import API, CTX, SVC, S
 from ops.verdicts import _domestic, date_words, verdict_sources
 
 MODEL = "bakeoff-claude-haiku-5-5"
-# owner: $2 on 2026-12-17, raised to $4 on 2026-12-22; every run together, the file below remembers it
-BUDGET_USD = Decimal("4")
+# owner: $2 on 2026-12-17, $4 on 2026-12-22, $8 on 2026-12-23; every run together, the file below remembers it
+BUDGET_USD = Decimal("8")
 SPENT = Path(".dev/answer_lab_spent_usd")
 PER_CARRIER = 3  # restaurant client in Texas: the same 10 carriers as no cap, a quarter of the rows (2026-12-22)
 K, POOL = 10, 100  # 100: for one question the best 40 were all the same small print (2026-12-17)
