@@ -126,15 +126,6 @@ that no scope, retrieval or resolution code reads: `lob_hint`, `jurisdictions_hi
 switched the source from the pattern path to the page reader. Both NULL (not switched) or both set with
 a non-blank name (CHECK `sources_reader_switch`); undo clears both. GLOBAL sources only.
 
-`page_readings` — a model's reading of one page, or of one document's outline (ADR 0076), kept so
-a page is read once per reader version and a re-derivation calls no model. `reading_id` UUIDv7,
-`tenant_id` (always `'GLOBAL'`, a CHECK: tenant documents are never read, invariant 16), `kind`
-(`outline` | `page`), `page_key` (SHA-256 of the page's numbered runs and marks plus the outline context
-it was read with; for an outline, of the document's runs), `read_no` (1, 2, …), `reader_version`,
-`reading JSONB` (the reply as validated; never chunk text), `created_at`. Unique on (`tenant_id`, `kind`,
-`page_key`, `reader_version`, `read_no`). No UPDATE grant: a reading is never rewritten. RLS: the service
-role and the global worker; no agency role sees it.
-
 `documents` — one row per fetched artefact version.
 `source_id`, `raw_hash` (SHA-256 of bytes), `content_hash` (SHA-256 of
 normalised text), `revision INT`, `superseded_by UUID NULL`,
