@@ -1,0 +1,19 @@
+# Insights pilot proxy: its own port and no database; AWS settings come from the repo .env by
+# compose interpolation (never printed). Master key is a scratch-local random key in proxy/.key.
+name: insights-pilot-proxy
+services:
+  litellm-pilot:
+    image: ghcr.io/berriai/litellm:main-stable
+    command: ["--config", "/app/config.yaml", "--port", "4000"]
+    environment:
+      LITELLM_MASTER_KEY: ${PILOT_KEY}
+      OLLAMA_API_BASE: http://ollama:11434
+      AWS_REGION: ${AWS_REGION:-}
+      AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:-}
+      AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:-}
+      AWS_BEARER_TOKEN_BEDROCK: ${AWS_BEARER_TOKEN_BEDROCK:-}
+    volumes: ["./config.yaml:/app/config.yaml:ro"]
+    ports: ["127.0.0.1:4002:4000"]
+    networks: [aravali_default]
+networks:
+  aravali_default: {external: true}

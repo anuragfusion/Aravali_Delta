@@ -1,0 +1,4 @@
+Territory: words saying where something applies (applies), where it does not (excluded), or where it is
+  available there only in part or only under conditions (limited, which is never an exclusion). Words about the
+  company itself, not its appetite or coverage, are not territory. Codes: US-XX for US states and DC, CA-XX for
+  Canadian provinces, US-ALL only when the words themselves say it applies across the whole US, in any words.

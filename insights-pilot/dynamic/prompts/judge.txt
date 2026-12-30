@@ -1,0 +1,13 @@
+Question: {{question}}
+
+Reference (from the source page): {{reference}}
+Exact words on the page: "{{evidence}}"
+
+Candidate answer: {{candidate}}
+
+Judge the candidate against the reference. Return ONE JSON object and nothing else:
+{"verdict": "correct|partial|wrong|not_answered", "reason": "one short sentence"}
+correct = states the reference's key point; partial = some of it, or hedged; wrong = contradicts it or
+gives a different fact; not_answered = says the passages do not state it.
+Judge the whole answer: one that opens with "Not stated in the passages." and then gives the fact asked for
+(including that nothing matches) is judged on that fact.

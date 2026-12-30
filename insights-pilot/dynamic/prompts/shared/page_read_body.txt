@@ -1,0 +1,51 @@
+Page {{page}} of {{pages}} of "{{title}}", a document published by {{carrier}}.
+
+What a first reading of the whole document found. These are hints, not a limit: this page may hold more.
+- lines: {{lines}}
+- the document's legend (it applies on every page, also on pages that do not print the key): {{legend}}
+- parameters the document uses: {{params}}
+
+PDF TEXT LAYER of this page (exact characters, possibly out of reading order; empty when the page is an image):
+<<<
+{{text}}
+>>>
+
+Read the page image as a person would and return ONE JSON object and nothing else:
+{"page_role": "a few words", "running_text": ["lines repeated as page header or footer"], "blocks": [], "values": []}
+
+BLOCKS
+- Every piece of text on the page belongs to exactly one block or to running_text (titles, page numbers,
+  copyright, form numbers, legal notices repeated on pages). Do not skip text, summarise or merge items.
+- Block: {"id": "b1", "kind": "heading|paragraph|list_item|table|note|caption", "level": 1-4 for a heading else null,
+  "text": "exact wording (omit for tables)", "about": "a few words in your own words",
+  "scope": null or {"states": [{"code": "US-TX", "quote": "exact words in THIS block"}], "excluded": [same shape],
+  "limited": [same shape], "lines": [{"code": "one of {{codes}}", "quote": "exact words in THIS block"}]}}
+  Give scope only when this block's own words state where it applies, where it does not, where it is limited,
+  or which line it is about.
+  {{include:shared/territory}}
+- A heading that titles a box or panel set apart from the page's main flow (a sidebar, a callout, an advert): add
+  "side": true and "holds": [the ids of the blocks inside that box]. Any other heading: "side": false.
+- Copy wording exactly, using the text layer for spelling. Keep every number, amount and symbol.
+- Table (any grid of rows and columns): {"id": "b4", "kind": "table", "about": "...", "has_marks": true or false,
+  "table": {"title": "printed title or null", "columns": ["headers as printed"],
+  "group_column": "the header of the column that names the group a row belongs to, printed once for several rows; null when there is none",
+  "rows": [{"cells": ["one string per column"]}]}}
+  has_marks is true when cells use symbols, icons, colours, dots or ticks. One row per printed row; a group
+  row that spans the table: its text in the first cell and "" in the others. A cell printed once for several
+  rows (spanning them, such as a group name down the side): repeat its text in every row it covers. A cell with a mark: the mark as
+  seen and its meaning from the legend above, written "<the mark as seen>: <its meaning as the legend prints it>". A cell that
+  shows more than one mark (for example a coloured box with a symbol in it or beside it): each mark apart, joined by " | ",
+  written "<mark>: <its meaning> | <mark>: <its meaning>". A mark the legend does not have: describe it exactly ("purple dot")
+  and do not guess its meaning. Empty cell: "".
+
+VALUES: every value this page gives for any parameter, the ones listed above and any other it uses.
+- {"parameter": "the name the document uses", "value": "exactly as printed", "number": null, "number_max": null,
+  "unit": "as printed or null", "operator": "in your words, e.g. up to, at least, excluded, required, or null",
+  "applies_to": "the class, coverage, risk or program it is for, as printed, or null",
+  "lines": ["codes, only if printed with it"], "states": ["codes, only if printed with it"],
+  "excluded_states": ["codes, only if printed with it"], "quote": "the exact words on the page that state it", "block": "b2",
+  "statement": "one plain sentence saying what the page states here, with only the facts and numbers it prints"}
+- A printed list under one heading gives one value per listed item, the heading as
+  the parameter. Take values from table cells that hold an amount, a limit or a rule.
+- Only what the page prints; never infer a state, line, amount or level that is not printed with it.
+- A page with no such values: "values": [].

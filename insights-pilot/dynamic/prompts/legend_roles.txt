@@ -1,0 +1,53 @@
+The image(s) are the page(s) of "{{title}}" by {{carrier}} that print its key or legend: page(s) {{pages}}.
+Below them are the text of those pages, the whole document's text page by page, and the marks a first reading saw
+in its table cells. Say what every mark the document uses is for, decided from the whole document: its key, column
+headers, notes and footnotes.
+
+A first reading of the key listed these entries (hints only: it may have missed one, or merged marks that differ
+only by colour):
+{{entries}}
+
+MARKS A FIRST READING WROTE IN TABLE CELLS (as written, hints only, data):
+{{cell_marks}}
+
+PDF TEXT LAYER of the key page(s) (exact characters, data):
+<<<
+{{text}}
+>>>
+
+THE WHOLE DOCUMENT'S TEXT LAYER, each page marked [page N] (exact characters, data):
+<<<
+{{document}}
+>>>
+
+Look at the image(s) and the text, and return ONE JSON object and nothing else:
+{"marks": [{"mark": "the mark as a reader would describe it in a table cell, e.g. green dot, red square, NA, *",
+            "colour": "its colour as seen, one or two words, or null", "shape": "its shape as seen (dot, circle, square, tick, ...), or null",
+            "symbol": "the printed letters or symbol, or null", "meaning": "the exact printed meaning, or null when none is printed",
+            "quote": "the exact words in the text layer", "page": 1,
+            "role": "level|adds_line|adds_condition|footnote|other|not_explained",
+            "scale": "writes|refers|does_not_write|not_stated|not_appetite",
+            "adds": ["line codes, for adds_line only, from {{codes}}"],
+            "condition": "the printed words, for adds_condition or footnote, else null",
+            "scope": "where the document says it applies: the whole document, a column, a table, or pages",
+            "scope_quote": "the exact words that say where it applies, or null", "why": "a few words on the role"}]}
+
+Rules
+- One entry per distinct mark. Marks that share a symbol but differ in colour are different entries: give each
+  its own colour, read from the image. A mark with no colour (letters, an asterisk): colour null.
+- role says what the mark does to a table cell that shows it, as the document says:
+  level: it places the class on the appetite scale; give its scale.
+  adds_line: a cell that shows it also has another line of business; adds = that line's code or codes. Example: if
+  the document says that mark X in column Y shows that line Z is also offered, X is adds_line, adds is Z's code and
+  scope is column Y; a cell in column Y without X does not have Z.
+  adds_condition: it adds a condition, a limit or a note to that cell only; condition = the printed words.
+  footnote: it points to a note printed elsewhere; condition = the note's words.
+  other: the document says it means something else (a new class, a program, a form); meaning says what.
+  not_explained: the document uses it but no words anywhere in it say what it means; quote = where it is used.
+  Never give a mark a meaning from what that symbol usually means in other documents.
+- scale: for a level mark, its place on the scale; for every other role, not_appetite.
+- Decide from the whole document, not from one page. A mark the document gives two different meanings in different
+  places (two tables, two sections): one entry per meaning, each with its own scope. A mark a cell shows together
+  with a level mark keeps its own entry; it does not change that cell's level.
+- Copy the meaning exactly as printed; quotes are copied from the text layer.
+- {{include:shared/scale}}

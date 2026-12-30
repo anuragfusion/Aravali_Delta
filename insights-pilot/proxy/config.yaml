@@ -1,0 +1,20 @@
+# Insights pilot proxy (scratch only). One alias = one model, no fallbacks, so a reading is always that model's.
+model_list:
+  - model_name: pilot-sonnet-5-5
+    litellm_params: {model: bedrock/us.anthropic.claude-sonnet-5-5, aws_region_name: os.environ/AWS_REGION}
+  - model_name: pilot-sonnet-5
+    litellm_params: {model: bedrock/us.anthropic.claude-sonnet-5, aws_region_name: os.environ/AWS_REGION}
+  - model_name: pilot-sonnet-4-6
+    litellm_params: {model: bedrock/us.anthropic.claude-sonnet-4-6, aws_region_name: os.environ/AWS_REGION}
+  - model_name: pilot-haiku-5-5
+    litellm_params: {model: bedrock/us.anthropic.claude-haiku-5-5, aws_region_name: os.environ/AWS_REGION}
+  - model_name: pilot-qwen3-vl
+    litellm_params: {model: bedrock/qwen.qwen3-vl-235b-a22b, aws_region_name: os.environ/AWS_REGION}
+  - model_name: pilot-nova-pro
+    litellm_params: {model: bedrock/us.amazon.nova-pro-v1:0, aws_region_name: os.environ/AWS_REGION}
+  - model_name: pilot-embed
+    litellm_params: {model: ollama/bge-m3, api_base: os.environ/OLLAMA_API_BASE}
+    model_info: {mode: embedding}
+litellm_settings:
+  request_timeout: 600
+  num_retries: 2

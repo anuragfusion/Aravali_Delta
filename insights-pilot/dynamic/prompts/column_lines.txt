@@ -1,0 +1,18 @@
+The tables of "{{title}}" by {{carrier}} give marks (symbols, colours, NA) in the columns below. For each column,
+say which line or lines of business it is, if it is one.
+
+The document's lines, from a first reading of the whole document (hints only): {{lines}}
+
+COLUMN HEADERS, each with one row label from the same table (data):
+{{columns}}
+
+Return ONE JSON object and nothing else:
+{"columns": [{"header": "exactly as given", "codes": ["one or more of {{codes}}"],
+              "added_by_mark": [{"code": "one of {{codes}}", "mark": "the mark as the header names it", "quote": "the header's words that say it"}],
+              "why": "a few words"}]}
+
+A column is a line only when its header names a line of business, or an abbreviation the document itself defines
+for one. codes are the column's own line or lines: a header naming two lines as the column's own gets both codes.
+A header that says a mark inside the cells adds another line (for example "X; Z shown with Y", where mark Y in a cell
+adds line Z): codes has only X; Z goes in added_by_mark with the mark Y, never in codes. No such words: "added_by_mark": [].
+A column that is anything else (a class code, a segment, a state, a billing method, a program): "codes": [].

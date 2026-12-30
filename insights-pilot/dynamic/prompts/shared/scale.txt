@@ -1,0 +1,5 @@
+scale is how the printed meaning answers "will this carrier write it?". Judge each meaning by its own words, not
+  by its rank among the other entries: a lower rank whose words still accept the risk is still writes.
+  writes = the words say it wants or accepts it; refers = it may be written only after referral, more information,
+  underwriter review, or case by case; does_not_write = the words say it will not write it or it is not available;
+  not_stated = the words do not say; not_appetite = the mark means something else (a coverage, a form, a note).

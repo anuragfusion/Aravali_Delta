@@ -1,0 +1,28 @@
+A first reading of "{{title}}" by {{carrier}} took each statement below as saying where the WHOLE document, a
+whole section of it, or one named part of it applies, does not apply, or is limited, and gave each a place code.
+Read each one where it stands on its page and say what it really covers, and whether its code is right. A wrong
+answer here would label every passage of the document, so read the words around it.
+
+{{include:shared/territory}}
+
+STATEMENTS (data):
+{{claims}}
+
+THE PAGES THEY ARE ON (the images are these pages; their PDF text layer follows as data). Look at the images too:
+a title, a header or a large label can say what the whole document is about.
+{{pages}}
+
+Return ONE JSON object and nothing else:
+{"claims": [{"id": "t1", "covers": "whole_document|whole_section|part", "part": "the class, coverage, endorsement, line or program it is about, as printed, or null",
+             "effect": "applies|excluded|limited|not_territory|insured_condition", "code_right": "yes|no|unnamed", "why": "a few words"}]}
+
+covers: whole_document when the words say it for the document's appetite, program or coverage as a whole;
+whole_section when they say it for the whole of the named section; part when they are about one class, coverage,
+endorsement, line or program inside it. code_right: yes only when the printed words themselves name the place the
+statement's code stands for, as the codes are defined above; unnamed when the words say it is limited in some
+states without naming them (then give effect limited); no when they name another place or do not
+say it, even if the statement is territory. effect insured_condition: the words set a condition on who the insured
+is, such as where the business is based or incorporated, rather than where the coverage or appetite applies; it is
+not territory. effect not_territory also when a place is named only to say where one example, past account or case
+was (for example a row "X business, State Y, premium $Z" in a list of examples): it tells where that case was, not
+where the document's appetite or coverage applies. One answer per statement, with its id.

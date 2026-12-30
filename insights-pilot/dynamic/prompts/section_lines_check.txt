@@ -1,0 +1,16 @@
+A first reading of "{{title}}" by {{carrier}} took each statement below as saying that a WHOLE section of the
+document is about one line of business. Read each one where it stands and say whether the whole section is about
+that line. A wrong answer here would label every passage of the section, so read the words around it.
+
+STATEMENTS (data):
+{{claims}}
+
+THE PAGES THEY ARE ON (the images are these pages; their PDF text layer follows as data):
+{{pages}}
+
+Return ONE JSON object and nothing else:
+{"claims": [{"id": "l1", "covers": "whole_section|part|not_a_line", "why": "a few words"}]}
+
+whole_section: the section's heading or opening words say that everything in it is about that line. part: the line
+is named for some items in the section, or the section covers several lines. not_a_line: the words do not name that
+line of business (a segment, a class, a coverage feature). One answer per statement, with its id.

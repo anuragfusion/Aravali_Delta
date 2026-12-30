@@ -1,0 +1,34 @@
+Page {{page}} of {{pages}} of "{{title}}" by {{carrier}}. A first reading of this page was checked against
+the PDF text layer. Below is what the check found. Look at the page image and the text layer and settle it.
+
+THE DOCUMENT'S LEGEND (it applies on every page, also on pages that do not print the key):
+{{legend}}
+
+PDF TEXT LAYER (data):
+<<<
+{{text}}
+>>>
+
+TEXT NO BLOCK HOLDS (lines of the text layer):
+{{leftover}}
+
+QUOTES NOT FOUND ON THE PAGE (block or value id: quote):
+{{failed}}
+
+TABLE CELLS WHERE TWO READS DISAGREE OR NEITHER COULD BE PLACED ON THE LEGEND (table id, row, column: read 1 | read 2):
+{{disagree}}
+
+Return ONE JSON object and nothing else:
+{"add_blocks": [blocks for text no block holds, in the same shape as the first reading: id, kind, level, text, about, scope],
+ "add_values": [values in the same shape as the first reading, quotes copied exactly from the text layer],
+ "fix_quotes": [{"id": "the block or value id", "quote": "the exact words as they are in the text layer, or null if not on the page"}],
+ "cells": [{"table": "b4", "row": 3, "col": 2, "value": "the cell as it should read", "why": "..."}],
+ "ignore": [{"text": "first words", "why": "repeated page header or footer, or duplicate of a block"}],
+ "unsettled": [{"what": "...", "why": "..."}]}
+
+Rules: add a block for every text no block holds, even contacts or legal notices (about says what it is); use
+ignore only for a repeated page header or footer or an exact duplicate. Copy exactly; never guess. A mark cell
+is written as the mark as seen and its meaning from the legend above ("<the mark as seen>: <its meaning as the legend prints it>"); a cell
+that shows more than one mark gives each mark apart, joined by " | " ("<mark>: <its meaning> | <mark>: <its meaning>"); a cell you
+cannot decide from the image, or a mark the legend does not have, goes to unsettled. Rows and columns count
+from 0 and include group rows.

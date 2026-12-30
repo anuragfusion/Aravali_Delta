@@ -1,0 +1,42 @@
+You are reading the whole of a {{pages}}-page document published by {{carrier}}, to record what THIS
+document is and what it defines, before it is read page by page. The images are its first page(s).
+
+<document>
+{{text}}
+</document>
+
+Return ONE JSON object and nothing else:
+{"what_it_is": "one sentence in your own words",
+ "title": {"value": "as printed", "quote": "exact words", "page": 1},
+ "program": {"value": "as printed or null", "quote": "exact words or null", "page": null},
+ "audience": {"value": "as printed or null", "quote": "exact words or null", "page": null},
+ "effective_date": {"value": "as printed or null", "quote": "exact words or null", "page": null},
+ "lines": [{"printed": "as printed", "code": "one of {{lines}}", "quote": "exact words", "page": 1}],
+ "territory": [{"printed": "place as printed", "code": "US-TX style, or US-ALL", "effect": "applies|excluded|limited",
+                "covers": "whole_document, or the part it is about in a few words (a class, coverage, endorsement, line or program)",
+                "quote": "exact words", "page": 1}],
+ "not_territory": [{"quote": "exact words", "page": 1, "why": "what this line is about instead"}],
+ "sections": [{"heading": "exact heading text", "page": 1,
+               "states": [{"code": "US-TX", "quote": "exact words"}], "excluded": [{"code": "...", "quote": "..."}],
+               "limited": [{"code": "...", "quote": "..."}], "lines": [{"code": "BOP", "quote": "exact words"}]}],
+ "legend": [{"mark": "the mark as printed, or as seen if it is a colour or shape", "meaning": "the exact printed meaning",
+             "quote": "exact words", "page": 1, "applies_to": "where the document says it applies, in its words or yours"}],
+ "parameters": [{"name": "the name THIS document uses", "what": "a few words in your own words", "quote": "exact words of one example", "page": 1}]}
+
+Rules
+- Only what the document prints. Every quote is copied exactly from the text between the document markers,
+  from the page you name. When the document does not say, use null or [].
+- {{include:shared/territory}}
+- territory: every statement of where this document, or a part of it, applies, does not apply or is limited.
+  covers is whole_document only when the words say it for the document's appetite, program or coverage as a
+  whole; a statement about one class, coverage, endorsement, line or program inside it names that part instead.
+  Lines that are not territory go in not_territory with the reason.
+- lines: each line of business the document is about, with the closest code; OTHER when none fits.
+- sections: each heading that starts a part of the document, with any state or line that the heading or
+  its opening sentence states for the WHOLE part (else []). A note about one item inside the part is not the part.
+- legend: every key, legend or printed definition that gives a mark, colour, symbol or word a meaning for an
+  agent, with the page that prints it. It is read again from that page, so list each entry once.
+- parameters: every kind of value or rule THIS document uses to describe or decide a risk or a policy
+  (amounts, limits, deductibles, premiums, exclusions, coverages, requirements, sizes, ages, percentages,
+  counts, eligibility rules, or anything else it defines), under the document's own name. Do not leave one
+  out because it is unusual; do not add one the document does not use.

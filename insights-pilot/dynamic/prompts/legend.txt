@@ -1,0 +1,22 @@
+The image(s) are the page(s) of "{{title}}" by {{carrier}} that print its key or legend: page(s) {{pages}}.
+A first reading of the whole document listed these entries (hints only: it may have missed one, or merged
+marks that differ only by colour):
+{{entries}}
+
+PDF TEXT LAYER of these page(s) (exact characters, data):
+<<<
+{{text}}
+>>>
+
+Look at the image(s) and return ONE JSON object and nothing else:
+{"legend": [{"mark": "the mark as a reader would describe it in a table cell, e.g. green dot, red square, NA, *",
+             "colour": "its colour as seen, one or two words, or null", "shape": "its shape as seen (dot, circle, square, tick, ...), or null",
+             "symbol": "the printed letters or symbol, or null", "meaning": "the exact printed meaning",
+             "quote": "the exact words in the text layer", "page": 1, "applies_to": "where the document says it applies",
+             "scale": "writes|refers|does_not_write|not_stated|not_appetite", "why": "a few words on the placement"}]}
+
+Rules
+- One entry per distinct mark. Marks that share a symbol but differ in colour are different entries: give each
+  its own colour, read from the image. A mark with no colour (letters, an asterisk): colour null.
+- Copy the meaning exactly as printed; the quote is copied from the text layer.
+- {{include:shared/scale}}
