@@ -1,4 +1,4 @@
-"""vector_store.jurisdiction_exclusions (ADR 0055): the states a chunk's own text names as exceptions
+"""vector_store.jurisdiction_exclusions (ADR 0075): the states a chunk's own text names as exceptions
 
 Copied from the ledger by write_chunk_vector, like every other filter column, so retrieval can return a
 chunk that excepts an asked state with that state's matches (labelled `excluded`) and keep it out of the
@@ -8,8 +8,8 @@ the function keeps its EXECUTE grants (CREATE OR REPLACE).
 
 from alembic import op
 
-revision = "0042"
-down_revision = "0041"
+revision = "0050"
+down_revision = "0049"
 branch_labels = None
 depends_on = None
 
