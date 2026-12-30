@@ -34,7 +34,7 @@ from core.db.repositories.reference import fetch_reference
 from core.llm.client import LlmGateway
 from core.models.context import TenantContext
 from core.models.reference import Reference
-from core.models.search import ORDERS, Order, SearchRequest
+from core.models.search import SearchRequest
 from core.retrieval.filters import build_filters
 from core.retrieval.scope import RetrievalDeps
 from core.retrieval.search import retrieve
@@ -251,23 +251,20 @@ class Run:
     deps: RetrievalDeps
     truth: Truth
     k: int
-    order: Order = "state"  # ADR 0083
-
-
-ABOUT_STATE = ("stated", "excluded")  # a match is read from the label (ADR 0075), in either order
 
 
 async def ask(run: Run, q: EvalQuestion, search: Search, carrier: UUID) -> StateOutcome:
-    filters = build_filters((search.state,), (carrier,))
-    req = SearchRequest(q.question, filters, run.k, with_unstated=True, order=run.order)
-    res = await retrieve(run.deps, TenantContext(TENANT), req, str(uuid4()))
-    pairs = [(h, f"{h.display_path} {h.text}") for h in (*res.hits, *res.unstated)]
-    shown = [(h, t) for h, t in pairs if h.jurisdiction_match in ABOUT_STATE]
-    match, _ = first_ranks(q.quote, [t for _, t in shown])
-    apart, _ = first_ranks(
-        q.quote, [t for h, t in pairs if h.jurisdiction_match not in ABOUT_STATE]
+    req = SearchRequest(
+        q.question, build_filters((search.state,), (carrier,)), run.k, with_unstated=True
     )
-    verdicts = tuple(judge_hit(str(h.source_id), t, search.state, run.truth) for h, t in shown)
+    res = await retrieve(run.deps, TenantContext(TENANT), req, str(uuid4()))
+    shown = [f"{h.display_path} {h.text}" for h in res.hits]
+    match, _ = first_ranks(q.quote, shown)
+    apart, _ = first_ranks(q.quote, [f"{h.display_path} {h.text}" for h in res.unstated])
+    verdicts = tuple(
+        judge_hit(str(h.source_id), t, search.state, run.truth)
+        for h, t in zip(res.hits, shown, strict=True)
+    )
     judgment = run.truth.doc_for(q.file).judgment and q.id not in run.truth.question_states
     return StateOutcome(
         q.id, q.split, search.state, search.expect, judgment, match, apart, verdicts
@@ -304,7 +301,7 @@ async def run(args: argparse.Namespace) -> int:
     outcomes: list[StateOutcome] = []
     async with httpx.AsyncClient(timeout=120) as http:
         gateway = cast(LlmGateway, MemoEmbed(LlmGateway(settings, http, sink)))
-        state_run = Run(RetrievalDeps(engine, gateway, settings), truth, args.k, args.order)
+        state_run = Run(RetrievalDeps(engine, gateway, settings), truth, args.k)
         for i, s in enumerate(searches, start=1):
             q = by_id[s.question_id]
             outcomes.append(await ask(state_run, q, s, ids[q.carrier]))
@@ -317,7 +314,7 @@ async def run(args: argparse.Namespace) -> int:
         "".join(json.dumps(asdict(o)) + "\n" for o in outcomes)
     )
     (args.out / "summary.json").write_text(json.dumps({"database": settings.pg_db, "seed": args.seed,
-        "per_question": args.per_question, "k": args.k, "order": args.order, "at": args.at, "metrics": summary}, indent=2))  # fmt: skip
+        "per_question": args.per_question, "k": args.k, "at": args.at, "metrics": summary}, indent=2))  # fmt: skip
     _print(summary, args.at)
     return 0
 
@@ -330,7 +327,6 @@ def parse(argv: list[str]) -> argparse.Namespace:
     )
     p.add_argument("--seed", type=int, default=1)
     p.add_argument("--k", type=int, default=10, help="hits asked for per search")
-    p.add_argument("--order", choices=ORDERS, default="state", help="ADR 0083")
     p.add_argument("--at", type=int, default=5, help="the top ranks the summary reads")
     p.add_argument("--questions", type=Path, default=QUESTIONS)
     p.add_argument("--doc-states", type=Path, default=DOC_STATES)

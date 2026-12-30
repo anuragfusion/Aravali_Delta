@@ -9,7 +9,7 @@ guides naming none) as recall at 1 and 5, `either@5` (in the top 5 of either lis
 findable answer carriers seen in the two lists. Broad questions (more than 8 answer names) apart. Read-only;
 prints totals, never a question.
 
-    EMBEDDING_MODEL=ollama/bge-m3 uv run python -m ops.class_eval --out DIR [--k 10] [--order topic] Q.jsonl ...
+    EMBEDDING_MODEL=ollama/bge-m3 uv run python -m ops.class_eval --out DIR [--k 10] QUESTIONS.jsonl ...
 """
 
 import argparse
@@ -22,7 +22,7 @@ from pathlib import Path
 from typing import Any
 
 from core.config.settings import get_settings
-from core.models.search import ORDERS, Hit, Order
+from core.models.search import Hit
 from ops.class_questions import is_hit
 from ops.draft_class_questions import Search, _with_search
 
@@ -42,13 +42,10 @@ def _first(
     return rank, seen
 
 
-async def score(
-    search: Search, q: dict[str, Any], k: int, order: Order = "state"
-) -> dict[str, Any]:
-    """`main` is the list a person sees first: with order "topic" (ADR 0083), the one list."""
+async def score(search: Search, q: dict[str, Any], k: int) -> dict[str, Any]:
     answers = {a["label"]: set(a["carriers"]) for a in q["answers"]}
     findable = {c for a in q["answers"] for c in a["findable"]}
-    main, apart = await search.lists(q["question"], (q["state"],), None, k, order)
+    main, apart = await search.lists(q["question"], (q["state"],), None, k)
     ranks = {}
     ranks["main"], seen_main = _first(search, answers, main)
     ranks["apart"], seen_apart = _first(search, answers, apart)
@@ -87,9 +84,7 @@ async def run(args: argparse.Namespace) -> int:
 
     async def body(search: Search) -> None:
         for i in range(0, len(qs), 8):
-            rows.extend(
-                await asyncio.gather(*(score(search, q, args.k, args.order) for q in qs[i : i + 8]))
-            )
+            rows.extend(await asyncio.gather(*(score(search, q, args.k) for q in qs[i : i + 8])))
 
     await _with_search(get_settings(), body)
     summary = summarise(rows)
@@ -108,7 +103,6 @@ def parse(argv: Iterable[str]) -> argparse.Namespace:
     p.add_argument("questions", nargs="+", type=Path)
     p.add_argument("--out", type=Path, required=True)
     p.add_argument("--k", type=int, default=10)
-    p.add_argument("--order", choices=ORDERS, default="state", help="ADR 0083")
     return p.parse_args(list(argv))
 
 

@@ -4,7 +4,7 @@ over the top-k would return fewer than k and hide that a filter was selective.""
 import re
 from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import Any, Literal
+from typing import Any
 from uuid import UUID
 
 from sqlalchemy import text
@@ -13,7 +13,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from core.models.search import JURISDICTION_BLIND_MODES, NOT_EVALUATED, Filters, Hit
 
 _PLAIN = re.compile(r"[a-z0-9]+")  # a lexeme written into a tsquery as it is (ADR 0078)
-Reach = Literal["match", "unstated", "union"]
 
 
 @dataclass(frozen=True)
@@ -25,31 +24,30 @@ class Probe:
     filters: Filters
     version: str
     dim: int
-    reach: Reach = "match"  # with a jurisdiction filter: which chunks it reaches (_REACH below)
+    unstated: bool = (
+        False  # ADR 0072: the chunks no jurisdiction filter can match, instead of the match
+    )
 
 
-# A blind mode never satisfies the inclusion, even if its (empty) array were somehow non-empty.
-_STATED = "(jurisdiction_mode <> ALL(:blind) AND jurisdictions && CAST(:juris AS text[]))"
-_EXCEPTS = (
-    "jurisdiction_exclusions && CAST(:juris AS text[])"  # ADR 0075: about that state, never in it
-)
-_BLIND = "jurisdiction_mode = ANY(:blind)"
-_REACH: dict[str, str] = {
-    "match": f" AND ({_STATED} OR {_EXCEPTS})",
-    # ADR 0072: the chunks the filter can never match, asked for apart; ADR 0075: one excepting an asked
-    # state is with the matches instead
-    "unstated": f" AND {_BLIND} AND NOT ({_EXCEPTS})",
-    # ADR 0083: both at once, ranked together. A chunk stated for other states only is in neither, so it
-    # is never here (no state is carried to another)
-    "union": f" AND ({_STATED} OR {_EXCEPTS} OR {_BLIND})",
-}
-
-
-def _where(f: Filters, reach: Reach = "match") -> tuple[str, dict[str, Any]]:
+def _where(f: Filters, unstated: bool = False) -> tuple[str, dict[str, Any]]:
     sql: str = ""
     p: dict[str, Any] = {}
-    if f.jurisdictions:
-        sql += _REACH[reach]
+    if f.jurisdictions and unstated:
+        # ADR 0072: the chunks this filter can never match, asked for apart; never mixed with a match.
+        # ADR 0075: one whose own text excepts an asked state is returned with the matches instead.
+        sql += (
+            " AND jurisdiction_mode = ANY(:blind)"
+            " AND NOT (jurisdiction_exclusions && CAST(:juris AS text[]))"
+        )
+        p["blind"] = list(JURISDICTION_BLIND_MODES)
+        p["juris"] = list(f.jurisdictions)
+    elif f.jurisdictions:
+        # a blind mode never satisfies the inclusion, even if its (empty) array were somehow non-empty;
+        # ADR 0075: a chunk excepting an asked state is about that state, labelled so (never included)
+        sql += (
+            " AND ((jurisdiction_mode <> ALL(:blind) AND jurisdictions && CAST(:juris AS text[]))"
+            " OR jurisdiction_exclusions && CAST(:juris AS text[]))"
+        )
         p["blind"] = list(JURISDICTION_BLIND_MODES)
         p["juris"] = list(f.jurisdictions)
     if f.blind_countries:  # ADR 0059; a chunk with no carrier has no country, so it stays out
@@ -105,7 +103,7 @@ async def fetch_dense(
     """Nearest by cosine. With an HNSW index, `relaxed_order` iterative scan keeps scanning until k
     rows pass the filter; without one (or `exact`) the order is computed for every row in scope."""
     await session.execute(text("SET LOCAL hnsw.iterative_scan = 'relaxed_order'"))
-    where, params = _where(q.filters, q.reach)
+    where, params = _where(q.filters, q.unstated)
     dim = int(q.dim)  # a number from settings, never from a request
     dist = f"embedding::halfvec({dim}) <=> CAST(:q AS halfvec({dim}))"
     order = f"({dist}) + 0" if exact else dist  # "+ 0" keeps the planner off the index
@@ -128,7 +126,7 @@ async def fetch_lexical(
     plain = [w for w in words if _PLAIN.fullmatch(w)]
     if not plain:
         return []
-    where, params = _where(q.filters, q.reach)
+    where, params = _where(q.filters, q.unstated)
     rows = await session.execute(
         text(
             "SELECT chunk_id FROM vector_store, to_tsquery('simple', :tq) AS tq "

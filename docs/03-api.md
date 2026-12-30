@@ -45,8 +45,7 @@ Request:
   "k": 8,
   "include_global": true,
   "as_of": null,
-  "include_unconfirmed": false,
-  "order": "state"          // "state" | "topic" (ADR 0083)
+  "include_unconfirmed": false
 }
 ```
 
@@ -179,12 +178,6 @@ Rules:
   `unstated` (it states nothing: in `unstated_chunks`), or `null` when no
   jurisdiction was requested. Only the chunk's own words are read; nothing is
   carried from one state to another.
-- `order` (ADR 0083): `"state"` (default) returns the matches in `chunks` and the
-  guides naming no states apart, as above. `"topic"` runs one search over both
-  and ranks them together by relevance in `chunks`; `unstated_chunks` is then
-  empty and `jurisdiction_match` is the only thing that says which chunk is a
-  match. A chunk stated for other states only is never returned in either order,
-  and a request naming a territory gets the same chunks in both.
 - `cache_token` changes whenever any scope the caller read, or the caller's SOP
   rule set, changed. FBSPL AI uses it to invalidate its own caches. It never
   exposes GLOBAL's raw counters.

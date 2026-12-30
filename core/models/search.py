@@ -3,7 +3,6 @@
 import re
 from dataclasses import KW_ONLY, dataclass, field
 from datetime import date
-from typing import Literal, get_args
 from uuid import UUID
 
 # A chunk in one of these modes names no jurisdiction we can match: it can never satisfy a
@@ -11,10 +10,6 @@ from uuid import UUID
 JURISDICTION_BLIND_MODES = ("unknown", "varies_unspecified")
 _JURISDICTION = re.compile(r"^[A-Z]{2}-[A-Z0-9]{2,3}$")
 _CLASS_CODE = re.compile(r"^[A-Z]+:[0-9A-Za-z.]+$")
-# ADR 0083: how a state request's chunks are ordered. "state": the state's matches, and the chunks of
-# guides naming no states apart (ADR 0072). "topic": one list of both, ranked by relevance, each labelled.
-Order = Literal["state", "topic"]
-ORDERS: tuple[str, ...] = get_args(Order)
 
 
 @dataclass(frozen=True)
@@ -52,15 +47,12 @@ class SearchRequest:
     # ADR 0072: with a jurisdiction filter, also return the chunks whose guide names no states, apart
     # (`SearchResult.unstated`). The caller decides it is within the reach of "all states".
     with_unstated: bool = False
-    order: Order = "state"  # ADR 0083: "topic" ranks both in one list; only with `with_unstated`
 
     def __post_init__(self) -> None:
         if self.k < 1:
             raise ValueError(f"k must be at least 1, got {self.k}")
         if self.unconfirmed and not self.unconfirmed.blind_countries:
             raise ValueError("the unconfirmed search needs a country: without one it is all states")
-        if self.order not in ORDERS:
-            raise ValueError(f"order must be one of {ORDERS}, got {self.order!r}")
 
 
 @dataclass(frozen=True)

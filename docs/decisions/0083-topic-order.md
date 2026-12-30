@@ -2,6 +2,11 @@
 
 > Merge note (2026-12-29): this record was ADR 0063 on the shubham line and is ADR 0083 on the merged line (docs/decisions/RENUMBERED.md).
 
+> Not merged (2026-12-30): topic order is left out of the merged line, provisionally. As built it ranks
+> text whose territory is not established inside `chunks`, which ADR 0059 decision 1 rules out; keeping it
+> would mean restating it over `unconfirmed_chunks`. That is a separate ruling for the owner and Anurag
+> (draft ADR 0059 amendment, "Not decided here"). The code this record describes is on the shubham line only.
+
 
 Status: **accepted by the owner on branch `shubham`, 2026-12-15** ("go with your recommendations, start
 phase 1"; measured; "yes start phase 2"). Amends, under `order: "topic"` only, where ADR 0072 decision 1 and
