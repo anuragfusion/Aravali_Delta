@@ -80,9 +80,6 @@ class Hit:
     carrier_id: UUID | None = (
         None  # the source's carrier: tells a chunk whether its carrier was placed
     )
-    jurisdiction_exclusions: tuple[str, ...] = ()  # states its own text names as exceptions
-    # ADR 0075: how it meets the asked states (core/retrieval/scope_label.py); None when none was asked
-    jurisdiction_match: str | None = None
 
 
 @dataclass(frozen=True)

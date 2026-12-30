@@ -64,8 +64,7 @@ Response:
     "citation": {"source_id":"…","document_id":"…","page":12,
                  "structural_path":"§3 > Table 2 > row 14",
                  "effective_date":"2026-04-01","effective_date_is_inferred":false},
-    "scope": "global | tenant | group",
-    "jurisdiction_match": "stated | excluded | not_in_exclusion_list | unstated | null"  // ADR 0075
+    "scope": "global | tenant | group"
   }],
   "unstated_chunks": [],      // same shape as chunks: the requested carriers' chunks whose guide names no
                               // states (ADR 0072). Never a match for the requested states, never a verdict's basis
@@ -170,14 +169,6 @@ Rules:
   states (invariant 2): the consumer must present them as "not confirmed for
   this state", never as an answer for it. They come back only when every
   requested jurisdiction is a state or DC, and resolution never reads them.
-- `jurisdiction_match` (ADR 0075) says how each chunk meets the requested
-  jurisdictions: `stated` (its territory includes one: a match), `excluded`
-  (its own text names one as an exception: returned in `chunks` for it, and it
-  NEVER means the chunk applies there), `not_in_exclusion_list` (it lists
-  exclusions, none of them requested: in `unstated_chunks`, never included),
-  `unstated` (it states nothing: in `unstated_chunks`), or `null` when no
-  jurisdiction was requested. Only the chunk's own words are read; nothing is
-  carried from one state to another.
 - `cache_token` changes whenever any scope the caller read, or the caller's SOP
   rule set, changed. FBSPL AI uses it to invalidate its own caches. It never
   exposes GLOBAL's raw counters.

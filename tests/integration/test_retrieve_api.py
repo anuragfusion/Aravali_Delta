@@ -85,7 +85,6 @@ async def test_the_whole_contract_in_one_response(env: Any) -> None:
     (chunk,) = j["chunks"]
     assert chunk["text"] == "global guide row" and chunk["scope"] == "global"
     assert j["unstated_chunks"] == []  # ADR 0072: every chunk here names its state
-    assert chunk["jurisdiction_match"] == "stated"  # ADR 0075: how it meets the asked state (US-TX)
     assert chunk["authority"] == {"level": 3, "kind": "carrier_published", "rank": 10}
     assert {"source_id", "document_id", "page", "structural_path"} <= set(chunk["citation"])
     res = j["resolution"]

@@ -288,8 +288,9 @@ async def _findable(search: Search, label: str, carrier: str, state: str) -> boo
     if carrier not in search.ids:
         return False
     hits = await search.run(label, (state,), carrier, 20)
-    return any(cq.is_hit({label: {carrier}}, search.carrier(h), f"{h.display_path} {h.text}",
-                         h.jurisdiction_match) for h in hits)  # fmt: skip
+    # No per-chunk state label on the merged line (ADR 0075 not merged): nothing comes back "excluded".
+    return any(cq.is_hit({label: {carrier}}, search.carrier(h), f"{h.display_path} {h.text}", None)
+               for h in hits)  # fmt: skip
 
 
 async def _question(

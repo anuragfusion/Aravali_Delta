@@ -36,7 +36,8 @@ def _first(
     rank, seen = None, set()
     for i, h in enumerate(hits, 1):
         car = search.carrier(h)
-        if is_hit(answers, car, f"{h.display_path} {h.text}", h.jurisdiction_match):
+        # No per-chunk state label on the merged line (ADR 0075 not merged): nothing comes back "excluded".
+        if is_hit(answers, car, f"{h.display_path} {h.text}", None):
             rank = rank or i
             seen.add(car or "")
     return rank, seen

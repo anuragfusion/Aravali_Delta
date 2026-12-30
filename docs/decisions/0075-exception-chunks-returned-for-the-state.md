@@ -2,6 +2,11 @@
 
 > Merge note (2026-12-29): this record was ADR 0055 on the shubham line and is ADR 0075 on the merged line (docs/decisions/RENUMBERED.md).
 
+> Not merged (2026-12-30): the search-time labels and their migration (`vector_store.jurisdiction_exclusions`,
+> 0050 in the trial) are left out of the merged line, provisionally. They are a new search-side feature built
+> on the enrichment territory rules, which the draft ADR 0059 amendment does not extend; the reader's
+> `excluded` effect would cover this later. The code this record describes is on the shubham line only.
+
 
 Status: **accepted by the owner on branch `shubham`, 2026-12-14** ("do it", on the plan built from the
 owner's state rules of the same day). Proposed 2026-12-12 and parked until those rules existed. Amends

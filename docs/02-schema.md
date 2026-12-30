@@ -297,7 +297,6 @@ a 200-row table produces exactly one new chunk.
 | `jurisdictions` | TEXT[] | resolved; **empty when the mode is unknown** |
 | `scope_resolution` | TEXT NOT NULL | `expanded` (the array is filled), `blocked_on_reference` (empty ONLY because a reference value is NULL: re-run when it is verified, so this is that work queue) or `unknown` (empty and no reference value can change that). A CHECK ties `expanded` to a non-empty array. Replaces the boolean `is_expandable_scope`, which could not tell the last two apart |
 | `jurisdiction_mode` | TEXT NOT NULL | see below |
-| `jurisdiction_exclusions` | TEXT[] NOT NULL DEFAULT '{}' | the states the chunk's own text names as exceptions, from the ledger row (migration 0042, ADR 0075): a chunk excepting a requested state is returned with that state's matches, labelled `excluded`, and is never in `unstated_chunks` |
 | `carrier_id` | UUID NULL | |
 | `lob_codes` | TEXT[] | |
 | `class_codes` | TEXT[] | |
