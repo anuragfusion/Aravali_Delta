@@ -25,7 +25,8 @@ from reader import call, parse_json, render, text_layer  # noqa: E402  (the pilo
 
 import prompts as P  # noqa: E402
 from dyn_build import (first_read, legend_hint, legend_of, legend_pages, mark_headers, pages_of,  # noqa: E402
-                       reread_needed, section_line_claims, check_claims, tables, CHECKS, check_file)
+                       reread_needed, section_line_claims, check_claims, tables, CHECKS, check_file,
+                       document_line_claims, doclines_file)
 from vocab import LINES  # noqa: E402
 
 MODEL = "pilot-haiku-5-5"
@@ -177,6 +178,29 @@ async def seclines(client, sem, guide: str) -> str:
                          max_tokens=8000, extra={"claims": claims, "prompts": versions("system", "section_lines_check")})
 
 
+async def doclines(client, sem, guide: str) -> str:
+    """Does each line the document names cover the whole document (IAT faults, fault 1)? Asked 3 times; 2 of 3 in
+    dyn_build."""
+    texts = pages_of(guide)
+    s = survey_of(guide)
+    claims = document_line_claims(s, texts)
+    if not claims:
+        return "none"
+    pages = sorted({c["page"] for c in claims if c.get("page")} | {1})[:4]
+    heads = [str(x["heading"]) for x in s.get("sections") or [] if isinstance(x, dict) and x.get("heading")][:60]
+    prompt = P.fill("document_lines_check", title=title_of(guide), carrier=GUIDES[guide]["carrier"],
+                    claims="\n".join(f'{c["id"]}: {c["code"]} (printed "{c["printed"]}", page {c["page"]}): "{c["quote"]}"' for c in claims),
+                    sections="\n".join(f"- {h}" for h in heads) or "none found",
+                    pages="\n".join(f"[page {p}]\n{texts[p - 1]}" for p in pages))
+    d = doc(guide)
+    content = [img(d, p - 1) for p in pages] + [{"type": "text", "text": prompt}]
+    async with sem:
+        got = [await ask(client, RUNS / guide / doclines_file(n), [{"role": "system", "content": SYSTEM}, {"role": "user", "content": content}],
+                         max_tokens=8000, extra={"claims": claims, "pages": pages, "prompts": versions("system", "document_lines_check")})
+               for n in range(1, CHECKS + 1)]  # three separate asks, Haiku 5.5, no temperature
+        return "FAILED" if "FAILED" in got else got[0]
+
+
 def page_prompt(guide: str, d, i: int) -> str:
     s = survey_of(guide)
     lines = ", ".join(f"{x.get('printed')} ({x.get('code')})" for x in s.get("lines") or [] if isinstance(x, dict)) or "none found"
@@ -227,7 +251,7 @@ async def settle(client, sem, guide: str, d, i: int, issues: dict) -> str:
 
 async def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("step", choices=["survey", "legend", "terr", "colines", "seclines", "read", "reread", "read2", "settle"])
+    ap.add_argument("step", choices=["survey", "legend", "terr", "colines", "seclines", "doclines", "read", "reread", "read2", "settle"])
     ap.add_argument("guides")
     ap.add_argument("--conc", type=int, default=4)
     a = ap.parse_args()
@@ -247,6 +271,8 @@ async def main() -> None:
                 jobs.append((g, "doc", colines(client, sem, g)))
             elif a.step == "seclines":
                 jobs.append((g, "doc", seclines(client, sem, g)))
+            elif a.step == "doclines":
+                jobs.append((g, "doc", doclines(client, sem, g)))
             elif a.step == "reread":
                 jobs += [(g, p, reread(client, sem, g, d, p - 1, missed)) for p, missed in reread_needed(g).items()]
             elif a.step == "read":

@@ -1091,13 +1091,19 @@ HEAD_SETS = {"ls": (LS_NOW + ("t0_listset_pick.jsonl",), ("rrf+list", "rrf+pickf
              "seg": (("t0_segset_seg.jsonl", "t0_segset_pick.jsonl"), ("rrf+seg", "rrf+seg+pickfirst"), "segment_questions.jsonl", "_segset")}
 
 
+# A default's own list and segment answers carry forward when the next default becomes the base (owner, 2026-12-31:
+# "yes make v15 the default"; the known limit in DYNAMIC_RULES "Default v14"). Earlier first; a later file wins.
+BASE_CHAIN = {"v15": ("v14", "v15")}
+
+
 def head_standing(base: str | None = None) -> dict[str, dict[str, dict]]:
     """The answers as they stand: 261 t0_DYN-fill (with a base, t0_DYN-<base>); list set rrf+pickfirst (rrf+list where
     it has none); segment set rrf+seg+pickfirst (rrf+seg where it has none), with a base its own list and segment
-    files laid over last; a later file wins for the same condition, as in picksummary."""
+    files (and those of the defaults before it, BASE_CHAIN) laid over last; a later file wins for the same condition,
+    as in picksummary."""
     st = {"261": {r["qid"]: r for r in map(json.loads, (OUT / f"t0_DYN-{base or 'fill'}.jsonl").open())}, "ls": {}, "seg": {}}
     for w, (files, order, _, _) in HEAD_SETS.items():
-        own = (f"t0_{'listset' if w == 'ls' else 'segset'}_{base}.jsonl",) if base else ()
+        own = tuple(f"t0_{'listset' if w == 'ls' else 'segset'}_{b}.jsonl" for b in BASE_CHAIN.get(base, (base,))) if base else ()
         for fn in files + tuple(f for f in own if (OUT / f).exists()):
             for r in map(json.loads, (OUT / fn).open()):
                 was = st[w].get(r["qid"])

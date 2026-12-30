@@ -30,8 +30,9 @@ GUIDES = json.loads(GUIDES_FILE.read_text())
 OK = ("verified", "close")
 EFFECTS = ("applies", "excluded", "limited")
 SCOPE_KEYS = {"states": "applies", "excluded": "excluded", "limited": "limited"}
-MARK_ROLES = TAG in ("v12", "v14") or os.environ.get("DYN_MARK_ROLES") == "1"  # mark roles, step 2 (DYNAMIC_RULES.md); off = v11
-FIXES13 = TAG in ("v13", "v14") or os.environ.get("DYN_FIXES13") == "1"  # reading faults batch, items 2-3 (DYNAMIC_RULES.md); off = v11
+MARK_ROLES = TAG in ("v12", "v14", "v15") or os.environ.get("DYN_MARK_ROLES") == "1"  # mark roles, step 2 (DYNAMIC_RULES.md); off = v11
+FIXES13 = TAG in ("v13", "v14", "v15") or os.environ.get("DYN_FIXES13") == "1"  # reading faults batch, items 2-3 (DYNAMIC_RULES.md); off = v11
+DOC_LINES = TAG == "v15" or os.environ.get("DYN_DOC_LINES") == "1"  # document-lines check (DYNAMIC_RULES "IAT faults, fault 1"); off = v14
 
 
 def rec(path) -> dict:
@@ -759,6 +760,45 @@ def checked_section_lines(guide: str, s: dict, texts: list[str]) -> tuple[dict, 
     return kept, report
 
 
+def document_line_claims(s: dict, texts: list[str]) -> list[dict]:
+    """The document's lines as the profile keeps them (a valid code whose quote is found on its page), one claim
+    each; none unless there are two or more codes (one line already passes down). Ids are stable for one survey."""
+    out, seen = [], set()
+    for x in s.get("lines") or []:
+        if isinstance(x, dict) and valid_line(x.get("code")) and x["code"] not in seen:
+            ck, pg = find_quote(x.get("quote") or "", texts, x.get("page"))
+            if ck in OK:
+                seen.add(x["code"])
+                out.append({"id": f"d{len(out) + 1}", "code": x["code"], "printed": x.get("printed"), "quote": x.get("quote"), "page": pg})
+    return out if len(out) >= 2 else []
+
+
+def doclines_file(n: int) -> str:
+    return "document_lines.json" if n == 1 else f"document_lines.{n}.json"
+
+
+def checked_document_lines(guide: str, s: dict, texts: list[str]) -> tuple[list[str], list]:
+    """The lines at least AGREE of the CHECKS replies say cover the whole document; a report row per line."""
+    claims = document_line_claims(s, texts)
+    votes = {c["id"]: [] for c in claims}
+    for n in range(1, CHECKS + 1):
+        f = RUNS / guide / doclines_file(n)
+        rr = json.loads(f.read_text()) if f.exists() else {}
+        if not (rr.get("ok") and rr.get("claims") == claims):
+            continue
+        got = {str(v.get("id")): str(v.get("covers")) for v in (rr.get("parsed") or {}).get("lines") or [] if isinstance(v, dict)}
+        for c in claims:
+            votes[c["id"]].append(got.get(c["id"], "no answer"))
+    kept, report = [], []
+    for c in claims:
+        ok = votes[c["id"]].count("whole_document") >= AGREE
+        if ok:
+            kept.append(c["code"])
+        report.append({"code": c["code"], "quote": c["quote"], "page": c["page"], "verdicts": votes[c["id"]] or ["not checked"],
+                       "kept": ok})
+    return kept, report
+
+
 def column_lines(guide: str) -> dict:
     """Mark-column header -> line codes, from the column_lines call; only headers that were sent, codes from the
     shared vocabulary."""
@@ -867,6 +907,8 @@ def resolve(own: dict, sec: dict | None, prof: dict) -> dict:
         st.update(lines=sorted({x["code"] for x in sec["lines"]}), line_source="section")
     elif len({x["code"] for x in prof["lines"]}) == 1:
         st.update(lines=[prof["lines"][0]["code"]], line_source="document")
+    elif prof.get("lines_whole_document"):  # the document-lines check, 2 of 3 (only under DOC_LINES)
+        st.update(lines=sorted(prof["lines_whole_document"]), line_source="document")
     return st
 
 
@@ -902,6 +944,8 @@ def assemble(guide: str) -> dict:
     prof, secs = profile(s, texts, terr), section_scopes(s, texts, terr, sec_lines)
     prof["section_lines"] = sec_line_report
     prof["column_lines"] = col_lines
+    if DOC_LINES:
+        prof["lines_whole_document"], prof["document_lines_check"] = checked_document_lines(guide, s, texts)
     roles = mark_roles(guide)
     if MARK_ROLES:
         prof["column_added_by_mark"] = column_added(guide)
@@ -937,6 +981,7 @@ def assemble(guide: str) -> dict:
         stats["words_covered"] += c["covered"]
         res = c["res"]
         bmap = {}
+        seen_heading = False  # a heading block has appeared on this page (IAT fault 2, 2026-12-31)
         for b in p.get("blocks") or []:
             if not isinstance(b, dict):
                 continue
@@ -947,12 +992,23 @@ def assemble(guide: str) -> dict:
                 stats["headings_kept_off_stack"] += 1  # a box title, or a heading inside a box: never on the stack (v11)
                 continue
             if kind == "heading":
+                seen_heading = True
                 lvl = int(b.get("level") or 1) if str(b.get("level") or "1").isdigit() else 1
                 stack = [x for x in stack if x[0] < lvl] + [(lvl, b.get("text") or "")]
                 hit = sec_by_head.get((i + 1, norm(b.get("text") or "")))
                 if hit:
                     current = hit
                 continue
+            if kind == "table" and bid not in side and not seen_heading:
+                # A table before any heading on its page, titled as a section the survey names on this page, starts
+                # that section: the heading carried over the page break gives way (DYNAMIC_RULES "IAT faults", I1).
+                ttl = str((b.get("table") or {}).get("title") or "")
+                hit = sec_by_head.get((i + 1, norm(ttl))) if ttl else None
+                if hit and not (stack and norm(stack[-1][1]) == norm(ttl)):
+                    lvl = stack[-1][0] if stack else 1
+                    stack = [x for x in stack if x[0] < lvl] + [(lvl, ttl)]
+                    current = hit
+                    stats["tables_title_starts_section"] += 1
             path = [x[1] for x in stack if norm(x[1]) != norm(title)]
             sec = current
             if bid in side:  # inside a box: the box's title is its own last heading, and only its (v11)

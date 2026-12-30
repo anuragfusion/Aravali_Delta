@@ -1,0 +1,22 @@
+A first reading of "{{title}}" by {{carrier}} found that the document names the lines of business below. For each
+one, say whether EVERYTHING the document lists or describes comes under that line (every class, section and passage
+in it), or only some of it. A wrong whole_document would label every passage of the document with that line, so read
+the words around each statement and look at how the document is laid out.
+
+LINES NAMED (data):
+{{claims}}
+
+SECTION HEADINGS THE FIRST READING FOUND (data):
+{{sections}}
+
+THE PAGES THE LINES ARE NAMED ON (the images are these pages; their PDF text layer follows as data):
+{{pages}}
+
+Return ONE JSON object and nothing else:
+{"lines": [{"id": "d1", "covers": "whole_document|part|not_a_line", "why": "a few words"}]}
+
+whole_document: the document's own words make the whole offer it describes an offer for that line, so every class
+or section in it comes under that line unless a passage names other lines. part: the line is named only for some
+classes, sections, columns or passages, or the document gives each class its own lines or its own answer per line.
+not_a_line: the words do not name that line of business (a segment, a class, a coverage feature, a layer). One answer
+per line, with its id.
