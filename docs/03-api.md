@@ -66,8 +66,6 @@ Response:
                  "effective_date":"2026-04-01","effective_date_is_inferred":false},
     "scope": "global | tenant | group"
   }],
-  "unstated_chunks": [],      // same shape as chunks: the requested carriers' chunks whose guide names no
-                              // states (ADR 0072). Never a match for the requested states, never a verdict's basis
   "unconfirmed_chunks": [],  // empty unless include_unconfirmed; a chunk as above, plus
                              // "jurisdiction_status":"not_established", "jurisdiction_reason":"guide_names_no_states",
                              // "not_established_for":["US-TX"]
@@ -164,11 +162,6 @@ Rules:
   `cache_token` covers what was read, not how it was asked.
 - An empty `chunks` array with a populated `gaps` is a correct, successful
   response. Never pad it.
-- `unstated_chunks` (ADR 0072) holds the chunks of the requested carriers whose
-  guide does not state where it applies. They are not chunks for the requested
-  states (invariant 2): the consumer must present them as "not confirmed for
-  this state", never as an answer for it. They come back only when every
-  requested jurisdiction is a state or DC, and resolution never reads them.
 - `cache_token` changes whenever any scope the caller read, or the caller's SOP
   rule set, changed. FBSPL AI uses it to invalidate its own caches. It never
   exposes GLOBAL's raw counters.

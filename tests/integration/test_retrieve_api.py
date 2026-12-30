@@ -84,7 +84,6 @@ async def test_the_whole_contract_in_one_response(env: Any) -> None:
     assert len(j["cache_token"]) == 64
     (chunk,) = j["chunks"]
     assert chunk["text"] == "global guide row" and chunk["scope"] == "global"
-    assert j["unstated_chunks"] == []  # ADR 0072: every chunk here names its state
     assert chunk["authority"] == {"level": 3, "kind": "carrier_published", "rank": 10}
     assert {"source_id", "document_id", "page", "structural_path"} <= set(chunk["citation"])
     res = j["resolution"]
@@ -348,17 +347,3 @@ async def test_citation_text_is_present_whatever_include_global_says(env: Any) -
     for flag in (True, False):
         j = (await post(env, {**body(env), "include_global": flag})).json()
         assert cite_of(j, chunk)["text"] == await chunk_text(env, chunk)
-
-
-async def test_a_guide_naming_no_states_comes_back_under_unstated_chunks_only(env: Any) -> None:
-    """ADR 0072: same shape as a chunk, in its own list; `chunks` keeps meaning "the state asked"."""
-    w = env["w"]
-    await w.add("g", "a guide row naming no states", axis(0), mode="unknown", jurisdictions=())
-    await put(env["engines"], GLOBAL, w.carrier, label=env["label"])
-    await licence(env["engines"], w.t["a"], "US-TX")
-    j = (await post(env, body(env))).json()
-    assert j["chunks"] == []
-    (apart,) = j["unstated_chunks"]
-    assert apart["text"] == "a guide row naming no states" and {"citation", "authority"} <= set(
-        apart
-    )

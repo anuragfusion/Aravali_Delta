@@ -2,6 +2,10 @@
 
 > Merge note (2026-12-29): this record was ADR 0052 on the shubham line and is ADR 0072 on the merged line (docs/decisions/RENUMBERED.md).
 
+> Not merged (2026-12-30), decisions 1 to 4: `unstated_chunks` is left out of the merged line. ADR 0059's
+> `unconfirmed_chunks` is the one list for text whose territory is not established (draft ADR 0059 amendment,
+> decision 1). The code this record describes is on the shubham line only.
+
 
 Status: **accepted on branch `shubham`, 2026-12-11 (owner ruling the same day); final when merged to
 main.** Amends ADR 0033 decision 6 and nothing else in it. Invariant 2 is unchanged.

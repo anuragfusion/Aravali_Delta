@@ -24,19 +24,12 @@ class Probe:
     filters: Filters
     version: str
     dim: int
-    unstated: bool = (
-        False  # ADR 0072: the chunks no jurisdiction filter can match, instead of the match
-    )
 
 
-def _where(f: Filters, unstated: bool = False) -> tuple[str, dict[str, Any]]:
+def _where(f: Filters) -> tuple[str, dict[str, Any]]:
     sql: str = ""
     p: dict[str, Any] = {}
-    if f.jurisdictions and unstated:
-        # ADR 0072: the chunks this filter can never match, asked for apart; never mixed with a match
-        sql += " AND jurisdiction_mode = ANY(:blind)"
-        p["blind"] = list(JURISDICTION_BLIND_MODES)
-    elif f.jurisdictions:
+    if f.jurisdictions:
         # a blind mode never satisfies this, even if its (empty) array were somehow non-empty
         sql += " AND jurisdiction_mode <> ALL(:blind) AND jurisdictions && CAST(:juris AS text[])"
         p["blind"] = list(JURISDICTION_BLIND_MODES)
@@ -94,7 +87,7 @@ async def fetch_dense(
     """Nearest by cosine. With an HNSW index, `relaxed_order` iterative scan keeps scanning until k
     rows pass the filter; without one (or `exact`) the order is computed for every row in scope."""
     await session.execute(text("SET LOCAL hnsw.iterative_scan = 'relaxed_order'"))
-    where, params = _where(q.filters, q.unstated)
+    where, params = _where(q.filters)
     dim = int(q.dim)  # a number from settings, never from a request
     dist = f"embedding::halfvec({dim}) <=> CAST(:q AS halfvec({dim}))"
     order = f"({dist}) + 0" if exact else dist  # "+ 0" keeps the planner off the index
@@ -117,7 +110,7 @@ async def fetch_lexical(
     plain = [w for w in words if _PLAIN.fullmatch(w)]
     if not plain:
         return []
-    where, params = _where(q.filters, q.unstated)
+    where, params = _where(q.filters)
     rows = await session.execute(
         text(
             "SELECT chunk_id FROM vector_store, to_tsquery('simple', :tq) AS tq "

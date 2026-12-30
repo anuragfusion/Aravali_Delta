@@ -278,31 +278,3 @@ async def test_without_its_own_secret_the_token_is_refused_not_unkeyed(
     w, deps, label = await setup(engines, settings, cache_token_secret=None)
     with pytest.raises(RuntimeError, match="cache_token_secret"):
         await go(deps, w.t["a"], ask(label, jurisdictions=("US-TX",), carrier_ids=(w.carrier,)))
-
-
-async def test_a_state_request_also_returns_the_guides_naming_no_states_apart(
-    engines: Any, settings: Settings
-) -> None:
-    """ADR 0072: the carrier's chunks whose guide names no states come back in their own list, never
-    as chunks for the state and never read by resolution; a territory gets none (ADR 0033's reach)."""
-    w, deps, label = await setup(engines, settings)
-    texas = await w.add("g", "texas guide row", axis(0), jurisdictions=("US-TX",))
-    silent = await w.add("g", "a guide row naming no states", axis(0), mode="unknown", jurisdictions=())  # fmt: skip
-    out = await go(deps, w.t["a"], ask(label, jurisdictions=("US-TX",), carrier_ids=(w.carrier,)))
-    assert [h.chunk_id for h in out.result.hits] == [texas]
-    assert [h.chunk_id for h in out.result.unstated] == [silent]
-    assert str(silent) not in {e.chunk_id for e in out.resolved.evidence.values()}
-    far = await go(deps, w.t["a"], ask(label, jurisdictions=("US-GU",), carrier_ids=(w.carrier,)))
-    assert far.result.unstated == ()
-
-
-async def test_a_state_request_naming_no_carrier_still_gets_the_unstated_chunks(
-    engines: Any, settings: Settings
-) -> None:
-    """Found running the API locally: with no carrier named, assembly returned before it read the
-    reference, so `reach` was empty and the unstated list never came back (ADR 0072)."""
-    w, deps, label = await setup(engines, settings)
-    silent = await w.add("g", "a guide row naming no states", axis(0), mode="unknown", jurisdictions=())  # fmt: skip
-    out = await go(deps, w.t["a"], ask(None, jurisdictions=("US-TX",)))
-    assert silent in [h.chunk_id for h in out.result.unstated]
-    assert silent not in [h.chunk_id for h in out.result.hits]
