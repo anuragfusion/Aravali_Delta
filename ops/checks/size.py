@@ -11,7 +11,16 @@ from pathlib import Path
 
 MAX_FILE_LINES = 400
 MAX_FUNC_LINES = 50
-SKIP_DIRS = {".venv", ".git", "__pycache__", "node_modules", ".mypy_cache", ".ruff_cache"}
+# TRIAL: insights-pilot/ (track B record, reference only) skipped; owner ruling pending
+SKIP_DIRS = {
+    ".venv",
+    ".git",
+    "__pycache__",
+    "node_modules",
+    ".mypy_cache",
+    ".ruff_cache",
+    "insights-pilot",
+}
 
 
 def iter_py_files(root: Path) -> list[Path]:
