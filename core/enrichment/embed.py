@@ -26,7 +26,7 @@ class Embedder(Protocol):
     async def llm_embed(self, texts: list[str], scope: Any) -> list[list[float]]: ...
 
 
-# VERIFY: the guide label, heading path and text are what gets embedded (docs/verify.md, ADR 0053)
+# VERIFY: the guide label, heading path and text are what gets embedded (docs/verify.md, ADR 0073)
 def embedding_text(stable_path: str, text: str, label: str = "") -> str:
     """The guide's label, the heading chain and the text: a row's own words rarely say which table or
     section it is in, nor which of several same-template guides (core/enrichment/guide_label.py)."""

@@ -11,8 +11,8 @@ from uuid import UUID
 JURISDICTION_BLIND_MODES = ("unknown", "varies_unspecified")
 _JURISDICTION = re.compile(r"^[A-Z]{2}-[A-Z0-9]{2,3}$")
 _CLASS_CODE = re.compile(r"^[A-Z]+:[0-9A-Za-z.]+$")
-# ADR 0063: how a state request's chunks are ordered. "state": the state's matches, and the chunks of
-# guides naming no states apart (ADR 0052). "topic": one list of both, ranked by relevance, each labelled.
+# ADR 0083: how a state request's chunks are ordered. "state": the state's matches, and the chunks of
+# guides naming no states apart (ADR 0072). "topic": one list of both, ranked by relevance, each labelled.
 Order = Literal["state", "topic"]
 ORDERS: tuple[str, ...] = get_args(Order)
 
@@ -49,10 +49,10 @@ class SearchRequest:
     # position to the other.
     _: KW_ONLY
     unconfirmed: Filters | None = None  # a second, separate search (ADR 0059)
-    # ADR 0052: with a jurisdiction filter, also return the chunks whose guide names no states, apart
+    # ADR 0072: with a jurisdiction filter, also return the chunks whose guide names no states, apart
     # (`SearchResult.unstated`). The caller decides it is within the reach of "all states".
     with_unstated: bool = False
-    order: Order = "state"  # ADR 0063: "topic" ranks both in one list; only with `with_unstated`
+    order: Order = "state"  # ADR 0083: "topic" ranks both in one list; only with `with_unstated`
 
     def __post_init__(self) -> None:
         if self.k < 1:
@@ -89,7 +89,7 @@ class Hit:
         None  # the source's carrier: tells a chunk whether its carrier was placed
     )
     jurisdiction_exclusions: tuple[str, ...] = ()  # states its own text names as exceptions
-    # ADR 0055: how it meets the asked states (core/retrieval/scope_label.py); None when none was asked
+    # ADR 0075: how it meets the asked states (core/retrieval/scope_label.py); None when none was asked
     jurisdiction_match: str | None = None
 
 
@@ -98,6 +98,6 @@ class SearchResult:
     hits: tuple[Hit, ...]
     timings_ms: dict[str, float]
     unconfirmed: tuple[Hit, ...] = ()  # never merged into `hits`: their state is unknown
-    # ADR 0052: chunks of the filtered carriers whose jurisdiction is unstated. Never a match for the
+    # ADR 0072: chunks of the filtered carriers whose jurisdiction is unstated. Never a match for the
     # requested jurisdictions (invariant 2) and never read by resolution: context, not confirmed.
     unstated: tuple[Hit, ...] = ()

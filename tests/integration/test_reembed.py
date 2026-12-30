@@ -1,4 +1,4 @@
-"""The embedding backfill (ops/reembed.py, ADR 0053) against real Postgres: a live chunk with no vector
+"""The embedding backfill (ops/reembed.py, ADR 0073) against real Postgres: a live chunk with no vector
 at the generation in force gets one, labelled with its guide, once. The guide's title is read from the
 bytes the source's last write stored, as an ingest reads it. Chunk text is obviously synthetic; the
 stored bytes are a real page from tests/fixtures."""

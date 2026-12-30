@@ -31,7 +31,7 @@ class CacheKeyInputs:
     include_global: bool
     include_unconfirmed: bool  # ADR 0059: a flag-on answer never serves a flag-off request
     k: int
-    order: str  # ADR 0063: "state" | "topic": the same chunks in another order are another answer
+    order: str  # ADR 0083: "state" | "topic": the same chunks in another order are another answer
     submission_id: str | None
     submission_profile_version: str | None
     tenant_group_scope: tuple[str, ...]  # group ids whose sharing is enabled

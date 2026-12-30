@@ -37,7 +37,7 @@ class RetrieveIn(BaseModel):
     include_global: bool = True
     as_of: date | None = None
     include_unconfirmed: bool = False
-    # ADR 0063: "topic" returns the chunks of guides naming no states in `chunks`, ranked with the
+    # ADR 0083: "topic" returns the chunks of guides naming no states in `chunks`, ranked with the
     # matches, each labelled by `jurisdiction_match`; `unstated_chunks` is then empty. Default: today's.
     order: Literal["state", "topic"] = "state"
 
@@ -58,7 +58,7 @@ class ChunkOut(BaseModel):
     citation: CitationOut
     scope: str
     placement: PlacementNoteOut  # required: why this chunk's carrier was, or was not, placed
-    # ADR 0055: how it meets the asked states: stated | excluded | not_in_exclusion_list | unstated, or
+    # ADR 0075: how it meets the asked states: stated | excluded | not_in_exclusion_list | unstated, or
     # null when no state was asked. "excluded" names the state as an exception and NEVER means it applies.
     jurisdiction_match: str | None
 
@@ -91,7 +91,7 @@ class RetrieveOut(BaseModel):
     cache_token: str
     chunks: list[ChunkOut]
     unconfirmed_chunks: list[UnconfirmedChunkOut]  # empty unless `include_unconfirmed` was sent
-    # ADR 0052: the requested carriers' chunks whose guide names no states. Never a match for the
+    # ADR 0072: the requested carriers' chunks whose guide names no states. Never a match for the
     # requested jurisdictions and never a verdict's basis: context, not confirmed for them.
     unstated_chunks: list[ChunkOut]
     resolution: ResolutionOut

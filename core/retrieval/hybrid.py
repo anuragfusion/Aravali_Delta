@@ -52,7 +52,7 @@ _STATS: dict[
 async def _informative_words(
     session: AsyncSession, q: Probe, scope: str, cfg: Settings
 ) -> list[str]:
-    """ADR 0058: the question's words that tell the searched chunks apart, counted over the one carrier
+    """ADR 0078: the question's words that tell the searched chunks apart, counted over the one carrier
     asked for (its own boilerplate is what drowns its class names), else over the whole scope."""
     cache = _STATS.setdefault(cfg.lexical_stats_seconds, StatsCache(cfg.lexical_stats_seconds))
     carrier = q.filters.carrier_ids[0] if len(q.filters.carrier_ids) == 1 else None

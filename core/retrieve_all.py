@@ -43,7 +43,7 @@ class RetrieveRequest:
     # Merge (2026-12-29): keyword-only, so neither is bound by position to the other.
     _: KW_ONLY
     include_unconfirmed: bool = False  # ADR 0059
-    order: Order = "state"  # ADR 0063: "topic" ranks the guides naming no states with the matches
+    order: Order = "state"  # ADR 0083: "topic" ranks the guides naming no states with the matches
 
     def __post_init__(self) -> None:
         if self.class_codes:
@@ -70,7 +70,7 @@ class Resolved:
     carriers: tuple[str, ...]
     timings_ms: dict[str, float]
     evidence: dict[str, Evidence]  # statement id (or `chunk:<id>` for a gap) -> its source chunk
-    # Where "all states" reaches (states and DC, ADR 0033): unstated chunks come back only there (ADR 0052)
+    # Where "all states" reaches (states and DC, ADR 0033): unstated chunks come back only there (ADR 0072)
     reach: frozenset[str] = frozenset()
 
 
@@ -175,7 +175,7 @@ async def retrieve_resolved(
         blind = None
         if places and places.by_country:
             blind = Filters((), req.carrier_ids, blind_countries=tuple(places.by_country))
-        within = set(r.jurisdictions) <= r.reach  # ADR 0052: never for a territory
+        within = set(r.jurisdictions) <= r.reach  # ADR 0072: never for a territory
         sr = SearchRequest(
             req.query,
             Filters(r.jurisdictions, req.carrier_ids),

@@ -12,7 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.models.search import JURISDICTION_BLIND_MODES, NOT_EVALUATED, Filters, Hit
 
-_PLAIN = re.compile(r"[a-z0-9]+")  # a lexeme written into a tsquery as it is (ADR 0058)
+_PLAIN = re.compile(r"[a-z0-9]+")  # a lexeme written into a tsquery as it is (ADR 0078)
 Reach = Literal["match", "unstated", "union"]
 
 
@@ -31,15 +31,15 @@ class Probe:
 # A blind mode never satisfies the inclusion, even if its (empty) array were somehow non-empty.
 _STATED = "(jurisdiction_mode <> ALL(:blind) AND jurisdictions && CAST(:juris AS text[]))"
 _EXCEPTS = (
-    "jurisdiction_exclusions && CAST(:juris AS text[])"  # ADR 0055: about that state, never in it
+    "jurisdiction_exclusions && CAST(:juris AS text[])"  # ADR 0075: about that state, never in it
 )
 _BLIND = "jurisdiction_mode = ANY(:blind)"
 _REACH: dict[str, str] = {
     "match": f" AND ({_STATED} OR {_EXCEPTS})",
-    # ADR 0052: the chunks the filter can never match, asked for apart; ADR 0055: one excepting an asked
+    # ADR 0072: the chunks the filter can never match, asked for apart; ADR 0075: one excepting an asked
     # state is with the matches instead
     "unstated": f" AND {_BLIND} AND NOT ({_EXCEPTS})",
-    # ADR 0063: both at once, ranked together. A chunk stated for other states only is in neither, so it
+    # ADR 0083: both at once, ranked together. A chunk stated for other states only is in neither, so it
     # is never here (no state is carried to another)
     "union": f" AND ({_STATED} OR {_EXCEPTS} OR {_BLIND})",
 }
@@ -122,7 +122,7 @@ async def fetch_dense(
 async def fetch_lexical(
     session: AsyncSession, q: Probe, scope: str, limit: int, words: Sequence[str]
 ) -> list[UUID]:
-    """The recall arm (docs/06): chunks holding ANY of `words` (ADR 0058: the question's informative
+    """The recall arm (docs/06): chunks holding ANY of `words` (ADR 0078: the question's informative
     words), most matches first. ts_rank_cd is not BM25; it only has to find the candidates. The words
     are lexemes of plain letters and digits; anything else is never written into the query."""
     plain = [w for w in words if _PLAIN.fullmatch(w)]

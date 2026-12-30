@@ -1,4 +1,4 @@
-"""ADR 0055 (accepted 2026-12-14): how each returned chunk meets the asked states. Only what the text
+"""ADR 0075 (accepted 2026-12-14): how each returned chunk meets the asked states. Only what the text
 states (owner's rule 1); a state outside a chunk's exclusion list is "not in the exclusion list", never
 included (rule 2); nothing is inferred between states (rule 5). Pure."""
 

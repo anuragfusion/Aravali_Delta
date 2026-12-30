@@ -2,7 +2,7 @@
 <state>", no carrier named (ops/eval_class_questions_<split>.jsonl, built by ops/draft_class_questions.py).
 
 Each question is searched as the console sends it with only the state read: that state, no carrier, k
-hits, and the chunks of guides naming no states apart (ADR 0052). A hit is a chunk of a carrier that
+hits, and the chunks of guides naming no states apart (ADR 0072). A hit is a chunk of a carrier that
 prints one of the question's answer names, holding the name whole, not excluded for that state
 (ops/class_questions.is_hit). Reported per list (the state's matches, which a person sees first, and the
 guides naming none) as recall at 1 and 5, `either@5` (in the top 5 of either list), and the share of the
@@ -45,7 +45,7 @@ def _first(
 async def score(
     search: Search, q: dict[str, Any], k: int, order: Order = "state"
 ) -> dict[str, Any]:
-    """`main` is the list a person sees first: with order "topic" (ADR 0063), the one list."""
+    """`main` is the list a person sees first: with order "topic" (ADR 0083), the one list."""
     answers = {a["label"]: set(a["carriers"]) for a in q["answers"]}
     findable = {c for a in q["answers"] for c in a["findable"]}
     main, apart = await search.lists(q["question"], (q["state"],), None, k, order)
@@ -108,7 +108,7 @@ def parse(argv: Iterable[str]) -> argparse.Namespace:
     p.add_argument("questions", nargs="+", type=Path)
     p.add_argument("--out", type=Path, required=True)
     p.add_argument("--k", type=int, default=10)
-    p.add_argument("--order", choices=ORDERS, default="state", help="ADR 0063")
+    p.add_argument("--order", choices=ORDERS, default="state", help="ADR 0083")
     return p.parse_args(list(argv))
 
 

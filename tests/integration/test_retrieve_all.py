@@ -283,7 +283,7 @@ async def test_without_its_own_secret_the_token_is_refused_not_unkeyed(
 async def test_a_state_request_also_returns_the_guides_naming_no_states_apart(
     engines: Any, settings: Settings
 ) -> None:
-    """ADR 0052: the carrier's chunks whose guide names no states come back in their own list, never
+    """ADR 0072: the carrier's chunks whose guide names no states come back in their own list, never
     as chunks for the state and never read by resolution; a territory gets none (ADR 0033's reach)."""
     w, deps, label = await setup(engines, settings)
     texas = await w.add("g", "texas guide row", axis(0), jurisdictions=("US-TX",))
@@ -300,7 +300,7 @@ async def test_a_state_request_naming_no_carrier_still_gets_the_unstated_chunks(
     engines: Any, settings: Settings
 ) -> None:
     """Found running the API locally: with no carrier named, assembly returned before it read the
-    reference, so `reach` was empty and the unstated list never came back (ADR 0052)."""
+    reference, so `reach` was empty and the unstated list never came back (ADR 0072)."""
     w, deps, label = await setup(engines, settings)
     silent = await w.add("g", "a guide row naming no states", axis(0), mode="unknown", jurisdictions=())  # fmt: skip
     out = await go(deps, w.t["a"], ask(None, jurisdictions=("US-TX",)))
@@ -311,8 +311,8 @@ async def test_a_state_request_naming_no_carrier_still_gets_the_unstated_chunks(
 async def test_topic_order_returns_one_labelled_list_and_resolution_never_reads_it(
     engines: Any, settings: Settings
 ) -> None:
-    """ADR 0063: the guides naming no states join the one list, labelled; resolution is unchanged and a
-    territory still gets no chunk of a guide naming no states (ADR 0052 decision 3)."""
+    """ADR 0083: the guides naming no states join the one list, labelled; resolution is unchanged and a
+    territory still gets no chunk of a guide naming no states (ADR 0072 decision 3)."""
     w, deps, label = await setup(engines, settings)
     texas = await w.add("g", "texas guide row", axis(0), jurisdictions=("US-TX",))
     silent = await w.add("g", "a guide row naming no states", axis(0), mode="unknown", jurisdictions=())  # fmt: skip

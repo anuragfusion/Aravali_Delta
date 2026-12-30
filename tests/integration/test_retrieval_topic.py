@@ -1,4 +1,4 @@
-"""ADR 0063 (owner, 2026-12-15): with `order="topic"`, a state request is ONE search over the state's
+"""ADR 0083 (owner, 2026-12-15): with `order="topic"`, a state request is ONE search over the state's
 matches and the chunks of guides naming no states, ranked by relevance, every chunk labelled. Invariant 2
 unchanged: no chunk gains a state, and a chunk stated for other states only never comes back. Against
 real Postgres; text is obviously synthetic."""
@@ -67,7 +67,7 @@ async def test_topic_order_ranks_one_labelled_list_by_relevance(
 async def test_topic_order_without_the_guides_naming_none_is_the_matches_only(
     engines: Any, settings: Settings
 ) -> None:
-    """A territory is outside the reach of "all states" (ADR 0052 decision 3): the caller sends no
+    """A territory is outside the reach of "all states" (ADR 0072 decision 3): the caller sends no
     `with_unstated`, and topic order then has nothing to add."""
     w, deps = await world(engines, settings)
     texas = await w.add("g", "texas guide row", axis(7), jurisdictions=("US-TX",))

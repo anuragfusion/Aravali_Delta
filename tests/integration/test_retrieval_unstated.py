@@ -1,4 +1,4 @@
-"""ADR 0052: a state request also returns the chunks whose guide names no states, apart and never a
+"""ADR 0072: a state request also returns the chunks whose guide names no states, apart and never a
 match (invariant 2 unchanged), against real Postgres. Text is obviously synthetic."""
 
 from dataclasses import replace

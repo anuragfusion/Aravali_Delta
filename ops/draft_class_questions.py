@@ -74,7 +74,7 @@ class Search:
         self, query: str, states: Sequence[str], carrier: str | None, k: int, order: Order = "state"
     ) -> tuple[list[Hit], list[Hit]]:
         """(the states' matches, the chunks of guides naming no states): the two lists people see. With
-        order "topic" (ADR 0063), one list of both, ranked by relevance, and an empty second."""
+        order "topic" (ADR 0083), one list of both, ranked by relevance, and an empty second."""
         cars = (self.ids[carrier],) if carrier else ()
         req = SearchRequest(query, build_filters(states, cars), k, with_unstated=True, order=order)
         async with self.gate:

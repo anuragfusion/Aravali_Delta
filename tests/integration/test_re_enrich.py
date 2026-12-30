@@ -110,7 +110,7 @@ async def test_re_enrich_carries_the_vector_and_embeds_nothing(
 async def test_re_enrich_carries_the_vector_of_every_generation(
     engines: Any, settings: Settings, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A chunk holds one vector per embedding generation (ADR 0053). Its next revision carries each,
+    """A chunk holds one vector per embedding generation (ADR 0073). Its next revision carries each,
     so the generation read now never loses its vector (2026-12-12: a re-enrich carried one row, e1,
     and 34 re-enriched chunks of the dev corpus had no vector under e3)."""
     d, source, _ = await ingested(engines, settings, read_pdf_from(monkeypatch))

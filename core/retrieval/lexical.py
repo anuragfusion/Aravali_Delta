@@ -1,4 +1,4 @@
-"""Which of a question's words the lexical arm searches (ADR 0058).
+"""Which of a question's words the lexical arm searches (ADR 0078).
 
 The lexical arm is the RECALL arm (docs/06): it must find candidates the dense arm ranks low. Asking for
 every word of a natural question found nothing for most questions (the carrier's name, "appetite" and

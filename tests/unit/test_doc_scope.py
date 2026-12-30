@@ -151,7 +151,7 @@ def test_a_reader_section_list_chunk_is_never_the_title_but_inherits_it() -> Non
     assert sec.jurisdictions == ("US-AZ",) and sec.mode_inherited
 
 
-# ---- ADR 0052 decision 5: a territory the guide states for itself -----------------------------------
+# ---- ADR 0072 decision 5: a territory the guide states for itself -----------------------------------
 
 AVAILABLE = "Broad Binding Appetite Property General Liability\nAvailable in all 50 states\nPrefer regional experts"  # fmt: skip
 
@@ -179,7 +179,7 @@ def test_a_licence_a_class_value_or_a_qualified_line_states_no_territory_for_the
     text: str,
 ) -> None:
     """A licence says where the carrier may write; a class's value speaks for that class; a qualified
-    or hedged line is no statement of coverage everywhere (ADR 0052, measured on the corpus)."""
+    or hedged line is no statement of coverage everywhere (ADR 0072, measured on the corpus)."""
     assert (
         find_doc_scope(
             [chunk("2025 Guide"), chunk(text, 2), chunk("Roofing: Preferred.", 3)], REF, US

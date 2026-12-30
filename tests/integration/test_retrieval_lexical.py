@@ -1,4 +1,4 @@
-"""ADR 0058 against real Postgres: word statistics per scope and carrier, the question's words, and a
+"""ADR 0078 against real Postgres: word statistics per scope and carrier, the question's words, and a
 lexical arm that matches ANY of the chosen words, best matches first. Text is obviously synthetic."""
 
 from typing import Any

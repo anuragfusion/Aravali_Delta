@@ -1,4 +1,4 @@
-"""ADR 0058: the lexical arm searches the question's informative words, those that tell the searched
+"""ADR 0078: the lexical arm searches the question's informative words, those that tell the searched
 chunks apart. Pure: the selection rule and the statistics cache. Neutral words."""
 
 import pytest

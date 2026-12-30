@@ -1,4 +1,4 @@
-"""ADR 0055 (accepted 2026-12-14): a chunk whose exclusions name the requested state comes back for that
+"""ADR 0075 (accepted 2026-12-14): a chunk whose exclusions name the requested state comes back for that
 state, among the matches, labelled "excluded"; never in `unstated_chunks`. One that excludes other states
 only stays apart, labelled "not_in_exclusion_list" (owner's rule 2). Invariant 2 unchanged: no chunk gains
 inclusions. Against real Postgres; text is obviously synthetic."""

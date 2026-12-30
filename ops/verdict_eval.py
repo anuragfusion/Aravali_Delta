@@ -15,8 +15,8 @@ branch's own exporter for rows it verified) is scored fact by fact:
   line_unmatched    rows for the class are there, none on the fact's line (counted apart, not wrong)
   missing           no row for the class on that page (a coverage gap)
 
-Wording is compared AS PRINTED: a level is the meaning a person confirmed for a wording (ADR 0050,
-0054), so this test never maps a wording to a level itself. Extra words match ("Refer" = "Refer to
+Wording is compared AS PRINTED: a level is the meaning a person confirmed for a wording (ADR 0070,
+0074), so this test never maps a wording to a level itself. Extra words match ("Refer" = "Refer to
 underwriting"); a negation never does. Any other pair of wordings is judged ONCE, in a pairs file
 (`--pairs`, one JSON line per pair: truth, row, judged = same | different | not_appetite, by), and the
 pairs still undecided are written to `pairs_todo.jsonl` for a person. The sealed split is reported as

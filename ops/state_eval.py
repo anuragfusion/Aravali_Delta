@@ -7,7 +7,7 @@ quote names states, those (`ops/eval_question_states.jsonl`).
 
 A search expects one of three things. `match`: the guide (or the quote) names the state, so the answer
 should come back as a match. `unstated`: the guide names no states, so the answer belongs with the
-chunks of guides naming none (ADR 0052), never a match. `absent`: the guide excludes the state or names
+chunks of guides naming none (ADR 0072), never a match. `absent`: the guide excludes the state or names
 others, so the answer must not come back as a match. Every returned match is also judged against its
 own guide: a chunk whose guide does not cover the asked state, and whose text does not name it, leaked
 (invisible to the TX-only test). Read-only; spend records are dropped. Point it at a copy with PG_DB.
@@ -251,10 +251,10 @@ class Run:
     deps: RetrievalDeps
     truth: Truth
     k: int
-    order: Order = "state"  # ADR 0063
+    order: Order = "state"  # ADR 0083
 
 
-ABOUT_STATE = ("stated", "excluded")  # a match is read from the label (ADR 0055), in either order
+ABOUT_STATE = ("stated", "excluded")  # a match is read from the label (ADR 0075), in either order
 
 
 async def ask(run: Run, q: EvalQuestion, search: Search, carrier: UUID) -> StateOutcome:
@@ -330,7 +330,7 @@ def parse(argv: list[str]) -> argparse.Namespace:
     )
     p.add_argument("--seed", type=int, default=1)
     p.add_argument("--k", type=int, default=10, help="hits asked for per search")
-    p.add_argument("--order", choices=ORDERS, default="state", help="ADR 0063")
+    p.add_argument("--order", choices=ORDERS, default="state", help="ADR 0083")
     p.add_argument("--at", type=int, default=5, help="the top ranks the summary reads")
     p.add_argument("--questions", type=Path, default=QUESTIONS)
     p.add_argument("--doc-states", type=Path, default=DOC_STATES)

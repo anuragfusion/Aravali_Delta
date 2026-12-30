@@ -144,7 +144,7 @@ async def run_re_enrich(deps: IngestDeps, run: RunScope, mode: str, now: datetim
     mine = [every[i] for i in todo]
     vectors: dict[str, VectorInput] = {}
     if step.redo:  # a chunk that becomes live needs a vector; a re-enrich carries its own
-        label = guide_label(inputs.carrier_name, enriched)  # ADR 0053: the same label as at ingest
+        label = guide_label(inputs.carrier_name, enriched)  # ADR 0073: the same label as at ingest
         vectors = await embed_new(
             deps.gateway, mine, KnownHashes(), env.scope, s.embed_batch_size, label
         )

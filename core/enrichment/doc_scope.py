@@ -59,7 +59,7 @@ def _title(
     return None
 
 
-# VERIFY: a line of its own saying "Available in all 50 states" states the guide's territory (ADR 0052)
+# VERIFY: a line of its own saying "Available in all 50 states" states the guide's territory (ADR 0072)
 # Narrow on purpose: a licence ("licensed in all 50 states") says where the carrier may write, a class's
 # value ("Lite MFG: All states") speaks for one class, and a qualified line is no statement at all.
 _AVAILABLE_EVERYWHERE = re.compile(
@@ -68,7 +68,7 @@ _AVAILABLE_EVERYWHERE = re.compile(
 
 
 def _stated_territory(chunks: list[IncomingChunk], ref: Reference, ctx: Context) -> DocScope | None:
-    """ADR 0052 decision 5: the guide's own unhedged line that it is available in all states."""
+    """ADR 0072 decision 5: the guide's own unhedged line that it is available in all states."""
     for c in chunks:
         if c.is_quarantined or c.page_start is None:
             continue

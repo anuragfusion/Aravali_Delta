@@ -74,7 +74,7 @@ CHANGES: dict[str, dict[str, object]] = {
     "global flag": {"include_global": False, "epochs": {"agy_a": 1}},
     "unconfirmed flag": {"include_unconfirmed": True},
     "k": {"k": 10},
-    "order": {"order": "topic"},  # ADR 0063: the same chunks in another order are another answer
+    "order": {"order": "topic"},  # ADR 0083: the same chunks in another order are another answer
     "submission": {"submission_id": "s1", "submission_profile_version": "p1"},
     "groups": {"tenant_group_scope": ("g1",)},
     "edited SOP": {"authority_context": "sop-v2"},

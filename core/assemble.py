@@ -47,7 +47,7 @@ async def assemble(engine: AsyncEngine, ctx: TenantContext, req: AssembleRequest
         ref = await fetch_reference(s)
         # where "all states" reaches: states, DC and provinces, never a territory (ADR 0033)
         reach = frozenset(ref.universe("US") + ref.universe("CA"))
-        if not juris or not cars:  # the reach still holds: retrieval reads it (ADR 0052)
+        if not juris or not cars:  # the reach still holds: retrieval reads it (ADR 0072)
             return Bundle(juris, basis, (), (), (), (), (), tuple(map(str, cars)), matched,
                           reach, discovery=found, discovery_reason=why)  # fmt: skip
         return Bundle(

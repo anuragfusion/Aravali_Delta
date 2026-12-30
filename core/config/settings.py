@@ -136,7 +136,7 @@ class Settings(BaseSettings):
     # in code. A blank value is refused wherever a vector would record it (core/enrichment/embed.py)
     # and fails the worker's startup check, so migrations and other commands do not need it.
     embedding_model: str = ""
-    # e2: the guide's label leads the embedded text (ADR 0053). e3: the same, with the backfill reading
+    # e2: the guide's label leads the embedded text (ADR 0073). e3: the same, with the backfill reading
     # the title from the stored bytes (its e2 labels took a heading in chunk-id order). Older vectors
     # stay where they are and are never read; `ops/reembed.py` gives live chunks their e3 vectors.
     embedding_version: str = "e3"
@@ -155,7 +155,7 @@ class Settings(BaseSettings):
     retrieval_candidates: int = 50
     rrf_k: int = 60
     exact_scan_below: int = 10_000
-    # ADR 0058: the lexical arm searches the question's informative words. A word held by more than this
+    # ADR 0078: the lexical arm searches the question's informative words. A word held by more than this
     # share of the searched chunks is not searched. VERIFY: 0.05 was fixed before it was measured, never
     # tuned (docs/verify.md). Word statistics are read again after `lexical_stats_seconds`.
     lexical_common_share: float = Field(default=0.05, gt=0, le=1)

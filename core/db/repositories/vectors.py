@@ -45,7 +45,7 @@ async def insert_vectors(
 
 async def fetch_vector_copies(session: AsyncSession, chunk_id: UUID) -> list[tuple[str, Embedding]]:
     """A chunk's vectors as stored, one per embedding generation, and the model that made each: to
-    carry onto its next revision. Every generation, never one row picked arbitrarily (ADR 0053)."""
+    carry onto its next revision. Every generation, never one row picked arbitrarily (ADR 0073)."""
     rows = await session.execute(
         text(
             "SELECT embedding::text, embedding_model, embedding_version FROM vector_store "
@@ -76,7 +76,7 @@ async def insert_vector_copy(  # noqa: PLR0913 - one vector row, every part by n
 @dataclass(frozen=True)
 class LiveText:
     """A live chunk as a backfill needs it: what is embedded, and whether it has a vector at the
-    generation asked about (ADR 0053). Not its guide's title: the ledger does not keep the chunker's
+    generation asked about (ADR 0073). Not its guide's title: the ledger does not keep the chunker's
     order, so the backfill reads that from the stored bytes."""
 
     chunk_id: UUID

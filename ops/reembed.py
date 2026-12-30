@@ -1,5 +1,5 @@
 """Give every live chunk of the named GLOBAL carriers a vector at the embedding generation in force
-(ADR 0053): the operator's backfill after a change to what is embedded. Each source's chunks are
+(ADR 0073): the operator's backfill after a change to what is embedded. Each source's chunks are
 embedded with its guide label (core/enrichment/guide_label.py), written through the database's own
 vector writer, and the carrier's corpus epoch moves once per source, so cache tokens move with them.
 The label's title is read from the bytes the source's last write stored, by the parser in force, as an
@@ -64,7 +64,7 @@ async def sources_of(engine: AsyncEngine, carriers: Sequence[str] | None) -> lis
 
 
 async def stored_label(ports: Ports, source: UUID, name: str) -> str:
-    """The label an ingest of the source's stored bytes gives (ADR 0053), read by the same path. Not
+    """The label an ingest of the source's stored bytes gives (ADR 0073), read by the same path. Not
     from the ledger: every chunk's ordinal there is 0, so its rows cannot say which heading came first.
     No write, or bytes the chunker refuses: the carrier's name alone."""
     async with plain_session(ports.engine) as s:

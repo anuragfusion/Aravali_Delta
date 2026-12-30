@@ -1,11 +1,11 @@
-"""How a returned chunk meets the asked states (ADR 0055, accepted by the owner 2026-12-14). Pure.
+"""How a returned chunk meets the asked states (ADR 0075, accepted by the owner 2026-12-14). Pure.
 
 - `stated`: its territory (its own, or its guide's) includes an asked state: a match.
 - `excluded`: its own text names an asked state as an exception ("not available in NY"). It is returned
   for that state because it is about that state; it NEVER means the chunk applies there.
 - `not_in_exclusion_list`: its own text lists exclusions, none of them an asked state (owner's rule 2).
   Apart, with the chunks that state nothing; never read as included.
-- `unstated`: it states nothing about states (ADR 0052).
+- `unstated`: it states nothing about states (ADR 0072).
 - None: no state was asked.
 
 Only what the text states is read (owner's rule 1) and nothing is inferred between states (rule 5): an

@@ -1,4 +1,4 @@
-"""The guide's name in front of every embedded chunk (ADR 0053): its carrier and its first-page title.
+"""The guide's name in front of every embedded chunk (ADR 0073): its carrier and its first-page title.
 
 Same-template guides share most of their words: The Hartford's industry flyers carry the same
 "Definition" box with different values, its state guides the same class lists. A chunk's own text and
@@ -7,7 +7,7 @@ manufacturer") could not tell them apart. Measured by the answer-accuracy test o
 the label (each guide's title in reading order, generation e3) lifted Recall@5 by about nine points on
 the development questions and eleven on the held-back ones. Pure; the title comes from the chunks the chunker made, in the order it made them: one reading of
 the document. The ledger does not keep that order (every chunk's ordinal is 0), so a backfill reads the
-stored bytes again rather than its rows (ops/reembed.py, ADR 0053 amended for e3).
+stored bytes again rather than its rows (ops/reembed.py, ADR 0073 amended for e3).
 """
 
 from collections.abc import Sequence

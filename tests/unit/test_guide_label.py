@@ -1,4 +1,4 @@
-"""The guide label in front of embedded chunks (ADR 0053): carrier and first-page title. Neutral words;
+"""The guide label in front of embedded chunks (ADR 0073): carrier and first-page title. Neutral words;
 no appetite content."""
 
 import pytest
@@ -26,7 +26,7 @@ def test_the_title_is_the_first_prose_heading_in_reading_order() -> None:
 
 def test_on_one_page_the_chunkers_order_decides_never_the_ordinal() -> None:
     # every chunk the chunker makes has ordinal 0, so the order it hands them over in is the only
-    # reading order there is (ADR 0053, amended for e3)
+    # reading order there is (ADR 0073, amended for e3)
     chunks = [chunk("Guide title", ordinal=5), chunk("Box heading", ordinal=0)]
     assert guide_title(chunks) == "Guide title"
 

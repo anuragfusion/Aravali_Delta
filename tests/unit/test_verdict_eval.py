@@ -1,6 +1,6 @@
 """The verdict test's scoring (ops/verdict_eval.py): a fact printed in a guide (this class, under this
 line, shows this wording) against the appetite rows a branch wrote or verified. Wording is compared as
-printed: a level is the person's mapping (ADR 0050, 0054), so it is never guessed here. Neutral words."""
+printed: a level is the person's mapping (ADR 0070, 0074), so it is never guessed here. Neutral words."""
 
 import pytest
 

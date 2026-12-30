@@ -285,7 +285,7 @@ def test_states_followed_by_availability_alone_are_still_an_inclusion() -> None:
     assert r.mode == "explicit_inclusion" and r.jurisdictions == ("US-MO", "US-NY")
 
 
-# ADR 0057: a licence is not appetite (owner ruling 2026-12-14), and a bare "nationwide" is a
+# ADR 0077: a licence is not appetite (owner ruling 2026-12-14), and a bare "nationwide" is a
 # statement of coverage only when its clause says so.
 @pytest.mark.parametrize(
     "text",

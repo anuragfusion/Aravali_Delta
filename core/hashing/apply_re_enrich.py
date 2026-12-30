@@ -105,7 +105,7 @@ async def _retire_live(r: _Run, old: LiveChunk) -> None:
 
 async def _supersede(r: _Run, old: LiveChunk, new: IncomingChunk) -> None:
     """Same hash, same slot: the next revision, with its vectors carried (every embedding generation,
-    ADR 0053), never re-embedded."""
+    ADR 0073), never re-embedded."""
     carried = await vectors.fetch_vector_copies(r.session, old.chunk_id)
     if not carried:
         raise LookupError(f"live chunk {old.chunk_id} has no vector")

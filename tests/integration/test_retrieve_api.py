@@ -84,8 +84,8 @@ async def test_the_whole_contract_in_one_response(env: Any) -> None:
     assert len(j["cache_token"]) == 64
     (chunk,) = j["chunks"]
     assert chunk["text"] == "global guide row" and chunk["scope"] == "global"
-    assert j["unstated_chunks"] == []  # ADR 0052: every chunk here names its state
-    assert chunk["jurisdiction_match"] == "stated"  # ADR 0055: how it meets the asked state (US-TX)
+    assert j["unstated_chunks"] == []  # ADR 0072: every chunk here names its state
+    assert chunk["jurisdiction_match"] == "stated"  # ADR 0075: how it meets the asked state (US-TX)
     assert chunk["authority"] == {"level": 3, "kind": "carrier_published", "rank": 10}
     assert {"source_id", "document_id", "page", "structural_path"} <= set(chunk["citation"])
     res = j["resolution"]
@@ -352,7 +352,7 @@ async def test_citation_text_is_present_whatever_include_global_says(env: Any) -
 
 
 async def test_a_guide_naming_no_states_comes_back_under_unstated_chunks_only(env: Any) -> None:
-    """ADR 0052: same shape as a chunk, in its own list; `chunks` keeps meaning "the state asked"."""
+    """ADR 0072: same shape as a chunk, in its own list; `chunks` keeps meaning "the state asked"."""
     w = env["w"]
     await w.add("g", "a guide row naming no states", axis(0), mode="unknown", jurisdictions=())
     await put(env["engines"], GLOBAL, w.carrier, label=env["label"])
@@ -366,7 +366,7 @@ async def test_a_guide_naming_no_states_comes_back_under_unstated_chunks_only(en
 
 
 async def test_topic_order_puts_the_guides_naming_no_states_in_chunks_labelled(env: Any) -> None:
-    """ADR 0063: opt-in; each chunk says how it meets the state, and `unstated_chunks` is empty."""
+    """ADR 0083: opt-in; each chunk says how it meets the state, and `unstated_chunks` is empty."""
     w = env["w"]
     await w.add("g", "a guide row naming no states", axis(0), mode="unknown", jurisdictions=())
     await put(env["engines"], GLOBAL, w.carrier, label=env["label"])

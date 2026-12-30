@@ -6,7 +6,7 @@ a legend, and lists facts AS PRINTED: this class, in this group, under this line
 Code checks each one before any reviewer sees it: the class and group must be in the page's text, the
 line and the wording in the guide's text. Two other models then review the facts that pass
 (ops/review_verdicts.py); a fact is kept only when both keep it. A level is never written here: a
-wording's meaning is the person's to confirm (ADR 0050, 0054).
+wording's meaning is the person's to confirm (ADR 0070, 0074).
 
 Pages: every page of a guide with no rule rows (a silent guide, where Anurag's reader works), and the
 pages with rule rows of the others. Prints counts, never a fact: sealed facts stay unread by the builder.

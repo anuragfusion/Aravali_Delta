@@ -200,7 +200,7 @@ async def _prepare(deps: IngestDeps, data: bytes, inputs: Inputs) -> Prepared:
     # An embedding outage raises here, before the transaction: nothing is written (ADR 0003).
     t = time.monotonic()
     log.info("ingest.stage", stage="embed", state="start")
-    label = guide_label(inputs.carrier_name, enriched)  # ADR 0053
+    label = guide_label(inputs.carrier_name, enriched)  # ADR 0073
     vectors = await embed_new(
         deps.gateway, enriched, inputs.known, scope, deps.settings.embed_batch_size, label
     )

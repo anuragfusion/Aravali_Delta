@@ -23,7 +23,7 @@ async def retrieve(
         (vec,) = await deps.gateway.llm_embed([req.query], CallScope(ctx.tenant_id, trace_id))
     probe = Probe(req.query, vector_literal(vec), req.filters, s.embedding_version, s.embed_dim)
     both = req.with_unstated and bool(req.filters.jurisdictions)
-    # ADR 0063: the state's matches and the guides naming none, ranked together by relevance. The label
+    # ADR 0083: the state's matches and the guides naming none, ranked together by relevance. The label
     # on each chunk says which is which; none is read as a match it is not (invariant 2). The unconfirmed
     # search (ADR 0059) keeps the plain probe.
     main = replace(probe, reach="union") if both and req.order == "topic" else probe
@@ -44,7 +44,7 @@ async def retrieve(
     hits = _labelled(result.hits, req.filters.jurisdictions)
     if not both or req.order == "topic":
         return SearchResult(hits, timings, unconfirmed=unconfirmed)
-    # ADR 0052: the same question over the chunks no jurisdiction filter can match, kept apart
+    # ADR 0072: the same question over the chunks no jurisdiction filter can match, kept apart
     apart = await search_scopes(
         deps, ctx, replace(probe, reach="unstated"), req.k, req.include_global
     )
@@ -54,7 +54,7 @@ async def retrieve(
 
 
 def _labelled(hits: Sequence[Hit], asked: Sequence[str]) -> tuple[Hit, ...]:
-    """ADR 0055: each hit says how it meets the asked states (core/retrieval/scope_label.py)."""
+    """ADR 0075: each hit says how it meets the asked states (core/retrieval/scope_label.py)."""
     return tuple(
         replace(h, jurisdiction_match=jurisdiction_match(
             h.jurisdiction_mode, h.jurisdictions, h.jurisdiction_exclusions, asked

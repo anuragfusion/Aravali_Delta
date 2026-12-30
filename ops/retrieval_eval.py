@@ -9,7 +9,7 @@ of the first holding every word of it in any order.
 Three modes per question. `carrier` sends the carrier filter only: what the text and the ranking can
 do. `state` adds one state, as /v1/retrieve always sends a state set: a chunk of unknown jurisdiction
 never matches a state (core/retrieval/filters.py). `state+unstated` reads the state's matches and then
-the chunks from guides naming no states that come back apart (ADR 0052): what an agent can now see. Read-only: spend
+the chunks from guides naming no states that come back apart (ADR 0072): what an agent can now see. Read-only: spend
 records are dropped. Point it at a copy of the database with PG_DB=<name>. The held-back half of the
 questions (docs/14: never tuned against) is reported as totals; its rows go to their own file.
 """
@@ -141,14 +141,14 @@ def mode_filters(
     """(states, carriers, with_unstated) a mode sends."""
     states = (state,) if mode.startswith("state") else ()
     carriers = () if mode == "open" else (carrier,)
-    return states, carriers, mode == "state+unstated"  # ADR 0052: matches, then guides naming none
+    return states, carriers, mode == "state+unstated"  # ADR 0072: matches, then guides naming none
 
 
 async def ask(deps: RetrievalDeps, q: EvalQuestion, mode: str, carrier: UUID, args: Any) -> Outcome:
     states, carriers, apart = mode_filters(mode, args.state, carrier)
     req = SearchRequest(
         q.question, build_filters(states, carriers), args.k, with_unstated=apart, order=args.order
-    )  # ADR 0063: with "topic", `state+unstated` is one list ranked by relevance
+    )  # ADR 0083: with "topic", `state+unstated` is one list ranked by relevance
     res = await retrieve(deps, TenantContext(TENANT), req, str(uuid4()))
     texts = [f"{h.display_path} {h.text}" for h in (*res.hits, *res.unstated)]
     intact, garbled = first_ranks(q.quote, texts)
@@ -210,7 +210,7 @@ def parse(argv: list[str]) -> argparse.Namespace:
     p.add_argument("--questions", type=Path, default=QUESTIONS)
     p.add_argument("--state", default="US-TX", help="the state sent in `state` mode")
     p.add_argument("--k", type=int, default=10, help="hits asked for per question")
-    p.add_argument("--order", choices=ORDERS, default="state", help="ADR 0063, for state+unstated")
+    p.add_argument("--order", choices=ORDERS, default="state", help="ADR 0083, for state+unstated")
     p.add_argument(
         "--modes", default=",".join(MODES), help=f"comma-separated, from {', '.join(ALL_MODES)}"
     )

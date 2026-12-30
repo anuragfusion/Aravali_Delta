@@ -20,7 +20,7 @@ _CUE = re.compile(
 )
 # VERIFY: a state in a clause with a negation word is refused, not included (docs/verify.md)
 # VERIFY: a state is an inclusion only if its clause speaks of availability (docs/verify.md)
-# ADR 0057: a licence is not appetite (owner ruling 2026-12-14), so "licensed" and "admitted" are not
+# ADR 0077: a licence is not appetite (owner ruling 2026-12-14), so "licensed" and "admitted" are not
 # availability; "out of appetite" is the opposite of it.
 _AVAILABILITY = re.compile(
     r"\b(?:available|availability|write|writes|written|eligible|eligibility|offered|offers"
@@ -276,7 +276,7 @@ def _all_states(text: str, all_: re.Match[str], ref: Reference, ctx: Context) ->
 
 
 def _states_coverage(text: str, all_: re.Match[str]) -> bool:
-    """ADR 0057: an "all states" phrase is where the carrier writes unless its clause speaks only of a
+    """ADR 0077: an "all states" phrase is where the carrier writes unless its clause speaks only of a
     licence ("licensed in all 50 states": a licence is not appetite). A bare "nationwide" is also a
     carrier's name and a word for an insured ("a nationwide hauler"): it speaks of coverage only with
     availability or an exception in its clause ("available nationwide", "nationwide except NY")."""
