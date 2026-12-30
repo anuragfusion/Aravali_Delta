@@ -19,19 +19,17 @@ from collections.abc import Mapping, Sequence
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any, cast
-from uuid import UUID, uuid4
+from uuid import UUID
 
 import httpx
 
 from core.config.settings import DbRole, get_settings
 from core.db import create_engine
 from core.llm.client import LlmGateway
-from core.models.context import TenantContext
 from core.models.search import SearchRequest
 from core.retrieval.filters import build_filters
 from core.retrieval.scope import RetrievalDeps
-from core.retrieval.search import retrieve
-from ops.retrieval_eval import TENANT
+from ops.retrieval_eval import two_lists
 from ops.state_eval import MemoEmbed
 
 SPLITS = Path(__file__).with_name("eval_splits.json")
@@ -134,11 +132,9 @@ def summarise(rows: Sequence[dict[str, Any]], aside: int) -> dict[str, Any]:
 
 async def _ask(deps: RetrievalDeps, q: PeopleQuestion) -> dict[str, Any]:
     carriers = tuple(UUID(c) for c in q.carrier_ids)
-    req = SearchRequest(
-        q.query, build_filters(q.states, carriers), max(q.k, 10), with_unstated=True
-    )
-    res = await retrieve(deps, TenantContext(TENANT), req, str(uuid4()))
-    texts = [f"{h.display_path} {h.text}" for h in (*res.hits, *res.unstated)]
+    req = SearchRequest(q.query, build_filters(q.states, carriers), max(q.k, 10))
+    hits, extra = await two_lists(deps, req)  # the matches, then ADR 0059's list
+    texts = [f"{h.display_path} {h.text}" for h in (*hits, *extra)]
     return {**asdict(q), "rank": first_rank(q.expected, texts)}
 
 

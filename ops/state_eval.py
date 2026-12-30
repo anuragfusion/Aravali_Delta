@@ -7,7 +7,7 @@ quote names states, those (`ops/eval_question_states.jsonl`).
 
 A search expects one of three things. `match`: the guide (or the quote) names the state, so the answer
 should come back as a match. `unstated`: the guide names no states, so the answer belongs with the
-chunks of guides naming none (ADR 0072), never a match. `absent`: the guide excludes the state or names
+chunks of guides naming none (ADR 0059's separate list), never a match. `absent`: the guide excludes the state or names
 others, so the answer must not come back as a match. Every returned match is also judged against its
 own guide: a chunk whose guide does not cover the asked state, and whose text does not name it, leaked
 (invisible to the TX-only test). Read-only; spend records are dropped. Point it at a copy with PG_DB.
@@ -24,7 +24,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any, cast
-from uuid import UUID, uuid4
+from uuid import UUID
 
 import httpx
 
@@ -32,19 +32,17 @@ from core.config.settings import DbRole, get_settings
 from core.db import AsyncEngine, create_engine, plain_session
 from core.db.repositories.reference import fetch_reference
 from core.llm.client import LlmGateway
-from core.models.context import TenantContext
 from core.models.reference import Reference
 from core.models.search import SearchRequest
 from core.retrieval.filters import build_filters
 from core.retrieval.scope import RetrievalDeps
-from core.retrieval.search import retrieve
 from ops.retrieval_eval import (
     QUESTIONS,
-    TENANT,
     EvalQuestion,
     carrier_ids,
     first_ranks,
     load_questions,
+    two_lists,
 )
 
 HERE = Path(__file__).parent
@@ -254,16 +252,14 @@ class Run:
 
 
 async def ask(run: Run, q: EvalQuestion, search: Search, carrier: UUID) -> StateOutcome:
-    req = SearchRequest(
-        q.question, build_filters((search.state,), (carrier,)), run.k, with_unstated=True
-    )
-    res = await retrieve(run.deps, TenantContext(TENANT), req, str(uuid4()))
-    shown = [f"{h.display_path} {h.text}" for h in res.hits]
+    req = SearchRequest(q.question, build_filters((search.state,), (carrier,)), run.k)
+    hits, extra = await two_lists(run.deps, req)  # the matches, then ADR 0059's list
+    shown = [f"{h.display_path} {h.text}" for h in hits]
     match, _ = first_ranks(q.quote, shown)
-    apart, _ = first_ranks(q.quote, [f"{h.display_path} {h.text}" for h in res.unstated])
+    apart, _ = first_ranks(q.quote, [f"{h.display_path} {h.text}" for h in extra])
     verdicts = tuple(
         judge_hit(str(h.source_id), t, search.state, run.truth)
-        for h, t in zip(res.hits, shown, strict=True)
+        for h, t in zip(hits, shown, strict=True)
     )
     judgment = run.truth.doc_for(q.file).judgment and q.id not in run.truth.question_states
     return StateOutcome(

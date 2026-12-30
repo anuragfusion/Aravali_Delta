@@ -9,8 +9,10 @@ of the first holding every word of it in any order.
 Three modes per question. `carrier` sends the carrier filter only: what the text and the ranking can
 do. `state` adds one state, as /v1/retrieve always sends a state set: a chunk of unknown jurisdiction
 never matches a state (core/retrieval/filters.py). `state+unstated` reads the state's matches and then
-the chunks from guides naming no states that come back apart (ADR 0072): what an agent can now see. Read-only: spend
-records are dropped. Point it at a copy of the database with PG_DB=<name>. The held-back half of the
+ADR 0059's separate list of text from guides naming no states, as /v1/retrieve returns it with
+`include_unconfirmed` (`two_lists`). Its numbers are new on the merged line: the shubham line measured
+`unstated_chunks` (ADR 0072, not merged), and the two are not compared. Read-only: spend records are
+dropped. Point it at a copy of the database with PG_DB=<name>. The held-back half of the
 questions (docs/14: never tuned against) is reported as totals; its rows go to their own file.
 """
 
@@ -21,7 +23,7 @@ import re
 import sys
 from collections import defaultdict
 from collections.abc import Sequence
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 from typing import Any
 from uuid import UUID, uuid4
@@ -34,10 +36,11 @@ from core.db.repositories.documents import fetch_global_source_carriers
 from core.db.repositories.reference import fetch_carrier_name
 from core.llm.client import LlmGateway
 from core.models.context import TenantContext
-from core.models.search import SearchRequest
+from core.models.search import Filters, Hit, SearchRequest
 from core.retrieval.filters import build_filters
 from core.retrieval.scope import RetrievalDeps
 from core.retrieval.search import retrieve
+from core.retrieval.unconfirmed import fetch_places, mark
 from ops.fact_check import status
 
 QUESTIONS = Path(__file__).with_name("eval_questions.jsonl")
@@ -138,19 +141,36 @@ async def carrier_ids(engine: AsyncEngine) -> dict[str, UUID]:
 def mode_filters(
     mode: str, state: str, carrier: UUID
 ) -> tuple[tuple[str, ...], tuple[UUID, ...], bool]:
-    """(states, carriers, with_unstated) a mode sends."""
+    """(states, carriers, with the list of guides naming no states) a mode sends."""
     states = (state,) if mode.startswith("state") else ()
     carriers = () if mode == "open" else (carrier,)
-    return states, carriers, mode == "state+unstated"  # ADR 0072: matches, then guides naming none
+    return states, carriers, mode == "state+unstated"  # ADR 0059: matches, then guides naming none
+
+
+async def two_lists(
+    deps: RetrievalDeps, req: SearchRequest, unconfirmed: bool = True
+) -> tuple[tuple[Hit, ...], tuple[Hit, ...]]:
+    """(the states' matches, ADR 0059's list of text from guides naming no states), as /v1/retrieve
+    returns them with `include_unconfirmed` (core/retrieve_all.retrieve_resolved): the list is searched
+    only for asked states within reach, read again by `mark`, and cut to k."""
+    ctx = TenantContext(TENANT)
+    states = req.filters.jurisdictions
+    places = await fetch_places(deps.engine, ctx, states) if unconfirmed and states else None
+    blind = None
+    if places and places.by_country:
+        blind = Filters((), req.filters.carrier_ids, blind_countries=tuple(places.by_country))
+    res = await retrieve(deps, ctx, replace(req, unconfirmed=blind), str(uuid4()))
+    marked = await mark(deps.engine, ctx, res.unconfirmed, places, req.k) if places else ()
+    return res.hits, tuple(u.hit for u in marked)
 
 
 async def ask(deps: RetrievalDeps, q: EvalQuestion, mode: str, carrier: UUID, args: Any) -> Outcome:
     states, carriers, apart = mode_filters(mode, args.state, carrier)
-    req = SearchRequest(q.question, build_filters(states, carriers), args.k, with_unstated=apart)
-    res = await retrieve(deps, TenantContext(TENANT), req, str(uuid4()))
-    texts = [f"{h.display_path} {h.text}" for h in (*res.hits, *res.unstated)]
+    req = SearchRequest(q.question, build_filters(states, carriers), args.k)
+    hits, extra = await two_lists(deps, req, apart)
+    texts = [f"{h.display_path} {h.text}" for h in (*hits, *extra)]
     intact, garbled = first_ranks(q.quote, texts)
-    return Outcome(q.id, mode, q.split, q.carrier, q.visual, intact, garbled, len(res.hits))
+    return Outcome(q.id, mode, q.split, q.carrier, q.visual, intact, garbled, len(hits))
 
 
 def _print(summary: dict[str, dict[str, float]], k: int, db: str) -> None:

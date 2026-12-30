@@ -32,14 +32,13 @@ from core.db import create_engine, plain_session
 from core.db.repositories.documents import fetch_global_source_carriers
 from core.llm.client import LlmGateway
 from core.llm.errors import GatewayError, OffSchemaError, OutputTruncatedError
-from core.models.context import CallScope, TenantContext
+from core.models.context import CallScope
 from core.models.search import Hit, SearchRequest
 from core.retrieval.filters import build_filters
 from core.retrieval.scope import RetrievalDeps
-from core.retrieval.search import retrieve
 from ops import class_pool as cp
 from ops import class_questions as cq
-from ops.retrieval_eval import TENANT, carrier_ids, evidence
+from ops.retrieval_eval import carrier_ids, evidence, two_lists
 from ops.structure_trial import Ledger, _settings
 from seeds.jurisdictions import US_STATES
 
@@ -75,10 +74,10 @@ class Search:
     ) -> tuple[list[Hit], list[Hit]]:
         """(the states' matches, the chunks of guides naming no states): the two lists people see."""
         cars = (self.ids[carrier],) if carrier else ()
-        req = SearchRequest(query, build_filters(states, cars), k, with_unstated=True)
+        req = SearchRequest(query, build_filters(states, cars), k)
         async with self.gate:
-            res = await retrieve(self.deps, TenantContext(TENANT), req, str(uuid4()))
-        return list(res.hits), list(res.unstated)
+            hits, extra = await two_lists(self.deps, req)  # the matches, then ADR 0059's list
+        return list(hits), list(extra)
 
     async def run(
         self, query: str, states: Sequence[str], carrier: str | None, k: int

@@ -2,7 +2,7 @@
 <state>", no carrier named (ops/eval_class_questions_<split>.jsonl, built by ops/draft_class_questions.py).
 
 Each question is searched as the console sends it with only the state read: that state, no carrier, k
-hits, and the chunks of guides naming no states apart (ADR 0072). A hit is a chunk of a carrier that
+hits, and ADR 0059's separate list of text from guides naming no states (`two_lists`). A hit is a chunk of a carrier that
 prints one of the question's answer names, holding the name whole, not excluded for that state
 (ops/class_questions.is_hit). Reported per list (the state's matches, which a person sees first, and the
 guides naming none) as recall at 1 and 5, `either@5` (in the top 5 of either list), and the share of the
