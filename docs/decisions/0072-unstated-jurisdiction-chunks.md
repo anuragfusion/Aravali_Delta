@@ -4,7 +4,9 @@
 
 > Not merged (2026-12-30), decisions 1 to 4: `unstated_chunks` is left out of the merged line. ADR 0059's
 > `unconfirmed_chunks` is the one list for text whose territory is not established (draft ADR 0059 amendment,
-> decision 1). The code this record describes is on the shubham line only.
+> decision 1). Decision 5 is not merged either: a standalone "Available in all 50 states" line would add
+> territory, which that amendment's decision 3 rules out until the reader's territory is in Aravali. The code
+> this record describes is on the shubham line only.
 
 
 Status: **accepted on branch `shubham`, 2026-12-11 (owner ruling the same day); final when merged to

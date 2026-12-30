@@ -16,9 +16,8 @@ Read it as `version.ENRICHMENT_VERSION` at call time, never copied at import.
 #     `row_note_unmatched_acronym` (a count, never scope; ADR 0046 addendum)
 # e6: a negation right after a list of states refuses the list, as one before it does (docs/verify.md;
 #     shubham e4, renumbered at the merge)
-# e7: a guide whose own line says "Available in all 50 states" gives that territory to its silent chunks
-#     when no title names states (ADR 0072 decision 5; shubham e5, renumbered at the merge)
-# e8: a licence is not appetite ("licensed"/"admitted" are not availability; an "all states" phrase in a
+# e7: a licence is not appetite ("licensed"/"admitted" are not availability; an "all states" phrase in a
 #     licence-only clause sets nothing), a bare "nationwide" needs availability or an exception in its
-#     clause, and "out of appetite" is not availability (ADR 0077) (shubham e6, renumbered at the merge)
-ENRICHMENT_VERSION = "e8"
+#     clause, and "out of appetite" is not availability (ADR 0077) (shubham e6, renumbered at the merge;
+#     shubham e5, ADR 0072 decision 5, is not merged)
+ENRICHMENT_VERSION = "e7"

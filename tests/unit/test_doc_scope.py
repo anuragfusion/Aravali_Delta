@@ -151,19 +151,9 @@ def test_a_reader_section_list_chunk_is_never_the_title_but_inherits_it() -> Non
     assert sec.jurisdictions == ("US-AZ",) and sec.mode_inherited
 
 
-# ---- ADR 0072 decision 5: a territory the guide states for itself -----------------------------------
+# ---- lines that give the guide no territory (ADR 0072 decision 5, which would add one, is not merged) ---
 
 AVAILABLE = "Broad Binding Appetite Property General Liability\nAvailable in all 50 states\nPrefer regional experts"  # fmt: skip
-
-
-def test_a_line_saying_the_guide_is_available_in_all_states_gives_its_silent_chunks_all_states() -> (
-    None
-):
-    """Real: IAT's binding guide says "Available in all 50 states" on a line of its own."""
-    _, stated, silent = run(chunk("2025 Binding Guide"), chunk(AVAILABLE, 2), chunk("Roofing: Preferred.", 3))  # fmt: skip
-    assert {"US-TX", "US-AZ", "US-DC"} <= set(silent.jurisdictions) and silent.mode_inherited
-    assert silent.provenance["jurisdictions"]["evidence_span"] == "Available in all 50 states"
-    assert {"US-TX", "US-AZ"} <= set(stated.jurisdictions) and not stated.mode_inherited
 
 
 @pytest.mark.parametrize(

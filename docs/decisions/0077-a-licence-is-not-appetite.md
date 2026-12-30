@@ -4,7 +4,7 @@
 
 
 Status: **accepted by the owner on branch `shubham`, 2026-12-14** ("yes do it", after the rulings below).
-Enrichment version e6. Narrows the reading of "all states" and of listed states in
+Enrichment version e6 (e7 on the merged line). Narrows the reading of "all states" and of listed states in
 `core/enrichment/jurisdictions.py`; docs/05's modes are unchanged.
 
 ## The owner's rules (2026-12-14)
