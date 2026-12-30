@@ -200,7 +200,8 @@ Tenant offboarding erases, in this order, with a per-store receipt:
 `sources_registry` → `tenant_carrier_appointments` → `tenant_jurisdictions` →
 `tenant_users` → `business_units` → `tenant_group_sharing` →
 `tenant_group_members` → `corpus_epochs` (the tenant's row) → `virtual_keys` →
-`tenant_models` → object storage → KMS → `tenants` (ADR 0034: the row goes last and carries the marker
+`tenant_models` → `page_readings` (GLOBAL only by CHECK, ADR 0076: it never holds a tenant's row; it is
+listed so the erase list covers every table with a `tenant_id`) → object storage → KMS → `tenants` (ADR 0034: the row goes last and carries the marker
 `offboarding` until then, so a failed run can be resumed). LiteLLM's own spend schema is not erased here:
 it is kept for billing and purged on a schedule (ADR 0034). A tenant with that marker is refused with 403.
 An id with a `tenant.offboarded` receipt is never onboarded again.

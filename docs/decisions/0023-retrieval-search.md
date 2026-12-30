@@ -15,6 +15,7 @@ GLOBAL and the tenant's scope in parallel, per-stage latency. No generative mode
   in Phase F, not here.
 - **RRF k=60 over ranks only**, so no score from either arm can dominate. The lexical arm is
   `websearch_to_tsquery('english')` with `ts_rank_cd`: not BM25, and it only has to find candidates.
+  (Amended by ADR 0078, 2026-12-14: it now searches the question's informative words.)
 - **Text and liveness are re-read from the ledger**, so a retired chunk is never served from a cached id.
   Each hit carries source, page and the document version it was last seen in (invariant 11).
 - `CallScope` moved to `core/models/context.py` so retrieval can name it without importing the HTTP
