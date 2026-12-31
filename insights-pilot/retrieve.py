@@ -23,6 +23,8 @@ from build import tokens
 from reader import GUIDES, KEY, ROOT
 
 EMBED_URL = "http://127.0.0.1:4002/v1/embeddings"
+# bge-m3 by default; PILOT_EMBED_MODEL=pilot-titan for the after-merge accuracy test's B-titan control (2026-12-31)
+EMBED_MODEL = os.environ.get("PILOT_EMBED_MODEL", "pilot-embed")
 OLD_FILES = {"mkt6424": "amtrust_bop", "arch-wholesale": "arch_wholesale", "mk8592": "emc_countrywide",
              "chubb_small-business-appetite-guide": "chubb_sb_2024", "state_appetite_guide_fl": "hartford_fl", "69690cae": "penn_national"}
 # The Aravali repo's ops/ folder (its question files): ARAVALI_OPS if set, else the repo beside this folder
@@ -78,7 +80,7 @@ async def embed(texts: list[str]) -> np.ndarray:
     out = []
     async with httpx.AsyncClient() as c:
         for i in range(0, len(texts), 16):
-            r = await c.post(EMBED_URL, headers={"Authorization": f"Bearer {KEY}"}, json={"model": "pilot-embed", "input": texts[i : i + 16]}, timeout=600)
+            r = await c.post(EMBED_URL, headers={"Authorization": f"Bearer {KEY}"}, json={"model": EMBED_MODEL, "input": texts[i : i + 16]}, timeout=600)
             r.raise_for_status()
             out += [d["embedding"] for d in sorted(r.json()["data"], key=lambda d: d["index"])]
     return np.array(out, dtype=np.float32)

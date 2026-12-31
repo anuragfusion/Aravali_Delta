@@ -14,6 +14,8 @@ model_list:
     litellm_params: {model: bedrock/us.amazon.nova-pro-v1:0, aws_region_name: os.environ/AWS_REGION}
   - model_name: pilot-embed
     litellm_params: {model: ollama/bge-m3, api_base: os.environ/OLLAMA_API_BASE}
+  - model_name: pilot-titan
+    litellm_params: {model: bedrock/amazon.titan-embed-text-v2:0, aws_region_name: os.environ/AWS_REGION}
     model_info: {mode: embedding}
 litellm_settings:
   request_timeout: 600

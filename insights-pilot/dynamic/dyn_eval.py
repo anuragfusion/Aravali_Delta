@@ -1112,13 +1112,15 @@ def head_standing(base: str | None = None) -> dict[str, dict[str, dict]]:
     return st
 
 
-async def answer_head(variant: str = "out_v11h", name: str = "head", base: str | None = None, dry: bool = False) -> None:
+async def answer_head(variant: str = "out_v11h", name: str = "head", base: str | None = None, dry: bool = False,
+                      keepbad: bool = False) -> None:
     """Full heading path (DYNAMIC_RULES.md, "Full heading path"; run the variant's search first). Each question of the
     261, the list set and the segment set whose shown text changes (its list passage as it stands, then the fill's 10
     as text, this run's against <variant>'s) answered again and judged at temperature 0 with <variant>'s 10; every
     other question keeps its answer and verdict as they stand (head_standing). Writes t0_DYN-<name>.jsonl (all 261),
     t0_listset_<name>.jsonl and t0_segset_<name>.jsonl (the changed only, standing condition), <name>_passages.jsonl.
-    dry: checks and counts only."""
+    dry: checks and counts only. keepbad (B-titan, DYNAMIC_RULES.md A13 note, 2026-12-31): a question whose list passage
+    cannot be looked up keeps its answer as it stands instead of stopping the run; they are printed."""
     import dyn_search as S
     V = HERE / variant
 
@@ -1179,8 +1181,8 @@ async def answer_head(variant: str = "out_v11h", name: str = "head", base: str |
     for w in qsets:
         print(f"{w}: answer again {sum(j[0] == w for j in jobs)}")
     est = sum(len(ANSWER_PROMPT.format(question=q["question"], passages="\n\n".join(pool[x] for x in b["top"]))) for _, q, b in jobs)
-    print(f"answer prompts {est} characters (~{est // 4} tokens); stopped: {len(bad)} {bad[:5]}")
-    if dry or bad:
+    print(f"answer prompts {est} characters (~{est // 4} tokens); {'kept as they stand' if keepbad else 'stopped'}: {len(bad)} {bad[:5]}")
+    if dry or (bad and not keepbad):
         return
     sem = asyncio.Semaphore(10)
     async with httpx.AsyncClient() as client:
@@ -1833,7 +1835,8 @@ if __name__ == "__main__":
     elif step == "fillsummary":
         fill_summary(*sys.argv[2:3])
     elif step == "answer_head":
-        asyncio.run(answer_head(*[x for x in sys.argv[2:5] if x != "dry"], dry="dry" in sys.argv[2:]))
+        asyncio.run(answer_head(*[x for x in sys.argv[2:] if x not in ("dry", "keepbad")][:3], dry="dry" in sys.argv[2:],
+                                keepbad="keepbad" in sys.argv[2:]))
     elif step == "headsummary":
         head_summary(*sys.argv[2:4])
     elif step == "answer_unseen":
