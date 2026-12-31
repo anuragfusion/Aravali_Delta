@@ -7,6 +7,9 @@
 > would mean restating it over `unconfirmed_chunks`. That is a separate ruling for the owner and Anurag
 > (draft ADR 0059 amendment, "Not decided here"). The code this record describes is on the shubham line only.
 
+> Ruled (2026-12-31, Shubham as track B owner): stays out. If it comes back, it is restated over
+> `unconfirmed_chunks` when the search reply contract is agreed, with Anurag's agreement.
+
 
 Status: **accepted by the owner on branch `shubham`, 2026-12-15** ("go with your recommendations, start
 phase 1"; measured; "yes start phase 2"). Amends, under `order: "topic"` only, where ADR 0072 decision 1 and

@@ -7,6 +7,9 @@
 > on the enrichment territory rules, which the draft ADR 0059 amendment does not extend; the reader's
 > `excluded` effect would cover this later. The code this record describes is on the shubham line only.
 
+> Ruled (2026-12-31, Shubham as track B owner): stays out. A state a guide excludes comes from the reader's
+> checked `excluded` effect once the reader is in core, not from search-time labels.
+
 
 Status: **accepted by the owner on branch `shubham`, 2026-12-14** ("do it", on the plan built from the
 owner's state rules of the same day). Proposed 2026-12-12 and parked until those rules existed. Amends

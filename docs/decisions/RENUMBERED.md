@@ -13,7 +13,7 @@ Updated 2026-12-31: the table now matches the removal commits of 2026-12-30 (aae
 | 0052 | 0072 | unstated-jurisdiction-chunks | left out (decisions 1-5); five ops tools read ADR 0059's `unconfirmed_chunks` instead |
 | 0053 | 0073 | guide-label-in-embeddings | kept |
 | 0054 | 0074 | model-reading-adds-verified-chunks | no code |
-| 0055 | 0075 | exception-chunks-returned-for-the-state | left out, provisionally |
+| 0055 | 0075 | exception-chunks-returned-for-the-state | left out (track B ruling, 2026-12-31) |
 | 0056 | 0076 | structure-only-combined-reading | left out |
 | 0057 | 0077 | a-licence-is-not-appetite | kept as enrichment e7, provisionally (draft ADR 0059 amendment) |
 | 0058 | 0078 | the-lexical-arm-searches-informative-words | kept |
@@ -21,6 +21,6 @@ Updated 2026-12-31: the table now matches the removal commits of 2026-12-30 (aae
 | 0060 | 0080 | the-verdict-test | kept |
 | 0061 | 0081 | a-code-column-and-a-one-line-legend | left out |
 | 0062 | 0082 | the-class-question-test | kept |
-| 0063 | 0083 | topic-order | left out, provisionally |
+| 0063 | 0083 | topic-order | left out (track B ruling, 2026-12-31) |
 | 0064 | 0084 | one-set-of-records-for-every-guide | no code |
 | 0065 | 0085 | penn-national-bullet-key | left out |
