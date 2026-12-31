@@ -40,9 +40,9 @@ from core.models.ids import uuid7
 from core.parsing.html import is_html
 from core.parsing.page_index import index_page
 from core.storage.s3 import S3Store
-from ops.reading_report import Target, targets
+from ops.live_documents import Target, targets
+from ops.paid_runs import Ledger, extract_alias_settings
 from ops.retrieval_eval import evidence
-from ops.structure_trial import Ledger, _settings
 
 SPLITS = Path(__file__).with_name("eval_splits.json")
 MIN_RUNS = 20  # a page with fewer runs holds too little to ask about
@@ -233,7 +233,7 @@ async def draft(args: argparse.Namespace) -> int:
     )
     args.done = drafted_pages(rows)
     async with httpx.AsyncClient(timeout=300) as http:
-        gw = LlmGateway(_settings(args.alias), http, args.ledger.sink)
+        gw = LlmGateway(extract_alias_settings(args.alias), http, args.ledger.sink)
         for t in found:
             name = t.url.split("?")[0].rsplit("/", 1)[-1] or t.url
             if file_key_of(name) in skip or args.ledger.over():

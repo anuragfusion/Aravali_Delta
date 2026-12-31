@@ -39,7 +39,7 @@ from core.models.ingest import Delta, DeltaConfig, HaltForReview, IncomingChunk,
 from core.models.reference import Reference
 from core.storage.ports import ObjectStore
 from core.storage.s3 import S3Store
-from ops.reading_report import Target, carrier_names, file_name, targets
+from ops.live_documents import Target, carrier_names, file_name, targets
 
 PREVIEW = 200  # the most chunk text a sample carries, as in core.rederive
 STOPS = frozenset({"vanish", *HALT_VERDICTS})  # halts a re-baseline; the rest is a note

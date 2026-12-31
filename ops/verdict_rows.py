@@ -20,7 +20,7 @@ from typing import Any
 from core.config.settings import DbRole, get_settings
 from core.db import create_engine, plain_session
 from core.db.repositories.appetite import fetch_rows_for_verdicts
-from ops.reading_report import targets
+from ops.live_documents import targets
 from ops.verdict_truth import file_name
 
 

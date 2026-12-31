@@ -38,8 +38,8 @@ from core.retrieval.filters import build_filters
 from core.retrieval.scope import RetrievalDeps
 from ops import class_pool as cp
 from ops import class_questions as cq
+from ops.paid_runs import Ledger, extract_alias_settings
 from ops.retrieval_eval import carrier_ids, evidence, two_lists
-from ops.structure_trial import Ledger, _settings
 from seeds.jurisdictions import US_STATES
 
 SPLITS = ("development", "validation", "sealed")
@@ -184,7 +184,7 @@ async def _carrier_names(settings: Settings) -> list[str]:
 
 
 def _gateway(alias: str, http: httpx.AsyncClient, ledger: Ledger) -> LlmGateway:
-    return LlmGateway(_settings(alias), http, ledger.sink)
+    return LlmGateway(extract_alias_settings(alias), http, ledger.sink)
 
 
 async def _draft_batch(gw: LlmGateway, batch: Sequence[cq.Seed]) -> dict[int, str]:

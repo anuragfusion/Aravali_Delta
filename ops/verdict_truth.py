@@ -44,8 +44,8 @@ from core.models.ids import uuid7
 from core.parsing.html import is_html
 from core.parsing.page_index import index_page
 from core.storage.s3 import S3Store
-from ops.reading_report import Target, targets
-from ops.structure_trial import Ledger, _settings
+from ops.live_documents import Target, targets
+from ops.paid_runs import Ledger, extract_alias_settings
 from ops.verdict_eval import tokens
 
 SPLITS = Path(__file__).with_name("eval_splits.json")
@@ -267,7 +267,7 @@ async def draft(args: argparse.Namespace) -> int:
     args.pages = 0
     plan = await _plan(json.loads(args.splits.read_text())["splits"])
     async with httpx.AsyncClient(timeout=300) as http:
-        gw = LlmGateway(_settings(args.alias), http, args.ledger.sink)
+        gw = LlmGateway(extract_alias_settings(args.alias), http, args.ledger.sink)
         for t, split, rule_pages in plan:
             if args.ledger.over() or args.pages >= args.limit_pages:
                 break

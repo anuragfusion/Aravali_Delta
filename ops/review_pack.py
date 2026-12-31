@@ -36,7 +36,7 @@ from core.models.ingest import Delta, IncomingChunk
 from core.storage.ports import ObjectStore
 from core.storage.s3 import S3Store
 from ops.dry_rebaseline import tally
-from ops.reading_report import Target, carrier_names, file_name, targets
+from ops.live_documents import Target, carrier_names, file_name, targets
 
 FULL = 100_000  # characters of an old chunk's text: all of it
 SHOWN = ("new", "replaced", "absent_new", "absent_pending", "quarantined")

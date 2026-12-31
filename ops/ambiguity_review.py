@@ -32,9 +32,9 @@ from core.llm.errors import GatewayError
 from core.models.context import CallScope
 from core.models.ids import uuid7
 from core.storage.s3 import S3Store
-from ops.reading_report import targets
+from ops.live_documents import targets
+from ops.paid_runs import Ledger, extract_alias_settings
 from ops.review_questions import ReviewItem, ReviewReply, _jsonl, settled
-from ops.structure_trial import Ledger, _settings
 
 SYSTEM = (
     "You check test questions for a search system over ONE insurance carrier's guides. You get every "
@@ -117,7 +117,7 @@ async def run(args: argparse.Namespace) -> int:
     ledger = Ledger(args.review_dir / "ambiguity_costs.jsonl", Decimal(str(args.budget)))
     at, rows = datetime.now(UTC).isoformat(timespec="seconds"), []
     async with httpx.AsyncClient(timeout=300) as http:
-        gw = LlmGateway(_settings(args.reviewer), http, ledger.sink)
+        gw = LlmGateway(extract_alias_settings(args.reviewer), http, ledger.sink)
         for (carrier, file), group in todo.items():
             if ledger.over():
                 break

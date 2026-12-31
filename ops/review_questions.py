@@ -35,8 +35,8 @@ from core.parsing.html import is_html
 from core.parsing.page_index import index_page
 from core.storage.s3 import S3Store
 from ops.draft_questions import DPI, _small
-from ops.reading_report import Target, targets
-from ops.structure_trial import Ledger, _settings
+from ops.live_documents import Target, targets
+from ops.paid_runs import Ledger, extract_alias_settings
 
 REVIEWERS = ("bakeoff-kimi-k2-5", "bakeoff-qwen3-vl")
 SYSTEM = (
@@ -156,7 +156,7 @@ async def _all_pages(
     by_reviewer: dict[str, Verdicts] = {r: {} for r in args.reviewer}
     gate = asyncio.Semaphore(4)
     async with httpx.AsyncClient(timeout=300) as http:
-        gws = {r: LlmGateway(_settings(r), http, ledger.sink) for r in args.reviewer}
+        gws = {r: LlmGateway(extract_alias_settings(r), http, ledger.sink) for r in args.reviewer}
 
         async def one(key: Page, group: list[Any]) -> None:
             t = found[key[0]]

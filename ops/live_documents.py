@@ -1,9 +1,10 @@
 """Which live documents an operator tool reads: the carriers' served sources, each with its live
-document and the stored bytes its last writing run read.
+document and the stored bytes its last writing run read. Used by the review, fact-check, re-baseline,
+question and verdict tools.
 
-MERGE TRIAL (2026-12-29): trimmed to the parts other ops tools import (`Target`, `file_name`,
-`carrier_names`, `targets`), copied as they were on the shubham line. The word-accounting report this
-module also held (parser plan Phase 0) needs chunker work left out of the merge, so it is not here."""
+These parts were in `ops/reading_report.py` on the shubham line and are copied as they were. That module's
+word-accounting report needs chunker work left out of the merge, so it is not on this line; the module
+was renamed for what it holds (owner, track B, 2026-12-31)."""
 
 from collections.abc import Sequence
 from dataclasses import dataclass

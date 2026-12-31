@@ -1,8 +1,8 @@
 """A paid tool's cost ledger and its model override, used by the question and verdict tools.
 
-MERGE TRIAL (2026-12-29): trimmed to the parts other ops tools import (`Ledger`, `_settings`), copied as
-they were on the shubham line. The combined reading trial this module also held (the structure reader)
-was left out of the merge."""
+These parts were in `ops/structure_trial.py` on the shubham line (the override was `_settings` there) and
+are copied as they were. That module's combined reading trial (the structure reader) was left out of the
+merge; the module was renamed for what it holds (owner, track B, 2026-12-31)."""
 
 import json
 import time
@@ -31,7 +31,8 @@ class Ledger:
         return self.spent >= self.budget
 
 
-def _settings(alias: str) -> Settings:
+def extract_alias_settings(alias: str) -> Settings:
+    """Today's settings with the extract task sent to `alias`, and a longer model timeout."""
     s = get_settings()
     models = {**s.task_models, Task.EXTRACT: TaskConfig(alias=alias)}
     return s.model_copy(update={"task_models": models, "llm_timeout_seconds": 240.0})

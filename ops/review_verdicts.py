@@ -38,9 +38,9 @@ from core.llm.errors import GatewayError, OffSchemaError, OutputTruncatedError
 from core.models.context import CallScope
 from core.models.ids import uuid7
 from core.storage.s3 import S3Store
-from ops.reading_report import Target, targets
+from ops.live_documents import Target, targets
+from ops.paid_runs import Ledger, extract_alias_settings
 from ops.review_questions import ReviewReply, combine, settled, verdicts
-from ops.structure_trial import Ledger, _settings
 from ops.verdict_truth import (
     OTHER_CHARS,
     PAGE_CHARS,
@@ -125,7 +125,7 @@ async def _review_page(
 
 
 def _reviewer_settings(alias: str) -> Any:
-    s = _settings(alias)
+    s = extract_alias_settings(alias)
     return s.model_copy(update={"vision_max_tokens": min(s.vision_max_tokens, REVIEW_MAX_TOKENS)})
 
 

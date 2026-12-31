@@ -38,7 +38,7 @@ from core.enrichment.run import Env, KnownHashes, enrich_all
 from core.models.reference import Reference
 from core.storage.ports import ObjectStore
 from core.storage.s3 import S3Store
-from ops.reading_report import Target, carrier_names, file_name, targets
+from ops.live_documents import Target, carrier_names, file_name, targets
 
 STATUSES = ("intact", "garbled", "split", "missing")  # best first
 _ALNUM = re.compile(r"[0-9a-z]+")
